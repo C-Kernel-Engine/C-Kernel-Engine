@@ -1,0 +1,193 @@
+{
+  "id": "layernorm_naive_serial",
+  "op": "layernorm",
+  "operation_interface": "layernorm.layernorm_naive_serial.v1",
+  "variant": "layernorm_naive_serial",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "layernorm_naive_serial",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "mean_cache",
+      "dtype": "fp32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd_cache",
+      "dtype": "fp32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "d_model",
+    "aligned_embed_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "layernorm_naive_serial",
+    "c_declaration": "void layernorm_naive_serial(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
+    "sources": [
+      "src/kernels/layernorm_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "cast": "const float *",
+        "source": "weight:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "beta",
+        "cast": "const float *",
+        "source": "weight:beta",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "mean_cache",
+        "cast": "float *",
+        "source": "output:mean_cache",
+        "ports": [
+          "output:mean_cache"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "cast": "float *",
+        "source": "output:rstd_cache",
+        "ports": [
+          "output:rstd_cache"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:d_model"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[layernorm_naive_serial]"
+  }
+}

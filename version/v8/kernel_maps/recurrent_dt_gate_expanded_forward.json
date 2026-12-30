@@ -1,0 +1,151 @@
+{
+  "id": "recurrent_dt_gate_expanded_forward",
+  "op": "recurrent_dt_gate",
+  "operation_interface": "recurrent_dt_gate.recurrent_dt_gate_expanded_forward.v1",
+  "variant": "recurrent_dt_gate_expanded_forward",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "recurrent_dt_gate_expanded_forward",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "alpha",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "dt_bias",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "num_heads",
+    "state_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "recurrent_dt_gate_expanded_forward",
+    "c_declaration": "void recurrent_dt_gate_expanded_forward(const float *alpha, const float *dt_bias, const float *a, float *gate, int rows, int num_heads, int state_dim);",
+    "sources": [
+      "src/kernels/recurrent_gate_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "alpha",
+        "cast": "const float *",
+        "source": "activation:alpha",
+        "ports": [
+          "input:alpha"
+        ]
+      },
+      {
+        "name": "dt_bias",
+        "cast": "const float *",
+        "source": "weight:dt_bias",
+        "ports": [
+          "weight:dt_bias"
+        ]
+      },
+      {
+        "name": "a",
+        "cast": "const float *",
+        "source": "weight:a",
+        "ports": [
+          "weight:a"
+        ]
+      },
+      {
+        "name": "gate",
+        "cast": "float *",
+        "source": "output:gate",
+        "ports": [
+          "output:gate"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:state_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[recurrent_dt_gate_expanded_forward]"
+  }
+}

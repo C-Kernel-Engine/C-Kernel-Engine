@@ -676,13 +676,6 @@
         "prototype": "void dequant_row(CKDataType dtype, const void *src, float *dst, size_t n_elements);"
       }
     },
-    "src/kernels/embedding_kernels_bf16.c": {
-      "embedding_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void embedding_forward_bf16(const int32_t *token_ids, int token_count, int vocab_size, const uint16_t *token_embeddings, const uint16_t *pos_embeddings, uint16_t *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);"
-      }
-    },
     "src/kernels/fp16_convert.c": {
       "ck_fp16_to_fp32_avx512": {
         "role": "conversion",
@@ -735,18 +728,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void mlp_separate_fp32(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, float *normed_buf, float *gate_buf, float *up_buf, int embed_dim, int intermediate_dim, float *hidden_out);"
-      }
-    },
-    "src/kernels/fused/fused_rmsnorm_linear.c": {
-      "fused_rmsnorm_linear_q4k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_rmsnorm_linear_q4k(float *y, const float *x, const float *gamma, const void *W_q4k, int M, int K, float eps);"
-      },
-      "unfused_rmsnorm_linear_q4k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void unfused_rmsnorm_linear_q4k_ref(float *y, const float *x, const float *gamma, const void *W_q4k, int M, int K, float eps);"
       }
     },
     "src/kernels/fused/gemv_fused_quant_bias.c": {
@@ -847,11 +828,6 @@
         "target": "haswell",
         "prototype": "size_t fused_mlp_swiglu_scratch_size(int intermediate);"
       },
-      "fused_rmsnorm_qkv_prefill": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_rmsnorm_qkv_prefill(const float *x, const float *gamma, const float *Wq, const float *Wk, const float *Wv, float *Q, float *K, float *V, int seq_len, int hidden, int q_dim, int kv_dim, float eps, float *scratch);"
-      },
       "fused_rmsnorm_qkv_prefill_head_major": {
         "role": "compute",
         "target": "haswell",
@@ -866,11 +842,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t fused_rmsnorm_qkv_scratch_size(int hidden);"
-      },
-      "unfused_rmsnorm_qkv_prefill": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void unfused_rmsnorm_qkv_prefill(const float *x, const float *gamma, const float *Wq, const float *Wk, const float *Wv, float *x_norm, float *Q, float *K, float *V, int seq_len, int hidden, int q_dim, int kv_dim, float eps);"
       }
     },
     "src/kernels/fused/rmsnorm_q8_k_fused.c": {
@@ -880,52 +851,11 @@
         "prototype": "void rmsnorm_q8_k_fused(const float *input, const float *gamma, void *vy, int tokens, int d_model, int aligned_embed_dim, float eps);"
       }
     },
-    "src/kernels/fused/rmsnorm_qkv.c": {
-      "rmsnorm_qkv_fp32_fused": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_qkv_fp32_fused(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);"
-      },
-      "rmsnorm_qkv_fp32_fused_v2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_qkv_fp32_fused_v2(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);"
-      },
-      "rmsnorm_qkv_fp32_fused_v3": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_qkv_fp32_fused_v3(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);"
-      },
-      "rmsnorm_qkv_q4k_fused": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_qkv_q4k_fused(const float *x, const float *rms_weight, const void *wq, const void *wk, const void *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);"
-      },
-      "rmsnorm_qkv_separate_fp32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_qkv_separate_fp32(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *normed, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);"
-      }
-    },
     "src/kernels/geglu_kernels.c": {
       "geglu_forward_exact": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void geglu_forward_exact(const float *x, float *out, int tokens, int dim);"
-      }
-    },
-    "src/kernels/gelu_kernels.c": {
-      "gelu_ggml_native_inplace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gelu_ggml_native_inplace(float *data, size_t n);"
-      }
-    },
-    "src/kernels/gelu_kernels_bf16.c": {
-      "gelu_fast_inplace_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gelu_fast_inplace_bf16(uint16_t *data, size_t n, float *scratch);"
       }
     },
     "src/kernels/gemm_batch_int8.c": {
@@ -1676,54 +1606,11 @@
         "prototype": "void kv_cache_write_head_major(const float *__restrict k_token, const float *__restrict v_token, float *__restrict k_cache, float *__restrict v_cache, int num_kv_heads, int token_index, int cache_capacity, int head_dim, int aligned_head_dim);"
       }
     },
-    "src/kernels/layernorm_kernels.c": {
-      "ck_layernorm_row_fixed_chunk4_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_layernorm_row_fixed_chunk4_f32(const float *input, const float *gamma, const float *beta, float *output, float *mean, float *rstd, int channels, float epsilon);"
-      },
-      "layernorm_forward_rolled_slice": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void layernorm_forward_rolled_slice(const float *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, float *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, int aligned_embed_dim, float eps);"
-      },
-      "layernorm_naive_serial": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void layernorm_naive_serial(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);"
-      }
-    },
-    "src/kernels/layernorm_kernels_bf16.c": {
-      "layernorm_forward_rolled_slice_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void layernorm_forward_rolled_slice_bf16(const uint16_t *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, uint16_t *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output);"
-      },
-      "layernorm_forward_unrolled_slice_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void layernorm_forward_unrolled_slice_bf16(const uint16_t *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, uint16_t *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps, float *scratch_input, float *scratch_output);"
-      }
-    },
     "src/kernels/layernorm_rows_checked.c": {
       "layernorm_rows_checked_workspace": {
         "role": "planning",
         "target": "haswell",
         "prototype": "int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements);"
-      }
-    },
-    "src/kernels/loss_kernels.c": {
-      "softmax_cross_entropy_loss_ptref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void softmax_cross_entropy_loss_ptref(const float *logits, const int32_t *targets, int tokens, int vocab_size, float *d_logits, float *loss_out);"
-      }
-    },
-    "src/kernels/loss_kernels_bf16.c": {
-      "softmax_cross_entropy_loss_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void softmax_cross_entropy_loss_bf16(const uint16_t *logits, const int32_t *targets, int tokens, int vocab_size, uint16_t *d_logits, float *loss_out, float *scratch_logits, float *scratch_d_logits);"
       }
     },
     "src/kernels/mamba2_kernels.c": {
@@ -1858,28 +1745,6 @@
         "prototype": "void quantize_row_q8_k_sse(const float *x, void *vy, int k);"
       }
     },
-    "src/kernels/recurrent_gate_kernels.c": {
-      "recurrent_dt_gate_expanded_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void recurrent_dt_gate_expanded_forward(const float *alpha, const float *dt_bias, const float *a, float *gate, int rows, int num_heads, int state_dim);"
-      },
-      "recurrent_sigmoid_forward_ggml": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void recurrent_sigmoid_forward_ggml(const float *x, float *out, int rows, int dim);"
-      },
-      "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output(const float *x, float *out, int rows, int dim);"
-      },
-      "recurrent_silu_forward_pytorch_bf16_input_fp32_output": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void recurrent_silu_forward_pytorch_bf16_input_fp32_output(const float *x, float *out, int rows, int dim);"
-      }
-    },
     "src/kernels/recurrent_state_kernels.c": {
       "recurrent_conv_state_update_backward": {
         "role": "backward",
@@ -1892,33 +1757,6 @@
         "role": "introspection",
         "target": "haswell",
         "prototype": "const char *ck_rmsnorm_provider_name(void);"
-      },
-      "gemma4_v_norm_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemma4_v_norm_forward(const float *input, float *output, float *rstd_cache, int tokens, int num_kv_heads, int head_dim, float eps);"
-      },
-      "rmsnorm_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);"
-      },
-      "rmsnorm_forward_no_weight": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_forward_no_weight(const float *input, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);"
-      },
-      "rmsnorm_forward_no_weight_llama_production": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_forward_no_weight_llama_production(const float *input, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);"
-      }
-    },
-    "src/kernels/rmsnorm_kernels_bf16.c": {
-      "rmsnorm_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_forward_bf16(const uint16_t *input, const float *gamma, uint16_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);"
       }
     },
     "src/kernels/rmsnorm_kernels_int4.c": {
@@ -2039,32 +1877,6 @@
         "prototype": "float sigmoid_scalar(float x);"
       }
     },
-    "src/kernels/sigmoid_kernels_bf16.c": {
-      "sigmoid_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void sigmoid_forward_bf16(const uint16_t *input, uint16_t *output, size_t n, float *scratch_input, float *scratch_output);"
-      }
-    },
-    "src/kernels/softmax_kernels.c": {
-      "causal_softmax_head_major": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void causal_softmax_head_major(float *scores, int num_heads, int num_tokens, int aligned_context_window);"
-      },
-      "causal_softmax_head_major_exact": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void causal_softmax_head_major_exact(float *scores, int num_heads, int num_tokens, int aligned_context_window);"
-      }
-    },
-    "src/kernels/softmax_kernels_bf16.c": {
-      "causal_softmax_head_major_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void causal_softmax_head_major_bf16(uint16_t *scores, int num_heads, int num_tokens, int aligned_context_window, float *scratch);"
-      }
-    },
     "src/kernels/ssm_kernels.c": {
       "ssm_conv1d_backward_ref": {
         "role": "reference",
@@ -2088,22 +1900,10 @@
         "target": "haswell",
         "prototype": "const char *ck_swiglu_ggml_provider_name(void);"
       },
-      "swiglu_forward_ggml_split": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void swiglu_forward_ggml_split(const float *gate, const float *up, float *output, int tokens, int dim);"
-      },
       "swiglu_forward_q8_k": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void swiglu_forward_q8_k(const float *input, void *output_q8, int tokens, int dim);"
-      }
-    },
-    "src/kernels/swiglu_kernels_bf16.c": {
-      "swiglu_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void swiglu_forward_bf16(const uint16_t *input, uint16_t *output, int tokens, int dim);"
       }
     },
     "src/kernels/topk_kernels.c": {
@@ -2116,50 +1916,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t moe_softmax_topk_router_workspace_bytes(int n_experts);"
-      },
-      "topk_batched_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void topk_batched_f32(const float *scores, int num_tokens, int n_experts, int k, int *indices, float *weights);"
-      },
-      "topk_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void topk_f32(const float *scores, int n, int k, int *indices, float *values);"
-      },
-      "topk_softmax_backward_f32": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void topk_softmax_backward_f32(const int *indices, const float *weights, const float *d_weights, float *d_scores, int num_tokens, int n_experts_or_keys, int k);"
-      },
-      "topk_softmax_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void topk_softmax_f32(const float *scores, int n, int k, int *indices, float *weights);"
-      }
-    },
-    "src/kernels/vision_kernels.c": {
-      "feature_concat_2way": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void feature_concat_2way(const float *main_input, const float *branch_input, float *output, int rows, int main_dim, int branch_slice_dim, int num_branch_slices);"
-      },
-      "patch2im": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void patch2im(const float *d_patches, float *d_image, int C, int H, int W, int P);"
-      }
-    },
-    "src/kernels/vision_kernels_bf16.c": {
-      "im2patch_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void im2patch_bf16(const uint16_t *image, uint16_t *patches, int C, int H, int W, int P);"
-      },
-      "patch2im_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void patch2im_bf16(const uint16_t *d_patches, uint16_t *d_image, int C, int H, int W, int P);"
       }
     }
   }

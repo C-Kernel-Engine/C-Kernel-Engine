@@ -1029,21 +1029,21 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>efffdb00ccd2b98f7ff00ce7d273100a0f02f8ea2b5dd0ba2edb442f266c5cde</code>; provider maps: 1157.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>5dbf784d2e8388a9f6f8569acbf01e2073d7bd36db42141dcecffc25ae53739d</code>; provider maps: 1199.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>574</td><td>506</td><td>36</td><td>68</td><td>0</td><td>574</td></tr>
-<tr><td>bf16-tagged</td><td>269</td><td>239</td><td>7</td><td>30</td><td>0</td><td>269</td></tr>
-<tr><td>quantized</td><td>288</td><td>267</td><td>1</td><td>21</td><td>0</td><td>288</td></tr>
+<tr><td>fp32-tagged</td><td>600</td><td>529</td><td>36</td><td>71</td><td>0</td><td>600</td></tr>
+<tr><td>bf16-tagged</td><td>282</td><td>250</td><td>7</td><td>32</td><td>0</td><td>282</td></tr>
+<tr><td>quantized</td><td>291</td><td>270</td><td>1</td><td>21</td><td>0</td><td>291</td></tr>
 <tr><td>unspecified</td><td>26</td><td>26</td><td>1</td><td>0</td><td>0</td><td>26</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>389</td><td>26</td><td>363</td></tr>
-<tr><td>bf16-tagged</td><td>193</td><td>12</td><td>181</td></tr>
+<tr><td>fp32-tagged</td><td>412</td><td>26</td><td>386</td></tr>
+<tr><td>bf16-tagged</td><td>204</td><td>12</td><td>192</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
 <li><code>adaptive_residual_rows_f32_checked</code></li>
@@ -1164,6 +1164,8 @@
 <li><code>causal_dynamic_depthwise_residual_checked_f32</code></li>
 <li><code>causal_mqa_step_checked</code></li>
 <li><code>causal_replicate_volume_columns_f32_checked</code></li>
+<li><code>causal_softmax_head_major</code></li>
+<li><code>causal_softmax_head_major_exact</code></li>
 <li><code>channel_scale_rows_checked_f32</code></li>
 <li><code>channel_time_transpose_f32_checked</code></li>
 <li><code>ck_fma_f32_to_f16</code></li>
@@ -1173,6 +1175,7 @@
 <li><code>ck_fp32_to_fp16_2d</code></li>
 <li><code>ck_fp32_to_fp16_avx</code></li>
 <li><code>ck_fp32_to_fp16_row</code></li>
+<li><code>ck_layernorm_row_fixed_chunk4_f32</code></li>
 <li><code>ck_scale_f32_to_f16</code></li>
 <li><code>clamped_relu2_checked</code></li>
 <li><code>clamped_swiglu_rows_checked_f32</code></li>
@@ -1201,6 +1204,7 @@
 <li><code>embedding_streams4_checked_f32</code></li>
 <li><code>embedding_three_table_layer_norm_f32</code></li>
 <li><code>euler_update_f32_checked</code></li>
+<li><code>feature_concat_2way</code></li>
 <li><code>feature_concat_broadcast_rows_f32</code></li>
 <li><code>feature_concat_weight_rows_f32</code></li>
 <li><code>final_logit_scale_f32</code></li>
@@ -1208,10 +1212,12 @@
 <li><code>full_softmax_topk_checked</code></li>
 <li><code>full_softmax_topk_unrenormalized_f32_checked</code></li>
 <li><code>full_softmax_topk_unrenormalized_lanes8_f32_checked</code></li>
+<li><code>fused_rmsnorm_qkv_prefill</code></li>
 <li><code>gated_deltanet_llama_avx2_forward</code></li>
 <li><code>gated_deltanet_llama_avx2_prefill_forward</code></li>
 <li><code>gated_deltanet_prefill_forward</code></li>
 <li><code>gelu_ggml_inplace</code></li>
+<li><code>gelu_ggml_native_inplace</code></li>
 <li><code>gelu_pytorch_erf_f32_inplace</code></li>
 <li><code>gelu_rows_erf_piecewise_checked_f32</code></li>
 <li><code>gelu_rows_vector_erf_checked_f32</code></li>
@@ -1247,6 +1253,7 @@
 <li><code>gemm_tn_parallel</code></li>
 <li><code>gemma4_final_logit_softcap_forward</code></li>
 <li><code>gemma4_per_layer_embed_forward</code></li>
+<li><code>gemma4_v_norm_forward</code></li>
 <li><code>gemv_f16</code></li>
 <li><code>gemv_f16_ref</code></li>
 <li><code>gqa_relative_sink_checked_f32</code></li>
@@ -1269,7 +1276,9 @@
 <li><code>kv_cache_l2_rms_append_ring_checked_f32</code></li>
 <li><code>kv_cache_seed_checked_f32</code></li>
 <li><code>layernorm_forward</code></li>
+<li><code>layernorm_forward_rolled_slice</code></li>
 <li><code>layernorm_fp32_exact</code></li>
+<li><code>layernorm_naive_serial</code></li>
 <li><code>layernorm_rows_checked_f32</code></li>
 <li><code>layernorm_rows_checked_param_epsilon_f32</code></li>
 <li><code>layernorm_rows_pool_checked_param_epsilon_f32</code></li>
@@ -1318,12 +1327,14 @@
 <li><code>prefix_softmax_rows_checked_f32</code></li>
 <li><code>prepend_weight_flat_f32_checked</code></li>
 <li><code>recurrent_dt_gate_decision_f32</code></li>
+<li><code>recurrent_dt_gate_expanded_forward</code></li>
 <li><code>recurrent_dt_gate_forward_pytorch_fp32</code></li>
 <li><code>recurrent_norm_gate_llama_avx2_forward</code></li>
 <li><code>recurrent_norm_gate_llama_avx2_parallel_prefill</code></li>
 <li><code>recurrent_norm_sigmoid_gate_llama_avx2_forward</code></li>
 <li><code>recurrent_norm_sigmoid_gate_llama_avx2_parallel_prefill</code></li>
 <li><code>recurrent_qk_l2_norm_pytorch_fp32_output</code></li>
+<li><code>recurrent_sigmoid_forward_ggml</code></li>
 <li><code>recurrent_silu_forward_ggml</code></li>
 <li><code>relu2_forward</code></li>
 <li><code>relu_forward</code></li>
@@ -1331,7 +1342,14 @@
 <li><code>rms_pair_concat_rows_checked_f32</code></li>
 <li><code>rmsnorm_f32_square_f64_sum_rows_checked</code></li>
 <li><code>rmsnorm_forward_llama_production</code></li>
+<li><code>rmsnorm_forward_native</code></li>
+<li><code>rmsnorm_forward_no_weight</code></li>
+<li><code>rmsnorm_forward_no_weight_llama_production</code></li>
 <li><code>rmsnorm_forward_strided_f32</code></li>
+<li><code>rmsnorm_qkv_fp32_fused</code></li>
+<li><code>rmsnorm_qkv_fp32_fused_v2</code></li>
+<li><code>rmsnorm_qkv_fp32_fused_v3</code></li>
+<li><code>rmsnorm_qkv_separate_fp32</code></li>
 <li><code>rmsnorm_rows_checked_f32</code></li>
 <li><code>rope_forward</code></li>
 <li><code>rope_forward_q_split_direct_f32</code></li>
@@ -1392,6 +1410,7 @@
 <li><code>stream_readout4_checked_f32</code></li>
 <li><code>stream_rescale4_checked_f32</code></li>
 <li><code>swiglu_forward_ggml</code></li>
+<li><code>swiglu_forward_ggml_split</code></li>
 <li><code>tanh_strided_poly9_f32_checked</code></li>
 <li><code>tensor_axis_f32_checked</code></li>
 <li><code>tensor_binary_f32_checked</code></li>
@@ -1405,7 +1424,11 @@
 <li><code>tensor_select_f32_checked</code></li>
 <li><code>tensor_unary_f32_checked</code></li>
 <li><code>threshold_rows_checked_f32</code></li>
+<li><code>topk_batched_f32</code></li>
+<li><code>topk_f32</code></li>
+<li><code>topk_softmax_f32</code></li>
 <li><code>transpose_strided_f32_checked</code></li>
+<li><code>unfused_rmsnorm_qkv_prefill</code></li>
 <li><code>video_depth_to_space_f32_checked</code></li>
 <li><code>video_space_to_depth_f32_checked</code></li>
 <li><code>yarn_qkv_checked</code></li>
@@ -1444,6 +1467,7 @@
 <li><code>cast_bf16_f32_checked</code></li>
 <li><code>cast_f32_bf16_checked</code></li>
 <li><code>causal_silu_step_checked</code></li>
+<li><code>causal_softmax_head_major_bf16</code></li>
 <li><code>channel_l2_scale_bf16_checked</code></li>
 <li><code>concat_features_bf16_checked</code></li>
 <li><code>conv1d_token_major_bf16_checked</code></li>
@@ -1454,6 +1478,7 @@
 <li><code>diffusion_embedding_posterior_checked</code></li>
 <li><code>diffusion_guidance_bf16_f32_checked</code></li>
 <li><code>diffusion_guidance_bf16_two_pass_checked</code></li>
+<li><code>embedding_forward_bf16</code></li>
 <li><code>farskip_swiglu_shared_combine_bf16</code></li>
 <li><code>farskip_swiglu_shared_combine_pytorch_bf16_storage</code></li>
 <li><code>farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage</code></li>
@@ -1468,6 +1493,7 @@
 <li><code>gated_fir_checked</code></li>
 <li><code>gather_rows_bf16_checked</code></li>
 <li><code>gather_weight_rows_bf16_checked</code></li>
+<li><code>gelu_fast_inplace_bf16</code></li>
 <li><code>gemm_bf16_fp32out</code></li>
 <li><code>gemm_blocked_serial_bf16</code></li>
 <li><code>gemm_nn_bf16</code></li>
@@ -1498,10 +1524,13 @@
 <li><code>hyper_connection_mix_bf16</code></li>
 <li><code>hyper_stream_expand_bf16</code></li>
 <li><code>hyper_stream_inject_bf16</code></li>
+<li><code>im2patch_bf16</code></li>
 <li><code>image_patchify_rgb8_bf16_checked</code></li>
 <li><code>indexed_affine_bf16_checked</code></li>
 <li><code>indexed_linear_rows_bf16_checked</code></li>
 <li><code>indexed_residual_bf16_checked</code></li>
+<li><code>layernorm_forward_rolled_slice_bf16</code></li>
+<li><code>layernorm_forward_unrolled_slice_bf16</code></li>
 <li><code>layernorm_rows_step_bf16_checked</code></li>
 <li><code>linear_rows_bf16_blas_checked</code></li>
 <li><code>linear_rows_bf16_cblas_checked</code></li>
@@ -1539,6 +1568,8 @@
 <li><code>recurrent_norm_gate_pytorch_bf16_storage</code></li>
 <li><code>recurrent_norm_sigmoid_gate_pytorch_bf16_storage</code></li>
 <li><code>recurrent_qk_l2_norm_pytorch_bf16_storage</code></li>
+<li><code>recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output</code></li>
+<li><code>recurrent_silu_forward_pytorch_bf16_input_fp32_output</code></li>
 <li><code>recurrent_silu_forward_pytorch_bf16_storage</code></li>
 <li><code>relative_position_terms_bf16_checked</code></li>
 <li><code>relu_forward_bf16</code></li>
@@ -1547,6 +1578,7 @@
 <li><code>rms_bf16_weight_checked</code></li>
 <li><code>rms_prefix_checked</code></li>
 <li><code>rms_then_scale_checked</code></li>
+<li><code>rmsnorm_forward_bf16</code></li>
 <li><code>rmsnorm_muse_centered_pytorch_bf16_storage</code></li>
 <li><code>rmsnorm_muse_weighted_pytorch_bf16_storage</code></li>
 <li><code>rmsnorm_rows_bf16_checked</code></li>
@@ -1574,12 +1606,14 @@
 <li><code>scale_bf16_checked</code></li>
 <li><code>scale_rows_bf16_checked</code></li>
 <li><code>scale_scalar_f32_bf16_checked</code></li>
+<li><code>sigmoid_forward_bf16</code></li>
 <li><code>sink_gqa_step_checked</code></li>
 <li><code>slice_bf16_checked</code></li>
 <li><code>softmax_top1_router_bf16_checked</code></li>
 <li><code>spatial_im2rows_bf16_checked</code></li>
 <li><code>spatial_window_layout_bf16_checked</code></li>
 <li><code>speculative_prefix_bf16_checked</code></li>
+<li><code>swiglu_forward_bf16</code></li>
 <li><code>swiglu_forward_pytorch_bf16_storage</code></li>
 <li><code>video_block_mean_bf16_checked</code></li>
 <li><code>video_causal_conv3d_bf16_checked</code></li>
@@ -1750,13 +1784,14 @@
 <tr><td>bf16-tagged</td><td>cast_bf16_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>cast_f32_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>causal_silu_step_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>causal_softmax</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>channel_l2_scale_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>concat_features_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>conv1d_token_major_bf16_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>decision_slot_readout</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>diffusion_embedding_posterior_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>diffusion_guidance_bf16_f32_checked</td><td>2</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>embedding</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>embedding</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>embedding_backward_bf16</td><td>1</td><td>embedding_backward_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>embedding_backward_bf16_mixed</td><td>1</td><td>embedding_backward_bf16_mixed</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>farskip_routed_shared_combine</td><td>3</td><td>—</td><td>—</td></tr>
@@ -1771,7 +1806,7 @@
 <tr><td>bf16-tagged</td><td>geglu</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>geglu_backward_bf16_mixed</td><td>1</td><td>geglu_backward_bf16_mixed</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>geglu_tanh_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>gelu</td><td>3</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>gelu</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gelu_backward_exact_bf16</td><td>1</td><td>gelu_backward_exact_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gelu_backward_fast_bf16</td><td>1</td><td>gelu_backward_fast_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gelu_erf_backward_checked</td><td>1</td><td>gelu_erf_backward_checked_bf16</td><td>—</td></tr>
@@ -1788,6 +1823,7 @@
 <tr><td>bf16-tagged</td><td>hyper_connection_mix</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>hyper_stream_expand</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>hyper_stream_inject</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>im2patch</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>image_patchify_rgb8_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>indexed_affine_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>indexed_linear_rows_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1795,7 +1831,7 @@
 <tr><td>bf16-tagged</td><td>kv_cache_store</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>kv_cache_store_batch_bf16</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>kv_lora_decompress</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>layernorm</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>layernorm</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>layernorm_backward_kernel_bf16</td><td>1</td><td>layernorm_backward_kernel_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>layernorm_rows_step_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>linear_rows_bf16_checked</td><td>6</td><td>—</td><td>—</td></tr>
@@ -1814,6 +1850,7 @@
 <tr><td>bf16-tagged</td><td>multi_delta_step_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>narrow_f32_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>partial_rope_concat</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>patch2im</td><td>1</td><td>patch2im_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>patch_projection</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>ple_gate_conv_inject</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>ple_ngram_embed</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1839,7 +1876,7 @@
 <tr><td>bf16-tagged</td><td>rms_bf16_weight_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>rms_prefix_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>rms_then_scale_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>rmsnorm</td><td>5</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>rmsnorm</td><td>6</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>rmsnorm_backward_bf16</td><td>1</td><td>rmsnorm_backward_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>rmsnorm_rows_bf16_checked</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>rope</td><td>5</td><td>—</td><td>—</td></tr>
@@ -1862,17 +1899,20 @@
 <tr><td>bf16-tagged</td><td>scale_rows_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>sgd_momentum</td><td>1</td><td>sgd_momentum_update_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>shared_swiglu_expert_mlp</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>sigmoid</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>sigmoid_backward_bf16</td><td>1</td><td>sigmoid_backward_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>sigmoid_mul_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>silu</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>silu_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>sink_gqa_step_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>slice_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>softmax_cross_entropy</td><td>1</td><td>softmax_cross_entropy_loss_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>softmax_top1_router_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>spatial_im2rows_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>spatial_window_layout_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>speculative_prefix_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>ssm_conv1d</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>swiglu</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>swiglu</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>swiglu_backward_bf16</td><td>1</td><td>swiglu_backward_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>swiglu_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>token_span_mean_backward_checked</td><td>1</td><td>token_span_mean_backward_checked_bf16</td><td>—</td></tr>
@@ -1984,6 +2024,7 @@
 <tr><td>fp32-tagged</td><td>causal_dynamic_depthwise_residual_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>causal_mqa_step_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>causal_replicate_volume_columns_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>causal_softmax</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>channel_scale_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>clamped_relu2_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>clamped_swiglu_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2013,7 +2054,7 @@
 <tr><td>fp32-tagged</td><td>embedding_streams4_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>embedding_three_table_layer_norm</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>euler_update_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>feature_concat</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>feature_concat</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>feature_concat_broadcast_rows</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>feature_slice_copy</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>final_logit_scale</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2025,7 +2066,7 @@
 <tr><td>fp32-tagged</td><td>fused_attention_block</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gated_deltanet</td><td>5</td><td>gated_deltanet_autoregressive_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>geglu</td><td>6</td><td>geglu_backward_exact</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>gelu</td><td>10</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gelu</td><td>11</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu_backward</td><td>1</td><td>gelu_backward_scalar</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu_backward_exact</td><td>1</td><td>gelu_backward_exact</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu_backward_fast</td><td>1</td><td>gelu_backward_fast</td><td>—</td></tr>
@@ -2074,7 +2115,7 @@
 <tr><td>fp32-tagged</td><td>kv_cache_store_batch_f32</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>kv_lora_decompress</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>last_valid_row_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>layernorm</td><td>7</td><td>layernorm_train_backward_f32</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>layernorm</td><td>10</td><td>layernorm_train_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>layout_convert</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>layout_transform</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>leaky_relu_strided_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2111,6 +2152,7 @@
 <tr><td>fp32-tagged</td><td>pair_concat_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>partial_interleaved_rope_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>partial_rope_concat</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>patch2im</td><td>1</td><td>patch2im</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>plain_gqa_step_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>ple_gate_conv_inject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>position_embeddings</td><td>6</td><td>—</td><td>—</td></tr>
@@ -2121,7 +2163,7 @@
 <tr><td>fp32-tagged</td><td>qk_norm_backward</td><td>1</td><td>qk_norm_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>qkv_projection</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>recurrent_conv_state_update</td><td>2</td><td>recurrent_conv_state_update_backward_f32</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>recurrent_dt_gate</td><td>3</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>recurrent_dt_gate</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>recurrent_dt_gate_backward</td><td>1</td><td>recurrent_dt_gate_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>recurrent_norm_gate</td><td>6</td><td>recurrent_norm_gate_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>recurrent_qk_l2_norm</td><td>3</td><td>recurrent_qk_l2_norm_backward_f32</td><td>—</td></tr>
@@ -2137,8 +2179,9 @@
 <tr><td>fp32-tagged</td><td>residual_add</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>residual_save</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rms_pair_concat_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>rmsnorm</td><td>7</td><td>rmsnorm_backward</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>rmsnorm</td><td>11</td><td>rmsnorm_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rmsnorm_f32_square_f64_sum_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>rmsnorm_qkv</td><td>6</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rmsnorm_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope</td><td>15</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>rope_backward</td><td>4</td><td>rope_backward, rope_backward_inplace, rope_backward_qk_f32, rope_backward_qk_pairwise_f32</td><td>—</td></tr>
@@ -2183,7 +2226,7 @@
 <tr><td>fp32-tagged</td><td>selected_softmax_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>sgd_momentum</td><td>1</td><td>sgd_momentum_update_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>shared_swiglu_expert_mlp</td><td>2</td><td>moe_swiglu_shared_backward_f32</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>sigmoid</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>sigmoid</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>sigmoid_backward</td><td>1</td><td>sigmoid_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>sigmoid_gate_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>sigmoid_topk_router_checked</td><td>2</td><td>—</td><td>—</td></tr>
@@ -2195,6 +2238,7 @@
 <tr><td>fp32-tagged</td><td>softcap_logits_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>softcapped_swiglu_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>softmax</td><td>1</td><td>softmax_cross_entropy_loss</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>softmax_cross_entropy</td><td>1</td><td>softmax_cross_entropy_loss_ptref</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>spatial_merge</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>spatial_window_layout_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>speculative_verify_greedy</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2210,7 +2254,7 @@
 <tr><td>fp32-tagged</td><td>stream_projection4_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>stream_readout4_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>stream_rescale4_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>swiglu</td><td>4</td><td>swiglu_backward_exact</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>swiglu</td><td>5</td><td>swiglu_backward_exact</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>swiglu_backward</td><td>1</td><td>swiglu_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tanh_strided_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_axis</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2228,6 +2272,10 @@
 <tr><td>fp32-tagged</td><td>token_head_layout_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>token_span_mean_backward_checked</td><td>1</td><td>token_span_mean_backward_checked_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>token_span_mean_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>topk</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>topk_batched</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>topk_softmax</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>topk_softmax_backward</td><td>1</td><td>topk_softmax_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>transpose_strided_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>v_norm</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>video_depth_to_space_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2297,6 +2345,8 @@
 <tr><td>quantized</td><td>quantize_batch</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>rmsnorm_backward_int4</td><td>1</td><td>rmsnorm_backward_int4</td><td>—</td></tr>
 <tr><td>quantized</td><td>rmsnorm_backward_int8</td><td>1</td><td>rmsnorm_backward_int8</td><td>—</td></tr>
+<tr><td>quantized</td><td>rmsnorm_linear</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>rmsnorm_qkv</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>routed_mxfp4_swiglu_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>routed_relu2_experts_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>routed_softcapped_experts_checked</td><td>23</td><td>—</td><td>—</td></tr>
@@ -2321,7 +2371,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1157 provider maps</summary>
+<details><summary>All 1199 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2562,6 +2612,9 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/causal_mqa_step_checked.json">version/v8/kernel_maps/causal_mqa_step_checked.json</a></td><td>causal_mqa_step_checked</td><td>causal_mqa_step_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/causal_replicate_volume_columns_f32_checked.json">version/v8/kernel_maps/causal_replicate_volume_columns_f32_checked.json</a></td><td>causal_replicate_volume_columns_f32_checked</td><td>causal_replicate_volume_columns_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/causal_silu_step_checked.json">version/v8/kernel_maps/causal_silu_step_checked.json</a></td><td>causal_silu_step_checked</td><td>causal_silu_step_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/causal_softmax_head_major.json">version/v8/kernel_maps/causal_softmax_head_major.json</a></td><td>causal_softmax_head_major</td><td>causal_softmax</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/causal_softmax_head_major_bf16.json">version/v8/kernel_maps/causal_softmax_head_major_bf16.json</a></td><td>causal_softmax_head_major_bf16</td><td>causal_softmax</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/causal_softmax_head_major_exact.json">version/v8/kernel_maps/causal_softmax_head_major_exact.json</a></td><td>causal_softmax_head_major_exact</td><td>causal_softmax</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/channel_l2_scale_bf16_checked.json">version/v8/kernel_maps/channel_l2_scale_bf16_checked.json</a></td><td>channel_l2_scale_bf16_checked</td><td>channel_l2_scale_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/channel_scale_rows_checked_f32.json">version/v8/kernel_maps/channel_scale_rows_checked_f32.json</a></td><td>channel_scale_rows_checked_f32</td><td>channel_scale_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/channel_time_transpose_f32_checked.json">version/v8/kernel_maps/channel_time_transpose_f32_checked.json</a></td><td>channel_time_transpose_f32_checked</td><td>layout_transform</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2573,6 +2626,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_2d.json">version/v8/kernel_maps/ck_fp32_to_fp16_2d.json</a></td><td>ck_fp32_to_fp16_2d</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_avx.json">version/v8/kernel_maps/ck_fp32_to_fp16_avx.json</a></td><td>ck_fp32_to_fp16_avx</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_row.json">version/v8/kernel_maps/ck_fp32_to_fp16_row.json</a></td><td>ck_fp32_to_fp16_row</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_layernorm_row_fixed_chunk4_f32.json">version/v8/kernel_maps/ck_layernorm_row_fixed_chunk4_f32.json</a></td><td>ck_layernorm_row_fixed_chunk4_f32</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_qkv_project_head_major_quant.json">version/v8/kernel_maps/ck_qkv_project_head_major_quant.json</a></td><td>ck_qkv_project_head_major_quant</td><td>qkv_projection</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_residual_add_token_major.json">version/v8/kernel_maps/ck_residual_add_token_major.json</a></td><td>ck_residual_add_token_major</td><td>residual_add</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_residual_add_token_major_bf16_storage.json">version/v8/kernel_maps/ck_residual_add_token_major_bf16_storage.json</a></td><td>ck_residual_add_token_major_bf16_storage</td><td>residual_add</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2641,6 +2695,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_backward_bf16.json">version/v8/kernel_maps/embedding_backward_bf16.json</a></td><td>embedding_backward_bf16</td><td>embedding_backward_bf16</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_backward_bf16_mixed.json">version/v8/kernel_maps/embedding_backward_bf16_mixed.json</a></td><td>embedding_backward_bf16_mixed</td><td>embedding_backward_bf16_mixed</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_backward_f32.json">version/v8/kernel_maps/embedding_backward_f32.json</a></td><td>embedding_backward_f32</td><td>embedding_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_forward_bf16.json">version/v8/kernel_maps/embedding_forward_bf16.json</a></td><td>embedding_forward_bf16</td><td>embedding</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_forward_bf16_fp32.json">version/v8/kernel_maps/embedding_forward_bf16_fp32.json</a></td><td>embedding_forward_bf16_fp32</td><td>embedding</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_forward_fp32.json">version/v8/kernel_maps/embedding_forward_fp32.json</a></td><td>embedding_forward_fp32</td><td>embedding</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/embedding_forward_q4_k.json">version/v8/kernel_maps/embedding_forward_q4_k.json</a></td><td>embedding_forward_q4_k</td><td>embedding</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
@@ -2659,6 +2714,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/farskip_swiglu_shared_combine_pytorch_bf16_storage.json">version/v8/kernel_maps/farskip_swiglu_shared_combine_pytorch_bf16_storage.json</a></td><td>farskip_swiglu_shared_combine_pytorch_bf16_storage</td><td>farskip_routed_shared_combine</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage.json">version/v8/kernel_maps/farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage.json</a></td><td>farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage</td><td>farskip_routed_shared_combine</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/feature_concat.json">version/v8/kernel_maps/feature_concat.json</a></td><td>feature_concat</td><td>feature_concat</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/feature_concat_2way.json">version/v8/kernel_maps/feature_concat_2way.json</a></td><td>feature_concat_2way</td><td>feature_concat</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/feature_concat_broadcast_rows_f32.json">version/v8/kernel_maps/feature_concat_broadcast_rows_f32.json</a></td><td>feature_concat_broadcast_rows_f32</td><td>feature_concat_broadcast_rows</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/feature_concat_weight_rows_f32.json">version/v8/kernel_maps/feature_concat_weight_rows_f32.json</a></td><td>feature_concat_weight_rows_f32</td><td>feature_concat_broadcast_rows</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/feature_slice_copy.json">version/v8/kernel_maps/feature_slice_copy.json</a></td><td>feature_slice_copy</td><td>feature_slice_copy</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2670,6 +2726,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/full_softmax_topk_checked.json">version/v8/kernel_maps/full_softmax_topk_checked.json</a></td><td>full_softmax_topk_checked</td><td>full_softmax_topk_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/full_softmax_topk_unrenormalized_f32_checked.json">version/v8/kernel_maps/full_softmax_topk_unrenormalized_f32_checked.json</a></td><td>full_softmax_topk_unrenormalized_f32_checked</td><td>full_softmax_topk_unrenormalized_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/full_softmax_topk_unrenormalized_lanes8_f32_checked.json">version/v8/kernel_maps/full_softmax_topk_unrenormalized_lanes8_f32_checked.json</a></td><td>full_softmax_topk_unrenormalized_lanes8_f32_checked</td><td>full_softmax_topk_unrenormalized_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/fused_rmsnorm_linear_q4k.json">version/v8/kernel_maps/fused_rmsnorm_linear_q4k.json</a></td><td>fused_rmsnorm_linear_q4k</td><td>rmsnorm_linear</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/fused_rmsnorm_qkv_prefill.json">version/v8/kernel_maps/fused_rmsnorm_qkv_prefill.json</a></td><td>fused_rmsnorm_qkv_prefill</td><td>rmsnorm_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/fused_rmsnorm_qkv_prefill_head_major_quant.json">version/v8/kernel_maps/fused_rmsnorm_qkv_prefill_head_major_quant.json</a></td><td>fused_rmsnorm_qkv_prefill_head_major_quant</td><td>fused_qkv_block</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_autoregressive_backward.json">version/v8/kernel_maps/gated_deltanet_autoregressive_backward.json</a></td><td>gated_deltanet_autoregressive_backward_f32</td><td>gated_deltanet</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_autoregressive_forward.json">version/v8/kernel_maps/gated_deltanet_autoregressive_forward.json</a></td><td>gated_deltanet_autoregressive_forward</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2705,7 +2763,9 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_erf_fp64_f32_parallel_dispatch.json">version/v8/kernel_maps/gelu_erf_fp64_f32_parallel_dispatch.json</a></td><td>gelu_erf_fp64_f32_parallel_dispatch</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_exact_inplace.json">version/v8/kernel_maps/gelu_exact_inplace.json</a></td><td>gelu_exact_inplace</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_fast_inplace.json">version/v8/kernel_maps/gelu_fast_inplace.json</a></td><td>gelu_fast_inplace</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_fast_inplace_bf16.json">version/v8/kernel_maps/gelu_fast_inplace_bf16.json</a></td><td>gelu_fast_inplace_bf16</td><td>gelu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_ggml_inplace.json">version/v8/kernel_maps/gelu_ggml_inplace.json</a></td><td>gelu_ggml_inplace</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_ggml_native_inplace.json">version/v8/kernel_maps/gelu_ggml_native_inplace.json</a></td><td>gelu_ggml_native_inplace</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_pytorch_erf_f32_inplace.json">version/v8/kernel_maps/gelu_pytorch_erf_f32_inplace.json</a></td><td>gelu_pytorch_erf_f32_inplace</td><td>gelu_erf</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_pytorch_erf_sleef_bf16_storage.json">version/v8/kernel_maps/gelu_pytorch_erf_sleef_bf16_storage.json</a></td><td>gelu_pytorch_erf_sleef_bf16_storage</td><td>gelu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_pytorch_tanh_bf16_storage.json">version/v8/kernel_maps/gelu_pytorch_tanh_bf16_storage.json</a></td><td>gelu_pytorch_tanh_bf16_storage</td><td>gelu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2860,6 +2920,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_per_layer_prepare_forward.json">version/v8/kernel_maps/gemma4_per_layer_prepare_forward.json</a></td><td>gemma4_per_layer_prepare_forward</td><td>gemma4_per_layer_prepare</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_per_layer_prepare_q6_k_forward.json">version/v8/kernel_maps/gemma4_per_layer_prepare_q6_k_forward.json</a></td><td>gemma4_per_layer_prepare_q6_k_forward</td><td>gemma4_per_layer_prepare</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_per_layer_prepare_q8_0_forward.json">version/v8/kernel_maps/gemma4_per_layer_prepare_q8_0_forward.json</a></td><td>gemma4_per_layer_prepare_q8_0_forward</td><td>gemma4_per_layer_prepare</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_v_norm_forward.json">version/v8/kernel_maps/gemma4_v_norm_forward.json</a></td><td>gemma4_v_norm_forward</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_vision_projector_prep_forward.json">version/v8/kernel_maps/gemma4_vision_projector_prep_forward.json</a></td><td>gemma4_vision_projector_prep_forward</td><td>projector_prep</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_bf16.json">version/v8/kernel_maps/gemv_bf16.json</a></td><td>gemv_bf16</td><td>gemv</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_bf16_bf16_storage.json">version/v8/kernel_maps/gemv_bf16_bf16_storage.json</a></td><td>gemv_bf16_bf16_storage</td><td>gemv</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2963,6 +3024,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/hyper_stream_inject_f32.json">version/v8/kernel_maps/hyper_stream_inject_f32.json</a></td><td>hyper_stream_inject_f32</td><td>hyper_stream_inject</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/hyper_stream_inject_train_f32.json">version/v8/kernel_maps/hyper_stream_inject_train_f32.json</a></td><td>hyper_stream_inject_train_f32</td><td>hyper_stream_inject</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/im2patch.json">version/v8/kernel_maps/im2patch.json</a></td><td>im2patch</td><td>vision_patchify</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/im2patch_bf16.json">version/v8/kernel_maps/im2patch_bf16.json</a></td><td>im2patch_bf16</td><td>im2patch</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/im2patch_fp16_round_f32.json">version/v8/kernel_maps/im2patch_fp16_round_f32.json</a></td><td>im2patch_fp16_round_f32</td><td>vision_patchify</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_concat_hwc_f32.json">version/v8/kernel_maps/image_concat_hwc_f32.json</a></td><td>image_concat_hwc_f32</td><td>image_concat_hwc_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_conv_hwc_f32.json">version/v8/kernel_maps/image_conv_hwc_f32.json</a></td><td>image_conv_hwc_f32</td><td>image_conv_hwc_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3000,7 +3062,11 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_bf16_pytorch_welford.json">version/v8/kernel_maps/layernorm_bf16_pytorch_welford.json</a></td><td>layernorm_bf16_pytorch_welford</td><td>layernorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_bf16_storage.json">version/v8/kernel_maps/layernorm_bf16_storage.json</a></td><td>layernorm_bf16_storage</td><td>layernorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_forward.json">version/v8/kernel_maps/layernorm_forward.json</a></td><td>layernorm_forward</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_forward_rolled_slice.json">version/v8/kernel_maps/layernorm_forward_rolled_slice.json</a></td><td>layernorm_forward_rolled_slice</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_forward_rolled_slice_bf16.json">version/v8/kernel_maps/layernorm_forward_rolled_slice_bf16.json</a></td><td>layernorm_forward_rolled_slice_bf16</td><td>layernorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_forward_unrolled_slice_bf16.json">version/v8/kernel_maps/layernorm_forward_unrolled_slice_bf16.json</a></td><td>layernorm_forward_unrolled_slice_bf16</td><td>layernorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_fp32_exact.json">version/v8/kernel_maps/layernorm_fp32_exact.json</a></td><td>layernorm_fp32_exact</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_naive_serial.json">version/v8/kernel_maps/layernorm_naive_serial.json</a></td><td>layernorm_naive_serial</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_rows_checked_f32.json">version/v8/kernel_maps/layernorm_rows_checked_f32.json</a></td><td>layernorm_rows_checked_f32</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_rows_checked_param_epsilon_f32.json">version/v8/kernel_maps/layernorm_rows_checked_param_epsilon_f32.json</a></td><td>layernorm_rows_checked_param_epsilon_f32</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/layernorm_rows_pool_checked_param_epsilon_f32.json">version/v8/kernel_maps/layernorm_rows_pool_checked_param_epsilon_f32.json</a></td><td>layernorm_rows_pool_checked_param_epsilon_f32</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3145,6 +3211,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/packed_swiglu_checked.json">version/v8/kernel_maps/packed_swiglu_checked.json</a></td><td>packed_swiglu_checked</td><td>packed_swiglu_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/pair_concat_checked.json">version/v8/kernel_maps/pair_concat_checked.json</a></td><td>pair_concat_checked</td><td>pair_concat_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/partial_interleaved_rope_checked.json">version/v8/kernel_maps/partial_interleaved_rope_checked.json</a></td><td>partial_interleaved_rope_checked</td><td>partial_interleaved_rope_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/patch2im.json">version/v8/kernel_maps/patch2im.json</a></td><td>patch2im</td><td>patch2im</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/patch2im_bf16.json">version/v8/kernel_maps/patch2im_bf16.json</a></td><td>patch2im_bf16</td><td>patch2im</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/patch_projection_image_bf16_native_storage.json">version/v8/kernel_maps/patch_projection_image_bf16_native_storage.json</a></td><td>patch_projection_image_bf16_native_storage</td><td>patch_projection</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/patch_projection_image_bf16_pytorch_onednn_conv3d_storage.json">version/v8/kernel_maps/patch_projection_image_bf16_pytorch_onednn_conv3d_storage.json</a></td><td>patch_projection_image_bf16_pytorch_onednn_conv3d_storage</td><td>patch_projection</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/plain_gqa_step_checked.json">version/v8/kernel_maps/plain_gqa_step_checked.json</a></td><td>plain_gqa_step_checked</td><td>plain_gqa_step_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3191,6 +3259,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_conv_state_update_forward.json">version/v8/kernel_maps/recurrent_conv_state_update_forward.json</a></td><td>recurrent_conv_state_update_forward</td><td>recurrent_conv_state_update</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_dt_gate_backward.json">version/v8/kernel_maps/recurrent_dt_gate_backward.json</a></td><td>recurrent_dt_gate_backward_f32</td><td>recurrent_dt_gate_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_dt_gate_decision_f32.json">version/v8/kernel_maps/recurrent_dt_gate_decision_f32.json</a></td><td>recurrent_dt_gate_decision_f32</td><td>recurrent_dt_gate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_dt_gate_expanded_forward.json">version/v8/kernel_maps/recurrent_dt_gate_expanded_forward.json</a></td><td>recurrent_dt_gate_expanded_forward</td><td>recurrent_dt_gate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_dt_gate_forward.json">version/v8/kernel_maps/recurrent_dt_gate_forward.json</a></td><td>recurrent_dt_gate_forward</td><td>recurrent_dt_gate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_dt_gate_forward_pytorch_fp32.json">version/v8/kernel_maps/recurrent_dt_gate_forward_pytorch_fp32.json</a></td><td>recurrent_dt_gate_forward_pytorch_fp32</td><td>recurrent_dt_gate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_norm_gate_backward.json">version/v8/kernel_maps/recurrent_norm_gate_backward.json</a></td><td>recurrent_norm_gate_backward_f32</td><td>recurrent_norm_gate</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
@@ -3205,9 +3274,12 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_qk_l2_norm_forward.json">version/v8/kernel_maps/recurrent_qk_l2_norm_forward.json</a></td><td>recurrent_qk_l2_norm_forward</td><td>recurrent_qk_l2_norm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_qk_l2_norm_pytorch_bf16_storage.json">version/v8/kernel_maps/recurrent_qk_l2_norm_pytorch_bf16_storage.json</a></td><td>recurrent_qk_l2_norm_pytorch_bf16_storage</td><td>recurrent_qk_l2_norm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_qk_l2_norm_pytorch_fp32_output.json">version/v8/kernel_maps/recurrent_qk_l2_norm_pytorch_fp32_output.json</a></td><td>recurrent_qk_l2_norm_pytorch_fp32_output</td><td>recurrent_qk_l2_norm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_sigmoid_forward_ggml.json">version/v8/kernel_maps/recurrent_sigmoid_forward_ggml.json</a></td><td>recurrent_sigmoid_forward_ggml</td><td>sigmoid</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output.json">version/v8/kernel_maps/recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output.json</a></td><td>recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output</td><td>sigmoid</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_silu_backward.json">version/v8/kernel_maps/recurrent_silu_backward.json</a></td><td>recurrent_silu_backward_f32</td><td>recurrent_silu</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_silu_forward.json">version/v8/kernel_maps/recurrent_silu_forward.json</a></td><td>recurrent_silu_forward</td><td>recurrent_silu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_silu_forward_ggml.json">version/v8/kernel_maps/recurrent_silu_forward_ggml.json</a></td><td>recurrent_silu_forward_ggml</td><td>recurrent_silu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_silu_forward_pytorch_bf16_input_fp32_output.json">version/v8/kernel_maps/recurrent_silu_forward_pytorch_bf16_input_fp32_output.json</a></td><td>recurrent_silu_forward_pytorch_bf16_input_fp32_output</td><td>silu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_silu_forward_pytorch_bf16_storage.json">version/v8/kernel_maps/recurrent_silu_forward_pytorch_bf16_storage.json</a></td><td>recurrent_silu_forward_pytorch_bf16_storage</td><td>recurrent_silu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_split_conv_qkv_backward.json">version/v8/kernel_maps/recurrent_split_conv_qkv_backward.json</a></td><td>recurrent_split_conv_qkv_backward_f32</td><td>recurrent_split_conv_qkv</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_split_conv_qkv_forward.json">version/v8/kernel_maps/recurrent_split_conv_qkv_forward.json</a></td><td>recurrent_split_conv_qkv_forward</td><td>recurrent_split_conv_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3236,10 +3308,14 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_backward_int8.json">version/v8/kernel_maps/rmsnorm_backward_int8.json</a></td><td>rmsnorm_backward_int8</td><td>rmsnorm_backward_int8</td><td>quantized</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_f32_square_f64_sum_rows_checked.json">version/v8/kernel_maps/rmsnorm_f32_square_f64_sum_rows_checked.json</a></td><td>rmsnorm_f32_square_f64_sum_rows_checked</td><td>rmsnorm_f32_square_f64_sum_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward.json">version/v8/kernel_maps/rmsnorm_forward.json</a></td><td>rmsnorm_forward</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_bf16.json">version/v8/kernel_maps/rmsnorm_forward_bf16.json</a></td><td>rmsnorm_forward_bf16</td><td>rmsnorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_fp64_sum.json">version/v8/kernel_maps/rmsnorm_forward_fp64_sum.json</a></td><td>rmsnorm_forward_fp64_sum</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_kv_lora.json">version/v8/kernel_maps/rmsnorm_forward_kv_lora.json</a></td><td>rmsnorm_forward_kv_lora</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_llama_production.json">version/v8/kernel_maps/rmsnorm_forward_llama_production.json</a></td><td>rmsnorm_forward_llama_production</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json">version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json</a></td><td>rmsnorm_forward_llama_production_parallel_prefill</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_native.json">version/v8/kernel_maps/rmsnorm_forward_native.json</a></td><td>rmsnorm_forward_native</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_no_weight.json">version/v8/kernel_maps/rmsnorm_forward_no_weight.json</a></td><td>rmsnorm_forward_no_weight</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_no_weight_llama_production.json">version/v8/kernel_maps/rmsnorm_forward_no_weight_llama_production.json</a></td><td>rmsnorm_forward_no_weight_llama_production</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json">version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json</a></td><td>rmsnorm_forward_pytorch_bf16_storage</td><td>rmsnorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_qwen3next_pytorch_bf16_storage.json">version/v8/kernel_maps/rmsnorm_forward_qwen3next_pytorch_bf16_storage.json</a></td><td>rmsnorm_forward_qwen3next_pytorch_bf16_storage</td><td>rmsnorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_strided_f32.json">version/v8/kernel_maps/rmsnorm_forward_strided_f32.json</a></td><td>rmsnorm_forward_strided_f32</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3248,6 +3324,11 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_muse_unweighted_pytorch_bf16_storage.json">version/v8/kernel_maps/rmsnorm_muse_unweighted_pytorch_bf16_storage.json</a></td><td>rmsnorm_muse_unweighted_pytorch_bf16_storage</td><td>unweighted_rmsnorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_muse_weighted_pytorch_bf16_storage.json">version/v8/kernel_maps/rmsnorm_muse_weighted_pytorch_bf16_storage.json</a></td><td>rmsnorm_muse_weighted_pytorch_bf16_storage</td><td>rmsnorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_no_weight.json">version/v8/kernel_maps/rmsnorm_no_weight.json</a></td><td>v_norm</td><td>v_norm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_qkv_fp32_fused.json">version/v8/kernel_maps/rmsnorm_qkv_fp32_fused.json</a></td><td>rmsnorm_qkv_fp32_fused</td><td>rmsnorm_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_qkv_fp32_fused_v2.json">version/v8/kernel_maps/rmsnorm_qkv_fp32_fused_v2.json</a></td><td>rmsnorm_qkv_fp32_fused_v2</td><td>rmsnorm_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_qkv_fp32_fused_v3.json">version/v8/kernel_maps/rmsnorm_qkv_fp32_fused_v3.json</a></td><td>rmsnorm_qkv_fp32_fused_v3</td><td>rmsnorm_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_qkv_q4k_fused.json">version/v8/kernel_maps/rmsnorm_qkv_q4k_fused.json</a></td><td>rmsnorm_qkv_q4k_fused</td><td>rmsnorm_qkv</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_qkv_separate_fp32.json">version/v8/kernel_maps/rmsnorm_qkv_separate_fp32.json</a></td><td>rmsnorm_qkv_separate_fp32</td><td>rmsnorm_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_rows_bf16_checked.json">version/v8/kernel_maps/rmsnorm_rows_bf16_checked.json</a></td><td>rmsnorm_rows_bf16_checked</td><td>rmsnorm_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_rows_centered_single_round_bf16_checked.json">version/v8/kernel_maps/rmsnorm_rows_centered_single_round_bf16_checked.json</a></td><td>rmsnorm_rows_centered_single_round_bf16_checked</td><td>rmsnorm_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_rows_checked_f32.json">version/v8/kernel_maps/rmsnorm_rows_checked_f32.json</a></td><td>rmsnorm_rows_checked_f32</td><td>rmsnorm_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3380,6 +3461,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_backward.json">version/v8/kernel_maps/sigmoid_backward.json</a></td><td>sigmoid_backward</td><td>sigmoid_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_backward_bf16.json">version/v8/kernel_maps/sigmoid_backward_bf16.json</a></td><td>sigmoid_backward_bf16</td><td>sigmoid_backward_bf16</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_forward.json">version/v8/kernel_maps/sigmoid_forward.json</a></td><td>sigmoid_forward</td><td>sigmoid</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_forward_bf16.json">version/v8/kernel_maps/sigmoid_forward_bf16.json</a></td><td>sigmoid_forward_bf16</td><td>sigmoid</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_gate_rows_checked_f32.json">version/v8/kernel_maps/sigmoid_gate_rows_checked_f32.json</a></td><td>sigmoid_gate_rows_checked_f32</td><td>sigmoid_gate_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_mul_bf16_checked.json">version/v8/kernel_maps/sigmoid_mul_bf16_checked.json</a></td><td>sigmoid_mul_bf16_checked</td><td>sigmoid_mul_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/sigmoid_topk_router_checked_f32.json">version/v8/kernel_maps/sigmoid_topk_router_checked_f32.json</a></td><td>sigmoid_topk_router_checked_f32</td><td>sigmoid_topk_router_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3396,6 +3478,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/softcap_logits_checked_f32.json">version/v8/kernel_maps/softcap_logits_checked_f32.json</a></td><td>softcap_logits_checked_f32</td><td>softcap_logits_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/softcapped_swiglu_rows_checked_f32.json">version/v8/kernel_maps/softcapped_swiglu_rows_checked_f32.json</a></td><td>softcapped_swiglu_rows_checked_f32</td><td>softcapped_swiglu_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/softmax_cross_entropy_loss.json">version/v8/kernel_maps/softmax_cross_entropy_loss.json</a></td><td>softmax_cross_entropy_loss</td><td>softmax</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/softmax_cross_entropy_loss_bf16.json">version/v8/kernel_maps/softmax_cross_entropy_loss_bf16.json</a></td><td>softmax_cross_entropy_loss_bf16</td><td>softmax_cross_entropy</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/softmax_cross_entropy_loss_ptref.json">version/v8/kernel_maps/softmax_cross_entropy_loss_ptref.json</a></td><td>softmax_cross_entropy_loss_ptref</td><td>softmax_cross_entropy</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/softmax_top1_router_bf16_checked.json">version/v8/kernel_maps/softmax_top1_router_bf16_checked.json</a></td><td>softmax_top1_router_bf16_checked</td><td>softmax_top1_router_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/spatial_average_pool_contiguous.json">version/v8/kernel_maps/spatial_average_pool_contiguous.json</a></td><td>spatial_average_pool_contiguous</td><td>spatial_merge</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/spatial_im2rows_bf16_checked.json">version/v8/kernel_maps/spatial_im2rows_bf16_checked.json</a></td><td>spatial_im2rows_bf16_checked</td><td>spatial_im2rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3427,8 +3511,10 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_backward_exact.json">version/v8/kernel_maps/swiglu_backward_exact.json</a></td><td>swiglu_backward_exact</td><td>swiglu</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_bf16_checked.json">version/v8/kernel_maps/swiglu_bf16_checked.json</a></td><td>swiglu_bf16_checked</td><td>swiglu_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward.json">version/v8/kernel_maps/swiglu_forward.json</a></td><td>swiglu_forward</td><td>swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_bf16.json">version/v8/kernel_maps/swiglu_forward_bf16.json</a></td><td>swiglu_forward_bf16</td><td>swiglu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_exact.json">version/v8/kernel_maps/swiglu_forward_exact.json</a></td><td>swiglu_forward_exact</td><td>swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_ggml.json">version/v8/kernel_maps/swiglu_forward_ggml.json</a></td><td>swiglu_forward_ggml</td><td>swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_ggml_split.json">version/v8/kernel_maps/swiglu_forward_ggml_split.json</a></td><td>swiglu_forward_ggml_split</td><td>swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_pytorch_bf16_storage.json">version/v8/kernel_maps/swiglu_forward_pytorch_bf16_storage.json</a></td><td>swiglu_forward_pytorch_bf16_storage</td><td>swiglu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_f32_checked.json">version/v8/kernel_maps/tanh_strided_f32_checked.json</a></td><td>tanh_strided_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_poly9_f32_checked.json">version/v8/kernel_maps/tanh_strided_poly9_f32_checked.json</a></td><td>tanh_strided_poly9_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3448,9 +3534,15 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/token_span_mean_backward_checked_f32.json">version/v8/kernel_maps/token_span_mean_backward_checked_f32.json</a></td><td>token_span_mean_backward_checked_f32</td><td>token_span_mean_backward_checked</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/token_span_mean_checked_f32.json">version/v8/kernel_maps/token_span_mean_checked_f32.json</a></td><td>token_span_mean_checked_f32</td><td>token_span_mean_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tokenizer_bpe_trie.json">version/v8/kernel_maps/tokenizer_bpe_trie.json</a></td><td>tokenizer_bpe_trie</td><td>tokenizer</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/topk_batched_f32.json">version/v8/kernel_maps/topk_batched_f32.json</a></td><td>topk_batched_f32</td><td>topk_batched</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/topk_f32.json">version/v8/kernel_maps/topk_f32.json</a></td><td>topk_f32</td><td>topk</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/topk_softmax_backward_f32.json">version/v8/kernel_maps/topk_softmax_backward_f32.json</a></td><td>topk_softmax_backward_f32</td><td>topk_softmax_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/topk_softmax_f32.json">version/v8/kernel_maps/topk_softmax_f32.json</a></td><td>topk_softmax_f32</td><td>topk_softmax</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/transpose_strided_f32_checked.json">version/v8/kernel_maps/transpose_strided_f32_checked.json</a></td><td>transpose_strided_f32_checked</td><td>transpose_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/unary_bf16_train_backward.json">version/v8/kernel_maps/unary_bf16_train_backward.json</a></td><td>unary_bf16_train_backward</td><td>unary_bf16_train_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/unary_bf16_train_forward.json">version/v8/kernel_maps/unary_bf16_train_forward.json</a></td><td>unary_bf16_train_forward</td><td>unary_bf16_train_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/unfused_rmsnorm_linear_q4k_ref.json">version/v8/kernel_maps/unfused_rmsnorm_linear_q4k_ref.json</a></td><td>unfused_rmsnorm_linear_q4k_ref</td><td>rmsnorm_linear</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/unfused_rmsnorm_qkv_prefill.json">version/v8/kernel_maps/unfused_rmsnorm_qkv_prefill.json</a></td><td>unfused_rmsnorm_qkv_prefill</td><td>rmsnorm_qkv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0.json</a></td><td>vec_dot_q5_0_q8_0</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx.json</a></td><td>vec_dot_q5_0_q8_0_avx</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx2.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx2.json</a></td><td>vec_dot_q5_0_q8_0_avx2</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>

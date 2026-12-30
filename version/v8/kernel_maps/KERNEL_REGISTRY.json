@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1157,
+      "total": 1199,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -136,6 +136,7 @@
         "causal_mqa_step_checked": 1,
         "causal_replicate_volume_columns_f32_checked": 1,
         "causal_silu_step_checked": 1,
+        "causal_softmax": 3,
         "channel_l2_scale_bf16_checked": 1,
         "channel_scale_rows_checked": 1,
         "clamped_relu2_checked": 1,
@@ -170,7 +171,7 @@
         "diffusion_vp_ddpm_step_checked": 2,
         "dot": 9,
         "elu_strided_checked": 1,
-        "embedding": 7,
+        "embedding": 8,
         "embedding_backward": 1,
         "embedding_backward_bf16": 1,
         "embedding_backward_bf16_mixed": 1,
@@ -185,7 +186,7 @@
         "euler_update_f32_checked": 1,
         "expand_group_row_indices_checked": 1,
         "farskip_routed_shared_combine": 3,
-        "feature_concat": 1,
+        "feature_concat": 2,
         "feature_concat_broadcast_rows": 2,
         "feature_slice_copy": 1,
         "final_logit_scale": 2,
@@ -206,7 +207,7 @@
         "geglu": 7,
         "geglu_backward_bf16_mixed": 1,
         "geglu_tanh_bf16_checked": 1,
-        "gelu": 13,
+        "gelu": 15,
         "gelu_backward": 1,
         "gelu_backward_exact": 1,
         "gelu_backward_exact_bf16": 1,
@@ -247,6 +248,7 @@
         "hyper_connection_mix": 5,
         "hyper_stream_expand": 4,
         "hyper_stream_inject": 4,
+        "im2patch": 1,
         "image_concat_hwc_f32_checked": 1,
         "image_conv_hwc_f32_checked": 1,
         "image_nearest2x_chw_checked": 1,
@@ -276,7 +278,7 @@
         "kv_lora_decompress": 2,
         "last_valid_row_checked": 1,
         "latent_mxfp4_checked": 1,
-        "layernorm": 9,
+        "layernorm": 14,
         "layernorm_backward_kernel_bf16": 1,
         "layernorm_rows_step_bf16_checked": 1,
         "layout_convert": 2,
@@ -346,6 +348,7 @@
         "pair_concat_checked": 1,
         "partial_interleaved_rope_checked": 1,
         "partial_rope_concat": 3,
+        "patch2im": 2,
         "patch_projection": 2,
         "plain_gqa_step_checked": 1,
         "ple_gate_conv_inject": 4,
@@ -369,7 +372,7 @@
         "quantize": 3,
         "quantize_batch": 2,
         "recurrent_conv_state_update": 2,
-        "recurrent_dt_gate": 3,
+        "recurrent_dt_gate": 4,
         "recurrent_dt_gate_backward": 1,
         "recurrent_norm_gate": 8,
         "recurrent_qk_l2_norm": 4,
@@ -392,11 +395,13 @@
         "rms_pair_concat_rows_checked": 1,
         "rms_prefix_checked": 1,
         "rms_then_scale_checked": 1,
-        "rmsnorm": 12,
+        "rmsnorm": 17,
         "rmsnorm_backward_bf16": 1,
         "rmsnorm_backward_int4": 1,
         "rmsnorm_backward_int8": 1,
         "rmsnorm_f32_square_f64_sum_rows_checked": 1,
+        "rmsnorm_linear": 2,
+        "rmsnorm_qkv": 7,
         "rmsnorm_rows_bf16_checked": 3,
         "rmsnorm_rows_checked": 1,
         "rope": 20,
@@ -460,12 +465,13 @@
         "sgd_momentum": 2,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
-        "sigmoid": 1,
+        "sigmoid": 4,
         "sigmoid_backward": 1,
         "sigmoid_backward_bf16": 1,
         "sigmoid_gate_rows_checked": 1,
         "sigmoid_mul_bf16_checked": 1,
         "sigmoid_topk_router_checked": 2,
+        "silu": 1,
         "silu_bf16_checked": 1,
         "silu_flat_f32_checked": 1,
         "silu_mul_rows_checked": 1,
@@ -477,6 +483,7 @@
         "softcap_logits_checked": 1,
         "softcapped_swiglu_rows_checked": 1,
         "softmax": 1,
+        "softmax_cross_entropy": 2,
         "softmax_top1_router_bf16_checked": 1,
         "spatial_im2rows_bf16_checked": 1,
         "spatial_merge": 3,
@@ -498,7 +505,7 @@
         "stream_projection4_checked": 1,
         "stream_readout4_checked": 1,
         "stream_rescale4_checked": 1,
-        "swiglu": 5,
+        "swiglu": 7,
         "swiglu_backward": 1,
         "swiglu_backward_bf16": 1,
         "swiglu_bf16_checked": 1,
@@ -519,6 +526,10 @@
         "token_span_mean_backward_checked": 2,
         "token_span_mean_checked": 1,
         "tokenizer": 1,
+        "topk": 1,
+        "topk_batched": 1,
+        "topk_softmax": 1,
+        "topk_softmax_backward": 1,
         "transpose_strided_checked": 1,
         "unary_bf16_train_backward": 1,
         "unary_bf16_train_forward": 1,
@@ -56101,6 +56112,348 @@
       "_source_file": "causal_silu_step_checked.json"
     },
     {
+      "id": "causal_softmax_head_major",
+      "op": "causal_softmax",
+      "operation_interface": "causal_softmax.causal_softmax_head_major.v1",
+      "variant": "causal_softmax_head_major",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "causal_softmax_head_major",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:scores"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "aligned_context_window"
+      ],
+      "params": [],
+      "impl": {
+        "function": "causal_softmax_head_major",
+        "c_declaration": "void causal_softmax_head_major(float *scores, int num_heads, int num_tokens, int aligned_context_window);",
+        "sources": [
+          "src/kernels/softmax_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores",
+              "output:new_scores"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "aligned_context_window",
+            "source": "dim:aligned_context_window"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[causal_softmax_head_major]"
+      },
+      "name": "causal_softmax_head_major",
+      "_source_file": "causal_softmax_head_major.json"
+    },
+    {
+      "id": "causal_softmax_head_major_bf16",
+      "op": "causal_softmax",
+      "operation_interface": "causal_softmax.causal_softmax_head_major_bf16.v1",
+      "variant": "causal_softmax_head_major_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "causal_softmax_head_major_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_scores",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:scores"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "aligned_context_window"
+      ],
+      "params": [],
+      "impl": {
+        "function": "causal_softmax_head_major_bf16",
+        "c_declaration": "void causal_softmax_head_major_bf16(uint16_t *scores, int num_heads, int num_tokens, int aligned_context_window, float *scratch);",
+        "sources": [
+          "src/kernels/softmax_kernels_bf16.c",
+          "src/kernels/softmax_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "uint16_t *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores",
+              "output:new_scores"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "aligned_context_window",
+            "source": "dim:aligned_context_window"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[causal_softmax_head_major_bf16]"
+      },
+      "name": "causal_softmax_head_major_bf16",
+      "_source_file": "causal_softmax_head_major_bf16.json"
+    },
+    {
+      "id": "causal_softmax_head_major_exact",
+      "op": "causal_softmax",
+      "operation_interface": "causal_softmax.causal_softmax_head_major_exact.v1",
+      "variant": "causal_softmax_head_major_exact",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "causal_softmax_head_major_exact",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:scores"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "aligned_context_window"
+      ],
+      "params": [],
+      "impl": {
+        "function": "causal_softmax_head_major_exact",
+        "c_declaration": "void causal_softmax_head_major_exact(float *scores, int num_heads, int num_tokens, int aligned_context_window);",
+        "sources": [
+          "src/kernels/softmax_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores",
+              "output:new_scores"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "aligned_context_window",
+            "source": "dim:aligned_context_window"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[causal_softmax_head_major_exact]"
+      },
+      "name": "causal_softmax_head_major_exact",
+      "_source_file": "causal_softmax_head_major_exact.json"
+    },
+    {
       "id": "channel_l2_scale_bf16_checked",
       "op": "channel_l2_scale_bf16_checked",
       "operation_interface": "tensor.channel_l2_scale_bf16_checked.v1",
@@ -57490,6 +57843,191 @@
       },
       "name": "ck_fp32_to_fp16_row",
       "_source_file": "ck_fp32_to_fp16_row.json"
+    },
+    {
+      "id": "ck_layernorm_row_fixed_chunk4_f32",
+      "op": "layernorm",
+      "operation_interface": "layernorm.ck_layernorm_row_fixed_chunk4_f32.v1",
+      "variant": "ck_layernorm_row_fixed_chunk4_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_layernorm_row_fixed_chunk4_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "1",
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "1",
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "channels"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_layernorm_row_fixed_chunk4_f32",
+        "c_declaration": "void ck_layernorm_row_fixed_chunk4_f32(const float *input, const float *gamma, const float *beta, float *output, float *mean, float *rstd, int channels, float epsilon);",
+        "sources": [
+          "src/kernels/layernorm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "mean",
+            "cast": "float *",
+            "source": "output:mean",
+            "ports": [
+              "output:mean"
+            ]
+          },
+          {
+            "name": "rstd",
+            "cast": "float *",
+            "source": "output:rstd",
+            "ports": [
+              "output:rstd"
+            ]
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "epsilon",
+            "source": "runtime:epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[ck_layernorm_row_fixed_chunk4_f32]"
+      },
+      "name": "ck_layernorm_row_fixed_chunk4_f32",
+      "_source_file": "ck_layernorm_row_fixed_chunk4_f32.json"
     },
     {
       "id": "ck_qkv_project_head_major_quant",
@@ -69173,6 +69711,173 @@
       "_source_file": "embedding_backward_f32.json"
     },
     {
+      "id": "embedding_forward_bf16",
+      "op": "embedding",
+      "operation_interface": "embedding.embedding_forward_bf16.v1",
+      "variant": "embedding_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "embedding_forward_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "int32",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "token_ids",
+          "dtype": "int32",
+          "shape": [
+            "token_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "context_window",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "token_embeddings",
+          "dtype": "bf16",
+          "shape": [
+            "vocab_size",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "pos_embeddings",
+          "dtype": "bf16",
+          "shape": [
+            "context_window",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "token_count",
+        "vocab_size",
+        "embed_dim",
+        "aligned_embed_dim",
+        "context_window",
+        "add_pos"
+      ],
+      "params": [],
+      "impl": {
+        "function": "embedding_forward_bf16",
+        "c_declaration": "void embedding_forward_bf16(const int32_t *token_ids, int token_count, int vocab_size, const uint16_t *token_embeddings, const uint16_t *pos_embeddings, uint16_t *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
+        "sources": [
+          "src/kernels/embedding_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "token_ids",
+            "cast": "const int32_t *",
+            "source": "activation:token_ids",
+            "ports": [
+              "input:token_ids"
+            ]
+          },
+          {
+            "name": "token_count",
+            "source": "dim:token_count"
+          },
+          {
+            "name": "vocab_size",
+            "source": "dim:vocab_size"
+          },
+          {
+            "name": "token_embeddings",
+            "cast": "const uint16_t *",
+            "source": "weight:token_embeddings",
+            "ports": [
+              "weight:token_embeddings"
+            ]
+          },
+          {
+            "name": "pos_embeddings",
+            "cast": "const uint16_t *",
+            "source": "weight:pos_embeddings",
+            "ports": [
+              "weight:pos_embeddings"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "uint16_t *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "context_window",
+            "source": "dim:context_window"
+          },
+          {
+            "name": "add_pos",
+            "source": "dim:add_pos"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[embedding_forward_bf16]"
+      },
+      "name": "embedding_forward_bf16",
+      "_source_file": "embedding_forward_bf16.json"
+    },
+    {
       "id": "embedding_forward_bf16_fp32",
       "op": "embedding",
       "operation_interface": "embedding.bf16_weight_fp32_output.v1",
@@ -72972,6 +73677,143 @@
       "_source_file": "feature_concat.json"
     },
     {
+      "id": "feature_concat_2way",
+      "op": "feature_concat",
+      "operation_interface": "feature_concat.feature_concat_2way.v1",
+      "variant": "feature_concat_2way",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "feature_concat_2way",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "main_input",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "main_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "branch_input",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "num_branch_slices",
+            "branch_slice_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "main_dim + branch_slice_dim * num_branch_slices"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "main_dim",
+        "branch_slice_dim",
+        "num_branch_slices"
+      ],
+      "params": [],
+      "impl": {
+        "function": "feature_concat_2way",
+        "c_declaration": "void feature_concat_2way(const float *main_input, const float *branch_input, float *output, int rows, int main_dim, int branch_slice_dim, int num_branch_slices);",
+        "sources": [
+          "src/kernels/vision_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "main_input",
+            "cast": "const float *",
+            "source": "activation:main_input",
+            "ports": [
+              "input:main_input"
+            ]
+          },
+          {
+            "name": "branch_input",
+            "cast": "const float *",
+            "source": "activation:branch_input",
+            "ports": [
+              "input:branch_input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "main_dim",
+            "source": "dim:main_dim"
+          },
+          {
+            "name": "branch_slice_dim",
+            "source": "dim:branch_slice_dim"
+          },
+          {
+            "name": "num_branch_slices",
+            "source": "dim:num_branch_slices"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[feature_concat_2way]"
+      },
+      "name": "feature_concat_2way",
+      "_source_file": "feature_concat_2way.json"
+    },
+    {
       "id": "feature_concat_broadcast_rows_f32",
       "op": "feature_concat_broadcast_rows",
       "operation_interface": "tensor.concat.broadcast_feature_rows.strided.fp32.v1",
@@ -74872,6 +75714,423 @@
       "notes": "FP32 eight-lane softmax with reciprocal multiplication. Up to 64 experts. Partition into unsorted route slots with a deterministic median-of-three pivot. Preserve unrenormalized mass.",
       "name": "full_softmax_topk_unrenormalized_lanes8_f32_checked",
       "_source_file": "full_softmax_topk_unrenormalized_lanes8_f32_checked.json"
+    },
+    {
+      "id": "fused_rmsnorm_linear_q4k",
+      "op": "rmsnorm_linear",
+      "operation_interface": "rmsnorm_linear.fused_rmsnorm_linear_q4k.v1",
+      "variant": "fused_rmsnorm_linear_q4k",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_rmsnorm_linear_q4k",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_q4k",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_rmsnorm_linear_q4k",
+        "c_declaration": "void fused_rmsnorm_linear_q4k(float *y, const float *x, const float *gamma, const void *W_q4k, int M, int K, float eps);",
+        "sources": [
+          "src/kernels/fused/fused_rmsnorm_linear.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "W_q4k",
+            "cast": "const void *",
+            "source": "weight:W_q4k",
+            "ports": [
+              "weight:W_q4k"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[fused_rmsnorm_linear_q4k]"
+      },
+      "name": "fused_rmsnorm_linear_q4k",
+      "_source_file": "fused_rmsnorm_linear_q4k.json"
+    },
+    {
+      "id": "fused_rmsnorm_qkv_prefill",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.fused_rmsnorm_qkv_prefill.v1",
+      "variant": "fused_rmsnorm_qkv_prefill",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_rmsnorm_qkv_prefill",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Q",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "K",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "V",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wq",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wk",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wv",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "64",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 64 * hidden",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "seq_len",
+        "hidden",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_rmsnorm_qkv_prefill",
+        "c_declaration": "void fused_rmsnorm_qkv_prefill(const float *x, const float *gamma, const float *Wq, const float *Wk, const float *Wv, float *Q, float *K, float *V, int seq_len, int hidden, int q_dim, int kv_dim, float eps, float *scratch);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "Wq",
+            "cast": "const float *",
+            "source": "weight:Wq",
+            "ports": [
+              "weight:Wq"
+            ]
+          },
+          {
+            "name": "Wk",
+            "cast": "const float *",
+            "source": "weight:Wk",
+            "ports": [
+              "weight:Wk"
+            ]
+          },
+          {
+            "name": "Wv",
+            "cast": "const float *",
+            "source": "weight:Wv",
+            "ports": [
+              "weight:Wv"
+            ]
+          },
+          {
+            "name": "Q",
+            "cast": "float *",
+            "source": "output:Q",
+            "ports": [
+              "output:Q"
+            ]
+          },
+          {
+            "name": "K",
+            "cast": "float *",
+            "source": "output:K",
+            "ports": [
+              "output:K"
+            ]
+          },
+          {
+            "name": "V",
+            "cast": "float *",
+            "source": "output:V",
+            "ports": [
+              "output:V"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "hidden",
+            "source": "dim:hidden"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[fused_rmsnorm_qkv_prefill]"
+      },
+      "name": "fused_rmsnorm_qkv_prefill",
+      "_source_file": "fused_rmsnorm_qkv_prefill.json"
     },
     {
       "id": "fused_rmsnorm_qkv_prefill_head_major_quant",
@@ -81073,6 +82332,120 @@
       "_source_file": "gelu_fast_inplace.json"
     },
     {
+      "id": "gelu_fast_inplace_bf16",
+      "op": "gelu",
+      "operation_interface": "gelu.gelu_fast_inplace_bf16.v1",
+      "variant": "gelu_fast_inplace_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gelu_fast_inplace_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "data",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_data",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:data"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gelu_fast_inplace_bf16",
+        "c_declaration": "void gelu_fast_inplace_bf16(uint16_t *data, size_t n, float *scratch);",
+        "sources": [
+          "src/kernels/gelu_kernels_bf16.c",
+          "src/kernels/gelu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "data",
+            "cast": "uint16_t *",
+            "source": "activation:data",
+            "ports": [
+              "input:data",
+              "output:new_data"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[gelu_fast_inplace_bf16]"
+      },
+      "name": "gelu_fast_inplace_bf16",
+      "_source_file": "gelu_fast_inplace_bf16.json"
+    },
+    {
       "id": "gelu_ggml_inplace",
       "op": "gelu",
       "operation_interface": "gelu.fp32_inplace.v1",
@@ -81187,6 +82560,98 @@
       "notes": "GGML-compatible FP16-table GELU. Large buffers use disjoint threadpool ranges without changing per-element arithmetic; small and nested calls stay serial.",
       "name": "gelu_ggml_inplace",
       "_source_file": "gelu_ggml_inplace.json"
+    },
+    {
+      "id": "gelu_ggml_native_inplace",
+      "op": "gelu",
+      "operation_interface": "gelu.gelu_ggml_native_inplace.v1",
+      "variant": "gelu_ggml_native_inplace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gelu_ggml_native_inplace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "data",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_data",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:data"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gelu_ggml_native_inplace",
+        "c_declaration": "void gelu_ggml_native_inplace(float *data, size_t n);",
+        "sources": [
+          "src/kernels/gelu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "data",
+            "cast": "float *",
+            "source": "activation:data",
+            "ports": [
+              "input:data",
+              "output:new_data"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[gelu_ggml_native_inplace]"
+      },
+      "name": "gelu_ggml_native_inplace",
+      "_source_file": "gelu_ggml_native_inplace.json"
     },
     {
       "id": "gelu_pytorch_erf_f32_inplace",
@@ -106884,6 +108349,143 @@
       "_source_file": "gemma4_per_layer_prepare_q8_0_forward.json"
     },
     {
+      "id": "gemma4_v_norm_forward",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.gemma4_v_norm_forward.v1",
+      "variant": "gemma4_v_norm_forward",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemma4_v_norm_forward",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "num_kv_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "num_kv_heads",
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemma4_v_norm_forward",
+        "c_declaration": "void gemma4_v_norm_forward(const float *input, float *output, float *rstd_cache, int tokens, int num_kv_heads, int head_dim, float eps);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[gemma4_v_norm_forward]"
+      },
+      "name": "gemma4_v_norm_forward",
+      "_source_file": "gemma4_v_norm_forward.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -123546,6 +125148,125 @@
       "_source_file": "im2patch.json"
     },
     {
+      "id": "im2patch_bf16",
+      "op": "im2patch",
+      "operation_interface": "im2patch.im2patch_bf16.v1",
+      "variant": "im2patch_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "im2patch_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "dtype": "bf16",
+          "shape": [
+            "C",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "patches",
+          "dtype": "bf16",
+          "shape": [
+            "H / P",
+            "W / P",
+            "C",
+            "P",
+            "P"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "C",
+        "H",
+        "W",
+        "P"
+      ],
+      "params": [],
+      "impl": {
+        "function": "im2patch_bf16",
+        "c_declaration": "void im2patch_bf16(const uint16_t *image, uint16_t *patches, int C, int H, int W, int P);",
+        "sources": [
+          "src/kernels/vision_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "image",
+            "cast": "const uint16_t *",
+            "source": "activation:image",
+            "ports": [
+              "input:image"
+            ]
+          },
+          {
+            "name": "patches",
+            "cast": "uint16_t *",
+            "source": "output:patches",
+            "ports": [
+              "output:patches"
+            ]
+          },
+          {
+            "name": "C",
+            "source": "dim:C"
+          },
+          {
+            "name": "H",
+            "source": "dim:H"
+          },
+          {
+            "name": "W",
+            "source": "dim:W"
+          },
+          {
+            "name": "P",
+            "source": "dim:P"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[im2patch_bf16]"
+      },
+      "name": "im2patch_bf16",
+      "_source_file": "im2patch_bf16.json"
+    },
+    {
       "id": "im2patch_fp16_round_f32",
       "op": "vision_patchify",
       "operation_interface": "vision.patchify.fp16_roundtrip.fp32.v1",
@@ -132145,6 +133866,677 @@
       "_source_file": "layernorm_forward.json"
     },
     {
+      "id": "layernorm_forward_rolled_slice",
+      "op": "layernorm",
+      "operation_interface": "layernorm.layernorm_forward_rolled_slice.v1",
+      "variant": "layernorm_forward_rolled_slice",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "layernorm_forward_rolled_slice",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input_slice_base",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output_slice_base",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean_cache_slice",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache_slice",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "num_tokens_in_slice",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "layernorm_forward_rolled_slice",
+        "c_declaration": "void layernorm_forward_rolled_slice(const float *input_slice_base, const float *gamma, const float *beta, float *output_slice_base, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/layernorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_slice_base",
+            "cast": "const float *",
+            "source": "activation:input_slice_base",
+            "ports": [
+              "input:input_slice_base"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "output_slice_base",
+            "cast": "float *",
+            "source": "output:output_slice_base",
+            "ports": [
+              "output:output_slice_base"
+            ]
+          },
+          {
+            "name": "mean_cache_slice",
+            "cast": "float *",
+            "source": "output:mean_cache_slice",
+            "ports": [
+              "output:mean_cache_slice"
+            ]
+          },
+          {
+            "name": "rstd_cache_slice",
+            "cast": "float *",
+            "source": "output:rstd_cache_slice",
+            "ports": [
+              "output:rstd_cache_slice"
+            ]
+          },
+          {
+            "name": "num_tokens_in_slice",
+            "source": "dim:num_tokens_in_slice"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[layernorm_forward_rolled_slice]"
+      },
+      "name": "layernorm_forward_rolled_slice",
+      "_source_file": "layernorm_forward_rolled_slice.json"
+    },
+    {
+      "id": "layernorm_forward_rolled_slice_bf16",
+      "op": "layernorm",
+      "operation_interface": "layernorm.layernorm_forward_rolled_slice_bf16.v1",
+      "variant": "layernorm_forward_rolled_slice_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "layernorm_forward_rolled_slice_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input_slice_base",
+          "dtype": "bf16",
+          "shape": [
+            "num_tokens_in_slice",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output_slice_base",
+          "dtype": "bf16",
+          "shape": [
+            "num_tokens_in_slice",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean_cache_slice",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache_slice",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_tokens_in_slice * aligned_embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_output",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_tokens_in_slice * aligned_embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_tokens_in_slice",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "layernorm_forward_rolled_slice_bf16",
+        "c_declaration": "void layernorm_forward_rolled_slice_bf16(const uint16_t *input_slice_base, const float *gamma, const float *beta, uint16_t *output_slice_base, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output);",
+        "sources": [
+          "src/kernels/layernorm_kernels_bf16.c",
+          "src/kernels/layernorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_slice_base",
+            "cast": "const uint16_t *",
+            "source": "activation:input_slice_base",
+            "ports": [
+              "input:input_slice_base"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "output_slice_base",
+            "cast": "uint16_t *",
+            "source": "output:output_slice_base",
+            "ports": [
+              "output:output_slice_base"
+            ]
+          },
+          {
+            "name": "mean_cache_slice",
+            "cast": "float *",
+            "source": "output:mean_cache_slice",
+            "ports": [
+              "output:mean_cache_slice"
+            ]
+          },
+          {
+            "name": "rstd_cache_slice",
+            "cast": "float *",
+            "source": "output:rstd_cache_slice",
+            "ports": [
+              "output:rstd_cache_slice"
+            ]
+          },
+          {
+            "name": "num_tokens_in_slice",
+            "source": "dim:num_tokens_in_slice"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch_input",
+            "cast": "float *",
+            "source": "scratch:scratch_input"
+          },
+          {
+            "name": "scratch_output",
+            "cast": "float *",
+            "source": "scratch:scratch_output"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[layernorm_forward_rolled_slice_bf16]"
+      },
+      "name": "layernorm_forward_rolled_slice_bf16",
+      "_source_file": "layernorm_forward_rolled_slice_bf16.json"
+    },
+    {
+      "id": "layernorm_forward_unrolled_slice_bf16",
+      "op": "layernorm",
+      "operation_interface": "layernorm.layernorm_forward_unrolled_slice_bf16.v1",
+      "variant": "layernorm_forward_unrolled_slice_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "layernorm_forward_unrolled_slice_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input_slice_base",
+          "dtype": "bf16",
+          "shape": [
+            "num_tokens_in_slice",
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output_slice_base",
+          "dtype": "bf16",
+          "shape": [
+            "num_tokens_in_slice",
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean_cache_slice",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache_slice",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice",
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_tokens_in_slice * d_model",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_output",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens_in_slice",
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_tokens_in_slice * d_model",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_tokens_in_slice",
+        "d_model"
+      ],
+      "params": [],
+      "impl": {
+        "function": "layernorm_forward_unrolled_slice_bf16",
+        "c_declaration": "void layernorm_forward_unrolled_slice_bf16(const uint16_t *input_slice_base, const float *gamma, const float *beta, uint16_t *output_slice_base, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps, float *scratch_input, float *scratch_output);",
+        "sources": [
+          "src/kernels/layernorm_kernels_bf16.c",
+          "src/kernels/layernorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_slice_base",
+            "cast": "const uint16_t *",
+            "source": "activation:input_slice_base",
+            "ports": [
+              "input:input_slice_base"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "output_slice_base",
+            "cast": "uint16_t *",
+            "source": "output:output_slice_base",
+            "ports": [
+              "output:output_slice_base"
+            ]
+          },
+          {
+            "name": "mean_cache_slice",
+            "cast": "float *",
+            "source": "output:mean_cache_slice",
+            "ports": [
+              "output:mean_cache_slice"
+            ]
+          },
+          {
+            "name": "rstd_cache_slice",
+            "cast": "float *",
+            "source": "output:rstd_cache_slice",
+            "ports": [
+              "output:rstd_cache_slice"
+            ]
+          },
+          {
+            "name": "num_tokens_in_slice",
+            "source": "dim:num_tokens_in_slice"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch_input",
+            "cast": "float *",
+            "source": "scratch:scratch_input"
+          },
+          {
+            "name": "scratch_output",
+            "cast": "float *",
+            "source": "scratch:scratch_output"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[layernorm_forward_unrolled_slice_bf16]"
+      },
+      "name": "layernorm_forward_unrolled_slice_bf16",
+      "_source_file": "layernorm_forward_unrolled_slice_bf16.json"
+    },
+    {
       "id": "layernorm_fp32_exact",
       "op": "layernorm",
       "variant": "fp32_exact",
@@ -132319,6 +134711,201 @@
       "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
       "name": "layernorm_fp32_exact",
       "_source_file": "layernorm_fp32_exact.json"
+    },
+    {
+      "id": "layernorm_naive_serial",
+      "op": "layernorm",
+      "operation_interface": "layernorm.layernorm_naive_serial.v1",
+      "variant": "layernorm_naive_serial",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "layernorm_naive_serial",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "layernorm_naive_serial",
+        "c_declaration": "void layernorm_naive_serial(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/layernorm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "mean_cache",
+            "cast": "float *",
+            "source": "output:mean_cache",
+            "ports": [
+              "output:mean_cache"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[layernorm_naive_serial]"
+      },
+      "name": "layernorm_naive_serial",
+      "_source_file": "layernorm_naive_serial.json"
     },
     {
       "id": "layernorm_rows_checked_f32",
@@ -164334,6 +166921,244 @@
       "_source_file": "partial_interleaved_rope_checked.json"
     },
     {
+      "id": "patch2im",
+      "op": "patch2im",
+      "operation_interface": "patch2im.patch2im.v1",
+      "variant": "patch2im",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "patch2im",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_patches",
+          "dtype": "fp32",
+          "shape": [
+            "H / P",
+            "W / P",
+            "C",
+            "P",
+            "P"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_image",
+          "dtype": "fp32",
+          "shape": [
+            "C",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "C",
+        "H",
+        "W",
+        "P"
+      ],
+      "params": [],
+      "impl": {
+        "function": "patch2im",
+        "c_declaration": "void patch2im(const float *d_patches, float *d_image, int C, int H, int W, int P);",
+        "sources": [
+          "src/kernels/vision_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_patches",
+            "cast": "const float *",
+            "source": "activation:d_patches",
+            "ports": [
+              "input:d_patches"
+            ]
+          },
+          {
+            "name": "d_image",
+            "cast": "float *",
+            "source": "output:d_image",
+            "ports": [
+              "output:d_image"
+            ]
+          },
+          {
+            "name": "C",
+            "source": "dim:C"
+          },
+          {
+            "name": "H",
+            "source": "dim:H"
+          },
+          {
+            "name": "W",
+            "source": "dim:W"
+          },
+          {
+            "name": "P",
+            "source": "dim:P"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[patch2im]"
+      },
+      "name": "patch2im",
+      "_source_file": "patch2im.json"
+    },
+    {
+      "id": "patch2im_bf16",
+      "op": "patch2im",
+      "operation_interface": "patch2im.patch2im_bf16.v1",
+      "variant": "patch2im_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "patch2im_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "d_patches",
+          "dtype": "bf16",
+          "shape": [
+            "H / P",
+            "W / P",
+            "C",
+            "P",
+            "P"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_image",
+          "dtype": "bf16",
+          "shape": [
+            "C",
+            "H",
+            "W"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "C",
+        "H",
+        "W",
+        "P"
+      ],
+      "params": [],
+      "impl": {
+        "function": "patch2im_bf16",
+        "c_declaration": "void patch2im_bf16(const uint16_t *d_patches, uint16_t *d_image, int C, int H, int W, int P);",
+        "sources": [
+          "src/kernels/vision_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_patches",
+            "cast": "const uint16_t *",
+            "source": "activation:d_patches",
+            "ports": [
+              "input:d_patches"
+            ]
+          },
+          {
+            "name": "d_image",
+            "cast": "uint16_t *",
+            "source": "output:d_image",
+            "ports": [
+              "output:d_image"
+            ]
+          },
+          {
+            "name": "C",
+            "source": "dim:C"
+          },
+          {
+            "name": "H",
+            "source": "dim:H"
+          },
+          {
+            "name": "W",
+            "source": "dim:W"
+          },
+          {
+            "name": "P",
+            "source": "dim:P"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[patch2im_bf16]"
+      },
+      "name": "patch2im_bf16",
+      "_source_file": "patch2im_bf16.json"
+    },
+    {
       "id": "patch_projection_image_bf16_native_storage",
       "op": "patch_projection",
       "operation_interface": "patch_projection.image_temporal2.bf16_storage.v1",
@@ -174247,6 +177072,159 @@
       "_source_file": "recurrent_dt_gate_decision_f32.json"
     },
     {
+      "id": "recurrent_dt_gate_expanded_forward",
+      "op": "recurrent_dt_gate",
+      "operation_interface": "recurrent_dt_gate.recurrent_dt_gate_expanded_forward.v1",
+      "variant": "recurrent_dt_gate_expanded_forward",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "recurrent_dt_gate_expanded_forward",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "alpha",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gate",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "dt_bias",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "num_heads",
+        "state_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "recurrent_dt_gate_expanded_forward",
+        "c_declaration": "void recurrent_dt_gate_expanded_forward(const float *alpha, const float *dt_bias, const float *a, float *gate, int rows, int num_heads, int state_dim);",
+        "sources": [
+          "src/kernels/recurrent_gate_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "alpha",
+            "cast": "const float *",
+            "source": "activation:alpha",
+            "ports": [
+              "input:alpha"
+            ]
+          },
+          {
+            "name": "dt_bias",
+            "cast": "const float *",
+            "source": "weight:dt_bias",
+            "ports": [
+              "weight:dt_bias"
+            ]
+          },
+          {
+            "name": "a",
+            "cast": "const float *",
+            "source": "weight:a",
+            "ports": [
+              "weight:a"
+            ]
+          },
+          {
+            "name": "gate",
+            "cast": "float *",
+            "source": "output:gate",
+            "ports": [
+              "output:gate"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[recurrent_dt_gate_expanded_forward]"
+      },
+      "name": "recurrent_dt_gate_expanded_forward",
+      "_source_file": "recurrent_dt_gate_expanded_forward.json"
+    },
+    {
       "id": "recurrent_dt_gate_forward",
       "op": "recurrent_dt_gate",
       "variant": "fp32",
@@ -176855,6 +179833,216 @@
       "_source_file": "recurrent_qk_l2_norm_pytorch_fp32_output.json"
     },
     {
+      "id": "recurrent_sigmoid_forward_ggml",
+      "op": "sigmoid",
+      "operation_interface": "sigmoid.recurrent_sigmoid_forward_ggml.v1",
+      "variant": "recurrent_sigmoid_forward_ggml",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "recurrent_sigmoid_forward_ggml",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "recurrent_sigmoid_forward_ggml",
+        "c_declaration": "void recurrent_sigmoid_forward_ggml(const float *x, float *out, int rows, int dim);",
+        "sources": [
+          "src/kernels/recurrent_gate_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[recurrent_sigmoid_forward_ggml]"
+      },
+      "name": "recurrent_sigmoid_forward_ggml",
+      "_source_file": "recurrent_sigmoid_forward_ggml.json"
+    },
+    {
+      "id": "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output",
+      "op": "sigmoid",
+      "operation_interface": "sigmoid.recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output.v1",
+      "variant": "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output",
+        "c_declaration": "void recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output(const float *x, float *out, int rows, int dim);",
+        "sources": [
+          "src/kernels/recurrent_gate_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output]"
+      },
+      "name": "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output",
+      "_source_file": "recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output.json"
+    },
+    {
       "id": "recurrent_silu_backward_f32",
       "op": "recurrent_silu",
       "variant": "backward_fp32",
@@ -177226,6 +180414,111 @@
       },
       "name": "recurrent_silu_forward_ggml",
       "_source_file": "recurrent_silu_forward_ggml.json"
+    },
+    {
+      "id": "recurrent_silu_forward_pytorch_bf16_input_fp32_output",
+      "op": "silu",
+      "operation_interface": "silu.recurrent_silu_forward_pytorch_bf16_input_fp32_output.v1",
+      "variant": "recurrent_silu_forward_pytorch_bf16_input_fp32_output",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "recurrent_silu_forward_pytorch_bf16_input_fp32_output",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "recurrent_silu_forward_pytorch_bf16_input_fp32_output",
+        "c_declaration": "void recurrent_silu_forward_pytorch_bf16_input_fp32_output(const float *x, float *out, int rows, int dim);",
+        "sources": [
+          "src/kernels/recurrent_gate_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[recurrent_silu_forward_pytorch_bf16_input_fp32_output]"
+      },
+      "name": "recurrent_silu_forward_pytorch_bf16_input_fp32_output",
+      "_source_file": "recurrent_silu_forward_pytorch_bf16_input_fp32_output.json"
     },
     {
       "id": "recurrent_silu_forward_pytorch_bf16_storage",
@@ -181772,6 +185065,161 @@
       "_source_file": "rmsnorm_forward.json"
     },
     {
+      "id": "rmsnorm_forward_bf16",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_forward_bf16.v1",
+      "variant": "rmsnorm_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_forward_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_forward_bf16",
+        "c_declaration": "void rmsnorm_forward_bf16(const uint16_t *input, const float *gamma, uint16_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint16_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "uint16_t *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_forward_bf16]"
+      },
+      "name": "rmsnorm_forward_bf16",
+      "_source_file": "rmsnorm_forward_bf16.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -182420,6 +185868,430 @@
       "notes": "Partitions independent token rows through the persistent pool while retaining the canonical llama.cpp-compatible reduction within every row.",
       "name": "rmsnorm_forward_llama_production_parallel_prefill",
       "_source_file": "rmsnorm_forward_llama_production_parallel_prefill.json"
+    },
+    {
+      "id": "rmsnorm_forward_native",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_forward_native.v1",
+      "variant": "rmsnorm_forward",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_forward_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_forward",
+        "c_declaration": "void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_forward_native]"
+      },
+      "name": "rmsnorm_forward_native",
+      "_source_file": "rmsnorm_forward_native.json"
+    },
+    {
+      "id": "rmsnorm_forward_no_weight",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_forward_no_weight.v1",
+      "variant": "rmsnorm_forward_no_weight",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_forward_no_weight",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_forward_no_weight",
+        "c_declaration": "void rmsnorm_forward_no_weight(const float *input, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_forward_no_weight]"
+      },
+      "name": "rmsnorm_forward_no_weight",
+      "_source_file": "rmsnorm_forward_no_weight.json"
+    },
+    {
+      "id": "rmsnorm_forward_no_weight_llama_production",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_forward_no_weight_llama_production.v1",
+      "variant": "rmsnorm_forward_no_weight_llama_production",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_forward_no_weight_llama_production",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_forward_no_weight_llama_production",
+        "c_declaration": "void rmsnorm_forward_no_weight_llama_production(const float *input, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_forward_no_weight_llama_production]"
+      },
+      "name": "rmsnorm_forward_no_weight_llama_production",
+      "_source_file": "rmsnorm_forward_no_weight_llama_production.json"
     },
     {
       "id": "rmsnorm_forward_pytorch_bf16_storage",
@@ -183817,6 +187689,1210 @@
       "notes": "Unweighted V RMSNorm uses llama.cpp CPU production square/reduction/sqrt order on each independent head row; the existing no-weight ABI and caller-owned scratch are unchanged.",
       "name": "v_norm",
       "_source_file": "rmsnorm_no_weight.json"
+    },
+    {
+      "id": "rmsnorm_qkv_fp32_fused",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.rmsnorm_qkv_fp32_fused.v1",
+      "variant": "rmsnorm_qkv_fp32_fused",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_qkv_fp32_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "q_out",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wq",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_qkv_fp32_fused",
+        "c_declaration": "void rmsnorm_qkv_fp32_fused(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/rmsnorm_qkv.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "wq",
+            "cast": "const float *",
+            "source": "weight:wq",
+            "ports": [
+              "weight:wq"
+            ]
+          },
+          {
+            "name": "wk",
+            "cast": "const float *",
+            "source": "weight:wk",
+            "ports": [
+              "weight:wk"
+            ]
+          },
+          {
+            "name": "wv",
+            "cast": "const float *",
+            "source": "weight:wv",
+            "ports": [
+              "weight:wv"
+            ]
+          },
+          {
+            "name": "q_out",
+            "cast": "float *",
+            "source": "output:q_out",
+            "ports": [
+              "output:q_out"
+            ]
+          },
+          {
+            "name": "k_out",
+            "cast": "float *",
+            "source": "output:k_out",
+            "ports": [
+              "output:k_out"
+            ]
+          },
+          {
+            "name": "v_out",
+            "cast": "float *",
+            "source": "output:v_out",
+            "ports": [
+              "output:v_out"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_qkv_fp32_fused]"
+      },
+      "name": "rmsnorm_qkv_fp32_fused",
+      "_source_file": "rmsnorm_qkv_fp32_fused.json"
+    },
+    {
+      "id": "rmsnorm_qkv_fp32_fused_v2",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.rmsnorm_qkv_fp32_fused_v2.v1",
+      "variant": "rmsnorm_qkv_fp32_fused_v2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_qkv_fp32_fused_v2",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "q_out",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wq",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_qkv_fp32_fused_v2",
+        "c_declaration": "void rmsnorm_qkv_fp32_fused_v2(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/rmsnorm_qkv.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "wq",
+            "cast": "const float *",
+            "source": "weight:wq",
+            "ports": [
+              "weight:wq"
+            ]
+          },
+          {
+            "name": "wk",
+            "cast": "const float *",
+            "source": "weight:wk",
+            "ports": [
+              "weight:wk"
+            ]
+          },
+          {
+            "name": "wv",
+            "cast": "const float *",
+            "source": "weight:wv",
+            "ports": [
+              "weight:wv"
+            ]
+          },
+          {
+            "name": "q_out",
+            "cast": "float *",
+            "source": "output:q_out",
+            "ports": [
+              "output:q_out"
+            ]
+          },
+          {
+            "name": "k_out",
+            "cast": "float *",
+            "source": "output:k_out",
+            "ports": [
+              "output:k_out"
+            ]
+          },
+          {
+            "name": "v_out",
+            "cast": "float *",
+            "source": "output:v_out",
+            "ports": [
+              "output:v_out"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_qkv_fp32_fused_v2]"
+      },
+      "name": "rmsnorm_qkv_fp32_fused_v2",
+      "_source_file": "rmsnorm_qkv_fp32_fused_v2.json"
+    },
+    {
+      "id": "rmsnorm_qkv_fp32_fused_v3",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.rmsnorm_qkv_fp32_fused_v3.v1",
+      "variant": "rmsnorm_qkv_fp32_fused_v3",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_qkv_fp32_fused_v3",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "q_out",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wq",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_qkv_fp32_fused_v3",
+        "c_declaration": "void rmsnorm_qkv_fp32_fused_v3(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/rmsnorm_qkv.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "wq",
+            "cast": "const float *",
+            "source": "weight:wq",
+            "ports": [
+              "weight:wq"
+            ]
+          },
+          {
+            "name": "wk",
+            "cast": "const float *",
+            "source": "weight:wk",
+            "ports": [
+              "weight:wk"
+            ]
+          },
+          {
+            "name": "wv",
+            "cast": "const float *",
+            "source": "weight:wv",
+            "ports": [
+              "weight:wv"
+            ]
+          },
+          {
+            "name": "q_out",
+            "cast": "float *",
+            "source": "output:q_out",
+            "ports": [
+              "output:q_out"
+            ]
+          },
+          {
+            "name": "k_out",
+            "cast": "float *",
+            "source": "output:k_out",
+            "ports": [
+              "output:k_out"
+            ]
+          },
+          {
+            "name": "v_out",
+            "cast": "float *",
+            "source": "output:v_out",
+            "ports": [
+              "output:v_out"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_qkv_fp32_fused_v3]"
+      },
+      "name": "rmsnorm_qkv_fp32_fused_v3",
+      "_source_file": "rmsnorm_qkv_fp32_fused_v3.json"
+    },
+    {
+      "id": "rmsnorm_qkv_q4k_fused",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.rmsnorm_qkv_q4k_fused.v1",
+      "variant": "rmsnorm_qkv_q4k_fused",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_qkv_q4k_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "q_out",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wq",
+          "dtype": "q4_k",
+          "shape": [
+            "q_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk",
+          "dtype": "q4_k",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv",
+          "dtype": "q4_k",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_qkv_q4k_fused",
+        "c_declaration": "void rmsnorm_qkv_q4k_fused(const float *x, const float *rms_weight, const void *wq, const void *wk, const void *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/rmsnorm_qkv.c",
+          "src/kernels/gemm_kernels_q4k.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "wq",
+            "cast": "const void *",
+            "source": "weight:wq",
+            "ports": [
+              "weight:wq"
+            ]
+          },
+          {
+            "name": "wk",
+            "cast": "const void *",
+            "source": "weight:wk",
+            "ports": [
+              "weight:wk"
+            ]
+          },
+          {
+            "name": "wv",
+            "cast": "const void *",
+            "source": "weight:wv",
+            "ports": [
+              "weight:wv"
+            ]
+          },
+          {
+            "name": "q_out",
+            "cast": "float *",
+            "source": "output:q_out",
+            "ports": [
+              "output:q_out"
+            ]
+          },
+          {
+            "name": "k_out",
+            "cast": "float *",
+            "source": "output:k_out",
+            "ports": [
+              "output:k_out"
+            ]
+          },
+          {
+            "name": "v_out",
+            "cast": "float *",
+            "source": "output:v_out",
+            "ports": [
+              "output:v_out"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_qkv_q4k_fused]"
+      },
+      "name": "rmsnorm_qkv_q4k_fused",
+      "_source_file": "rmsnorm_qkv_q4k_fused.json"
+    },
+    {
+      "id": "rmsnorm_qkv_separate_fp32",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.rmsnorm_qkv_separate_fp32.v1",
+      "variant": "rmsnorm_qkv_separate_fp32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_qkv_separate_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "normed",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "q_out",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_out",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wq",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_qkv_separate_fp32",
+        "c_declaration": "void rmsnorm_qkv_separate_fp32(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *normed, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/rmsnorm_qkv.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "wq",
+            "cast": "const float *",
+            "source": "weight:wq",
+            "ports": [
+              "weight:wq"
+            ]
+          },
+          {
+            "name": "wk",
+            "cast": "const float *",
+            "source": "weight:wk",
+            "ports": [
+              "weight:wk"
+            ]
+          },
+          {
+            "name": "wv",
+            "cast": "const float *",
+            "source": "weight:wv",
+            "ports": [
+              "weight:wv"
+            ]
+          },
+          {
+            "name": "normed",
+            "cast": "float *",
+            "source": "output:normed",
+            "ports": [
+              "output:normed"
+            ]
+          },
+          {
+            "name": "q_out",
+            "cast": "float *",
+            "source": "output:q_out",
+            "ports": [
+              "output:q_out"
+            ]
+          },
+          {
+            "name": "k_out",
+            "cast": "float *",
+            "source": "output:k_out",
+            "ports": [
+              "output:k_out"
+            ]
+          },
+          {
+            "name": "v_out",
+            "cast": "float *",
+            "source": "output:v_out",
+            "ports": [
+              "output:v_out"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_qkv_separate_fp32]"
+      },
+      "name": "rmsnorm_qkv_separate_fp32",
+      "_source_file": "rmsnorm_qkv_separate_fp32.json"
     },
     {
       "id": "rmsnorm_rows_bf16_checked",
@@ -220883,6 +225959,146 @@
       "_source_file": "sigmoid_forward.json"
     },
     {
+      "id": "sigmoid_forward_bf16",
+      "op": "sigmoid",
+      "operation_interface": "sigmoid.sigmoid_forward_bf16.v1",
+      "variant": "sigmoid_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "sigmoid_forward_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "sigmoid_forward_bf16",
+        "c_declaration": "void sigmoid_forward_bf16(const uint16_t *input, uint16_t *output, size_t n, float *scratch_input, float *scratch_output);",
+        "sources": [
+          "src/kernels/sigmoid_kernels_bf16.c",
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint16_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "uint16_t *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "scratch_input",
+            "cast": "float *",
+            "source": "scratch:scratch_input"
+          },
+          {
+            "name": "scratch_output",
+            "cast": "float *",
+            "source": "scratch:scratch_output"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[sigmoid_forward_bf16]"
+      },
+      "name": "sigmoid_forward_bf16",
+      "_source_file": "sigmoid_forward_bf16.json"
+    },
+    {
       "id": "sigmoid_gate_rows_checked_f32",
       "op": "sigmoid_gate_rows_checked",
       "operation_interface": "activation.sigmoid_gate.checked.fp32.v1",
@@ -223876,6 +229092,342 @@
       "notes": "Softmax cross-entropy forward + dlogits kernel for v7 training (index-target mean reduction aligned to PyTorch ignore_index semantics).",
       "name": "softmax_cross_entropy_loss",
       "_source_file": "softmax_cross_entropy_loss.json"
+    },
+    {
+      "id": "softmax_cross_entropy_loss_bf16",
+      "op": "softmax_cross_entropy",
+      "operation_interface": "softmax_cross_entropy.softmax_cross_entropy_loss_bf16.v1",
+      "variant": "softmax_cross_entropy_loss_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "softmax_cross_entropy_loss_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "targets",
+          "dtype": "int32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_logits",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "loss_out",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_logits",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * vocab_size",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_d_logits",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * vocab_size",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "tokens",
+        "vocab_size"
+      ],
+      "params": [],
+      "impl": {
+        "function": "softmax_cross_entropy_loss_bf16",
+        "c_declaration": "void softmax_cross_entropy_loss_bf16(const uint16_t *logits, const int32_t *targets, int tokens, int vocab_size, uint16_t *d_logits, float *loss_out, float *scratch_logits, float *scratch_d_logits);",
+        "sources": [
+          "src/kernels/loss_kernels_bf16.c",
+          "src/kernels/loss_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "cast": "const uint16_t *",
+            "source": "activation:logits",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "targets",
+            "cast": "const int32_t *",
+            "source": "activation:targets",
+            "ports": [
+              "input:targets"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "vocab_size",
+            "source": "dim:vocab_size"
+          },
+          {
+            "name": "d_logits",
+            "cast": "uint16_t *",
+            "source": "output:d_logits",
+            "ports": [
+              "output:d_logits"
+            ]
+          },
+          {
+            "name": "loss_out",
+            "cast": "float *",
+            "source": "output:loss_out",
+            "ports": [
+              "output:loss_out"
+            ]
+          },
+          {
+            "name": "scratch_logits",
+            "cast": "float *",
+            "source": "scratch:scratch_logits"
+          },
+          {
+            "name": "scratch_d_logits",
+            "cast": "float *",
+            "source": "scratch:scratch_d_logits"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[softmax_cross_entropy_loss_bf16]"
+      },
+      "name": "softmax_cross_entropy_loss_bf16",
+      "_source_file": "softmax_cross_entropy_loss_bf16.json"
+    },
+    {
+      "id": "softmax_cross_entropy_loss_ptref",
+      "op": "softmax_cross_entropy",
+      "operation_interface": "softmax_cross_entropy.softmax_cross_entropy_loss_ptref.v1",
+      "variant": "softmax_cross_entropy_loss_ptref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "softmax_cross_entropy_loss_ptref",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "targets",
+          "dtype": "int32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_logits",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "vocab_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "loss_out",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "vocab_size"
+      ],
+      "params": [],
+      "impl": {
+        "function": "softmax_cross_entropy_loss_ptref",
+        "c_declaration": "void softmax_cross_entropy_loss_ptref(const float *logits, const int32_t *targets, int tokens, int vocab_size, float *d_logits, float *loss_out);",
+        "sources": [
+          "src/kernels/loss_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "cast": "const float *",
+            "source": "activation:logits",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "targets",
+            "cast": "const int32_t *",
+            "source": "activation:targets",
+            "ports": [
+              "input:targets"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "vocab_size",
+            "source": "dim:vocab_size"
+          },
+          {
+            "name": "d_logits",
+            "cast": "float *",
+            "source": "output:d_logits",
+            "ports": [
+              "output:d_logits"
+            ]
+          },
+          {
+            "name": "loss_out",
+            "cast": "float *",
+            "source": "output:loss_out",
+            "ports": [
+              "output:loss_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[softmax_cross_entropy_loss_ptref]"
+      },
+      "name": "softmax_cross_entropy_loss_ptref",
+      "_source_file": "softmax_cross_entropy_loss_ptref.json"
     },
     {
       "id": "softmax_top1_router_bf16_checked",
@@ -228554,6 +234106,112 @@
       "_source_file": "swiglu_forward.json"
     },
     {
+      "id": "swiglu_forward_bf16",
+      "op": "swiglu",
+      "operation_interface": "swiglu.swiglu_forward_bf16.v1",
+      "variant": "swiglu_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "swiglu_forward_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "swiglu_forward_bf16",
+        "c_declaration": "void swiglu_forward_bf16(const uint16_t *input, uint16_t *output, int tokens, int dim);",
+        "sources": [
+          "src/kernels/swiglu_kernels_bf16.c",
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint16_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "uint16_t *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[swiglu_forward_bf16]"
+      },
+      "name": "swiglu_forward_bf16",
+      "_source_file": "swiglu_forward_bf16.json"
+    },
+    {
       "id": "swiglu_forward_exact",
       "op": "swiglu",
       "variant": "fp32_exact",
@@ -228838,6 +234496,132 @@
       "notes": "Exact llama.cpp CPU SwiGLU provider selected by numerical contract, never by model-name codegen logic. Small, single-row, nested, and partially overlapping calls retain serial execution; exact in-place compaction uses dependency-safe row waves.",
       "name": "swiglu_forward_ggml",
       "_source_file": "swiglu_forward_ggml.json"
+    },
+    {
+      "id": "swiglu_forward_ggml_split",
+      "op": "swiglu",
+      "operation_interface": "swiglu.swiglu_forward_ggml_split.v1",
+      "variant": "swiglu_forward_ggml_split",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "swiglu_forward_ggml_split",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "gate",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "up",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "swiglu_forward_ggml_split",
+        "c_declaration": "void swiglu_forward_ggml_split(const float *gate, const float *up, float *output, int tokens, int dim);",
+        "sources": [
+          "src/kernels/swiglu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "gate",
+            "cast": "const float *",
+            "source": "activation:gate",
+            "ports": [
+              "input:gate"
+            ]
+          },
+          {
+            "name": "up",
+            "cast": "const float *",
+            "source": "activation:up",
+            "ports": [
+              "input:up"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[swiglu_forward_ggml_split]"
+      },
+      "name": "swiglu_forward_ggml_split",
+      "_source_file": "swiglu_forward_ggml_split.json"
     },
     {
       "id": "swiglu_forward_pytorch_bf16_storage",
@@ -231970,6 +237754,535 @@
       "_source_file": "tokenizer_bpe_trie.json"
     },
     {
+      "id": "topk_batched_f32",
+      "op": "topk_batched",
+      "operation_interface": "topk_batched.topk_batched_f32.v1",
+      "variant": "topk_batched_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "topk_batched_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "n_experts"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "num_tokens",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_tokens",
+        "n_experts",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "topk_batched_f32",
+        "c_declaration": "void topk_batched_f32(const float *scores, int num_tokens, int n_experts, int k, int *indices, float *weights);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "const float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "n_experts",
+            "source": "dim:n_experts"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          },
+          {
+            "name": "indices",
+            "cast": "int *",
+            "source": "output:indices",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "float *",
+            "source": "output:weights",
+            "ports": [
+              "output:weights"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[topk_batched_f32]"
+      },
+      "name": "topk_batched_f32",
+      "_source_file": "topk_batched_f32.json"
+    },
+    {
+      "id": "topk_f32",
+      "op": "topk",
+      "operation_interface": "topk.topk_f32.v1",
+      "variant": "topk_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "topk_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "values",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "topk_f32",
+        "c_declaration": "void topk_f32(const float *scores, int n, int k, int *indices, float *values);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "const float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          },
+          {
+            "name": "indices",
+            "cast": "int *",
+            "source": "output:indices",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "values",
+            "cast": "float *",
+            "source": "output:values",
+            "ports": [
+              "output:values"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[topk_f32]"
+      },
+      "name": "topk_f32",
+      "_source_file": "topk_f32.json"
+    },
+    {
+      "id": "topk_softmax_backward_f32",
+      "op": "topk_softmax_backward",
+      "operation_interface": "topk_softmax_backward.topk_softmax_backward_f32.v1",
+      "variant": "topk_softmax_backward_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "topk_softmax_backward_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "num_tokens",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_weights",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "n_experts_or_keys"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_tokens",
+        "n_experts_or_keys",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "topk_softmax_backward_f32",
+        "c_declaration": "void topk_softmax_backward_f32(const int *indices, const float *weights, const float *d_weights, float *d_scores, int num_tokens, int n_experts_or_keys, int k);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "indices",
+            "cast": "const int *",
+            "source": "activation:indices",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "const float *",
+            "source": "activation:weights",
+            "ports": [
+              "input:weights"
+            ]
+          },
+          {
+            "name": "d_weights",
+            "cast": "const float *",
+            "source": "activation:d_weights",
+            "ports": [
+              "input:d_weights"
+            ]
+          },
+          {
+            "name": "d_scores",
+            "cast": "float *",
+            "source": "output:d_scores",
+            "ports": [
+              "output:d_scores"
+            ]
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "n_experts_or_keys",
+            "source": "dim:n_experts_or_keys"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[topk_softmax_backward_f32]"
+      },
+      "name": "topk_softmax_backward_f32",
+      "_source_file": "topk_softmax_backward_f32.json"
+    },
+    {
+      "id": "topk_softmax_f32",
+      "op": "topk_softmax",
+      "operation_interface": "topk_softmax.topk_softmax_f32.v1",
+      "variant": "topk_softmax_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "topk_softmax_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "topk_softmax_f32",
+        "c_declaration": "void topk_softmax_f32(const float *scores, int n, int k, int *indices, float *weights);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "const float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          },
+          {
+            "name": "indices",
+            "cast": "int *",
+            "source": "output:indices",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "float *",
+            "source": "output:weights",
+            "ports": [
+              "output:weights"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[topk_softmax_f32]"
+      },
+      "name": "topk_softmax_f32",
+      "_source_file": "topk_softmax_f32.json"
+    },
+    {
       "id": "transpose_strided_f32_checked",
       "op": "transpose_strided_checked",
       "operation_interface": "layout.transpose.checked.strided.fp32.v1",
@@ -232522,6 +238835,422 @@
       "notes": "Checked BF16 inference arithmetic with FP32 master edges and straight-through rounding. Kinds in order from 1: relu2, silu.",
       "name": "unary_bf16_train_forward",
       "_source_file": "unary_bf16_train_forward.json"
+    },
+    {
+      "id": "unfused_rmsnorm_linear_q4k_ref",
+      "op": "rmsnorm_linear",
+      "operation_interface": "rmsnorm_linear.unfused_rmsnorm_linear_q4k_ref.v1",
+      "variant": "unfused_rmsnorm_linear_q4k_ref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "unfused_rmsnorm_linear_q4k_ref",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_q4k",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "unfused_rmsnorm_linear_q4k_ref",
+        "c_declaration": "void unfused_rmsnorm_linear_q4k_ref(float *y, const float *x, const float *gamma, const void *W_q4k, int M, int K, float eps);",
+        "sources": [
+          "src/kernels/fused/fused_rmsnorm_linear.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "W_q4k",
+            "cast": "const void *",
+            "source": "weight:W_q4k",
+            "ports": [
+              "weight:W_q4k"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[unfused_rmsnorm_linear_q4k_ref]"
+      },
+      "name": "unfused_rmsnorm_linear_q4k_ref",
+      "_source_file": "unfused_rmsnorm_linear_q4k_ref.json"
+    },
+    {
+      "id": "unfused_rmsnorm_qkv_prefill",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.unfused_rmsnorm_qkv_prefill.v1",
+      "variant": "unfused_rmsnorm_qkv_prefill",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "unfused_rmsnorm_qkv_prefill",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "x_norm",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "Q",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "q_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "K",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "V",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "kv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wq",
+          "dtype": "fp32",
+          "shape": [
+            "q_dim",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wk",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wv",
+          "dtype": "fp32",
+          "shape": [
+            "kv_dim",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "seq_len",
+        "hidden",
+        "q_dim",
+        "kv_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "unfused_rmsnorm_qkv_prefill",
+        "c_declaration": "void unfused_rmsnorm_qkv_prefill(const float *x, const float *gamma, const float *Wq, const float *Wk, const float *Wv, float *x_norm, float *Q, float *K, float *V, int seq_len, int hidden, int q_dim, int kv_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "Wq",
+            "cast": "const float *",
+            "source": "weight:Wq",
+            "ports": [
+              "weight:Wq"
+            ]
+          },
+          {
+            "name": "Wk",
+            "cast": "const float *",
+            "source": "weight:Wk",
+            "ports": [
+              "weight:Wk"
+            ]
+          },
+          {
+            "name": "Wv",
+            "cast": "const float *",
+            "source": "weight:Wv",
+            "ports": [
+              "weight:Wv"
+            ]
+          },
+          {
+            "name": "x_norm",
+            "cast": "float *",
+            "source": "output:x_norm",
+            "ports": [
+              "output:x_norm"
+            ]
+          },
+          {
+            "name": "Q",
+            "cast": "float *",
+            "source": "output:Q",
+            "ports": [
+              "output:Q"
+            ]
+          },
+          {
+            "name": "K",
+            "cast": "float *",
+            "source": "output:K",
+            "ports": [
+              "output:K"
+            ]
+          },
+          {
+            "name": "V",
+            "cast": "float *",
+            "source": "output:V",
+            "ports": [
+              "output:V"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "hidden",
+            "source": "dim:hidden"
+          },
+          {
+            "name": "q_dim",
+            "source": "dim:q_dim"
+          },
+          {
+            "name": "kv_dim",
+            "source": "dim:kv_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_operator_leaf_replay.py"
+        ],
+        "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[unfused_rmsnorm_qkv_prefill]"
+      },
+      "name": "unfused_rmsnorm_qkv_prefill",
+      "_source_file": "unfused_rmsnorm_qkv_prefill.json"
     },
     {
       "id": "vec_dot_q5_0_q8_0",

@@ -838,6 +838,10 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_operator_leaf_replay": TestSuite(
+        "Normalization, routing, loss and vision replay", "kernels",
+        ROOT / "tests" / "test_v8_operator_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_dense_leaf_replay": TestSuite(
         "Dense matrix, storage and input gradient replay", "kernels",
         ROOT / "tests" / "test_v8_dense_leaf_replay.py", timeout_sec=420, pytest=True,

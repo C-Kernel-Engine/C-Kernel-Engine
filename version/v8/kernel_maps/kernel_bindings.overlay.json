@@ -553,40 +553,6 @@
         }
       ]
     },
-    "rmsnorm_forward_no_weight": {
-      "params": [
-        {
-          "cast": "const float*",
-          "name": "input",
-          "source": "activation:input"
-        },
-        {
-          "cast": "float*",
-          "name": "output",
-          "source": "output:output"
-        },
-        {
-          "name": "rstd_cache",
-          "source": "null"
-        },
-        {
-          "name": "tokens",
-          "source": "dim:seq_len"
-        },
-        {
-          "name": "d_model",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "aligned_embed_dim",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "eps",
-          "source": "dim:rms_eps"
-        }
-      ]
-    },
     "rowwise_bias_add": {
       "note": "Explicit in-place rowwise bias binding for vision/header bring-up.",
       "params": [
