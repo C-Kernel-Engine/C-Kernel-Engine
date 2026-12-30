@@ -18,9 +18,37 @@ FUNCTION = re.compile(
 )
 
 
+def expand_providers(source):
+    """Recognize local C provider templates with an identifier as first argument.
+
+    Only expand templates whose body defines a public function using that
+    parameter. Never infer definitions from registry strings or prototypes.
+    """
+    joined = re.sub(r"\\\r?\n", " ", source)
+    templates = {}
+    for line in joined.splitlines():
+        define = re.match(r"\s*#\s*define\s+(\w+)\((\w+)[^)]*\)\s*(.*)", line)
+        if define:
+            macro, param, body = define.groups()
+            templates.pop(macro, None)
+            pattern = rf"\b(?:int|void|float|double|size_t)\s+(?:\w+##)?{param}(?:##\w+)?\s*\("
+            if re.search(pattern, body):
+                templates[macro] = (param, body)
+            continue
+        undef = re.match(r"\s*#\s*undef\s+(\w+)", line)
+        if undef:
+            templates.pop(undef[1], None)
+        invocation = re.match(r"\s*(\w+)\(\s*(\w+)\s*[,)]", line)
+        if invocation and invocation[1] in templates:
+            param, body = templates[invocation[1]]
+            expanded = re.sub(rf"\b{param}\b", invocation[2], body).replace("##", "")
+            yield expanded.replace("} ", "}\n")
+
+
 def definitions(source):
     masked = LITERALS.sub(" ", source)
-    masked = re.sub(r"(?m)^[ \t]*#(?:[^\n\\]|\\.)*(?:\\\n.*)*", "", masked)
+    expanded = "\n".join(expand_providers(masked))
+    masked = re.sub(r"(?m)^[ \t]*#(?:[^\n\\]|\\\n?)*", "", masked) + "\n" + expanded
     for match in FUNCTION.finditer(masked):
         if set(match["prefix"].split()) & {"static", "return", "else", "typedef"}:
             continue
