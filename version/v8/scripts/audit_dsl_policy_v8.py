@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+import subprocess
 import ast
 import json
+import re
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -124,9 +127,10 @@ def scan_model_dispatch_source(
     *,
     path: str,
     exclude_functions: list[str] | None = None,
+    tree: ast.Module | None = None,
 ) -> list[dict[str, Any]]:
     """Reject family-based branches while permitting exact op/kernel dispatch."""
-    tree = ast.parse(source, filename=path)
+    tree = tree or ast.parse(source, filename=path)
     excluded = set(exclude_functions or [])
     keys = set(dispatch_keys)
     findings: list[dict[str, Any]] = []
@@ -331,6 +335,366 @@ def audit(policy_path: Path = DEFAULT_POLICY) -> dict[str, Any]:
     }
 
 
+# These rules apply to execution code regardless of family, path, or PR status.
+SOURCE_EXTENSIONS = {
+    ".py",
+    ".c",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hh",
+    ".hpp",
+    ".hxx",
+    ".inc",
+    ".cu",
+    ".cuh",
+    ".sh",
+    ".bash",
+    ".cmake",
+}
+_NATIVE_TOKEN = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
+)
+_GEOMETRY = r"(?:num_)?(?:layers|hidden_layers|vocab_size|experts|experts_per_tok|hidden_size|top_k|n_layers|n_experts)"
+_NATIVE_RULES = {
+    "fixed_geometry": rf"\b{_GEOMETRY}\s*(?:=\s*|\s+)\d+\b",
+    "layer_schedule": r"\b(?:i|l|layer\w*|block\w*)\s*(?:[+-]\s*\d+\s*\))?\s*%\s*[1-9]\d*\s*(?:==|!=|\?)",
+    "model_dispatch": r"\b(?:strn?casecmp|strn?cmp|strstr)\s*\([^;]*?\b(?:arch|family|model_type|model_name)\b",
+    "state_commit": r"\bmem(?:cpy|move)\s*\([^;]*?\b(?:state|cache|past|kv_cache)\b[^;]*?\b(?:candidate|proposed|next_cache|next_state)\b",
+    "expert_cache": r"\b(?:expert\w*|banks?)\b[^;{}]{0,80}(?:->|\.)\s*(?:used|last_used|age)\b",
+    "private_dispatch": r"\b(?:invoke|run_stage|call_stage)\s*\([^;{}]*;[^{}]*?\b(?:invoke|run_stage|call_stage)\s*\(",
+}
+_KEYS = ["arch", "family", "model_type", "model_name"]
+
+
+# Catch host-side greedy selection even after the candidate state copy has
+# moved into the graph. A standalone argmax kernel has no request feedback.
+_NATIVE_SELECTION = re.compile(
+    r"\bif\s*\(\s*(\w+)\s*\[\s*(\w+)\s*\]\s*>=?\s*"
+    r"\1\s*\[\s*(\w+)\s*\]\s*\)\s*\{?\s*\3\s*=\s*\2\s*;"
+    r"|\b(?:next(?:_id|_token)?|token|prediction|best)\s*=\s*(?:\w+_)?argmax\s*\(",
+    re.I,
+)
+
+
+def _selects_token(expr):
+    if expr is None:
+        return False
+    for call in ast.walk(expr):
+        if not isinstance(call, ast.Call):
+            continue
+        fn = getattr(call.func, "attr", getattr(call.func, "id", ""))
+        if fn == "argmax" or (
+            fn == "max" and any(k.arg == "key" for k in call.keywords)
+        ):
+            return True
+    return False
+
+
+def execution_findings(source: str, *, path: str) -> list[dict[str, Any]]:
+    """Find ownership violations in a source blob without importing the candidate."""
+    ext = Path(path).suffix.lower()
+    findings = []
+
+    def report(kind, line):
+        findings.append(dict(path=path, line=line, kind=kind))
+
+    if ext not in SOURCE_EXTENSIONS:
+        return []
+    if ext in {".sh", ".bash", ".cmake"}:
+        for number, line in enumerate(source.splitlines(), 1):
+            if not line.lstrip().startswith("#") and re.search(
+                r"\breference/[^\s]+\.(?:py|c|cpp|h|so|o)\b", line
+            ):
+                report("reference_dependency", number)
+        return findings
+    if ext != ".py":
+        for m in re.finditer(r'(?m)^\s*#\s*include\s*[<"][^">]*\breference/', source):
+            report("reference_dependency", source.count("\n", 0, m.start()) + 1)
+        code = _NATIVE_TOKEN.sub(
+            lambda m: " " + "\n" * m[0].count("\n"), source.replace("\\\n", " ")
+        )
+        if re.search(
+            r"\b(?:steps|tokens?|prompt|next_id|next_token|\w+_decode)\b", code, re.I
+        ):
+            for match in _NATIVE_SELECTION.finditer(code):
+                report("host_token_selection", code.count("\n", 0, match.start()) + 1)
+        for kind, pattern in _NATIVE_RULES.items():
+            for m in re.finditer(pattern, code, re.I):
+                report(kind, code.count("\n", 0, m.start()) + 1)
+        if re.search(r"\b(?:invoke|run_stage|call_stage)\s*\(", code) and re.search(
+            r"\b(?:layers|num_layers)\b", code, re.I
+        ):
+            for m in re.finditer(
+                r"\b(?:for|while)\s*\([^)]*\b(?:layers|num_layers)\b", code, re.I
+            ):
+                report("private_dispatch", code.count("\n", 0, m.start()) + 1)
+        return findings
+
+    tree = ast.parse(source, filename=path)
+    nodes = list(ast.walk(tree))
+    for n in nodes:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and re.search(
+            r"(?:^|_)(?:step|decode|sample|generate|next_token)$", n.name
+        ):
+            for ret in ast.walk(n):
+                if isinstance(ret, ast.Return) and _selects_token(ret.value):
+                    report("host_token_selection", ret.lineno)
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            if any(
+                getattr(t, "attr", getattr(t, "id", ""))
+                in {"next_id", "next_token", "token", "prediction", "token_id"}
+                for t in targets
+            ) and _selects_token(n.value):
+                report("host_token_selection", n.lineno)
+        if isinstance(n, ast.Call) and getattr(
+            n.func, "attr", getattr(n.func, "id", "")
+        ) in {"__import__", "import_module", "insert", "append", "join", "joinpath"}:
+            if any(
+                isinstance(v, ast.Constant)
+                and isinstance(v.value, str)
+                and re.search(r"(?:^|[./])reference(?:[./]|$)", v.value)
+                for arg in n.args
+                for v in ast.walk(arg)
+            ):
+                report("reference_dependency", n.lineno)
+        if isinstance(n, ast.ImportFrom) and "reference" in (n.module or "").split("."):
+            report("reference_dependency", n.lineno)
+        if isinstance(n, ast.Import) and any(
+            "reference" in a.name.split(".") for a in n.names
+        ):
+            report("reference_dependency", n.lineno)
+        if (
+            isinstance(n, ast.Constant)
+            and isinstance(n.value, str)
+            and re.search(r"(?:^|/)reference/[^\s]+\.(?:py|so|c)$", n.value)
+        ):
+            report("reference_dependency", n.lineno)
+
+    def numeric(n):
+        return isinstance(n, ast.Constant) and type(n.value) is int and n.value > 0
+
+    calls = {
+        ast.unparse(n.func).split(".")[-1] for n in nodes if isinstance(n, ast.Call)
+    }
+    builder = bool(
+        calls
+        & {
+            "compile_native_graph",
+            "compile_checked_weight_graph",
+            "Graph",
+            "emit",
+            "Stage",
+            "routed_mapping_plan",
+        }
+    )
+    for node in nodes:
+        if (
+            isinstance(node, ast.keyword)
+            and node.arg in {"experts", "top_k", "num_experts_per_tok"}
+            and numeric(node.value)
+        ):
+            if builder or {"experts", "top_k"} <= {
+                n.arg for n in nodes if isinstance(n, ast.keyword)
+            }:
+                report("fixed_geometry", node.lineno)
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if (
+                    node.value
+                    and isinstance(target, ast.Attribute)
+                    and target.attr in ("state", "cache")
+                    and ast.unparse(node.value)
+                    in {"proposed", "candidate", "next_cache", "next_state"}
+                ):
+                    report("state_commit", node.lineno)
+                if (
+                    isinstance(target, ast.Name)
+                    and re.fullmatch(_GEOMETRY, target.id, re.I)
+                    and numeric(node.value)
+                    and builder
+                ):
+                    report("fixed_geometry", node.lineno)
+                if (
+                    builder
+                    and isinstance(target, ast.Tuple)
+                    and isinstance(node.value, ast.Tuple)
+                    and len(target.elts) >= 3
+                    and all(numeric(n) for n in node.value.elts)
+                ):
+                    report("fixed_geometry", node.lineno)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+            for k, v in ((node.left, node.right), (node.right, node.left)):
+                if (
+                    numeric(k)
+                    and isinstance(v, ast.Subscript)
+                    and isinstance(v.slice, ast.Constant)
+                    and isinstance(v.slice.value, str)
+                    and re.search(r"size|bytes|arena", ast.unparse(v.value), re.I)
+                ):
+                    report("memory_formula", node.lineno)
+        if isinstance(node, ast.IfExp) or (builder and isinstance(node, ast.If)):
+            for expr in ast.walk(node.test):
+                if (
+                    isinstance(expr, ast.BinOp)
+                    and isinstance(expr.op, ast.Mod)
+                    and numeric(expr.right)
+                    and any(
+                        isinstance(v, ast.Name)
+                        and re.fullmatch(r"i|l|layer\w*|block\w*", v.id)
+                        for v in ast.walk(expr.left)
+                    )
+                ):
+                    report("layer_schedule", node.lineno)
+        if (
+            isinstance(node, ast.For)
+            and isinstance(node.iter, ast.Call)
+            and ast.unparse(node.iter.func) == "range"
+            and any(numeric(n) for n in node.iter.args)
+        ):
+            if (
+                sum(
+                    isinstance(c, ast.Call)
+                    and isinstance(c.func, ast.Attribute)
+                    and c.func.attr == "bind"
+                    for c in ast.walk(node)
+                )
+                >= 2
+            ):
+                report("private_dispatch", node.lineno)
+    # Run the same alias/branch analysis on helper files and compiler modules.
+    if any(k in source for k in _KEYS):
+        aliases = {
+            n.targets[0].id: n.value.value
+            for n in nodes
+            if isinstance(n, ast.Assign)
+            and len(n.targets) == 1
+            and isinstance(n.targets[0], ast.Name)
+            and isinstance(n.value, ast.Constant)
+            and n.value.value in _KEYS
+        }
+        for n in nodes:
+            if (
+                isinstance(n, ast.Subscript)
+                and isinstance(n.slice, ast.Name)
+                and n.slice.id in aliases
+            ):
+                n.slice = ast.copy_location(ast.Constant(aliases[n.slice.id]), n.slice)
+        for row in scan_model_dispatch_source(source, _KEYS, path=path, tree=tree):
+            if (
+                builder
+                or "kernel" in source
+                or "provider" in source
+                or "dispatch" in source
+                or "lower" in source
+            ):
+                report(row["kind"], row["line"])
+    return findings
+
+
+def offline_reference(path):
+    return bool(re.fullmatch(r"benchmarks/[^/]+/reference/.+", path))
+
+
+def execution_changes(git, base, head, *, inventory=False):
+    """Check immutable blobs, including renamed files. Inventory also reports old debt."""
+
+    def files(rev):
+        return {
+            entry.split("\t", 1)[1]: entry.split(" ", 1)[0]
+            for entry in git("ls-tree", "-r", "-z", rev).decode().split("\0")
+            if entry and " blob " in entry.partition("\t")[0]
+        }
+
+    paths = files(head)
+    changed = (
+        paths
+        if inventory
+        else paths.keys()
+        & set(
+            git("diff", "--no-renames", "--name-only", "-z", base, head)
+            .decode()
+            .split("\0")
+        )
+    )
+    old = files(base) if not inventory else set()
+    findings = []
+    for path in sorted(changed):
+        if Path(path).suffix.lower() not in SOURCE_EXTENSIONS or offline_reference(
+            path
+        ):
+            continue
+        if paths[path] == "120000":
+            findings.append(dict(path=path, line=1, kind="execution_symlink"))
+            continue
+        raw = git("cat-file", "blob", f"{head}:{path}")
+        try:
+            source = raw.decode()
+            current = execution_findings(source, path=path)
+        except (SyntaxError, UnicodeError) as exc:
+            findings.append(
+                dict(
+                    path=path, line=getattr(exc, "lineno", 1), kind="unreadable_source"
+                )
+            )
+            continue
+        if not current:
+            continue
+        if (
+            path.startswith("tests/")
+            and Path(path).name.startswith("test_")
+            and path.endswith(".py")
+        ):
+            # Unit fixtures supply concrete shapes. Candidate closure checks never use this exemption.
+            tests = [
+                n
+                for n in ast.walk(ast.parse(source))
+                if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")
+            ]
+            current = [
+                f
+                for f in current
+                if f["kind"] not in ("fixed_geometry", "model_dispatch")
+                or not any(n.lineno <= f["line"] <= n.end_lineno for n in tests)
+            ]
+        previous = Counter()
+        if path in old:
+            before = git("show", f"{base}:{path}").decode()
+            lines = before.splitlines()
+            previous.update(
+                (f["kind"], lines[f["line"] - 1].strip())
+                for f in execution_findings(before, path=path)
+            )
+        lines = source.splitlines()
+        for f in current:
+            key = (f["kind"], lines[f["line"] - 1].strip())
+            if previous[key]:
+                previous[key] -= 1
+            else:
+                findings.append(f)
+    return findings
+
+
+def git_output(*args):
+    return subprocess.check_output(["git", *args])
+
+
+def staged_execution_base(git):
+    """Audit the full PR delta when merging the tracked main tip into a topic."""
+    merge_head = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD").decode().strip())
+    if merge_head.is_file():
+        try:
+            main = git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main").decode().strip()
+        except subprocess.CalledProcessError:
+            return "HEAD"
+        if merge_head.read_text().splitlines() == [main]:
+            return main
+    return "HEAD"
+
+
 def inventory_scripts(policy_path: Path) -> dict[str, Any]:
     """Report potential dispatch across v8 tooling, including approved exclusions."""
     policy = json.loads(policy_path.read_text(encoding="utf-8"))
@@ -356,20 +720,55 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
     parser.add_argument("--json-out", type=Path)
-    parser.add_argument("--inventory-scripts", action="store_true",
-                        help="Include advisory dispatch candidates from all v8 tools and compiler modules")
+    parser.add_argument(
+        "--inventory-scripts",
+        action="store_true",
+        help="Include advisory dispatch candidates from all v8 tools and compiler modules",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--staged", action="store_true")
+    parser.add_argument("--execution-base")
+    mode.add_argument("--inventory-execution", action="store_true")
+    parser.add_argument("--head", default="HEAD")
     args = parser.parse_args()
     try:
-        report = audit(args.policy)
+        if args.staged or args.execution_base or args.inventory_execution:
+            head = (
+                git_output("write-tree").decode().strip() if args.staged else args.head
+            )
+            base = (
+                git_output("merge-base", args.execution_base, args.head)
+                .decode()
+                .strip()
+                if args.execution_base
+                else "HEAD"
+            )
+            if args.staged and not args.execution_base:
+                base = staged_execution_base(git_output)
+            hits = execution_changes(
+                git_output, base, head, inventory=args.inventory_execution
+            )
+            report = dict(
+                status="review"
+                if args.inventory_execution
+                else "fail"
+                if hits
+                else "pass",
+                findings=hits,
+            )
+        else:
+            report = audit(args.policy)
         if args.inventory_scripts:
             report["script_inventory"] = inventory_scripts(args.policy)
     except (DSLPolicyError, OSError, ValueError, SyntaxError) as exc:
         report = {"status": "error", "error": str(exc)}
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
-        args.json_out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        args.json_out.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
     print(json.dumps(report, indent=2, sort_keys=True))
-    return 0 if report["status"] == "pass" else 1
+    return 0 if report["status"] in ("pass", "review") else 1
 
 
 if __name__ == "__main__":
