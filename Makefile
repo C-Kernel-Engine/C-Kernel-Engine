@@ -534,7 +534,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/relu_kernels_bf16.c \
 	           src/kernels/vision_kernels.c \
 	           src/kernels/vision_kernels_bf16.c \
-	           src/kernels/audio_kernels.c \
+	           src/kernels/audio_kernels.c src/kernels/audio_fbank_kernels.c \
 	           src/kernels/audio_lstm_scan.c \
 	           src/kernels/audio_adaptive_layer_norm.c \
 	           src/kernels/audio_adain_instance_norm.c \
@@ -1384,8 +1384,8 @@ $(LIB_RELU): $(BUILD_STAMP) src/kernels/relu_kernels.c src/kernels/relu_kernels_
 $(LIB_VISION): $(BUILD_STAMP) src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -lm -lpthread
 
-$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
-	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
+$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_fbank_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
+	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_fbank_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
 
 $(LIB_ATTENTION): $(LIB) $(BUILD_STAMP) src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,--no-undefined,-rpath,'$$ORIGIN' -lm -lpthread
@@ -5620,7 +5620,7 @@ PARITY_SRCS := src/ck_parity_api.c \
                src/kernels/gemm_kernels_q8_0.c \
                src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
                src/kernels/gemm_kernels_bf16.c \
-               src/kernels/audio_kernels.c \
+               src/kernels/audio_kernels.c src/kernels/audio_fbank_kernels.c \
                src/kernels/qk_norm_kernels.c \
                src/kernels/layernorm_kernels.c \
                src/kernels/gemm_kernels.c \

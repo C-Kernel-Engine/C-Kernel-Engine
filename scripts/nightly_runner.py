@@ -956,6 +956,14 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_gemm_f16_clipped_n8.py",
     ),
     "vision": TestSuite("Vision", "kernels", UNITTEST_DIR / "test_vision.py"),
+    "sequence_tensors": TestSuite(
+        "Generated sequence tensors and transducer vs NumPy", "kernels",
+        ROOT / "tests" / "test_sequence_tensors.py", pytest=True, timeout_sec=300,
+    ),
+    "audio_kaldi_fbank": TestSuite(
+        "Generated Kaldi filterbank vs NumPy and TinyASR", "kernels",
+        ROOT / "tests" / "test_audio_kaldi_fbank.py", pytest=True,
+    ),
     "audio_frontend": TestSuite(
         "Audio Log-Mel Frontend", "kernels", UNITTEST_DIR / "test_audio.py"
     ),
