@@ -117,6 +117,12 @@ the expected declaration and checks the global text symbol in that object.
 It never runs target instructions. The GGML headers serve only the two
 existing attention oracle symbols.
 
+For every newly covered public definition, including new source files, the
+PR gate requires at least one direct map with a C declaration, operation
+interface, call ABI, registered oracle cases and a generated consumer.
+The provider integration job executes the registered replays. A registration
+on its own cannot establish numerical parity.
+
 To close a gap, register the exact provider and its numerical comparison,
 exercise a generated consumer and remove the matching source ABI entry in
 the same change. For a private helper, first check headers, generated callers,

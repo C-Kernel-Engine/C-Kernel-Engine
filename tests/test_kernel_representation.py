@@ -117,3 +117,24 @@ DECLARE(prototype)
                 compile_one()
             source.write_text("void rows(int n) {}")
             compile_one()
+
+    def test_new_coverage_needs_one_complete_provider(self):
+        from scripts.check_kernel_representation import verify_promotions
+
+        old = dict(source=self.path, symbol="rows", direct_maps=[])
+        new = dict(old, direct_maps=["rows_v1"])
+        row = dict(self.row, _source_file="rows.json", operation_interface="rows.v1",
+                   impl=dict(self.row["impl"], c_declaration="void rows(int n);"),
+                   call_abi={"params": [{"name": "n"}]})
+        cases = {"rows_v1": {"oracle": "numpy", "python": "suite", "cases": ["test.py::rows"]}}
+        consumers = {"test.py::checked": ["rows.json"]}
+        for previous in ([], [old]):
+            self.assertEqual(verify_promotions(previous, [new], [row], cases, consumers), 1)
+            for candidate, oracle, tests in (
+                (row, {}, consumers), (row, cases, {"test.py::checked": ["other.json"]}),
+                (dict(row, call_abi={}), cases, consumers),
+                (dict(row, operation_interface=""), cases, consumers),
+            ):
+                with self.assertRaisesRegex(ValueError, "direct coverage"):
+                    verify_promotions(previous, [new], [candidate], oracle, tests)
+        self.assertEqual(verify_promotions([new], [new], [row], {}, {}), 0)

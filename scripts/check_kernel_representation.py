@@ -215,15 +215,46 @@ def source_bindings(data, index, base=None):
     return bindings
 
 
+def verify_promotions(previous, current, rows, oracles, consumers):
+    """Newly covered symbols need one complete path through both test gates."""
+    covered = {(item["source"], item["symbol"]) for item in previous if item["direct_maps"]}
+    observed = {filename for names in consumers.values() for filename in names}
+    registry = {row["id"]: row for row in rows}
+    promoted = 0
+    for item in current:
+        key = item["source"], item["symbol"]
+        if not item["direct_maps"] or key in covered:
+            continue
+        for name in item["direct_maps"]:
+            row = registry[name]
+            oracle = oracles.get(name, {})
+            if (row.get("operation_interface") and row.get("call_abi", {}).get("params")
+                    and row.get("impl", {}).get("c_declaration")
+                    and row.get("_source_file") in observed
+                    and oracle.get("cases") and oracle.get("oracle") and oracle.get("python")):
+                promoted += 1
+                break
+        else:
+            raise ValueError(f"{key}: direct coverage requires an interface, C declaration, "
+                             "call ABI, registered oracle cases and a generated consumer")
+    return promoted
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base")
     parser.add_argument("head")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    previous = inventory(args.base)[0]
+    old_index = []
+    previous = inventory(args.base, old_index)[0]
     index = []
     errors, total, covered, maps = inventory(args.head, index)
+    promoted = verify_promotions(
+        old_index, index, json.loads(git("show", f"{args.head}:{REGISTRY}"))["kernels"],
+        json.loads(git("show", f"{args.head}:version/v8/testing/kernel_oracles.json")),
+        json.loads(git("show", f"{args.head}:version/v8/regression/provider_consumers.json")))
+    print(f"Verified oracle and generated consumer registrations for {promoted} newly covered definitions.")
     added = errors - previous
     bindings = source_bindings(git("show", f"{args.head}:{SOURCE_ABI}"), index,
                                git("show", f"{args.base}:{SOURCE_ABI}"))

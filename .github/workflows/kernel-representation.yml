@@ -35,11 +35,25 @@ jobs:
             python -I -S "$checker" "$BASE_SHA" HEAD --out build/coverage/standards/proposed | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Compile outstanding kernel ABIs on x86 and Arm
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libc6-dev-arm64-cross clang
           git submodule update --init --depth 1 -- third_party/oracles/llama.cpp
-          python scripts/check_kernel_source_abi.py | tee -a "$GITHUB_STEP_SUMMARY"
+          probe=scripts/check_kernel_source_abi.py
+          revision="$BASE_SHA"
+          if ! git cat-file -e "$BASE_SHA:$probe"; then
+            revision=HEAD
+          fi
+          folder=$(mktemp -d)
+          for file in "$probe" scripts/check_kernel_representation.py; do
+            git show "$revision:$file" > "$folder/${file##*/}"
+          done
+          python -E -S "$folder/check_kernel_source_abi.py" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! cmp -s "$folder/check_kernel_source_abi.py" "$probe"; then
+            python -E -S "$probe" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
         shell: bash
       - name: Validate live registry, interfaces, arithmetic and circuit inventories
         if: ${{ !cancelled() }}
