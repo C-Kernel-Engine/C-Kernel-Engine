@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1300,
+      "total": 1331,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -220,7 +220,7 @@
         "gelu_erf": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
-        "gemm": 106,
+        "gemm": 113,
         "gemm_backward": 2,
         "gemm_backward_bf16_mixed": 1,
         "gemm_backward_input_accum64_f32": 1,
@@ -237,7 +237,7 @@
         "gemm_swiglu": 1,
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
-        "gemv": 54,
+        "gemv": 63,
         "gemv_backward": 14,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
@@ -248,6 +248,7 @@
         "grouped_sigmoid_router_checked": 1,
         "grouped_softmax_weighted_rows_checked": 1,
         "grouped_weighted_rows_backward_checked": 2,
+        "head_major_projection": 4,
         "hyper_connection_final_mix": 2,
         "hyper_connection_mix": 5,
         "hyper_stream_expand": 4,
@@ -365,6 +366,7 @@
         "position_embeddings": 8,
         "position_ids": 1,
         "prefix_softmax_rows_checked": 1,
+        "prepare_weight": 2,
         "prepend_weight_row_bf16_checked": 1,
         "projection_bf16_train_backward": 1,
         "projection_bf16_train_bias_backward": 1,
@@ -378,7 +380,7 @@
         "qkv_projection": 1,
         "qsa_attention": 1,
         "qsa_index_select": 1,
-        "quantize": 3,
+        "quantize": 10,
         "quantize_batch": 2,
         "recurrent_conv_state_update": 2,
         "recurrent_dt_gate": 4,
@@ -405,7 +407,7 @@
         "rms_pair_concat_rows_checked": 1,
         "rms_prefix_checked": 1,
         "rms_then_scale_checked": 1,
-        "rmsnorm": 17,
+        "rmsnorm": 18,
         "rmsnorm_backward_bf16": 1,
         "rmsnorm_backward_int4": 1,
         "rmsnorm_backward_int8": 1,
@@ -517,7 +519,7 @@
         "stream_projection4_checked": 1,
         "stream_readout4_checked": 1,
         "stream_rescale4_checked": 1,
-        "swiglu": 7,
+        "swiglu": 8,
         "swiglu_backward": 1,
         "swiglu_backward_bf16": 1,
         "swiglu_bf16_checked": 1,
@@ -63136,6 +63138,324 @@
       "_source_file": "ck_fp32_to_fp16_row.json"
     },
     {
+      "id": "ck_gemm_nt_head_major_q5_0",
+      "op": "head_major_projection",
+      "operation_interface": "head_major_projection.ck_gemm_nt_head_major_q5_0.v1",
+      "variant": "ck_gemm_nt_head_major_q5_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_gemm_nt_head_major_q5_0",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "attn_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "tokens",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "q5_0",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "embed_dim",
+        "num_heads",
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_gemm_nt_head_major_q5_0",
+        "c_declaration": "void ck_gemm_nt_head_major_q5_0(const float *attn_out, const void *wo, const float *bias, float *output, int tokens, int embed_dim, int num_heads, int head_dim);",
+        "sources": [
+          "src/kernels/gemm_head_major_output.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "attn_out",
+            "cast": "const float *",
+            "source": "activation:attn_out",
+            "ports": [
+              "input:attn_out"
+            ]
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[ck_gemm_nt_head_major_q5_0]"
+      },
+      "name": "ck_gemm_nt_head_major_q5_0",
+      "_source_file": "ck_gemm_nt_head_major_q5_0.json"
+    },
+    {
+      "id": "ck_gemm_nt_head_major_q8_0",
+      "op": "head_major_projection",
+      "operation_interface": "head_major_projection.ck_gemm_nt_head_major_q8_0.v1",
+      "variant": "ck_gemm_nt_head_major_q8_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_gemm_nt_head_major_q8_0",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "attn_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "tokens",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "q8_0",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "embed_dim",
+        "num_heads",
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_gemm_nt_head_major_q8_0",
+        "c_declaration": "void ck_gemm_nt_head_major_q8_0(const float *attn_out, const void *wo, const float *bias, float *output, int tokens, int embed_dim, int num_heads, int head_dim);",
+        "sources": [
+          "src/kernels/gemm_head_major_output.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "attn_out",
+            "cast": "const float *",
+            "source": "activation:attn_out",
+            "ports": [
+              "input:attn_out"
+            ]
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[ck_gemm_nt_head_major_q8_0]"
+      },
+      "name": "ck_gemm_nt_head_major_q8_0",
+      "_source_file": "ck_gemm_nt_head_major_q8_0.json"
+    },
+    {
       "id": "ck_layernorm_row_fixed_chunk4_f32",
       "op": "layernorm",
       "operation_interface": "layernorm.ck_layernorm_row_fixed_chunk4_f32.v1",
@@ -63319,6 +63639,216 @@
       },
       "name": "ck_layernorm_row_fixed_chunk4_f32",
       "_source_file": "ck_layernorm_row_fixed_chunk4_f32.json"
+    },
+    {
+      "id": "ck_q5_k_prepare_weight",
+      "op": "prepare_weight",
+      "operation_interface": "prepare_weight.ck_q5_k_prepare_weight.v1",
+      "variant": "ck_q5_k_prepare_weight",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q5_k_prepare_weight",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "q5_k",
+        "output": "q5_k"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "q5_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "q5_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q5_k_prepared",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_q5_k_prepare_weight",
+        "c_declaration": "void ck_q5_k_prepare_weight(const void *src, void *dst, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "void *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[ck_q5_k_prepare_weight]"
+      },
+      "name": "ck_q5_k_prepare_weight",
+      "_source_file": "ck_q5_k_prepare_weight.json"
+    },
+    {
+      "id": "ck_q6_k_prepare_weight",
+      "op": "prepare_weight",
+      "operation_interface": "prepare_weight.ck_q6_k_prepare_weight.v1",
+      "variant": "ck_q6_k_prepare_weight",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q6_k_prepare_weight",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "q6_k",
+        "output": "q6_k"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "q6_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "q6_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q6_k_prepared",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_q6_k_prepare_weight",
+        "c_declaration": "void ck_q6_k_prepare_weight(const void *src, void *dst, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "void *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[ck_q6_k_prepare_weight]"
+      },
+      "name": "ck_q6_k_prepare_weight",
+      "_source_file": "ck_q6_k_prepare_weight.json"
     },
     {
       "id": "ck_qkv_project_head_major_quant",
@@ -113326,6 +113856,477 @@
       "_source_file": "gemm_nt_q5_k_native.json"
     },
     {
+      "id": "gemm_nt_q5_k_prepared",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q5_k_prepared.v1",
+      "variant": "gemm_nt_q5_k_prepared",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q5_k_prepared",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B_prepared",
+          "dtype": "q5_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q5_k_prepared",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q5_k_prepared",
+        "c_declaration": "void gemm_nt_q5_k_prepared(const float *A, const void *B_prepared, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/quantize_row_q8_k_avx2.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B_prepared",
+            "cast": "const void *",
+            "source": "weight:B_prepared",
+            "ports": [
+              "weight:B_prepared"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q5_k_prepared]"
+      },
+      "name": "gemm_nt_q5_k_prepared",
+      "_source_file": "gemm_nt_q5_k_prepared.json"
+    },
+    {
+      "id": "gemm_nt_q5_k_prepared_m4",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q5_k_prepared_m4.v1",
+      "variant": "gemm_nt_q5_k_prepared_m4",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q5_k_prepared_m4",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B_prepared",
+          "dtype": "q5_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q5_k_prepared",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q5_k_prepared_m4",
+        "c_declaration": "void gemm_nt_q5_k_prepared_m4(const float *A, const void *B_prepared, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/quantize_row_q8_k_avx2.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B_prepared",
+            "cast": "const void *",
+            "source": "weight:B_prepared",
+            "ports": [
+              "weight:B_prepared"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q5_k_prepared_m4]"
+      },
+      "name": "gemm_nt_q5_k_prepared_m4",
+      "_source_file": "gemm_nt_q5_k_prepared_m4.json"
+    },
+    {
+      "id": "gemm_nt_q5_k_prepared_q8_m4_nrange",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q5_k_prepared_q8_m4_nrange.v1",
+      "variant": "gemm_nt_q5_k_prepared_q8_m4_nrange",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q5_k_prepared_q8_m4_nrange",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B_prepared",
+          "dtype": "q5_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q5_k_prepared",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "n_begin",
+        "n_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q5_k_prepared_q8_m4_nrange",
+        "c_declaration": "void gemm_nt_q5_k_prepared_q8_m4_nrange(const void *A_q8, const void *B_prepared, const float *bias, float *C, int M, int N, int K, int n_begin, int n_end);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A_q8",
+            "cast": "const void *",
+            "source": "activation:A_q8",
+            "ports": [
+              "input:A_q8"
+            ]
+          },
+          {
+            "name": "B_prepared",
+            "cast": "const void *",
+            "source": "weight:B_prepared",
+            "ports": [
+              "weight:B_prepared"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "n_begin",
+            "source": "dim:n_begin"
+          },
+          {
+            "name": "n_end",
+            "source": "dim:n_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q5_k_prepared_q8_m4_nrange]"
+      },
+      "name": "gemm_nt_q5_k_prepared_q8_m4_nrange",
+      "_source_file": "gemm_nt_q5_k_prepared_q8_m4_nrange.json"
+    },
+    {
       "id": "gemm_nt_q5_k_q8_k",
       "op": "gemm",
       "operation_interface": "gemm.q5_k.q8_k.nt_a_q8.v1",
@@ -114957,6 +115958,485 @@
       },
       "name": "gemm_nt_q6_k_q8_k_m4_tile",
       "_source_file": "gemm_nt_q6_k_q8_k_m4_tile.json"
+    },
+    {
+      "id": "gemm_nt_q6_k_q8_k_prepared",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q6_k_q8_k_prepared.v1",
+      "variant": "gemm_nt_q6_k_q8_k_prepared",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q6_k_q8_k_prepared",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B_prepared",
+          "dtype": "q6_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q6_k_prepared",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q6_k_q8_k_prepared",
+        "c_declaration": "void gemm_nt_q6_k_q8_k_prepared(const void *A_q8, const void *B_prepared, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A_q8",
+            "cast": "const void *",
+            "source": "activation:A_q8",
+            "ports": [
+              "input:A_q8"
+            ]
+          },
+          {
+            "name": "B_prepared",
+            "cast": "const void *",
+            "source": "weight:B_prepared",
+            "ports": [
+              "weight:B_prepared"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q6_k_q8_k_prepared]"
+      },
+      "name": "gemm_nt_q6_k_q8_k_prepared",
+      "_source_file": "gemm_nt_q6_k_q8_k_prepared.json"
+    },
+    {
+      "id": "gemm_nt_q6_k_q8_k_prepared_avx512_vnni",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q6_k_q8_k_prepared_avx512_vnni.v1",
+      "variant": "gemm_nt_q6_k_q8_k_prepared_avx512_vnni",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q6_k_q8_k_prepared_avx512_vnni",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B_prepared",
+          "dtype": "q6_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q6_k_prepared",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q6_k_q8_k_prepared_avx512_vnni",
+        "c_declaration": "void gemm_nt_q6_k_q8_k_prepared_avx512_vnni(const void *A_q8, const void *B_prepared, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A_q8",
+            "cast": "const void *",
+            "source": "activation:A_q8",
+            "ports": [
+              "input:A_q8"
+            ]
+          },
+          {
+            "name": "B_prepared",
+            "cast": "const void *",
+            "source": "weight:B_prepared",
+            "ports": [
+              "weight:B_prepared"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q6_k_q8_k_prepared_avx512_vnni]"
+      },
+      "name": "gemm_nt_q6_k_q8_k_prepared_avx512_vnni",
+      "_source_file": "gemm_nt_q6_k_q8_k_prepared_avx512_vnni.json"
+    },
+    {
+      "id": "gemm_nt_q6_k_q8_k_prepared_tile",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q6_k_q8_k_prepared_tile.v1",
+      "variant": "gemm_nt_q6_k_q8_k_prepared_tile",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q6_k_q8_k_prepared_tile",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B_prepared",
+          "dtype": "q6_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "q6_k_prepared",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "m0",
+        "m1",
+        "n0",
+        "n1"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q6_k_q8_k_prepared_tile",
+        "c_declaration": "void gemm_nt_q6_k_q8_k_prepared_tile(const void *A_q8, const void *B_prepared, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A_q8",
+            "cast": "const void *",
+            "source": "activation:A_q8",
+            "ports": [
+              "input:A_q8"
+            ]
+          },
+          {
+            "name": "B_prepared",
+            "cast": "const void *",
+            "source": "weight:B_prepared",
+            "ports": [
+              "weight:B_prepared"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "m0",
+            "source": "dim:m0"
+          },
+          {
+            "name": "m1",
+            "source": "dim:m1"
+          },
+          {
+            "name": "n0",
+            "source": "dim:n0"
+          },
+          {
+            "name": "n1",
+            "source": "dim:n1"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q6_k_q8_k_prepared_tile]"
+      },
+      "name": "gemm_nt_q6_k_q8_k_prepared_tile",
+      "_source_file": "gemm_nt_q6_k_q8_k_prepared_tile.json"
     },
     {
       "id": "gemm_nt_q6_k_q8_k_tile",
@@ -116668,6 +118148,166 @@
       "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute.",
       "name": "gemm_nt_q8_0_q8_0_contract",
       "_source_file": "gemm_nt_q8_0_q8_0_contract.json"
+    },
+    {
+      "id": "gemm_nt_q8_0_q8_0_contract_m2",
+      "op": "gemm",
+      "operation_interface": "gemm.gemm_nt_q8_0_q8_0_contract_m2.v1",
+      "variant": "gemm_nt_q8_0_q8_0_contract_m2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q8_0_q8_0_contract_m2",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "q8_0",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_q8_0_q8_0_contract_m2",
+        "c_declaration": "void gemm_nt_q8_0_q8_0_contract_m2(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0_q8_0_contract.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemm_nt_q8_0_q8_0_contract_m2]"
+      },
+      "constraints": {
+        "alignment": {
+          "K": 32
+        },
+        "notes": "Exactly two rows. K must be positive and at most 32768."
+      },
+      "name": "gemm_nt_q8_0_q8_0_contract_m2",
+      "_source_file": "gemm_nt_q8_0_q8_0_contract_m2.json"
     },
     {
       "id": "gemm_nt_q8_0_q8_0_m2n4",
@@ -123113,6 +124753,151 @@
       "_source_file": "gemv_fused_q5_0_bias.json"
     },
     {
+      "id": "gemv_fused_q5_0_bias_native",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_fused_q5_0_bias_native.v1",
+      "variant": "gemv_fused_q5_0_bias",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_fused_q5_0_bias_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q5_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_fused_q5_0_bias",
+        "c_declaration": "void gemv_fused_q5_0_bias(float *y, const void *W, const float *x, const float *bias, int M, int K);",
+        "sources": [
+          "src/kernels/fused/gemv_fused_quant_bias.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_fused_q5_0_bias_native]"
+      },
+      "name": "gemv_fused_q5_0_bias_native",
+      "_source_file": "gemv_fused_q5_0_bias_native.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -123273,6 +125058,470 @@
       "notes": "Fused quantize + GEMV (Q8_0 weights) + bias.",
       "name": "gemv_fused_q8_0_bias",
       "_source_file": "gemv_fused_q8_0_bias.json"
+    },
+    {
+      "id": "gemv_fused_q8_0_bias_native",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_fused_q8_0_bias_native.v1",
+      "variant": "gemv_fused_q8_0_bias",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_fused_q8_0_bias_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q8_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_fused_q8_0_bias",
+        "c_declaration": "void gemv_fused_q8_0_bias(float *y, const void *W, const float *x, const float *bias, int M, int K);",
+        "sources": [
+          "src/kernels/fused/gemv_fused_quant_bias.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_fused_q8_0_bias_native]"
+      },
+      "name": "gemv_fused_q8_0_bias_native",
+      "_source_file": "gemv_fused_q8_0_bias_native.json"
+    },
+    {
+      "id": "gemv_nt_q5_0_head_major_output",
+      "op": "head_major_projection",
+      "operation_interface": "head_major_projection.gemv_nt_q5_0_head_major_output.v1",
+      "variant": "gemv_nt_q5_0_head_major_output",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_nt_q5_0_head_major_output",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "attn_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "tokens",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "q5_0",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "embed_dim",
+        "num_heads",
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_nt_q5_0_head_major_output",
+        "c_declaration": "void gemv_nt_q5_0_head_major_output(float *output, const float *attn_out, const void *wo, const float *bias, int tokens, int embed_dim, int num_heads, int head_dim);",
+        "sources": [
+          "src/kernels/gemm_head_major_output.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "attn_out",
+            "cast": "const float *",
+            "source": "activation:attn_out",
+            "ports": [
+              "input:attn_out"
+            ]
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_nt_q5_0_head_major_output]"
+      },
+      "name": "gemv_nt_q5_0_head_major_output",
+      "_source_file": "gemv_nt_q5_0_head_major_output.json"
+    },
+    {
+      "id": "gemv_nt_q5_0_head_major_output_avx",
+      "op": "head_major_projection",
+      "operation_interface": "head_major_projection.gemv_nt_q5_0_head_major_output_avx.v1",
+      "variant": "gemv_nt_q5_0_head_major_output_avx",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_nt_q5_0_head_major_output_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "attn_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "tokens",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "q5_0",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "embed_dim",
+        "num_heads",
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_nt_q5_0_head_major_output_avx",
+        "c_declaration": "void gemv_nt_q5_0_head_major_output_avx(float *output, const float *attn_out, const void *wo, const float *bias, int tokens, int embed_dim, int num_heads, int head_dim);",
+        "sources": [
+          "src/kernels/gemm_head_major_output.c",
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "attn_out",
+            "cast": "const float *",
+            "source": "activation:attn_out",
+            "ports": [
+              "input:attn_out"
+            ]
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_nt_q5_0_head_major_output_avx]"
+      },
+      "name": "gemv_nt_q5_0_head_major_output_avx",
+      "_source_file": "gemv_nt_q5_0_head_major_output_avx.json"
     },
     {
       "id": "gemv_q4_0",
@@ -124959,6 +127208,258 @@
       "_source_file": "gemv_q4_k_q8_k.json"
     },
     {
+      "id": "gemv_q4_k_q8_k_avx",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_avx.v1",
+      "variant": "gemv_q4_k_q8_k_avx",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_avx",
+        "c_declaration": "void gemv_q4_k_q8_k_avx(float *y, const void *W, const void *x_q8, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_avx.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_avx]"
+      },
+      "name": "gemv_q4_k_q8_k_avx",
+      "_source_file": "gemv_q4_k_q8_k_avx.json"
+    },
+    {
+      "id": "gemv_q4_k_q8_k_avx2",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_avx2.v1",
+      "variant": "gemv_q4_k_q8_k_avx2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_avx2",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_avx2",
+        "c_declaration": "void gemv_q4_k_q8_k_avx2(float *y, const void *W, const void *x_q8, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_avx2]"
+      },
+      "name": "gemv_q4_k_q8_k_avx2",
+      "_source_file": "gemv_q4_k_q8_k_avx2.json"
+    },
+    {
       "id": "gemv_q4_k_q8_k_native",
       "op": "gemv",
       "operation_interface": "gemv.q4_k.q8_k.dense.v1",
@@ -125083,6 +127584,172 @@
       },
       "name": "gemv_q4_k_q8_k_native",
       "_source_file": "gemv_q4_k_q8_k_native.json"
+    },
+    {
+      "id": "gemv_q4_k_q8_k_pair_checked_cpu",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_pair_checked_cpu.v1",
+      "variant": "gemv_q4_k_q8_k_pair_checked_cpu",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_pair_checked_cpu",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x0",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "x1",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out0",
+          "dtype": "fp32",
+          "shape": [
+            "m"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "out1",
+          "dtype": "fp32",
+          "shape": [
+            "m"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weights",
+          "dtype": "q4_k",
+          "shape": [
+            "m",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "m",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_pair_checked_cpu",
+        "c_declaration": "void gemv_q4_k_q8_k_pair_checked_cpu(float *out0, float *out1, const void *weights, const void *x0, const void *x1, int m, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "out0",
+            "cast": "float *",
+            "source": "output:out0",
+            "ports": [
+              "output:out0"
+            ]
+          },
+          {
+            "name": "out1",
+            "cast": "float *",
+            "source": "output:out1",
+            "ports": [
+              "output:out1"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "const void *",
+            "source": "weight:weights",
+            "ports": [
+              "weight:weights"
+            ]
+          },
+          {
+            "name": "x0",
+            "cast": "const void *",
+            "source": "activation:x0",
+            "ports": [
+              "input:x0"
+            ]
+          },
+          {
+            "name": "x1",
+            "cast": "const void *",
+            "source": "activation:x1",
+            "ports": [
+              "input:x1"
+            ]
+          },
+          {
+            "name": "m",
+            "source": "dim:m"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_pair_checked_cpu]"
+      },
+      "name": "gemv_q4_k_q8_k_pair_checked_cpu",
+      "_source_file": "gemv_q4_k_q8_k_pair_checked_cpu.json"
     },
     {
       "id": "gemv_q4_k_q8_k_parallel",
@@ -125221,6 +127888,277 @@
       "_source_file": "gemv_q4_k_q8_k_parallel.json"
     },
     {
+      "id": "gemv_q4_k_q8_k_parallel_simd",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_parallel_simd.v1",
+      "variant": "gemv_q4_k_q8_k_parallel_simd",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_parallel_simd",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "ith",
+        "nth"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_parallel_simd",
+        "c_declaration": "void gemv_q4_k_q8_k_parallel_simd(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_avx.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "ith",
+            "source": "dim:ith"
+          },
+          {
+            "name": "nth",
+            "source": "dim:nth"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_parallel_simd]"
+      },
+      "name": "gemv_q4_k_q8_k_parallel_simd",
+      "_source_file": "gemv_q4_k_q8_k_parallel_simd.json"
+    },
+    {
+      "id": "gemv_q4_k_q8_k_parallel_vnni",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_parallel_vnni.v1",
+      "variant": "gemv_q4_k_q8_k_parallel_vnni",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_parallel_vnni",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "ith",
+        "nth"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_parallel_vnni",
+        "c_declaration": "void gemv_q4_k_q8_k_parallel_vnni(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "ith",
+            "source": "dim:ith"
+          },
+          {
+            "name": "nth",
+            "source": "dim:nth"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_parallel_vnni]"
+      },
+      "name": "gemv_q4_k_q8_k_parallel_vnni",
+      "_source_file": "gemv_q4_k_q8_k_parallel_vnni.json"
+    },
+    {
       "id": "gemv_q4_k_q8_k_ref",
       "op": "gemv",
       "operation_interface": "gemv.q4_k.q8_k.dense.v1",
@@ -125345,6 +128283,258 @@
       },
       "name": "gemv_q4_k_q8_k_ref",
       "_source_file": "gemv_q4_k_q8_k_ref.json"
+    },
+    {
+      "id": "gemv_q4_k_q8_k_sse",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_sse.v1",
+      "variant": "gemv_q4_k_q8_k_sse",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_sse",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_sse",
+        "c_declaration": "void gemv_q4_k_q8_k_sse(float *y, const void *W, const void *x_q8, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_sse.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_sse]"
+      },
+      "name": "gemv_q4_k_q8_k_sse",
+      "_source_file": "gemv_q4_k_q8_k_sse.json"
+    },
+    {
+      "id": "gemv_q4_k_q8_k_vnni",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_vnni.v1",
+      "variant": "gemv_q4_k_q8_k_vnni",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_vnni",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_vnni",
+        "c_declaration": "void gemv_q4_k_q8_k_vnni(float *y, const void *W, const void *x_q8, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_vnni]"
+      },
+      "name": "gemv_q4_k_q8_k_vnni",
+      "_source_file": "gemv_q4_k_q8_k_vnni.json"
     },
     {
       "id": "gemv_q4_k_ref",
@@ -196293,6 +199483,111 @@
       "_source_file": "quantize_batch_q8_k.json"
     },
     {
+      "id": "quantize_batch_q8_k_4row_nearest_even",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_batch_q8_k_4row_nearest_even.v1",
+      "variant": "quantize_batch_q8_k_4row_nearest_even",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_batch_q8_k_4row_nearest_even",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "num_rows",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "num_rows",
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_rows",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_batch_q8_k_4row_nearest_even",
+        "c_declaration": "void quantize_batch_q8_k_4row_nearest_even(const float *x, void *vy, int num_rows, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "num_rows",
+            "source": "dim:num_rows"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_batch_q8_k_4row_nearest_even]"
+      },
+      "name": "quantize_batch_q8_k_4row_nearest_even",
+      "_source_file": "quantize_batch_q8_k_4row_nearest_even.json"
+    },
+    {
       "id": "quantize_row_q8_0",
       "op": "quantize",
       "variant": "fp32_to_q8_0",
@@ -196398,6 +199693,104 @@
       "notes": "Quantize FP32 vector to Q8_0 format. Used in fused kernels to prepare activations for quantized GEMM.",
       "name": "quantize_row_q8_0",
       "_source_file": "quantize_row_q8_0.json"
+    },
+    {
+      "id": "quantize_row_q8_1",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_1.v1",
+      "variant": "quantize_row_q8_1",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_1"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_1",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_row_q8_1",
+        "c_declaration": "void quantize_row_q8_1(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1_q8_1.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_1]"
+      },
+      "name": "quantize_row_q8_1",
+      "_source_file": "quantize_row_q8_1.json"
     },
     {
       "id": "quantize_row_q8_k",
@@ -196517,6 +199910,304 @@
       "_source_file": "quantize_row_q8_k.json"
     },
     {
+      "id": "quantize_row_q8_k_avx",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_k_avx.v1",
+      "variant": "quantize_row_q8_k_avx",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_k_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_row_q8_k_avx",
+        "c_declaration": "void quantize_row_q8_k_avx(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/quantize_row_q8_k_avx.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/quantize_row_q8_k_sse.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_k_avx]"
+      },
+      "name": "quantize_row_q8_k_avx",
+      "_source_file": "quantize_row_q8_k_avx.json"
+    },
+    {
+      "id": "quantize_row_q8_k_avx2",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_k_avx2.v1",
+      "variant": "quantize_row_q8_k_avx2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_k_avx2",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_row_q8_k_avx2",
+        "c_declaration": "void quantize_row_q8_k_avx2(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/quantize_row_q8_k_avx2.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_k_avx2]"
+      },
+      "name": "quantize_row_q8_k_avx2",
+      "_source_file": "quantize_row_q8_k_avx2.json"
+    },
+    {
+      "id": "quantize_row_q8_k_avx512",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_k_avx512.v1",
+      "variant": "quantize_row_q8_k_avx512",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_k_avx512",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_row_q8_k_avx512",
+        "c_declaration": "void quantize_row_q8_k_avx512(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/quantize_row_q8_k_avx512.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_k_avx512]"
+      },
+      "name": "quantize_row_q8_k_avx512",
+      "_source_file": "quantize_row_q8_k_avx512.json"
+    },
+    {
       "id": "quantize_row_q8_k_llama_repack",
       "op": "quantize",
       "variant": "fp32_to_q8_k_llama_repack",
@@ -196607,6 +200298,203 @@
       "notes": "Arithmetic-compatible Q8_K producer for llama.cpp repacked Q4_K prefill consumers. Decode still calls the canonical one-row function.",
       "name": "quantize_row_q8_k_llama_repack",
       "_source_file": "quantize_row_q8_k_llama_repack.json"
+    },
+    {
+      "id": "quantize_row_q8_k_ref",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_k_ref.v1",
+      "variant": "quantize_row_q8_k_ref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_k_ref",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_row_q8_k_ref",
+        "c_declaration": "void quantize_row_q8_k_ref(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_k_ref]"
+      },
+      "name": "quantize_row_q8_k_ref",
+      "_source_file": "quantize_row_q8_k_ref.json"
+    },
+    {
+      "id": "quantize_row_q8_k_sse",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_k_sse.v1",
+      "variant": "quantize_row_q8_k_sse",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_k_sse",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "quantize_row_q8_k_sse",
+        "c_declaration": "void quantize_row_q8_k_sse(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/quantize_row_q8_k_sse.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_k_sse]"
+      },
+      "name": "quantize_row_q8_k_sse",
+      "_source_file": "quantize_row_q8_k_sse.json"
     },
     {
       "id": "recurrent_conv_state_update_backward_f32",
@@ -208007,6 +211895,142 @@
       "notes": "Unweighted V RMSNorm uses llama.cpp CPU production square/reduction/sqrt order on each independent head row; the existing no-weight ABI and caller-owned scratch are unchanged.",
       "name": "v_norm",
       "_source_file": "rmsnorm_no_weight.json"
+    },
+    {
+      "id": "rmsnorm_q8_k_fused",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_q8_k_fused.v1",
+      "variant": "rmsnorm_q8_k_fused",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_q8_k_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_q8_k_fused",
+        "c_declaration": "void rmsnorm_q8_k_fused(const float *input, const float *gamma, void *vy, int tokens, int d_model, int aligned_embed_dim, float eps);",
+        "sources": [
+          "src/kernels/fused/rmsnorm_q8_k_fused.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[rmsnorm_q8_k_fused]"
+      },
+      "name": "rmsnorm_q8_k_fused",
+      "_source_file": "rmsnorm_q8_k_fused.json"
     },
     {
       "id": "rmsnorm_qkv_fp32_fused",
@@ -255570,6 +259594,114 @@
       "notes": "PyTorch BF16 SwiGLU provider. Unlike the llama.cpp FP32 provider, this stores the SiLU intermediate and final product as BF16.",
       "name": "swiglu_forward_pytorch_bf16_storage",
       "_source_file": "swiglu_forward_pytorch_bf16_storage.json"
+    },
+    {
+      "id": "swiglu_forward_q8_k",
+      "op": "swiglu",
+      "operation_interface": "swiglu.swiglu_forward_q8_k.v1",
+      "variant": "swiglu_forward_q8_k",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "swiglu_forward_q8_k",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "swiglu_forward_q8_k",
+        "c_declaration": "void swiglu_forward_q8_k(const float *input, void *output_q8, int tokens, int dim);",
+        "sources": [
+          "src/kernels/swiglu_kernels.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c",
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output_q8",
+            "cast": "void *",
+            "source": "output:output_q8",
+            "ports": [
+              "output:output_q8"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[swiglu_forward_q8_k]"
+      },
+      "name": "swiglu_forward_q8_k",
+      "_source_file": "swiglu_forward_q8_k.json"
     },
     {
       "id": "tanh_strided_f32_checked",

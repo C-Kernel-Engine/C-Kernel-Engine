@@ -1,0 +1,103 @@
+{
+  "id": "ck_q6_k_prepare_weight",
+  "op": "prepare_weight",
+  "operation_interface": "prepare_weight.ck_q6_k_prepare_weight.v1",
+  "variant": "ck_q6_k_prepare_weight",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_q6_k_prepare_weight",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "q6_k",
+    "output": "q6_k"
+  },
+  "inputs": [
+    {
+      "name": "src",
+      "dtype": "q6_k",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dst",
+      "dtype": "q6_k",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "q6_k_prepared",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_q6_k_prepare_weight",
+    "c_declaration": "void ck_q6_k_prepare_weight(const void *src, void *dst, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q6k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "cast": "const void *",
+        "source": "activation:src",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "void *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_packing_leaf_replay.py"
+    ],
+    "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[ck_q6_k_prepare_weight]"
+  }
+}
