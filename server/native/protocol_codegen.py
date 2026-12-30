@@ -47,6 +47,21 @@ def generate():
             raise ValueError(protocol)
         for part, value in [('id', protocol), ('before', before), ('after', after)]:
             lines.append(f'static const char {protocol}_{part}[] = {json.dumps(value)};')
+    variant = (ROOT / 'server/tests/fixtures/qwen_code_xml_compat.jinja').read_bytes()
+    primary, _ = contract(*next(case for case in CASES if case[0] == "qwen38"))
+    declarations = json.loads((V8 / 'circuits/qwen38.json').read_text())['contract']
+    pin = declarations['chat_contract_by_template_sha256'][hashlib.sha256(primary.encode()).hexdigest()]
+    variants = pin['tool_variants_by_template_sha256'][hashlib.sha256(variant).hexdigest()]
+    sample = dict(type='function', function=dict(name='probe'))
+    prompt = render_selected_template(variant.decode(), [dict(role='user', content='PROBE')], tools=[sample])
+    before, after = prompt.split(json.dumps(sample))
+    after = after.split('<|im_start|>user')[0]
+    for protocol in variants:
+        if protocol not in {'qwen_code_xml', 'qwen_code_xml_raw_v2'}:
+            raise ValueError(protocol)
+        lines.append(f'static const char {protocol}_id[] = {json.dumps(protocol)};')
+    for part, value in [('before', before), ('after', after)]:
+        lines.append(f'static const char code_xml_{part}[] = {json.dumps(value)};')
     return '\n'.join(lines) + '\n'
 
 

@@ -175,7 +175,14 @@ def verify(events, root):
     return {"tools": actions, "test": "pass", "final_status": True}
 
 
-def run(port, model, context, output, timeout, *, stepwise=False):
+def task_prompt(*, stepwise=False, no_think=False, exact_status=False):
+    prompt = STEPWISE if stepwise else TASK
+    if exact_status:
+        prompt += " Reply only PASS or FAIL."
+    return ("/no_think " if no_think else "") + prompt
+
+
+def run(port, model, context, output, timeout, *, stepwise=False, no_think=False, exact_status=False):
     with tempfile.TemporaryDirectory(prefix="cke-") as path:
         folder = Path(path)
         root = folder / "task"
@@ -195,7 +202,8 @@ def run(port, model, context, output, timeout, *, stepwise=False):
             "OPENCODE_DISABLE_DEFAULT_PLUGINS": "true",
         }
         proc = subprocess.run(
-            ["opencode", "run", "--agent", "nano_test", "-m", "cke/" + model, "--format", "json", STEPWISE if stepwise else TASK],
+            ["opencode", "run", "--agent", "nano_test", "-m", "cke/" + model, "--format", "json",
+             task_prompt(stepwise=stepwise, no_think=no_think, exact_status=exact_status)],
             cwd=root,
             env=env,
             capture_output=True,
@@ -216,16 +224,18 @@ if __name__ == "__main__":
     parser.add_argument("--timeout", type=int, default=3600)
     parser.add_argument("--stepwise", action="store_true",
                         help="Run the supplemental explicit-steps prompt with the same verifier")
+    parser.add_argument("--no-think", action="store_true", help="Prefix the publisher /no_think directive")
+    parser.add_argument("--exact-status", action="store_true", help="Ask explicitly for a bare status")
     args = parser.parse_args()
     if args.mcp:
         mcp(Path.cwd())
     else:
+        options = dict(stepwise=args.stepwise, no_think=args.no_think, exact_status=args.exact_status)
         try:
             report = run(args.port, args.model, args.context, args.output, args.timeout,
-                         stepwise=args.stepwise)
+                         **options)
         except TaskFailure as exc:
-            print(json.dumps(dict(exc.report, stepwise=args.stepwise)))
+            print(json.dumps(dict(exc.report, **options)))
             sys.exit(1)
-        if args.stepwise:
-            report["stepwise"] = True
+        report.update(options)
         print(json.dumps(report))
