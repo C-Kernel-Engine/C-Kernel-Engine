@@ -765,3 +765,82 @@ def test_generated_packed_projection(tmp_path, provider, monkeypatch):
         tile = np.s_[1:m-1, 2:n-1] if provider.endswith("_tile") else np.s_[:, :n]
         reference[tile] = dense[tile]
         np.testing.assert_allclose(out, reference, rtol=2e-5, atol=2e-5)
+
+
+@pytest.mark.parametrize("provider", [
+    "gemm_nt_q5_0_q8_0_m2n4",
+    "gemm_nt_q5_0_q8_0_m2n4_tile",
+    "gemm_nt_q5_0_q8_0_m4n2",
+    "gemm_nt_q5_0_q8_0_m4n2_tile",
+    "gemm_nt_q5_0_ref",
+    "gemm_q5_0",
+    "gemv_q5_0_backward",
+    "gemv_q5_0_backward_ref",
+    "gemv_q5_0_parallel",
+    "gemv_q5_0_parallel_simd",
+    "gemv_q5_0_q8_0_checked_cpu",
+    "gemv_q5_0_q8_0_pair_checked_cpu",
+    "gemv_q5_0_q8_0_parallel_simd",
+    "gemv_q5_0_ref",
+    "vec_dot_q5_0_q8_0",
+    "vec_dot_q5_0_q8_0_avx2",
+    "vec_dot_q5_0_q8_0_ref",
+])
+def test_generated_q5_projection(tmp_path, provider):
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from tests.test_v8_intellect3_gguf import q5_0_blocks
+    from tests.test_v8_intellect3_routed_mlp import q8_0_blocks
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    rng = np.random.default_rng(513)
+    m, n, k = 7, 5, 96
+    nt = provider.startswith("gemm_nt")
+    back = "backward" in provider
+    dot = provider.startswith("vec_dot")
+    rows = n if nt else m
+    w, dense = q5_0_blocks(rng, rows * k // 32)
+    weights = dense.reshape(rows, k).astype("f8")
+    a, decoded = q8_0_blocks(rng, m * k // 32)
+    quantized = decoded.reshape(m, k).astype("f8")
+    x = rng.normal(size=(m, k)).astype("f4")
+    bias = rng.normal(size=n).astype("f4")
+    dy = rng.normal(size=m).astype("f4")
+    dims = dict(M=m, N=n, K=k, rows=m, width=k, n=k, ith=1, nth=3, ldc=n+3)
+    bindings = {name: ("int", value) for name, value in dims.items()}
+    for key in ("vx", "B", "B_q5", "W", "weights"):
+        bindings[key] = ("const void *", w.ctypes.data)
+    for key in ("vy", "A_q8", "input", "x_q8", "x0", "x1"):
+        bindings[key] = ("const void *", a.ctypes.data + (k // 32 * 34 if key == "x1" else 0))
+    for key, value in dict(A=x, X=x, x=x[0], dY=dy, bias=bias).items():
+        bindings[key] = ("const float *", value)
+    vectors = quantized if "q8_0" in provider else x.astype("f8")
+    product = vectors @ weights.T
+    if dot:
+        expected = {"s": product[0, :1]}
+    elif nt:
+        y = product + bias
+        if provider.endswith("_tile"):
+            y = np.pad(y, ((0, 0), (0, 3)), constant_values=np.nan)
+        expected = {"C": y}
+    elif back:
+        expected = {"dX": dy @ weights}
+    elif provider == "gemm_q5_0":
+        expected = {"Y": product[:n]}
+    elif "_pair_" in provider:
+        expected = {"out0": product[0], "out1": product[1]}
+    elif "checked" in provider:
+        expected = {"out": product[0]}
+    else:
+        if "parallel" in provider:
+            product[0, :3] = product[0, 6:] = np.nan
+        expected = {"y": product[0]}
+    for name, reference in expected.items():
+        bindings[name] = ("float *", np.full(reference.shape, np.nan, dtype="f4"))
+    params = []
+    call, args = _provider_call("q5", provider, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_q5", "params": params}, [call],
+        mode="backward" if back else "prefill", provider_warnings="report")
+    assert run(*args) == 0
+    for name, reference in expected.items():
+        np.testing.assert_allclose(bindings[name][1], reference, atol=1e-7, rtol=1e-5)
