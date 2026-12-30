@@ -9,7 +9,7 @@ import subprocess
 import sys
 import struct
 
-from .compile_checked_bundle_v8 import ROOT, build_ir_v8
+from version.v8.scripts.compile_checked_bundle_v8 import ROOT, build_ir_v8
 from codegen_checked_calls_v8 import emit_checked_calls
 from checked_bundle_evidence_v8 import check_provider_warnings, digest_json
 

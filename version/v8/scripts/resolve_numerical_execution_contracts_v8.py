@@ -215,6 +215,7 @@ def _load_operation_interface(doc: Dict[str, Any], path: Path) -> Optional[Dict[
                 "access": str(value["access"]),
                 "storage_class": str(value["storage_class"]),
                 "consumption": str(value["consumption"]),
+                **({"circuit_port": value["circuit_port"]} if "circuit_port" in value else {}),
                 **(
                     {"alias_of": str(value["alias_of"])}
                     if value.get("alias_of") not in (None, "")
@@ -228,6 +229,18 @@ def _load_operation_interface(doc: Dict[str, Any], path: Path) -> Optional[Dict[
             })
 
     identities = [(port["role"], port["name"]) for port in ports]
+    names = set(identities)
+    for port in ports:
+        if "circuit_port" in port:
+            alias = port["circuit_port"]
+            if (port["role"] == "weight" or not isinstance(alias, str) or not alias.isidentifier()
+                    or (port["role"], alias) in names):
+                raise hard_fault(
+                    f"kernel interface {interface_id!r} has an ambiguous circuit port",
+                    f"source={path}, port={alias!r}",
+                    "declare one distinct circuit name per activation or state port.",
+                )
+            names.add((port["role"], alias))
     if len(identities) != len(set(identities)):
         raise hard_fault(
             f"kernel interface {interface_id!r} has duplicate ports",

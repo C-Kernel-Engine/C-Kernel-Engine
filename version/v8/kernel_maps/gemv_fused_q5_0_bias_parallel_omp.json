@@ -82,9 +82,7 @@
       "src/kernels/gemm_kernels_q8_0.c",
       "src/kernels/gemm_kernels_q5_0.c"
     ],
-    "requires_flags": [
-      "-fopenmp"
-    ]
+    "requires_flags": ["-fopenmp"]
   },
   "notes": "OpenMP-parallel version of gemv_fused_q5_0_bias_dispatch for single-stream decode throughput. Quantizes input once, then parallelizes GEMV + bias over output rows.",
   "call_abi": {

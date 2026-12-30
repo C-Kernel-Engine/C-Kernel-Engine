@@ -151,6 +151,10 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     provider_defines = set()
     for op in call_ir['operations']:
         provider = providers[op['call_abi']['kernel_id']]
+        # Reject ISA-specific providers before compiling an unsupported implementation.
+        for flag in provider['impl'].get('requires_flags', []):
+            if flag.startswith('-m') and flag not in target_flags:
+                raise ValueError(f"{provider['id']} requires target flag {flag}")
         sources.update(provider['impl']['sources'])
         if policy.get('provider_replay') and provider['impl'].get('linkage') == 'internal':
             internal.add(provider['impl']['sources'][0])
@@ -195,6 +199,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     compiler = subprocess.check_output(['cc', '--version'], text=True, env=compiler_env).splitlines()[0]
     identity_inputs = dict(
         schema="cke.checked-native-build.v1", compiler=compiler, build_policy=policy,
+        target_flags=list(target_flags),
         compiler_executable_sha256=hashlib.sha256(Path(shutil.which("cc")).resolve().read_bytes()).hexdigest(),
         builder_source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         selected_provider_sha256=selected,
