@@ -1132,12 +1132,28 @@ curl -fsS -H 'Content-Type: audio/wav' --data-binary @clip.wav http://127.0.0.1:
 curl -fsS -H 'Content-Type: application/json' -d '{"model":"local","input":"Hello there.","voice":"default","response_format":"wav"}' http://127.0.0.1:8111/v1/audio/speech -o hello.wav
 curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @page.ppm http://127.0.0.1:8112/v1/images/read</code></pre>
 <ul>
-<li>Whisper takes raw mono PCM16 WAV at 16 kHz up to 28 seconds and 1 MiB. The response gives text, generated tokens and finish reason. The alias <code>/audio/transcriptions</code> accepts the same body. Only the optional query <code>?model=local</code> is supported.</li>
-<li>Lexicon speech takes nonblank input up to 1,024 UTF-8 bytes and returns WAV. Model, voice and response format may be omitted. The native frontend runs once per utterance. This endpoint does not implement the Python Kokoro NDJSON stream.</li>
-<li>The generated image reader takes one binary P6 PPM with 8-bit RGB channels up to 8 MiB. Convert PNG or JPEG client-side. The loaded package selects the task. Check the OCR result's text, token IDs and stop condition. General vision chat requires a separate compatibility check.</li>
+<li>Whisper takes raw mono PCM16 WAV at 16 kHz up to 28 seconds and 1 MiB. The response gives text, generated tokens and finish reason. The alias <code>/audio/transcriptions</code> accepts the same body. Use <code>?model=local&amp;vocabulary_hint=C%20kernel</code> for an optional previous-context prompt (up to 1,024 bytes and 64 ordinary tokens). For several independent Whisper pairs run <code>build/ck-host-v8 --asr-catalog catalog.json --server --port 8110</code> with <code>{"default":"local","models":{"local":{"family":"whisper","encoder":"./encoder","decoder":"./decoder"}}}</code>. Up to eight distinct pairs load at startup, with serialized requests. List IDs at /v1/models.</li>
+<li>Lexicon speech takes nonblank input up to 1,024 UTF-8 bytes and returns WAV. Model, voice and response format may be omitted. The native frontend runs once per utterance. For natural speech with libcrypto and a bundle identity, discover <code>stream_endpoint</code> and POST <code>{"text":"Hello there. Hello there.","seed":7}</code> to <code>/audio/speech</code>. NDJSON begins with started, includes base64 WAV chunks with source and sample offsets, then complete, cancelled or error. Use the returned X-CKE-Request-ID in POST <code>/audio/speech/ID/cancel</code>. One active utterance per worker, busy returns 429. Text is limited to 8192 UTF-8 bytes and 512 chunks. Chunk boundaries follow sentences and whitespace, with seed plus chunk index. Python accessibility planning and exact technical mode remain separate.</li>
+<li>The generated image reader takes one binary P6 PPM with 8-bit RGB channels up to 8 MiB. Build with libpng and libjpeg development files for direct image/png and image/jpeg uploads. Check cke_media.input_types. Both compressed and decoded inputs must fit the reader limit. Orientation follows the raster. PNG transparency is composited over white. The loaded package selects the task. Check the OCR result's text, token IDs and stop condition. General vision chat requires a separate compatibility check.</li>
 </ul>
-<p>Use a trusted local client. Preserve existing clients for catalog routing, vocabulary hints,
-timestamps, cancellation, voice selection and streamed speech until those features qualify.
+<h4>Ask about a document with two native packages</h4>
+<pre><code>CK_NATIVE_READER_CHAT_BUNDLE=/models/chat build/ck-host-v8 --reader /models/ocr --server --port 8112</code></pre>
+<p>This opt-in worker loads both models. Check <code>GET /v1/models/local</code> for
+<code>cke_input=ocr_grounded_chat</code>. Send one user turn with a text question and
+one inline PNG or JPEG to <code>POST /v1/chat/completions</code>. Replace BASE64 with
+encoded file bytes.</p>
+<pre><code>{"model":"local","messages":[{"role":"user","content":[
+  {"type":"text","text":"Copy the invoice identifier verbatim, preserving leading zeros."},
+  {"type":"image_url","image_url":{"url":"data:image/png;base64,BASE64"}}
+]}],"max_tokens":128,"temperature":0}</code></pre>
+<p>The reader extracts text before the generated chat template runs. This mode cannot answer
+questions about image features that the reader omits. Keep the original OCR endpoint for
+verbatim fields. A language model may reformat identifiers. External URLs, file paths, image
+tools and multiple images are rejected. The worker requires libcrypto and both image codecs,
+one execution lane, 12 MiB maximum JSON and a 64 KiB maximum rendered request before
+tokenization. Leave CK_NATIVE_BATCH2 and CK_NATIVE_MEASURE_IDENTITY unset for this mode.</p>
+<p>Use a trusted local client. Preserve existing clients for
+timestamps, additional voices and exact technical speech until those features qualify.
 Unsupported bodies, options or encodings receive an error. Run <code>make test-native-media-v8</code>
 for the lightweight HTTP contract test and <code>python -m pytest tests/test_v8_native_speech_interfaces.py tests/test_v8_native_reader_interfaces.py</code>
 with the package variables documented in those tests for model acceptance.</p>

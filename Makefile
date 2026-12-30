@@ -5930,14 +5930,20 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-CK_HTTP_SOURCES := $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_gemma_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+# Optional CPU image codecs. PPM stays available in minimal builds.
+CK_IMAGE_CFLAGS ?= $(shell pkg-config --cflags libpng libjpeg 2>/dev/null)
+CK_IMAGE_LIBS ?= $(shell pkg-config --libs libpng libjpeg 2>/dev/null)
+ifneq ($(strip $(CK_IMAGE_LIBS)),)
+CK_IMAGE_FLAGS := -DCK_HTTP_CODECS=1 $(CK_IMAGE_CFLAGS)
+endif
+CK_HTTP_SOURCES := version/v8/src/ck_http_document_v8.h version/v8/src/ck_http_stream_v8.h version/v8/src/ck_asr_catalog_v8.h version/v8/src/ck_http_image_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_gemma_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 $(BUILD_DIR)/ck-media-http-test: CKE_MEDIA_TEST_FLAGS := -DCK_CLI_V8_NO_MAIN -Iversion/v8/src server/tests/fixtures/native_media.c
 $(BUILD_DIR)/ck-media-http-test: server/tests/fixtures/native_media.c
 $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-media-http-test: $(CK_HTTP_SOURCES)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 $(CKE_MEDIA_TEST_FLAGS) -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 $(CKE_MEDIA_TEST_FLAGS) $(CK_IMAGE_FLAGS) -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
-		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
+		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) $(CK_IMAGE_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
 # v8 Native CLI
 $(BUILD_DIR)/ck-cli-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
