@@ -74,6 +74,22 @@ class PackedLoRA(unittest.TestCase):
             with self.assertRaises(ValueError):
                 attach("fp8_e4m3fn", bytes(67) + bytes([code]), 17, tensor_scale=1.)
 
+    def test_scaled_bytes_require_unambiguous_storage_on_resume(self):
+        from version.v8.training.packed_projection import validate_packed_base
+        for quant in ("int8", "fp8_e4m3fn"):
+            ir, spec = attach(quant, bytes(68), 17, tensor_scale=.125)
+            validate_packed_base(ir, spec)
+            wrong = deepcopy(spec)
+            wrong["frozen_ggml"] = wrong.pop("frozen_scaled_bytes")
+            with self.assertRaisesRegex(ValueError, "descriptor and format"):
+                validate_packed_base(ir, wrong)
+            ambiguous = dict(spec, frozen_nf4=spec["frozen_scaled_bytes"])
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                validate_packed_base(ir, ambiguous)
+            other, _ = attach(quant, bytes(68), 17, tensor_scale=.25)
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                validate_packed_base(other, spec)
+
     def test_generated_q8_0(self):
         self.certify("q8_0")
 
