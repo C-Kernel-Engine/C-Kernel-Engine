@@ -212,13 +212,18 @@ def main():
     args = parser.parse_args()
     index, definitions = [], {}
     scan.inventory("HEAD", index, definitions)
-    bindings = scan.source_bindings(Path(scan.SOURCE_ABI).read_bytes(), index,
-                                    queries=load_json(Path(scan.QUERIES)))
+    labels = load_json(Path(scan.QUERIES))
+    bindings = scan.source_bindings(Path(scan.SOURCE_ABI).read_bytes(), index, queries=labels)
     rows = live_maps(Path(scan.REGISTRY))
     plan = binding_plan(rows, definitions, bindings)
     groups = defaultdict(dict)
     known = defaultdict(set)
     for i, entry in enumerate(plan):
+        expected = labels.get(entry["source"], {}).get(entry["symbol"])
+        if expected is not None:
+            if entry["result"] != "const char *" or entry["arguments"]:
+                raise ValueError("portable label probe must return a string without arguments")
+            entry.update(target="portable", expected=expected)
         groups[entry["source"], entry["target"]][i] = entry
         known[entry["source"]].add(entry["symbol"])
     public = {(r["source"], r["symbol"]) for r in index}

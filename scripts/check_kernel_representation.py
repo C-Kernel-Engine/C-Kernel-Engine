@@ -233,13 +233,15 @@ def source_bindings(data, index, base=None, queries=None):
             if frozen and previous["sources"].get(source, {}).get(name) != entry:
                 raise ValueError(f"new or changed unbound ABI requires a direct map: {key}")
             bindings[key] = entry
-    # Backend labels are string queries. They have a portable executable
-    # contract, never a tensor operation or numerical selection status.
+    # Keep independent portable label probes after a query gains a typed map.
+    mapped = {(row["source"], row["symbol"]) for row in index if row["direct_maps"]}
     for source, labels in (queries or {}).items():
         for name, label in labels.items():
             key = source, name
-            if key not in expected or key in bindings or not re.fullmatch(r"[A-Za-z0-9 ._-]+", label):
+            if (key not in expected and key not in mapped) or key in bindings or not re.fullmatch(r"[A-Za-z0-9 ._-]+", label):
                 raise ValueError(f"stale or invalid backend query: {key}")
+            if key in mapped:
+                continue
             bindings[key] = dict(prototype=f"const char *{name}(void);", target="portable",
                                  role="introspection", expected=label)
     missing = expected - bindings.keys()
@@ -261,7 +263,7 @@ def verify_promotions(previous, current, rows, oracles, consumers, previous_ids=
         impl = row.get("impl", {})
         scalar = abi.get("scalar_result")
         # Empty inputs are valid only for a typed, zero-argument query.
-        query = (abi.get("params") == [] and scalar in ("int", "size_t", "float")
+        query = (abi.get("params") == [] and scalar in ("int", "size_t", "float", "const char *", "bool")
                  and row.get("selection", {}).get("status") == "diagnostic"
                  and impl.get("function")
                  and impl.get("c_declaration") == f"{scalar} {impl['function']}(void);")
