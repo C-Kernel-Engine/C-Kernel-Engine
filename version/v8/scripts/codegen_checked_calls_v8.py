@@ -147,7 +147,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         c_type = param.get("c_type")
         if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
-        ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type == "double *"))):
+        ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in ("double *", "bool *", "const char **")))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
         if name in parameter_types:
@@ -267,11 +267,14 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
         if "scalar_result" in kernel["call_abi"]:
             scalar = kernel["call_abi"]["scalar_result"]
+            result_type = "const char **" if scalar == "const char *" else f"{scalar} *"
             if (not provider_replay or op["returns_status"] or len(ops) != 1
                     or not valid_scalar_result(kernel)
-                    or parameter_types.get("result") != f"{scalar} *"
+                    or parameter_types.get("result") != result_type
                     or any(arg.get("expr") == "result" for arg in op.get("args", []))):
                 raise CheckedCallCodegenError(f"{kernel_id} requires a typed diagnostic scalar result")
+            if scalar == "bool":
+                lines.insert(0, "#include <stdbool.h>")
             expected_type = scalar + " "
         attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
         # Packed block types are declared by the shared quantization ABI.

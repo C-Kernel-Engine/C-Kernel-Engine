@@ -261,8 +261,11 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     from codegen_checked_calls_v8 import PACKED_BLOCK_POINTER
 
     def parameter_type(parameter):
-        if policy.get("provider_replay") and parameter["c_type"] == "double *":
-            return ctypes.POINTER(ctypes.c_double)
+        if policy.get("provider_replay"):
+            diagnostic = {"double *": ctypes.c_double, "bool *": ctypes.c_bool,
+                          "const char **": ctypes.c_char_p}
+            if parameter["c_type"] in diagnostic:
+                return ctypes.POINTER(diagnostic[parameter["c_type"]])
         if policy.get("provider_replay") and PACKED_BLOCK_POINTER.fullmatch(parameter["c_type"]):
             # The compiled entry keeps the exact block pointer. Python only
             # passes an address and never interprets the packed layout.

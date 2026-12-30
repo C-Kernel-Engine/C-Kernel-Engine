@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1398,
+      "total": 1425,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -378,6 +378,8 @@
         "projection_bf16_train_bias_forward": 1,
         "projection_bf16_train_forward": 1,
         "projector_prep": 1,
+        "provider_capability": 14,
+        "provider_label": 13,
         "q_norm": 1,
         "qk_norm": 6,
         "qk_norm_backward": 1,
@@ -6139,6 +6141,69 @@
       },
       "name": "alignment_attention_dtw_f32",
       "_source_file": "alignment_attention_dtw_f32.json"
+    },
+    {
+      "id": "amx_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.amx_available.v1",
+      "variant": "amx_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "amx_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "bool"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bool",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "amx_available",
+        "c_declaration": "bool amx_available(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_amx.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "bool"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[amx_available]"
+      },
+      "name": "amx_available",
+      "_source_file": "amx_available.json"
     },
     {
       "id": "argmax_f32",
@@ -37779,6 +37844,69 @@
       "_source_file": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes.json"
     },
     {
+      "id": "audio_conv1d_checked_avx2_fma_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.audio_conv1d_checked_avx2_fma_available.v1",
+      "variant": "audio_conv1d_checked_avx2_fma_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_conv1d_checked_avx2_fma_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "audio_conv1d_checked_avx2_fma_available",
+        "c_declaration": "int audio_conv1d_checked_avx2_fma_available(void);",
+        "sources": [
+          "src/kernels/audio_conv1d_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[audio_conv1d_checked_avx2_fma_available]"
+      },
+      "name": "audio_conv1d_checked_avx2_fma_available",
+      "_source_file": "audio_conv1d_checked_avx2_fma_available.json"
+    },
+    {
       "id": "audio_conv1d_checked_channel_major_f32",
       "op": "audio_conv1d_checked",
       "operation_interface": "audio.conv1d.checked.channel_major.fp32.v1",
@@ -39217,6 +39345,69 @@
       },
       "name": "audio_conv1d_checked_channel_major_f32_hwfma",
       "_source_file": "audio_conv1d_checked_channel_major_f32_hwfma.json"
+    },
+    {
+      "id": "audio_conv1d_checked_hardware_fma_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.audio_conv1d_checked_hardware_fma_available.v1",
+      "variant": "audio_conv1d_checked_hardware_fma_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_conv1d_checked_hardware_fma_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "audio_conv1d_checked_hardware_fma_available",
+        "c_declaration": "int audio_conv1d_checked_hardware_fma_available(void);",
+        "sources": [
+          "src/kernels/audio_conv1d_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[audio_conv1d_checked_hardware_fma_available]"
+      },
+      "name": "audio_conv1d_checked_hardware_fma_available",
+      "_source_file": "audio_conv1d_checked_hardware_fma_available.json"
     },
     {
       "id": "audio_conv1d_checked_workspace",
@@ -63913,6 +64104,69 @@
       "_source_file": "channel_time_transpose_f32_checked.json"
     },
     {
+      "id": "ck_attention_bf16_pytorch_gqa_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_attention_bf16_pytorch_gqa_available.v1",
+      "variant": "ck_attention_bf16_pytorch_gqa_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_attention_bf16_pytorch_gqa_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_attention_bf16_pytorch_gqa_available",
+        "c_declaration": "int ck_attention_bf16_pytorch_gqa_available(void);",
+        "sources": [
+          "src/kernels/attention_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_attention_bf16_pytorch_gqa_available]"
+      },
+      "name": "ck_attention_bf16_pytorch_gqa_available",
+      "_source_file": "ck_attention_bf16_pytorch_gqa_available.json"
+    },
+    {
       "id": "ck_attention_project_head_major_quant",
       "op": "attention_projection",
       "variant": "mixed_w_fp32_a",
@@ -64125,6 +64379,202 @@
       },
       "name": "ck_attention_pytorch_sdpa_scale_f32",
       "_source_file": "ck_attention_pytorch_sdpa_scale_f32.json"
+    },
+    {
+      "id": "ck_attention_sparse_bf16_pytorch_gqa_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_attention_sparse_bf16_pytorch_gqa_available.v1",
+      "variant": "ck_attention_sparse_bf16_pytorch_gqa_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_attention_sparse_bf16_pytorch_gqa_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_attention_sparse_bf16_pytorch_gqa_available",
+        "c_declaration": "int ck_attention_sparse_bf16_pytorch_gqa_available(void);",
+        "sources": [
+          "src/kernels/attention_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_attention_sparse_bf16_pytorch_gqa_available]"
+      },
+      "name": "ck_attention_sparse_bf16_pytorch_gqa_available",
+      "_source_file": "ck_attention_sparse_bf16_pytorch_gqa_available.json"
+    },
+    {
+      "id": "ck_flash_attn_choose_tile_k",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_flash_attn_choose_tile_k.v1",
+      "variant": "ck_flash_attn_choose_tile_k",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_flash_attn_choose_tile_k",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "D_h"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_flash_attn_choose_tile_k",
+        "c_declaration": "int ck_flash_attn_choose_tile_k(int D_h);",
+        "sources": [
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "D_h",
+            "source": "dim:D_h"
+          }
+        ],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_flash_attn_choose_tile_k]"
+      },
+      "name": "ck_flash_attn_choose_tile_k",
+      "_source_file": "ck_flash_attn_choose_tile_k.json"
+    },
+    {
+      "id": "ck_flash_attn_fast_exp_kind",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_flash_attn_fast_exp_kind.v1",
+      "variant": "ck_flash_attn_fast_exp_kind",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_flash_attn_fast_exp_kind",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_flash_attn_fast_exp_kind",
+        "c_declaration": "int ck_flash_attn_fast_exp_kind(void);",
+        "sources": [
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_flash_attn_fast_exp_kind]"
+      },
+      "name": "ck_flash_attn_fast_exp_kind",
+      "_source_file": "ck_flash_attn_fast_exp_kind.json"
     },
     {
       "id": "ck_fma_f32_to_f16",
@@ -64882,6 +65332,69 @@
       "_source_file": "ck_fp32_to_fp16_row.json"
     },
     {
+      "id": "ck_gemm_bf16_amx_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_gemm_bf16_amx_available.v1",
+      "variant": "ck_gemm_bf16_amx_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_gemm_bf16_amx_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_gemm_bf16_amx_available",
+        "c_declaration": "int ck_gemm_bf16_amx_available(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_gemm_bf16_amx_available]"
+      },
+      "name": "ck_gemm_bf16_amx_available",
+      "_source_file": "ck_gemm_bf16_amx_available.json"
+    },
+    {
       "id": "ck_gemm_nt_f16_simd_lanes",
       "op": "simd_width",
       "operation_interface": "simd_width.ck_gemm_nt_f16_simd_lanes.v1",
@@ -65448,6 +65961,513 @@
       "_source_file": "ck_layernorm_row_fixed_chunk4_f32.json"
     },
     {
+      "id": "ck_muse_attention_compiled",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_muse_attention_compiled.v1",
+      "variant": "ck_muse_attention_compiled",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_muse_attention_compiled",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_muse_attention_compiled",
+        "c_declaration": "int ck_muse_attention_compiled(void);",
+        "sources": [
+          "src/kernels/attention_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_muse_attention_compiled]"
+      },
+      "name": "ck_muse_attention_compiled",
+      "_source_file": "ck_muse_attention_compiled.json"
+    },
+    {
+      "id": "ck_nvfp4_uses_avx2",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_nvfp4_uses_avx2.v1",
+      "variant": "ck_nvfp4_uses_avx2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_nvfp4_uses_avx2",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_nvfp4_uses_avx2",
+        "c_declaration": "int ck_nvfp4_uses_avx2(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_nvfp4.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_nvfp4_uses_avx2]"
+      },
+      "name": "ck_nvfp4_uses_avx2",
+      "_source_file": "ck_nvfp4_uses_avx2.json"
+    },
+    {
+      "id": "ck_q4_k_q8_k_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_q4_k_q8_k_provider_name.v1",
+      "variant": "ck_q4_k_q8_k_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q4_k_q8_k_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q4_k_q8_k_provider_name",
+        "c_declaration": "const char * ck_q4_k_q8_k_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q4_k_q8_k_provider_name]"
+      },
+      "name": "ck_q4_k_q8_k_provider_name",
+      "_source_file": "ck_q4_k_q8_k_provider_name.json"
+    },
+    {
+      "id": "ck_q4k_packed_vnni_x16_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_q4k_packed_vnni_x16_available.v1",
+      "variant": "ck_q4k_packed_vnni_x16_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q4k_packed_vnni_x16_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q4k_packed_vnni_x16_available",
+        "c_declaration": "int ck_q4k_packed_vnni_x16_available(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q4k_packed_vnni_x16_available]"
+      },
+      "name": "ck_q4k_packed_vnni_x16_available",
+      "_source_file": "ck_q4k_packed_vnni_x16_available.json"
+    },
+    {
+      "id": "ck_q4k_packed_vnni_x8_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_q4k_packed_vnni_x8_available.v1",
+      "variant": "ck_q4k_packed_vnni_x8_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q4k_packed_vnni_x8_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q4k_packed_vnni_x8_available",
+        "c_declaration": "int ck_q4k_packed_vnni_x8_available(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q4k_packed_vnni_x8_available]"
+      },
+      "name": "ck_q4k_packed_vnni_x8_available",
+      "_source_file": "ck_q4k_packed_vnni_x8_available.json"
+    },
+    {
+      "id": "ck_q4k_packed_vnni_x8_compact_order_available",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.ck_q4k_packed_vnni_x8_compact_order_available.v1",
+      "variant": "ck_q4k_packed_vnni_x8_compact_order_available",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q4k_packed_vnni_x8_compact_order_available",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q4k_packed_vnni_x8_compact_order_available",
+        "c_declaration": "int ck_q4k_packed_vnni_x8_compact_order_available(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q4k_packed_vnni_x8_compact_order_available]"
+      },
+      "name": "ck_q4k_packed_vnni_x8_compact_order_available",
+      "_source_file": "ck_q4k_packed_vnni_x8_compact_order_available.json"
+    },
+    {
+      "id": "ck_q5_0_q8_0_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_q5_0_q8_0_provider_name.v1",
+      "variant": "ck_q5_0_q8_0_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q5_0_q8_0_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q5_0_q8_0_provider_name",
+        "c_declaration": "const char * ck_q5_0_q8_0_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q5_0_q8_0_provider_name]"
+      },
+      "name": "ck_q5_0_q8_0_provider_name",
+      "_source_file": "ck_q5_0_q8_0_provider_name.json"
+    },
+    {
+      "id": "ck_q5_1_q8_1_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_q5_1_q8_1_provider_name.v1",
+      "variant": "ck_q5_1_q8_1_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q5_1_q8_1_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q5_1_q8_1_provider_name",
+        "c_declaration": "const char * ck_q5_1_q8_1_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1_q8_1.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q5_1_q8_1_provider_name]"
+      },
+      "name": "ck_q5_1_q8_1_provider_name",
+      "_source_file": "ck_q5_1_q8_1_provider_name.json"
+    },
+    {
       "id": "ck_q5_k_prepare_weight",
       "op": "prepare_weight",
       "operation_interface": "prepare_weight.ck_q5_k_prepare_weight.v1",
@@ -65616,6 +66636,70 @@
       "_source_file": "ck_q5_k_prepared_block_size.json"
     },
     {
+      "id": "ck_q5_k_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_q5_k_provider_name.v1",
+      "variant": "ck_q5_k_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q5_k_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q5_k_provider_name",
+        "c_declaration": "const char * ck_q5_k_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q5_k_provider_name]"
+      },
+      "name": "ck_q5_k_provider_name",
+      "_source_file": "ck_q5_k_provider_name.json"
+    },
+    {
       "id": "ck_q6_k_prepare_weight",
       "op": "prepare_weight",
       "operation_interface": "prepare_weight.ck_q6_k_prepare_weight.v1",
@@ -65782,6 +66866,134 @@
       },
       "name": "ck_q6_k_prepared_block_size",
       "_source_file": "ck_q6_k_prepared_block_size.json"
+    },
+    {
+      "id": "ck_q6_k_prepared_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_q6_k_prepared_provider_name.v1",
+      "variant": "ck_q6_k_prepared_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q6_k_prepared_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q6_k_prepared_provider_name",
+        "c_declaration": "const char * ck_q6_k_prepared_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q6_k_prepared_provider_name]"
+      },
+      "name": "ck_q6_k_prepared_provider_name",
+      "_source_file": "ck_q6_k_prepared_provider_name.json"
+    },
+    {
+      "id": "ck_q6_k_q8_k_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_q6_k_q8_k_provider_name.v1",
+      "variant": "ck_q6_k_q8_k_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q6_k_q8_k_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q6_k_q8_k_provider_name",
+        "c_declaration": "const char * ck_q6_k_q8_k_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_q6_k_q8_k_provider_name]"
+      },
+      "name": "ck_q6_k_q8_k_provider_name",
+      "_source_file": "ck_q6_k_q8_k_provider_name.json"
     },
     {
       "id": "ck_qkv_project_head_major_quant",
@@ -65991,6 +67203,134 @@
       "notes": "Head-major QKV projection with mixed quantized weights. Uses ck_qkv_project_head_major_quant with per-weight dtypes.",
       "name": "ck_qkv_project_head_major_quant",
       "_source_file": "ck_qkv_project_head_major_quant.json"
+    },
+    {
+      "id": "ck_quantize_row_q8_1_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_quantize_row_q8_1_provider_name.v1",
+      "variant": "ck_quantize_row_q8_1_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_quantize_row_q8_1_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_quantize_row_q8_1_provider_name",
+        "c_declaration": "const char * ck_quantize_row_q8_1_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1_q8_1.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_quantize_row_q8_1_provider_name]"
+      },
+      "name": "ck_quantize_row_q8_1_provider_name",
+      "_source_file": "ck_quantize_row_q8_1_provider_name.json"
+    },
+    {
+      "id": "ck_quantize_row_q8_k_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_quantize_row_q8_k_provider_name.v1",
+      "variant": "ck_quantize_row_q8_k_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_quantize_row_q8_k_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_quantize_row_q8_k_provider_name",
+        "c_declaration": "const char * ck_quantize_row_q8_k_provider_name(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_quantize_row_q8_k_provider_name]"
+      },
+      "name": "ck_quantize_row_q8_k_provider_name",
+      "_source_file": "ck_quantize_row_q8_k_provider_name.json"
     },
     {
       "id": "ck_residual_add_token_major",
@@ -66367,6 +67707,70 @@
       },
       "name": "ck_residual_add_token_major_bf16_storage",
       "_source_file": "ck_residual_add_token_major_bf16_storage.json"
+    },
+    {
+      "id": "ck_rmsnorm_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_rmsnorm_provider_name.v1",
+      "variant": "ck_rmsnorm_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rmsnorm_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_rmsnorm_provider_name",
+        "c_declaration": "const char * ck_rmsnorm_provider_name(void);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_rmsnorm_provider_name]"
+      },
+      "name": "ck_rmsnorm_provider_name",
+      "_source_file": "ck_rmsnorm_provider_name.json"
     },
     {
       "id": "ck_rwkv7_channelmix_hidden_rows",
@@ -68922,6 +70326,70 @@
       },
       "name": "ck_scale_f32_to_f16",
       "_source_file": "ck_scale_f32_to_f16.json"
+    },
+    {
+      "id": "ck_swiglu_ggml_provider_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.ck_swiglu_ggml_provider_name.v1",
+      "variant": "ck_swiglu_ggml_provider_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_swiglu_ggml_provider_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_swiglu_ggml_provider_name",
+        "c_declaration": "const char * ck_swiglu_ggml_provider_name(void);",
+        "sources": [
+          "src/kernels/swiglu_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_swiglu_ggml_provider_name]"
+      },
+      "name": "ck_swiglu_ggml_provider_name",
+      "_source_file": "ck_swiglu_ggml_provider_name.json"
     },
     {
       "id": "ck_ue4m3_to_fp32",
@@ -94922,6 +96390,70 @@
       "_source_file": "gated_deltanet_chunked_fp32_qk_triangular_prefill_forward.json"
     },
     {
+      "id": "gated_deltanet_impl_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.gated_deltanet_impl_name.v1",
+      "variant": "gated_deltanet_impl_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gated_deltanet_impl_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_impl_name",
+        "c_declaration": "const char * gated_deltanet_impl_name(void);",
+        "sources": [
+          "src/kernels/deltanet_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[gated_deltanet_impl_name]"
+      },
+      "name": "gated_deltanet_impl_name",
+      "_source_file": "gated_deltanet_impl_name.json"
+    },
+    {
       "id": "gated_deltanet_llama_avx2_forward",
       "op": "gated_deltanet",
       "variant": "llama_avx2_decode_fp32",
@@ -102229,6 +103761,69 @@
       "_source_file": "gemm_backward_input_accum64_f32.json"
     },
     {
+      "id": "gemm_batch_int8_impl_name",
+      "op": "provider_label",
+      "operation_interface": "provider_label.gemm_batch_int8_impl_name.v1",
+      "variant": "gemm_batch_int8_impl_name",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_batch_int8_impl_name",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "gemm_batch_int8_impl_name",
+        "c_declaration": "const char * gemm_batch_int8_impl_name(void);",
+        "sources": [
+          "src/kernels/gemm_batch_int8.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[gemm_batch_int8_impl_name]"
+      },
+      "name": "gemm_batch_int8_impl_name",
+      "_source_file": "gemm_batch_int8_impl_name.json"
+    },
+    {
       "id": "gemm_bf16_fp32out",
       "op": "gemm",
       "operation_interface": "gemm.bf16.bf16.fp32.nt.v1",
@@ -103689,6 +105284,69 @@
       },
       "name": "gemm_fine_grained_parallel",
       "_source_file": "gemm_fine_grained_parallel.json"
+    },
+    {
+      "id": "gemm_get_backend",
+      "op": "provider_label",
+      "operation_interface": "provider_label.gemm_get_backend.v1",
+      "variant": "gemm_get_backend",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_get_backend",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "cstring"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "cstring",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "gemm_get_backend",
+        "c_declaration": "const char * gemm_get_backend(void);",
+        "sources": [
+          "src/kernels/gemm_microkernel.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "const char *"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[gemm_get_backend]"
+      },
+      "name": "gemm_get_backend",
+      "_source_file": "gemm_get_backend.json"
     },
     {
       "id": "gemm_microkernel",
@@ -203796,6 +205454,69 @@
       "notes": "v7 training backward map for qk_norm.",
       "name": "qk_norm_backward_f32",
       "_source_file": "qk_norm_backward_f32.json"
+    },
+    {
+      "id": "qk_norm_backward_last_isa",
+      "op": "provider_capability",
+      "operation_interface": "provider_capability.qk_norm_backward_last_isa.v1",
+      "variant": "qk_norm_backward_last_isa",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "qk_norm_backward_last_isa",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "qk_norm_backward_last_isa",
+        "c_declaration": "int qk_norm_backward_last_isa(void);",
+        "sources": [
+          "src/kernels/qk_norm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_discovery_leaf_replay.py"
+        ],
+        "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[qk_norm_backward_last_isa]"
+      },
+      "name": "qk_norm_backward_last_isa",
+      "_source_file": "qk_norm_backward_last_isa.json"
     },
     {
       "id": "qk_norm_forward",

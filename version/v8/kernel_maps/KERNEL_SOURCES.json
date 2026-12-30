@@ -33,16 +33,6 @@
         "role": "state",
         "target": "haswell",
         "prototype": "void attention_flash_init(int max_context, int max_heads, int max_head_dim);"
-      },
-      "ck_flash_attn_choose_tile_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int ck_flash_attn_choose_tile_k(int D_h);"
-      },
-      "ck_flash_attn_fast_exp_kind": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_flash_attn_fast_exp_kind(void);"
       }
     },
     "src/kernels/attention_gqa_ring.c": {
@@ -87,21 +77,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int live_tokens, int kv_stride_tokens, int head_dim, int aligned_head_dim, int sliding_window, float *scores, size_t scores_bytes, float *value_columns, size_t value_columns_bytes, float *scaled_scores, size_t scaled_scores_bytes);"
-      },
-      "ck_attention_bf16_pytorch_gqa_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_attention_bf16_pytorch_gqa_available(void);"
-      },
-      "ck_attention_sparse_bf16_pytorch_gqa_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_attention_sparse_bf16_pytorch_gqa_available(void);"
-      },
-      "ck_muse_attention_compiled": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_muse_attention_compiled(void);"
       }
     },
     "src/kernels/attention_oracle_ggml.c": {
@@ -117,16 +92,6 @@
       }
     },
     "src/kernels/audio_conv1d_checked.c": {
-      "audio_conv1d_checked_avx2_fma_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int audio_conv1d_checked_avx2_fma_available(void);"
-      },
-      "audio_conv1d_checked_hardware_fma_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int audio_conv1d_checked_hardware_fma_available(void);"
-      },
       "audio_conv1d_compute_avx2": {
         "role": "compute",
         "target": "haswell",
@@ -207,11 +172,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gated_deltanet_autoregressive_forward_avx512(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_impl_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *gated_deltanet_impl_name(void);"
       },
       "gated_deltanet_llama_avx2_forward": {
         "role": "compute",
@@ -381,11 +341,6 @@
       }
     },
     "src/kernels/gemm_kernels_amx.c": {
-      "amx_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "bool amx_available(void);"
-      },
       "gemm_amx_int8_core": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -427,11 +382,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim);"
-      },
-      "ck_gemm_bf16_amx_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_gemm_bf16_amx_available(void);"
       },
       "ck_gemm_bf16_fp32out_amx_raw": {
         "role": "compute",
@@ -476,13 +426,6 @@
         "prototype": "void gemv_f16_backward_avx512(float *dX, const uint16_t *W, const float *dY, int M, int K);"
       }
     },
-    "src/kernels/gemm_kernels_nvfp4.c": {
-      "ck_nvfp4_uses_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int ck_nvfp4_uses_avx2(void);"
-      }
-    },
     "src/kernels/gemm_kernels_q4_0.c": {
       "gemv_q4_0_avx512": {
         "role": "compute",
@@ -520,16 +463,6 @@
       }
     },
     "src/kernels/gemm_kernels_q4k_q8k.c": {
-      "ck_q4_k_q8_k_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_q4_k_q8_k_provider_name(void);"
-      },
-      "ck_quantize_row_q8_k_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_quantize_row_q8_k_provider_name(void);"
-      },
       "quantize_row_q8_k_neon": {
         "role": "conversion",
         "target": "armv8.2-dotprod",
@@ -546,21 +479,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "int ck_q4_vnni_panel16(float *out, int stride, const block_q4_K *w, const block_q8_K *x, int rows, int cols, int nb);"
-      },
-      "ck_q4k_packed_vnni_x16_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_q4k_packed_vnni_x16_available(void);"
-      },
-      "ck_q4k_packed_vnni_x8_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_q4k_packed_vnni_x8_available(void);"
-      },
-      "ck_q4k_packed_vnni_x8_compact_order_available": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_q4k_packed_vnni_x8_compact_order_available(void);"
       },
       "gemm_nt_q4_k_packed_meta_x16_gateup_swiglu_fused_vnni": {
         "role": "compute",
@@ -619,11 +537,6 @@
       }
     },
     "src/kernels/gemm_kernels_q5_0.c": {
-      "ck_q5_0_q8_0_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_q5_0_q8_0_provider_name(void);"
-      },
       "gemv_q5_0_avx": {
         "role": "compute",
         "target": "avx-f16c",
@@ -658,16 +571,6 @@
       }
     },
     "src/kernels/gemm_kernels_q5_1_q8_1.c": {
-      "ck_q5_1_q8_1_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_q5_1_q8_1_provider_name(void);"
-      },
-      "ck_quantize_row_q8_1_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_quantize_row_q8_1_provider_name(void);"
-      },
       "quantize_row_q8_1_neon": {
         "role": "conversion",
         "target": "armv8.2-dotprod",
@@ -675,11 +578,6 @@
       }
     },
     "src/kernels/gemm_kernels_q5_k.c": {
-      "ck_q5_k_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_q5_k_provider_name(void);"
-      },
       "gemm_q5_k_q8_k_compact_rows4": {
         "role": "compute",
         "target": "haswell",
@@ -687,16 +585,6 @@
       }
     },
     "src/kernels/gemm_kernels_q6k_q8k.c": {
-      "ck_q6_k_prepared_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_q6_k_prepared_provider_name(void);"
-      },
-      "ck_q6_k_q8_k_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_q6_k_q8_k_provider_name(void);"
-      },
       "ck_q6_slab_m4_tile": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -816,11 +704,6 @@
       }
     },
     "src/kernels/qk_norm_kernels.c": {
-      "qk_norm_backward_last_isa": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int qk_norm_backward_last_isa(void);"
-      },
       "qk_norm_forward": {
         "role": "compute",
         "target": "haswell",
@@ -832,13 +715,6 @@
         "role": "backward",
         "target": "haswell",
         "prototype": "void recurrent_conv_state_update_backward(const float *d_conv_x, const float *d_state_out, float *d_state_in, float *d_q, float *d_k, float *d_v, int history_len, int num_seqs, int num_tokens, int q_dim, int k_dim, int v_dim);"
-      }
-    },
-    "src/kernels/rmsnorm_kernels.c": {
-      "ck_rmsnorm_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_rmsnorm_provider_name(void);"
       }
     },
     "src/kernels/rmsnorm_kernels_int4.c": {
@@ -860,13 +736,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "int ck_rwkv7_time_mix_block(const float *h, const float *att_shift_in, const float *v_first_in, const float *state_in, const float *ln_g, const float *ln_b, const float *mu_r, const float *mu_w, const float *mu_k, const float *mu_v, const float *mu_a, const float *mu_g, const float *Wr, const float *Wk, const float *Wv, const float *Wo, const float *w1, const float *w2, const float *w0, const float *a1, const float *a2, const float *a0, const float *g1, const float *g2, const float *v1, const float *v2, const float *v0, const float *k_k, const float *k_a, const float *rk, const float *gn_w, const float *gn_b, float norm_eps, int dim, int num_heads, int head_dim, int rank_w, int rank_a, int rank_g, int rank_v, int is_layer_zero, ck_rwkv7_gemv_fn gemv, ck_rwkv7_layer_norm_fn layer_norm, void *ctx, float *h_out, float *att_shift_out, float *state_out, float *v_first_out, float *scratch, size_t scratch_elems);"
-      }
-    },
-    "src/kernels/swiglu_kernels.c": {
-      "ck_swiglu_ggml_provider_name": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "const char *ck_swiglu_ggml_provider_name(void);"
       }
     }
   }
