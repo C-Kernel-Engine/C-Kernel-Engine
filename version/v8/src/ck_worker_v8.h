@@ -14,7 +14,7 @@ typedef struct {
     const char *stream, *bundle_identity, *release;
     const char *family, *schema;
     unsigned hint_bytes, hint_tokens, file_tokens, file_windows, stream_bytes;
-    unsigned output_rate;
+    unsigned output_rate, frame_ms;
     const char *full_file, *http;
     unsigned file_bytes, file_frames, window_frames, timestamp_frames;
     int (*prefix)(const char *, const char *, uint32_t, int32_t *, int);
@@ -28,10 +28,11 @@ typedef struct {
     CKWorkerRouteV8 route;
     const char *encoder_lib, *encoder_weights, *encoder_manifest;
     const char *decoder_lib, *decoder_weights, *decoder_manifest;
-    const char *frontend, *lexicon, *bundle;
+    const char *frontend, *lexicon, *bundle, *archive;
 } CKWorkerPlanV8;
 
 typedef int CKWorkerEntryV8(const CKWorkerPlanV8 *, const char *, int, int, char **);
 CKWorkerEntryV8 ck_worker_audio_pair;
+CKWorkerEntryV8 ck_worker_audio_window;
 CKWorkerEntryV8 ck_worker_lexicon;
 #endif

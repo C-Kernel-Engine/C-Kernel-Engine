@@ -92,7 +92,7 @@ def stream_bindings(doc, buffers, slots, registry):
     return lines + ["};"], decoder["impl"]["sources"]
 
 
-def compile_audio(folder, doc):
+def compile_audio(folder, doc, *, worker=False):
     front = doc["frontend"]
     pcm, tokens = front["pcm"], front["tokens"]
     vocab, blank = front["vocabulary_size"], front["blank"]
@@ -201,11 +201,24 @@ def compile_audio(folder, doc):
         extra, impl = stream_bindings(doc, buffers, slots, registry)
         lines.extend(extra)
         sources.update(impl)
+    if worker:
+        frame_ms = doc["contract"]["serving"]["frame_ms"]
+        numerator = doc["stream"]["hop"] * 1000
+        frames, rem = divmod(numerator, rate * frame_ms)
+        if rem or not frames or constants["TOKEN_COUNT"] % frames:
+            raise ValueError("inconsistent frame and token geometry")
+        lines += [f"#define FRAME_MS {frame_ms}",
+                  f"#define SYMBOLS_PER_FRAME {constants['TOKEN_COUNT'] // frames}"]
     (folder / "audio_bindings.h").write_text("\n".join(lines) + "\n")
-    exe = folder / "audio-request"
+    if worker:
+        if "stream" not in doc:
+            raise ValueError("window worker requires a streaming circuit")
+        sources.add("src/kernels/audio_kernels.c")
+    exe = folder / ("window.o" if worker else "audio-request")
     subprocess.run(
         [
             "cc",
+            *(["-r", "-nostdlib", "-DCK_WINDOW_WORKER"] if worker else []),
             "-std=c11",
             "-O2",
             "-ffunction-sections",
@@ -219,9 +232,7 @@ def compile_audio(folder, doc):
             V8 / "src/ck_tzf3.c",
             *(ROOT / src for src in sorted(sources)),
             folder / "generated.o",
-            "-Wl,--gc-sections",
-            "-lm",
-            "-lcrypto",
+            *([] if worker else ["-Wl,--gc-sections", "-lm", "-lcrypto"]),
             "-o",
             exe,
         ],

@@ -91,6 +91,9 @@ def check_transport(src, names):
 
 
 def check_adapters(names):
+    for name in ("ck_audio_window_worker.h", "ck_audio_window_main.c"):
+        source = V8 / "src" / name
+        check_source(source, source.read_text(), names)
     lexicon = V8 / "tts/ck_lexicon_host_v8.c"
     check_source(lexicon, lexicon.read_text(), names)
     # Scope the mixed CLI translation unit to its speech and bound worker code.

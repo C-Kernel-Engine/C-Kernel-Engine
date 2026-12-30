@@ -95,4 +95,24 @@ static int ck_wave_input(const uint8_t *input, size_t bytes, unsigned rate,
     }
     return ck_pcm_wave(samples, used, source, rate, limit, radius, resample, owned, wav_bytes);
 }
+
+#include "ck_worker_v8.h"
+static inline int ck_prepare_audio(const CKWorkerRouteV8 *r, CKResampleV8 resample, const uint8_t *bytes, size_t *size,
+                         int full, int encoded, uint8_t **owned) {
+    *owned = NULL;
+    if (!r || !r->resample_radius) return 0;
+    if (*size > (full ? r->file_bytes : r->max_bytes)) return -1;
+    if (encoded) {
+        float *mono;
+        int frames, rate;
+        unsigned limit = full ? r->file_frames : r->max_frames;
+        if (!r->decode_mono || r->decode_mono(bytes, *size, r->sample_rate, limit, &mono, &frames, &rate))
+            return -1;
+        return ck_pcm_wave(mono, frames, rate, r->sample_rate, limit,
+                           r->resample_radius, resample, owned, size);
+    }
+    return ck_wave_input(bytes, *size, r->sample_rate, full ? r->file_frames : r->max_frames,
+                         r->resample_radius, resample, owned, size);
+}
+
 #endif

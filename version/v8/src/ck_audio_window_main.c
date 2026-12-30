@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 /* One checked, file-backed audio request. The compiler supplies layout data,
  * registered WAV decoder and generated entry in the binding header. */
 #include "ckernel_audio.h"
@@ -50,6 +51,11 @@ static int decode(const char *path, int offset, uint8_t *arena) {
 #endif
 
 struct text_cursor {
+    FILE *output;
+    void (*event)(void *, int, size_t);
+    int (*cancelled)(void *);
+    void *context;
+    size_t position;
     int started;
     size_t space;
 };
@@ -61,6 +67,7 @@ static int render(const float *tokens, const struct ck_tzf_piece *pieces,
             return -1;
         if ((int)x == BLANK)
             continue;
+        if (cursor->event) cursor->event(cursor->context, (int)x, cursor->position + i);
         struct ck_tzf_piece piece = pieces[(int)x];
         for (size_t j = 0; j < piece.size; ++j) {
             if (piece.size - j >= 3 && !memcmp(piece.data + j, "\xe2\x96\x81", 3)) {
@@ -70,15 +77,16 @@ static int render(const float *tokens, const struct ck_tzf_piece *pieces,
                 continue;
             }
             while (cursor->space > 0) {
-                putchar(' ');
+                fputc(' ', cursor->output);
                 --cursor->space;
             }
-            putchar(piece.data[j]);
+            fputc(piece.data[j], cursor->output);
             cursor->started = 1;
         }
     }
 
-    return fflush(stdout) ? -1 : 0;
+    cursor->position += TOKEN_COUNT;
+    return fflush(cursor->output) || ferror(cursor->output) ? -1 : 0;
 }
 
 static int publish(uint8_t *arena, const struct ck_tzf_piece *pieces, FILE *dump,
@@ -95,8 +103,7 @@ static int publish(uint8_t *arena, const struct ck_tzf_piece *pieces, FILE *dump
 /* Reads only as far as the next inference boundary. A pipe may split a sample
  * across writes. EOF is the sole flush signal; never reset at a packet edge. */
 static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char *source,
-                  const char *lang, FILE *dump) {
-    struct text_cursor cursor = {0};
+                  const char *lang, FILE *dump, FILE *input, struct text_cursor *cursor) {
     size_t i = 0;
     while (i < sizeof(languages) / sizeof(*languages) && strcmp(lang, languages[i].code))
         i++;
@@ -132,15 +139,15 @@ static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char 
                 uint8_t raw[4096];
                 int16_t samples[2048];
                 size_t count = want < 2048 ? want : 2048;
-                size_t n = fread(raw, 1, count * 2, stdin);
-                if ((n & 1) || ferror(stdin))
+                size_t n = fread(raw, 1, count * 2, input);
+                if ((n & 1) || ferror(input))
                     goto done;
                 got = n / 2;
                 for (size_t j = 0; j < got; j++)
                     samples[j] = (int16_t)(raw[2 * j] | (unsigned)raw[2 * j + 1] << 8);
                 if (got && CK_PCM(samples, (int)got, 1, pcm + used))
                     goto done;
-                eof = feof(stdin);
+                eof = feof(input);
             }
             used += got;
         }
@@ -158,7 +165,8 @@ static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char 
                 pcm[j] = pcm[2 * REFLECT - 1 - j];
             first = 0;
         }
-        if (CK_ENTRY(arena, ARENA_BYTES) || publish(arena, pieces, dump, &cursor))
+        if (cursor->cancelled && cursor->cancelled(cursor->context)) goto done;
+        if (CK_ENTRY(arena, ARENA_BYTES) || publish(arena, pieces, dump, cursor))
             goto done;
         /* All state sources and destinations are distinct preserved activations. */
         for (size_t j = 0; j < sizeof(updates) / sizeof(*updates); j++)
@@ -176,6 +184,9 @@ done:
 }
 #endif
 
+#ifdef CK_WINDOW_WORKER
+#include "ck_audio_window_worker.h"
+#else
 int main(int argc, char **argv) {
 #ifdef CK_STREAM
     if (argc < 4 || argc > 5) {
@@ -221,12 +232,13 @@ int main(int argc, char **argv) {
     if (argc == 5 && !(dump = fopen(argv[4], "wb")))
         goto done;
 #ifdef CK_STREAM
-    if (stream(arena, pieces, argv[2], argv[3], dump)) {
+    struct text_cursor cursor = {.output = stdout};
+    if (stream(arena, pieces, argv[2], argv[3], dump, stdin, &cursor)) {
         fprintf(stderr, "stream input or request failed\n");
         goto done;
     }
 #else
-    struct text_cursor cursor = {0};
+    struct text_cursor cursor = {.output = stdout};
     if (decode(argv[2], (int)offset, arena) || CK_ENTRY(arena, ARENA_BYTES) ||
         publish(arena, pieces, dump, &cursor)) {
         fprintf(stderr, "invalid window or request failed\n");
@@ -242,3 +254,4 @@ done:
     free(archive);
     return status;
 }
+#endif

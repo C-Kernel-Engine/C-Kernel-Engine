@@ -2,6 +2,30 @@
   "name": "zipformer_1s",
   "family": "bounded_graph",
   "version": 3,
+  "contract": {
+    "serving": {
+      "family": "tinyasr",
+      "schema": "cke.tinyasr.capabilities.v1",
+      "provider": "audio_window",
+      "media": "audio/wav",
+      "max_bytes": 1048576,
+      "post": "/v1/audio/transcriptions",
+      "alias": "/audio/transcriptions",
+      "sample_rate": 16000,
+      "max_frames": 448000,
+      "frame_ms": 40
+    },
+    "audio_frontend": {
+      "input_modality": "wav_bytes",
+      "container": "riff_wave",
+      "sample_encoding": "pcm_s16_le",
+      "channel_layout": "mono_mean",
+      "resample": "hann_windowed_sinc",
+      "resample_identity_when_rate_matches": true,
+      "sample_rate": 16000,
+      "resample_radius": 16
+    }
+  },
   "prefix": "kaldi_fbank_16k_1s",
   "inputs": {"pcm":16000},
   "outputs": ["embedding","stack0","stack1","stack2","stack3","stack4","stack5","enc","tokens"],

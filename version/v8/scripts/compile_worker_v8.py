@@ -36,6 +36,10 @@ class Adapter(NamedTuple):
 
 # Registered adapter ABI. Only these trusted C symbols can appear in emitted code.
 ADAPTERS = {
+    "audio_window": Adapter(
+        "ck_worker_audio_window", "audio/wav", 1048576, {"archive"},
+        [["--audio", "*", "--language", "*"], ["--pcm", "*", "--language", "*"], ["--repl", "--language", "*"]],
+        {"sample_rate": 16000, "max_frames": 448000, "frame_ms": 1000}),
     "audio_pair": Adapter(
         "ck_worker_audio_pair", "audio/wav", 1048576,
         {"encoder_lib", "encoder_weights", "encoder_manifest",
@@ -95,7 +99,9 @@ def serving_contract(profile, circuit):
         frontend = circuit["contract"]["audio_frontend"]
         if (service["sample_rate"] != frontend["sample_rate"]
                 or service["sample_rate"] != adapter.limits["sample_rate"]
-                or service["max_frames"] > frontend["sample_extent"]
+                or ("frame_ms" in service and service["sample_rate"] != circuit["frontend"]["sample_rate"])):
+            raise ValueError("incompatible sample rate")
+        if "window_frames" in service and (service["max_frames"] > frontend["sample_extent"]
                 or service["window_frames"] != frontend["sample_extent"]
                 or service["timestamp_frames"] != 2 * frontend["hop_length"]
                 or service["file_frames"] < service["window_frames"]):
@@ -369,6 +375,26 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
         circuit = V8 / "circuits" / (profile["circuit"] + ".json")
         shutil.copyfile(circuit, inspection / "circuit.json")
         reports = []
+        window = None
+        if "frame_ms" in profile["serving"]:
+            from version.v8.scripts.run_tensor_blocks_v8 import compile_audio, select_variant
+            doc = json.loads(circuit.read_text())
+            for variant in profile["variants"]:
+                doc = select_variant(doc, variant)
+            if sha(stage / "runtime" / profile["files"]["archive"]) != doc["archive_sha256"]:
+                raise ValueError("stream archive identity mismatch")
+            profile["serving"]["languages"] = list(doc["stream"]["languages"])
+            profile["serving"]["variants"] = profile["variants"]
+            profile["serving"]["input_types"] = [*profile["serving"].get("input_types", [profile["serving"]["media"]]), "audio/pcm"]
+            profile["serving"]["pcm"] = {"format": "s16le", "channels": 1, "rate": doc["frontend"]["sample_rate"]}
+            profile["serving"]["language_required"] = True
+            profile["serving"]["cancel"] = profile["serving"]["post"] + "/{id}/cancel"
+            window = Path(temp) / "compiled"
+            compile_audio(window, doc, worker=True)
+            if visualize:
+                report(window, inspection / "stream.html")
+                reports.append("inspection/stream.html")
+
         if visualize:
             for part in profile["reports"]:
                 name = "inspection/" + part.replace("/", "-") + ".html"
@@ -396,6 +422,9 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             path = Path(build)
             (path / "binding.h").write_text(header(profile, manifest, hashes, policy))
             sources = INPUT_ADAPTERS[input_adapter].sources if input_adapter else ""
+            if window:
+                shutil.copyfile(window / "window.o", path / "window.o")
+                sources += " " + str(path.relative_to(ROOT) / "window.o")
             subprocess.run(["make", "worker-link-v8", "WORKER_INPUT_SOURCES=" + sources,
                             "WORKER_BUILD=" + str(path.relative_to(ROOT))],
                            check=True, cwd=ROOT)

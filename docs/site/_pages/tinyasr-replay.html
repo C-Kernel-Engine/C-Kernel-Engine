@@ -15,6 +15,25 @@ python -m version.v8.scripts.run_tensor_blocks_v8 \
 "$work/request/audio-request" "$CK_TZF3_ARCHIVE" \
   version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav \
   16000 "$work/window.f32"</code></pre>
+<h2 id="generated-worker">Serve a fixed-language request from a generated C worker</h2>
+<p>After verifying the archive above, use the shared worker compiler. Select the default PCM16 WAV frontend, <code>INPUT_ADAPTER=g711_pcm16</code> for companded WAV or <code>INPUT_ADAPTER=mp3_pcm16</code> to include MP3. The example includes the model-specific IR report.</p>
+<pre><code>mkdir -p "$work/package/window"
+cp "$CK_TZF3_ARCHIVE" "$work/package/window/model.tzf"
+printf '%s\n' '{"archive":"tzf3","circuit":"zipformer_1s"}' &gt; "$work/package/window/config.json"
+make worker-v8 PACKAGE="$work/package" OUT="$work/worker" IR=1 INPUT_ADAPTER=mp3_pcm16
+"$work/worker/worker" --verify
+"$work/worker/worker" --capabilities
+"$work/worker/worker" --audio version/v8/test_assets/tzf3_stream/es.wav --language es
+"$work/worker/worker" --repl --language es
+"$work/worker/worker" --server --port 8110</code></pre>
+<p>Enter one WAV or supported compressed file path per REPL line. Use <code>/exit</code> to quit. For raw signed little-endian mono 16 kHz PCM use <code>--pcm FILE --language en</code>. The CLI and REPL return JSON with text, language, nonblank token IDs, frame indices and milliseconds per frame. A frame index is a decoder emission time. It does not identify a word boundary.</p>
+<pre><code>curl -H 'Content-Type: audio/wav' -H 'X-CKE-Request-ID: clip1' \
+  --data-binary @version/v8/test_assets/tzf3_stream/es.wav \
+  'http://127.0.0.1:8110/v1/audio/transcriptions?language=es'
+curl -X POST http://127.0.0.1:8110/v1/audio/transcriptions/clip1/cancel</code></pre>
+<p>Choose <code>en</code>, <code>es</code>, <code>it</code> or <code>pt</code> explicitly for each request. Send raw PCM with <code>audio/pcm</code> or supported MP3 with <code>audio/mpeg</code>. The service accepts a complete bounded body of at most 1 MiB and 28 seconds. The generated circuit advances in windows within each request. HTTP does not keep a stream open across requests. For incremental pipe input use the standalone streaming executable below.</p>
+<p>One resident arena serves one transcription at a time. Contention returns HTTP 429. Use the original principal and request ID to cancel before the next window. The cancelled transcription returns 409, and an inactive or foreign cancellation returns 404. Without keys, loopback clients share one principal. Use a unique request ID for each job. State buffers and the step counter reset before the next request. The archive remains bound. Run <code>make certify-native-speech-v8</code> with the <a href="serving.html#speech-retirement">speech fixtures</a> to verify a relocated build.</p>
+
 <p>The second window prints <samp>Wish to see it anymore.</samp> The output directory contains the expanded circuit, call IR, memory layout, generated C and a standalone executable. The optional final argument writes concatenated FP32 arrays in the circuit’s output order. Audio features and tokens can reveal speech content.</p>
 <h2>Stream a recording or live PCM</h2>
 <pre><code>python -m version.v8.scripts.run_tensor_blocks_v8 \

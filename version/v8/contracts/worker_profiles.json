@@ -1,7 +1,10 @@
 [
   {
     "circuit": "whisper_audio_frontend",
-    "input_adapters": ["g711_pcm16", "mp3_pcm16"],
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
     "match": {
       "encoder/config.json": {
         "arch": "whisper_encoder",
@@ -113,5 +116,36 @@
     },
     "stream_identity": "bundle/bundle_identity.h",
     "provider": "lexicon"
+  },
+  {
+    "circuit": "zipformer_1s",
+    "provider": "audio_window",
+    "match": {
+      "window/config.json": {
+        "archive": "tzf3",
+        "circuit": "zipformer_1s"
+      }
+    },
+    "equal": [],
+    "files": {
+      "archive": "window/model.tzf"
+    },
+    "assets": [
+      "window/model.tzf"
+    ],
+    "reports": [],
+    "probe": [
+      "--repl",
+      "--language",
+      "en"
+    ],
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "variants": [
+      "stream",
+      "int8"
+    ]
   }
 ]

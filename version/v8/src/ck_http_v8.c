@@ -880,6 +880,9 @@ typedef struct {
     pthread_mutex_t speech_lock;
     int speaking;
     struct SpeechStream *stream;
+    CKASRTrace *active_asr;
+    Principal asr_owner;
+    char asr_id[65];
     ck_score_v8 score;
     const CKWorkerRouteV8 *route;
     char identity[2048];
@@ -909,7 +912,7 @@ static int wire_valid(const char *p, size_t n) {
     return 1;
 }
 
-typedef struct { const char *model, *hint; int invalid; } ASRQuery;
+typedef struct { const char *model, *hint, *language; int invalid; } ASRQuery;
 
 /* Never let header order decide which request or worker a client meant. */
 static enum MHD_Result speech_headers(void *ctx, enum MHD_ValueKind kind,
@@ -938,6 +941,7 @@ static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char
     if (!key || !value || strlen(key) != k || strlen(value) != n ||
         !wire_valid(value, n)) q->invalid = 1;
     else if (!strcmp(key, "model") && !q->model) q->model = value;
+    else if (!strcmp(key, "language") && !q->language) q->language = value;
     else if (!strcmp(key, "vocabulary_hint") && !q->hint) q->hint = value;
     else q->invalid = 1;
     return q->invalid ? MHD_NO : MHD_YES;
@@ -1029,9 +1033,37 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
     return rc;
 }
 
+void ck_asr_trace_json(json_object *obj, const CKASRTrace *trace, unsigned frame_ms) {
+    json_object *ids = json_object_new_array(), *frames = json_object_new_array();
+    for (int i = 0; i < trace->count; ++i) {
+        json_object_array_add(ids, json_object_new_int(trace->ids[i]));
+        json_object_array_add(frames, json_object_new_int(trace->frames[i]));
+    }
+    json_object_object_add(obj, "language", json_object_new_string(trace->language));
+    json_object_object_add(obj, "token_ids", ids);
+    json_object_object_add(obj, "frames", frames);
+    json_object_object_add(obj, "frame_ms", json_object_new_int(frame_ms));
+}
+
+static enum MHD_Result cancel_asr(Host *h, struct MHD_Connection *c, const char *tail,
+                                  Principal owner) {
+    const char *slash = strchr(tail, '/');
+    pthread_mutex_lock(&h->speech_lock);
+    int ok = h->active_asr && slash && !strcmp(slash, "/cancel") &&
+             same_principal(h->asr_owner, owner) &&
+             (size_t)(slash - tail) == strlen(h->asr_id) &&
+             !strncmp(tail, h->asr_id, slash - tail);
+    if (ok) atomic_store(&h->active_asr->cancel, 1);
+    pthread_mutex_unlock(&h->speech_lock);
+    return ok ? reply(c, 200, "{\"status\":\"cancelling\"}")
+              : reply(c, 404, "{\"error\":\"inactive request\"}");
+}
+
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u, int full) {
     ASRQuery query = {0};
     MHD_get_connection_values_n(c, MHD_GET_ARGUMENT_KIND, asr_option, &query);
+    if (!!query.language != !!host->route->frame_ms)
+        return reply(c, 400, "{\"error\":\"language option does not match service contract\"}");
     if (query.invalid) return reply(c, 400, "{\"error\":\"unsupported or duplicate ASR option\"}");
     const CKASREntry *entry = !query.model || !strcmp(query.model, host->asr->name) ? host->asr : NULL;
     if (!entry) return reply(c, 404, "{\"error\":\"unknown ASR model\"}");
@@ -1058,8 +1090,31 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     clock_gettime(CLOCK_MONOTONIC, &start);
     const char *media = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
     int encoded = host->route->encoded_media && media && !strcmp(media, host->route->encoded_media);
-    int rc = host->transcribe(entry->pair, (const uint8_t *)u->body, u->size,
+    CKASRTrace trace = {.language = query.language};
+    if (query.language && media && !strcmp(media, "audio/pcm")) encoded = CK_AUDIO_PCM16;
+    if (query.language) {
+        pthread_mutex_lock(&host->speech_lock);
+        if (host->active_asr) {
+            pthread_mutex_unlock(&host->speech_lock);
+            free(out);
+            return reply(c, 429, "{\"error\":\"transcription busy\"}");
+        }
+        host->active_asr = &trace;
+        host->asr_owner = u->principal;
+        strcpy(host->asr_id, id);
+        pthread_mutex_unlock(&host->speech_lock);
+    }
+    int rc = host->transcribe(entry->pair, &trace, (const uint8_t *)u->body, u->size,
                               query.hint ? query.hint : "", &hint_count, full, encoded, collect, out, &result);
+    if (query.language) {
+        pthread_mutex_lock(&host->speech_lock);
+        host->active_asr = NULL;
+        pthread_mutex_unlock(&host->speech_lock);
+        if (atomic_load(&trace.cancel)) {
+            free(out);
+            return reply_id(c, 409, "{\"status\":\"cancelled\"}", id);
+        }
+    }
     clock_gettime(CLOCK_MONOTONIC, &finish);
     if (rc || out->overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
                                 result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
@@ -1071,6 +1126,7 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     json_object *response = json_object_new_object();
     json_object_object_add(response, "id", json_object_new_string(id));
     json_object_object_add(response, "service_instance_id", json_object_new_string(host->instance));
+    if (query.language) ck_asr_trace_json(response, &trace, host->route->frame_ms);
     json_object_object_add(response, "full_file", json_object_new_boolean(full));
     json_object_object_add(response, "inference_seconds", json_object_new_double(
         (finish.tv_sec-start.tv_sec)+(finish.tv_nsec-start.tv_nsec)*1e-9));
@@ -1687,6 +1743,11 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
     const CKWorkerRouteV8 *route = host->route;
+    if (host->transcribe && route->frame_ms && !strcmp(method, "POST")) {
+        size_t len = strlen(route->path);
+        if (!strncmp(path, route->path, len) && path[len] == '/')
+            return cancel_asr(host, c, path + len + 1, principal);
+    }
     int full = host->transcribe && route->full_file && !strcmp(path, route->full_file);
     int stream = host->speech_identity && route->stream && !strcmp(path, route->stream);
 #ifdef CK_NATIVE_AUTH
@@ -1705,6 +1766,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
             const char *expected = route->media ? route->media : "application/json";
             if (!type || (strcmp(type, expected) &&
+                          !(host->transcribe && route->frame_ms && !strcmp(type, "audio/pcm")) &&
                           !(host->transcribe && route->encoded_media && !strcmp(type, route->encoded_media))))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             if (!host->transcribe && MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
@@ -1789,7 +1851,7 @@ static int run_server(Host *host, int port) {
     signal(SIGTERM, stop_server);
     signal(SIGINT, stop_server);
     struct MHD_Daemon *daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD |
-        ((host->session || host->synthesize) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
+        ((host->session || host->synthesize || (host->transcribe && host->route->frame_ms)) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
         NULL, NULL, serve, host, MHD_OPTION_SOCK_ADDR, &local,
         MHD_OPTION_CONNECTION_LIMIT, 8u, MHD_OPTION_CONNECTION_TIMEOUT, 120u,
         MHD_OPTION_NOTIFY_COMPLETED, done, NULL, MHD_OPTION_END);
@@ -1917,7 +1979,10 @@ int ck_http_asr_route_v8(void *pair, int hints, ck_transcribe_v8 callback, int p
     CKASREntry local = {"local", pair, hints};
     Host host = { .route = route, .asr = &local, .asr_count = 1, .transcribe = callback };
     if (!route->sample_rate || !route->family || !route->schema || new_id(host.instance, "inst_")) return 1;
-    return run_server(&host, port);
+    if (pthread_mutex_init(&host.speech_lock, NULL)) return 1;
+    int rc = run_server(&host, port);
+    pthread_mutex_destroy(&host.speech_lock);
+    return rc;
 }
 
 int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, const CKWorkerRouteV8 *route) {
