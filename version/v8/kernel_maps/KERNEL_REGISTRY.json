@@ -5,12 +5,13 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 954,
+      "total": 962,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
         "activation_train_f32_backward": 1,
         "activation_train_f32_forward": 1,
+        "adamw_update": 1,
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "adaptive_scale_rows_f32_checked": 1,
@@ -204,6 +205,7 @@
         "geglu_backward_bf16_mixed": 1,
         "geglu_tanh_bf16_checked": 1,
         "gelu": 13,
+        "gelu_backward": 1,
         "gelu_backward_exact": 1,
         "gelu_backward_exact_bf16": 1,
         "gelu_backward_fast": 1,
@@ -226,6 +228,8 @@
         "gemv": 15,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
+        "gradient_accumulate": 1,
+        "gradient_scale": 1,
         "group_limited_topk_router": 2,
         "grouped_cross_entropy_checked": 2,
         "grouped_sigmoid_router_checked": 1,
@@ -439,6 +443,7 @@
         "scaled_head_l2_clip_checked": 1,
         "select_next_id_checked": 1,
         "selected_softmax_checked": 1,
+        "sgd_momentum": 2,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
         "sigmoid": 1,
@@ -520,7 +525,8 @@
         "widen_bf16_checked": 1,
         "window_qkv_split_bf16_checked": 1,
         "yarn_qkv_checked": 1,
-        "yarn_rope_init": 3
+        "yarn_rope_init": 3,
+        "zero_gradients": 2
       }
     }
   },
@@ -1110,6 +1116,203 @@
       "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative.",
       "name": "activation_train_f32_forward",
       "_source_file": "activation_train_f32_forward.json"
+    },
+    {
+      "id": "adamw_update_bf16",
+      "op": "adamw_update",
+      "operation_interface": "adamw_update.vector.bf16.v1",
+      "variant": "adamw_update_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "adamw_update_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "m",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_weight",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:weight"
+        },
+        {
+          "name": "new_m",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:m"
+        },
+        {
+          "name": "new_v",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:v"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "adamw_update_bf16",
+        "c_declaration": "void adamw_update_bf16(const uint16_t *grad, uint16_t *weight, float *m, float *v, size_t numel, float lr, float beta1, float beta2, float eps, float weight_decay, int step);",
+        "sources": [
+          "src/kernels/optimizer_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "const uint16_t *",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad"
+            ]
+          },
+          {
+            "name": "weight",
+            "cast": "uint16_t *",
+            "source": "activation:weight",
+            "ports": [
+              "input:weight",
+              "output:new_weight"
+            ]
+          },
+          {
+            "name": "m",
+            "cast": "float *",
+            "source": "activation:m",
+            "ports": [
+              "input:m",
+              "output:new_m"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v",
+              "output:new_v"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          },
+          {
+            "name": "lr",
+            "source": "runtime:lr"
+          },
+          {
+            "name": "beta1",
+            "source": "runtime:beta1"
+          },
+          {
+            "name": "beta2",
+            "source": "runtime:beta2"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "weight_decay",
+            "source": "runtime:weight_decay"
+          },
+          {
+            "name": "step",
+            "source": "runtime:step"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[adamw_update_bf16]"
+      },
+      "name": "adamw_update_bf16",
+      "_source_file": "adamw_update_bf16.json"
     },
     {
       "id": "adamw_update_f32",
@@ -79329,6 +79532,121 @@
       "_source_file": "gelu_backward_fast_bf16.json"
     },
     {
+      "id": "gelu_backward_scalar",
+      "op": "gelu_backward",
+      "operation_interface": "gelu_backward.vector.fp32.v1",
+      "variant": "gelu_backward_scalar",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gelu_backward_scalar",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gelu_backward_scalar",
+        "c_declaration": "void gelu_backward_scalar(const float *input, const float *d_output, float *d_input, size_t n);",
+        "sources": [
+          "src/kernels/gelu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "cast": "const float *",
+            "source": "activation:d_output",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "cast": "float *",
+            "source": "output:new_d_input",
+            "ports": [
+              "output:new_d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[gelu_backward_scalar]"
+      },
+      "name": "gelu_backward_scalar",
+      "_source_file": "gelu_backward_scalar.json"
+    },
+    {
       "id": "gelu_erf_backward_checked_bf16",
       "op": "gelu_erf_backward_checked",
       "operation_interface": "gelu.erf.backward.checked.bf16.v1",
@@ -94258,6 +94576,115 @@
       "_source_file": "gqa_relative_sink_ring_checked_f32.json"
     },
     {
+      "id": "gradient_accumulate_bf16",
+      "op": "gradient_accumulate",
+      "operation_interface": "gradient_accumulate.vector.bf16.v1",
+      "variant": "gradient_accumulate_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gradient_accumulate_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "dst",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "src",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_dst",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:dst"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gradient_accumulate_bf16",
+        "c_declaration": "void gradient_accumulate_bf16(uint16_t *dst, const uint16_t *src, size_t numel);",
+        "sources": [
+          "src/kernels/optimizer_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "activation:dst",
+            "ports": [
+              "input:dst",
+              "output:new_dst"
+            ]
+          },
+          {
+            "name": "src",
+            "cast": "const uint16_t *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[gradient_accumulate_bf16]"
+      },
+      "name": "gradient_accumulate_bf16",
+      "_source_file": "gradient_accumulate_bf16.json"
+    },
+    {
       "id": "gradient_accumulate_f32",
       "op": "optimizer",
       "variant": "fp32_accumulate",
@@ -94444,6 +94871,100 @@
       "notes": "FP32 gradient norm clip kernel.",
       "name": "gradient_clip_norm_f32",
       "_source_file": "gradient_clip_norm_f32.json"
+    },
+    {
+      "id": "gradient_scale_bf16",
+      "op": "gradient_scale",
+      "operation_interface": "gradient_scale.vector.bf16.v1",
+      "variant": "gradient_scale_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gradient_scale_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_grad",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:grad"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gradient_scale_bf16",
+        "c_declaration": "void gradient_scale_bf16(uint16_t *grad, size_t numel, float scale);",
+        "sources": [
+          "src/kernels/optimizer_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "uint16_t *",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad",
+              "output:new_grad"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[gradient_scale_bf16]"
+      },
+      "name": "gradient_scale_bf16",
+      "_source_file": "gradient_scale_bf16.json"
     },
     {
       "id": "gradient_scale_f32",
@@ -191515,6 +192036,312 @@
       "_source_file": "selected_softmax_checked.json"
     },
     {
+      "id": "sgd_momentum_update_bf16",
+      "op": "sgd_momentum",
+      "operation_interface": "sgd_momentum.vector.bf16.v1",
+      "variant": "sgd_momentum_update_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "sgd_momentum_update_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "velocity",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_weight",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:weight"
+        },
+        {
+          "name": "new_velocity",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:velocity"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "sgd_momentum_update_bf16",
+        "c_declaration": "void sgd_momentum_update_bf16(const uint16_t *grad, uint16_t *weight, float *velocity, size_t numel, float lr, float momentum, float weight_decay);",
+        "sources": [
+          "src/kernels/optimizer_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "const uint16_t *",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad"
+            ]
+          },
+          {
+            "name": "weight",
+            "cast": "uint16_t *",
+            "source": "activation:weight",
+            "ports": [
+              "input:weight",
+              "output:new_weight"
+            ]
+          },
+          {
+            "name": "velocity",
+            "cast": "float *",
+            "source": "activation:velocity",
+            "ports": [
+              "input:velocity",
+              "output:new_velocity"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          },
+          {
+            "name": "lr",
+            "source": "runtime:lr"
+          },
+          {
+            "name": "momentum",
+            "source": "runtime:momentum"
+          },
+          {
+            "name": "weight_decay",
+            "source": "runtime:weight_decay"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[sgd_momentum_update_bf16]"
+      },
+      "name": "sgd_momentum_update_bf16",
+      "_source_file": "sgd_momentum_update_bf16.json"
+    },
+    {
+      "id": "sgd_momentum_update_f32",
+      "op": "sgd_momentum",
+      "operation_interface": "sgd_momentum.vector.fp32.v1",
+      "variant": "sgd_momentum_update_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "sgd_momentum_update_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "velocity",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_weight",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:weight"
+        },
+        {
+          "name": "new_velocity",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:velocity"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "sgd_momentum_update_f32",
+        "c_declaration": "void sgd_momentum_update_f32(const float *grad, float *weight, float *velocity, size_t numel, float lr, float momentum, float weight_decay);",
+        "sources": [
+          "src/kernels/optimizer_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "const float *",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad"
+            ]
+          },
+          {
+            "name": "weight",
+            "cast": "float *",
+            "source": "activation:weight",
+            "ports": [
+              "input:weight",
+              "output:new_weight"
+            ]
+          },
+          {
+            "name": "velocity",
+            "cast": "float *",
+            "source": "activation:velocity",
+            "ports": [
+              "input:velocity",
+              "output:new_velocity"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          },
+          {
+            "name": "lr",
+            "source": "runtime:lr"
+          },
+          {
+            "name": "momentum",
+            "source": "runtime:momentum"
+          },
+          {
+            "name": "weight_decay",
+            "source": "runtime:weight_decay"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[sgd_momentum_update_f32]"
+      },
+      "name": "sgd_momentum_update_f32",
+      "_source_file": "sgd_momentum_update_f32.json"
+    },
+    {
       "id": "sigmoid_backward",
       "op": "sigmoid_backward",
       "operation_interface": "sigmoid_backward.v1",
@@ -207435,6 +208262,158 @@
       "notes": "Reusable DeepSeek-V3-compatible YaRN cache reference with explicit positions. Instella-MoE production parameters provide the first certification fixture; no model identity is required by the ABI.",
       "name": "yarn_rope_cache_explicit_positions_f32",
       "_source_file": "yarn_rope_cache_explicit_positions_f32.json"
+    },
+    {
+      "id": "zero_gradients_bf16",
+      "op": "zero_gradients",
+      "operation_interface": "zero_gradients.vector.bf16.v1",
+      "variant": "zero_gradients_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "zero_gradients_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "new_grad",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "zero_gradients_bf16",
+        "c_declaration": "void zero_gradients_bf16(uint16_t *grad, size_t numel);",
+        "sources": [
+          "src/kernels/optimizer_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "uint16_t *",
+            "source": "output:new_grad",
+            "ports": [
+              "output:new_grad"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[zero_gradients_bf16]"
+      },
+      "name": "zero_gradients_bf16",
+      "_source_file": "zero_gradients_bf16.json"
+    },
+    {
+      "id": "zero_gradients_f32",
+      "op": "zero_gradients",
+      "operation_interface": "zero_gradients.vector.fp32.v1",
+      "variant": "zero_gradients_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "zero_gradients_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "new_grad",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "zero_gradients_f32",
+        "c_declaration": "void zero_gradients_f32(float *grad, size_t numel);",
+        "sources": [
+          "src/kernels/optimizer_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "float *",
+            "source": "output:new_grad",
+            "ports": [
+              "output:new_grad"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[zero_gradients_f32]"
+      },
+      "name": "zero_gradients_f32",
+      "_source_file": "zero_gradients_f32.json"
     }
   ]
 }

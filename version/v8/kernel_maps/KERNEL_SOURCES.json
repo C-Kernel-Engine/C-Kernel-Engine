@@ -925,11 +925,6 @@
       }
     },
     "src/kernels/gelu_kernels.c": {
-      "gelu_backward_scalar": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void gelu_backward_scalar(const float *input, const float *d_output, float *d_input, size_t n);"
-      },
       "gelu_ggml_native_inplace": {
         "role": "compute",
         "target": "haswell",
@@ -2698,48 +2693,13 @@
         "role": "optimizer",
         "target": "haswell",
         "prototype": "float gradient_global_norm_multi_f32(const float *const *grads, const size_t *numels, int tensor_count);"
-      },
-      "sgd_momentum_update_f32": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void sgd_momentum_update_f32(const float *grad, float *weight, float *velocity, size_t numel, float lr, float momentum, float weight_decay);"
-      },
-      "zero_gradients_f32": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void zero_gradients_f32(float *grad, size_t numel);"
       }
     },
     "src/kernels/optimizer_kernels_bf16.c": {
-      "adamw_update_bf16": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void adamw_update_bf16(const uint16_t *grad, uint16_t *weight, float *m, float *v, size_t numel, float lr, float beta1, float beta2, float eps, float weight_decay, int step);"
-      },
-      "gradient_accumulate_bf16": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void gradient_accumulate_bf16(uint16_t *dst, const uint16_t *src, size_t numel);"
-      },
       "gradient_clip_norm_bf16": {
         "role": "optimizer",
         "target": "haswell",
         "prototype": "float gradient_clip_norm_bf16(uint16_t *grad, size_t numel, float max_norm);"
-      },
-      "gradient_scale_bf16": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void gradient_scale_bf16(uint16_t *grad, size_t numel, float scale);"
-      },
-      "sgd_momentum_update_bf16": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void sgd_momentum_update_bf16(const uint16_t *grad, uint16_t *weight, float *velocity, size_t numel, float lr, float momentum, float weight_decay);"
-      },
-      "zero_gradients_bf16": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void zero_gradients_bf16(uint16_t *grad, size_t numel);"
       }
     },
     "src/kernels/qk_norm_kernels.c": {

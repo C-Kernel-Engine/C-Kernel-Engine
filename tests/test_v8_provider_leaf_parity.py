@@ -332,3 +332,96 @@ def test_generated_block_requires_exact_type():
                 "runtime_extent_contract": {"version": 1, "lengths": {}}}
         with pytest.raises(CheckedCallCodegenError, match="invalid C type|entry argument type"):
             emit_checked_calls(plan, ROOT, provider_replay=True)
+
+
+@pytest.mark.parametrize("symbol", [
+    "sgd_momentum_update_f32", "sgd_momentum_update_bf16", "adamw_update_bf16",
+    "gradient_accumulate_bf16", "gradient_scale_bf16", "zero_gradients_bf16",
+    "zero_gradients_f32", "gelu_backward_scalar",
+])
+def test_generated_training_vector(tmp_path, symbol):
+    """Check gradient writes and persistent optimizer buffers across two updates."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    n = 35
+    x = np.arange(-17, 18, dtype="f4") / 8
+    grad = np.roll(x, 6)
+    bf16 = symbol.endswith("_bf16")
+    pointer = "uint16_t *" if bf16 else "float *"
+
+    def store(values):
+        if not bf16:
+            return values.copy()
+        # Round the finite FP32 encoding to the nearest multiple of 65536.
+        return np.rint(values.view("u4").astype("f8") / 65536).astype("u2")
+
+    def widen(values):
+        return (values.astype("u4") << 16).view("f4") if bf16 else values.copy()
+
+    def compile_call(bindings):
+        params = []
+        call, args = _provider_call("train", symbol, bindings, params)
+        *_, run = compile_checked_provider_replay(
+            tmp_path, {"function": "ck_replay_training_vector", "params": params},
+            [call], mode="backward", provider_warnings="report")
+        return run, args
+
+    g = store(grad)
+    if symbol == "gelu_backward_scalar":
+        result = np.full_like(x, np.nan)
+        run, args = compile_call(dict(input=("const float *", x), d_output=("const float *", g),
+                                      d_input=("float *", result), n=("size_t", n)))
+        # Central difference of the forward tanh approximation in FP64.
+        def forward(z):
+            return z * 0.5 * (1 + np.tanh(np.sqrt(2 / np.pi) * (z + 0.044715 * z**3)))
+
+        z = x.astype("f8")
+        reference = grad * (forward(z + 1e-5) - forward(z - 1e-5)) / 2e-5
+        assert run(*args) == 0
+        np.testing.assert_allclose(result, reference, atol=5e-7, rtol=2e-6)
+    elif "update" in symbol:
+        weight = store(x)
+        first, second = np.zeros_like(x), np.zeros_like(x)
+        adam = symbol.startswith("adamw")
+        bindings = dict(grad=("const " + pointer, g), weight=(pointer, weight),
+                        numel=("size_t", n), lr=("float", 0.125), weight_decay=("float", 0.25))
+        if adam:
+            bindings.update(m=("float *", first), v=("float *", second), beta1=("float", 0.5),
+                            beta2=("float", 0.75), eps=("float", 0.03125), step=("int", 1))
+        else:
+            bindings.update(velocity=("float *", first), momentum=("float", 0.5))
+        run, args = compile_call(bindings)
+        m, v, w = first.copy(), second.copy(), x.copy()
+        for step in (1, 2):
+            if adam:
+                bindings["step"] = ("int", step)
+                _, args = _provider_call("train", symbol, bindings, [])
+                m = 0.5 * m + 0.5 * grad
+                v = 0.75 * v + 0.25 * grad**2
+                update = (m / (1 - 0.5**step)) / (np.sqrt(v / (1 - 0.75**step)) + 0.03125)
+            else:
+                m = 0.5 * m + grad
+                update = m
+            expected = store(w - 0.125 * (update + 0.25 * w))
+            assert run(*args) == 0
+            np.testing.assert_array_equal(weight, expected)
+            np.testing.assert_array_equal(first, m)
+            np.testing.assert_array_equal(second, v)
+            w = widen(expected)
+    else:
+        out = store(x)
+        bindings = dict(numel=("size_t", n))
+        if symbol.startswith("gradient_accumulate"):
+            bindings.update(dst=(pointer, out), src=("const " + pointer, g))
+            expected = x + grad
+        else:
+            bindings.update(grad=(pointer, out))
+            expected = np.zeros_like(x)
+            if symbol.startswith("gradient_scale"):
+                bindings.update(scale=("float", -0.75))
+                expected = -0.75 * x
+        run, args = compile_call(bindings)
+        assert run(*args) == 0
+        np.testing.assert_array_equal(out, store(expected))
+    np.testing.assert_array_equal(g, store(grad))
