@@ -123,5 +123,45 @@ class PrePushMetadataHookTests(unittest.TestCase):
         self.assertIn('rm -f "$CHANGE_METADATA_LOG"', hook)
 
 
+
+class PullRequestChecksTest(unittest.TestCase):
+    def test_selection_includes_rename_source_and_all_overlapping_scopes(self):
+        selector = Path(__file__).resolve().parents[1] / "scripts/select_pr_checks.sh"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def git(*args):
+                subprocess.run(["git", "-c", "user.email=test@example.org", "-c", "user.name=test",
+                                *args], cwd=root, check=True)
+
+            def commit():
+                git("add", ".")
+                git("commit", "-qm", "fixture")
+
+            def selected():
+                output = subprocess.check_output(
+                    ["bash", selector, "HEAD^", "HEAD"], cwd=root, text=True)
+                return dict(line.split("=") for line in output.splitlines())
+
+            git("init", "-q")
+            page = root / "docs/start.md"
+            page.parent.mkdir()
+            page.write_text("guide")
+            commit()
+            (root / "README.md").write_text("readme")
+            commit()
+            self.assertEqual(selected(), dict(documentation="skipped", node="skipped",
+                                              gradients="skipped", platform="skipped"))
+            page.rename(root / "guide.md")
+            for path in ("tests/test_v8_platform_oracles.py", "server/control/node.c"):
+                (root / path).parent.mkdir(parents=True)
+                (root / path).write_text("fixture")
+            commit()
+            self.assertEqual(selected(), dict(documentation="success", node="success",
+                                              gradients="success", platform="success"))
+            bad = subprocess.run(["bash", selector, "missing", "HEAD"], cwd=root, capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

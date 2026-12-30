@@ -1,6 +1,8 @@
 name: Node control contract
 on:
+  workflow_call:
   pull_request:
+    branches-ignore: [main]
     paths:
       - 'server/control/**'
       - '.github/workflows/node-control.yml'

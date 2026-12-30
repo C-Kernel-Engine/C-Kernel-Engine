@@ -1,7 +1,9 @@
 name: v8 training gradients
 
 on:
+  workflow_call:
   pull_request:
+    branches-ignore: [main]
     paths:
       - '.github/workflows/v8-training-gradients.yml'
       - 'Makefile'
