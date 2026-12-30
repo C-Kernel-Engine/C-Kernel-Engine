@@ -303,6 +303,25 @@ def header(profile, manifest, hashes, policy=""):
     return '\n'.join(lines + ['    {0}', '};', ''])
 
 
+def check_native_payload(root):
+    """Check staged files before running even the loader probe."""
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"linked worker asset: {path.name}")
+        if path.is_dir():
+            continue
+        if not path.is_file() or path.suffix.lower() in {".py", ".pyc", ".pyo", ".pyz", ".whl"}:
+            raise ValueError(f"non-native worker asset: {path.name}")
+        with path.open("rb") as handle:
+            magic = handle.read(4)
+        if magic == b"\x7fELF":
+            dynamic = subprocess.check_output(["readelf", "-dW", path])
+            if b"libpython" in dynamic.lower():
+                raise ValueError(f"Python dependency: {path.name}")
+        elif magic.startswith(b"#!") or path.stat().st_mode & 0o111:
+            raise ValueError(f"non-native executable: {path.name}")
+
+
 def inventory(root):
     return {p.relative_to(root).as_posix(): sha(p) for p in sorted(root.rglob("*")) if p.is_file()}
 
@@ -382,6 +401,7 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
                            check=True, cwd=ROOT)
             shutil.copy2(path / "worker", stage / "worker")
             shutil.copyfile(path / "binding.h", inspection / "binding.h")
+        check_native_payload(stage)
         # Exercise the native loader before publishing. No checkout, PATH or
         # inherited library search paths are available to the generated worker.
         subprocess.run([str((stage / "worker").resolve()), *profile["probe"]],
