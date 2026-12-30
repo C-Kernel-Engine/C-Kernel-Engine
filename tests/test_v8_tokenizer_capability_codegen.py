@@ -18,7 +18,7 @@ class TestV8TokenizerCapabilityCodegen(unittest.TestCase):
         self.assertIn("api->field = symbol;", source)
         self.assertIn("CK_BIND_MODEL(ck_model_format_chat, format_chat);", source)
         self.assertIn("CK_BIND_MODEL(ck_model_is_stop_token, is_stop_token);", source)
-        self.assertIn("const bool generated_chat = !opt->no_chat_template && api->format_chat", source)
+        self.assertIn("const bool generated_chat = !opt->no_chat_template && has_generated_chat(api)", source)
         self.assertIn(
             "if (api && api->is_stop_token) {\n"
             "        return api->is_stop_token((int32_t)token) != 0;\n"
@@ -27,9 +27,9 @@ class TestV8TokenizerCapabilityCodegen(unittest.TestCase):
         )
         self.assertIn("CK_BIND_MODEL(ck_model_get_runtime_descriptor, get_runtime_descriptor);", source)
         self.assertIn("generated runtime capability descriptor is inconsistent", source)
-        self.assertIn(
-            "if (generated_stop_contract || opt->ignore_eos)", source
-        )
+        self.assertNotIn("eos_pattern_process", source)
+        self.assertLess(source.index("if (is_eos_token(api, opt, next_token))"),
+                        source.index("output_token(out_buf, &out_len, word);"))
         self.assertIn("output_token(out_buf, &out_len, word);", source)
 
     def test_runtime_descriptor_is_derived_from_declared_ir_semantics(self) -> None:
