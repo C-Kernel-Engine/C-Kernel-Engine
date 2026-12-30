@@ -10,6 +10,9 @@ typedef struct { const char *name; void *pair; int hints; } CKASREntry;
 typedef struct {
     const char *language;
     atomic_int cancel;
+    int more;
+    void *state;
+    void (*release)(void *);
     int count;
     int ids[4096], frames[4096];
 } CKASRTrace;

@@ -25,6 +25,12 @@ static void token_event(void *ctx, int id, size_t position) {
     trace->frames[trace->count++] = (int)(position / SYMBOLS_PER_FRAME);
 }
 
+static int window_language(const char *lang) {
+    for (size_t i = 0; i < sizeof languages / sizeof languages[0]; ++i)
+        if (!strcmp(lang, languages[i].code)) return 1;
+    return 0;
+}
+
 static int window_run(WindowWorker *w, CKASRTrace *trace, const uint8_t *data,
                       size_t bytes, int encoded, char **text, size_t *length) {
     const CKWorkerRouteV8 *r = w->route;
@@ -44,9 +50,7 @@ static int window_run(WindowWorker *w, CKASRTrace *trace, const uint8_t *data,
         data += info.data_offset;
         bytes = (size_t)info.frames * 2;
     }
-    size_t i = 0;
-    while (i < sizeof languages / sizeof languages[0] && strcmp(trace->language, languages[i].code)) ++i;
-    if (i == sizeof languages / sizeof languages[0]) goto done;
+    if (!window_language(trace->language)) goto done;
     status = CK_SESSION_V8_ERROR_RUNTIME;
     FILE *in = fmemopen((void *)data, bytes, "rb");
     if (!in) goto done;
@@ -67,12 +71,103 @@ done:
     return status;
 }
 
+/* A session retains only declared temporal inputs and unfinished frontend data.
+ * The arena, including immutable weights and execution scratch, stays shared. */
+typedef struct {
+    struct stream_progress progress;
+    struct text_cursor cursor;
+    size_t length;
+    char *text;
+    int odd;
+    uint8_t pending;
+    float steps, pcm[SAMPLES];
+    uint8_t state[];
+} WindowSession;
+
+static void release_window(void *ptr) {
+    WindowSession *s = ptr;
+    if (s->cursor.output) fclose(s->cursor.output);
+    free(s->text);
+    free(s);
+}
+
+static void transfer_window(WindowSession *s, uint8_t *arena, int save) {
+    size_t offset = 0;
+    for (size_t j = 0; j < sizeof updates / sizeof updates[0]; ++j) {
+        uint8_t *live = arena + updates[j].dst;
+        uint8_t *saved = s->state + offset;
+        memcpy(save ? saved : live, save ? live : saved, updates[j].bytes);
+        offset += updates[j].bytes;
+    }
+    size_t bytes = s->progress.used * sizeof(float);
+    if (save) {
+        memcpy(&s->steps, arena + STEPS_OFFSET, sizeof(float));
+        memcpy(s->pcm, arena + PCM_OFFSET, bytes);
+    } else {
+        memcpy(arena + STEPS_OFFSET, &s->steps, sizeof(float));
+        memcpy(arena + PCM_OFFSET, s->pcm, bytes);
+    }
+}
+
+static int window_chunk(WindowWorker *w, CKASRTrace *trace, const uint8_t *data, size_t bytes,
+                        ck_session_token_callback_v8 callback, void *user) {
+    WindowSession *s = trace->state;
+    if (!s) {
+        size_t size = sizeof *s;
+        for (size_t j = 0; j < sizeof updates / sizeof updates[0]; ++j) {
+            if (updates[j].bytes > SIZE_MAX - size) return CK_SESSION_V8_ERROR_RUNTIME;
+            size += updates[j].bytes;
+        }
+        s = calloc(1, size);
+        if (!s) return CK_SESSION_V8_ERROR_RUNTIME;
+        trace->state = s;
+        trace->release = release_window;
+        s->cursor = (struct text_cursor){.output = open_memstream(&s->text, &s->length),
+            .event = token_event, .context = trace, .cancelled = window_cancelled,
+            .progress = &s->progress};
+        if (!s->cursor.output) return CK_SESSION_V8_ERROR_RUNTIME;
+    }
+    uint8_t *joined = NULL;
+    if (s->odd) {
+        joined = malloc(bytes + 1);
+        if (!joined) return CK_SESSION_V8_ERROR_RUNTIME;
+        joined[0] = s->pending;
+        memcpy(joined + 1, data, bytes);
+        data = joined;
+        ++bytes;
+    }
+    s->odd = bytes % 2;
+    if (s->odd) s->pending = data[--bytes];
+    s->progress.more = trace->more;
+    FILE *in = fmemopen((void *)data, bytes, "rb");
+    int rc = CK_SESSION_V8_ERROR_RUNTIME;
+    if (in) {
+        transfer_window(s, w->arena, 0);
+        if (!stream(w->arena, w->pieces, "-", trace->language, NULL, in, &s->cursor)
+            && trace->count >= 0 && !fflush(s->cursor.output)) {
+            if (trace->more) transfer_window(s, w->arena, 1);
+            rc = callback(user, 0, s->text ? s->text : "", s->length, 0);
+        }
+        fclose(in);
+    }
+    free(joined);
+    return rc;
+}
+
 static int window_upload(void *ctx, CKASRTrace *trace, const uint8_t *data, size_t bytes,
                          const char *hint, int *used, int full, int encoded,
                          ck_session_token_callback_v8 callback, void *user,
                          CKSessionGenerateResultV8 *result) {
     if (full || *hint) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     *used = 0;
+    if (trace->more || trace->state) {
+        if (encoded != CK_AUDIO_PCM16 || !trace->language || !window_language(trace->language))
+            return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+        int rc = window_chunk(ctx, trace, data, bytes, callback, user);
+        result->generated_tokens = trace->count;
+        result->stop_reason = CK_SESSION_STOP_EOS;
+        return rc;
+    }
     char *text = NULL;
     size_t length = 0;
     int rc = window_run(ctx, trace, data, bytes, encoded, &text, &length);

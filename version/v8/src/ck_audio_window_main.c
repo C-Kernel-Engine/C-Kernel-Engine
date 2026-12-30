@@ -50,7 +50,12 @@ static int decode(const char *path, int offset, uint8_t *arena) {
 
 #endif
 
+struct stream_progress {
+    size_t used;
+    int first, more;
+};
 struct text_cursor {
+    struct stream_progress *progress;
     FILE *output;
     void (*event)(void *, int, size_t);
     int (*cancelled)(void *);
@@ -116,6 +121,10 @@ static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char 
     float *pcm = (float *)(arena + PCM_OFFSET);
     size_t used = REFLECT, remaining = PADDING, frame = 0;
     int first = 1, eof = 0, status = -1;
+    if (cursor->progress && cursor->progress->used) {
+        used = cursor->progress->used;
+        first = cursor->progress->first;
+    }
     uint8_t *wav = NULL;
     size_t bytes = 0;
     CKAudioWavInfo info;
@@ -150,6 +159,12 @@ static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char 
                 eof = feof(input);
             }
             used += got;
+        }
+        /* Only a final chunk can introduce right padding. */
+        if (eof && cursor->progress && cursor->progress->more) {
+            cursor->progress->used = used;
+            cursor->progress->first = first;
+            break;
         }
         if (eof && used < SAMPLES) {
             if (SAMPLES - used > remaining)

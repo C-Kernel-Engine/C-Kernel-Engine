@@ -94,6 +94,23 @@ class CorpusQualityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             score("...", "one")
 
+    def test_stream_rejects_revised_tokens_and_frames(self):
+        from unittest.mock import patch
+        from io import BytesIO
+        from version.v8.scripts import replay_speech_corpus_v8 as corpus
+        health = {"service_instance_id": "local",
+                  "http": {"pcm_sessions": 2, "pcm_media": "audio/pcm", "post": "/asr"}}
+        partial = dict(id="clip", language="en", service_instance_id="local",
+                       complete=False, chunk=0, token_ids=[12], frames=[5])
+        for change in (dict(token_ids=[1]), dict(frames=[6]), dict(frames=[]),
+                       dict(chunk=0), dict(complete=False), dict(service_instance_id="other")):
+            final = dict(partial, complete=True, chunk=1)
+            final.update(change)
+            replies = [BytesIO(json.dumps(x).encode()) for x in (partial, final)]
+            with self.subTest(change=change), patch.object(corpus, "urlopen", side_effect=replies):
+                with self.assertRaises(ValueError):
+                    corpus.recognize("http://localhost", health, "clip", "en", bytes(4), 3)
+
     def test_reject_changed_pcm_before_inference(self):
         from unittest.mock import patch
         from io import BytesIO

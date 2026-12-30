@@ -22,6 +22,7 @@ typedef struct {
     int resample_radius;
     const char *encoded_media, *pcm_media;
     int language_required, cancellable;
+    unsigned pcm_sessions, idle_seconds;
     CKDecodeMonoV8 *decode_mono;
 } CKWorkerRouteV8;
 

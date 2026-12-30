@@ -483,6 +483,55 @@ int main(int argc, char **argv) {
                     with exc:
                         return exc.code, json.load(exc)
             task = route + "?language=en"
+            self.assertEqual(health["http"]["pcm_sessions"], 2)
+            def chunk(owner, seq, data, final=0, language="en", ident="same"):
+                path = route + f"?language={language}&chunk={seq}&final={final}"
+                return exchange(path, owner, ident, data)
+
+            fixture = V8 / "test_assets/tzf3_stream"
+            refs = json.loads((fixture / "reference.json").read_text())["cases"]
+            with wave.open(str(fixture / "es.wav")) as src:
+                spanish = src.readframes(src.getnframes())
+            expected = exchange(task, "a", "baseline", pcm)[1]
+            self.assertEqual(chunk("a", 0, b"x", language="zz")[0], 400)
+            self.assertEqual(chunk("a", "01", b"x")[0], 400)
+            self.assertEqual(chunk("a", 1, b"x")[0], 404)
+            self.assertEqual(chunk("a", 0, pcm[:1])[0], 200)
+            self.assertEqual(chunk("a", 0, b"x")[0], 409)
+            self.assertEqual(chunk("b", 1, b"x")[0], 404)
+            self.assertEqual(chunk("a", 1, b"x", language="es")[0], 409)
+            self.assertEqual(chunk("a", 1, b"", 1)[0], 400)
+            self.assertEqual(chunk("a", 1, b"x" * 896000)[0], 413)
+            split = len(pcm) * 3 // 4 | 1
+            other = len(spanish) // 2 | 1
+            concurrent = pool.submit(chunk, "b", 0, spanish[:other], 0, "es")
+            status, partial = chunk("a", 1, pcm[1:split])
+            self.assertEqual(concurrent.result()[0], 200)
+            self.assertEqual(status, 200)
+            self.assertEqual(partial["chunk"], 1)
+            self.assertFalse(partial["complete"])
+            self.assertEqual(partial["stop"], "partial")
+            n = len(partial["token_ids"])
+            self.assertGreater(n, 0)
+            self.assertEqual(partial["token_ids"], expected["token_ids"][:n])
+            self.assertEqual(exchange(task, "b", "overflow", pcm)[0], 429)
+            self.assertEqual(chunk("a", 2, pcm[split:])[0], 200)
+            status, other_final = chunk("b", 1, spanish[other:], 1, "es")
+            self.assertEqual(status, 200)
+            self.assertEqual(other_final["token_ids"], refs["es"]["int8"]["ids"])
+            self.assertEqual(other_final["frames"], refs["es"]["int8"]["frames"])
+            status, final = chunk("a", 3, b"", 1)
+            self.assertEqual(status, 200)
+            for key in ("text", "token_ids", "frames", "complete", "generated_tokens"):
+                self.assertEqual(final[key], expected[key], key)
+            self.assertEqual(chunk("a", 3, b"", 1)[0], 404)
+            self.assertEqual(chunk("a", 0, pcm[:123])[0], 200)
+            idle = health["http"]["cancel"].replace("{id}", "same")
+            self.assertEqual(exchange(idle, "b", "wrong")[0], 404)
+            self.assertEqual(exchange(idle, "a", "cancel")[0], 200)
+            self.assertEqual(chunk("a", 1, pcm[123:], 1)[0], 404)
+            # Hold one idle slot while the other request is cancelled in flight.
+            self.assertEqual(chunk("b", 0, pcm[:400])[0], 200)
             pending = pool.submit(exchange, task, "a", "original", pcm*3)
             cancel = health["http"]["cancel"].replace("{id}", "original")
             for _ in range(100):
@@ -495,7 +544,7 @@ int main(int argc, char **argv) {
             self.assertEqual(exchange(cancel, "a", "owner")[0], 200)
             self.assertEqual(pending.result(), (409, {"status": "cancelled"}))
             self.assertEqual(exchange(cancel, "a", "expired")[0], 404)
-            status, recovered = exchange(task, "b", "after", pcm)
+            status, recovered = chunk("b", 1, pcm[400:], 1)
             self.assertEqual(status, 200)
             ref = json.loads((V8 / "test_assets/tzf3_stream/reference.json").read_text())
             self.assertEqual(recovered["token_ids"], ref["cases"]["en"]["int8"]["ids"])

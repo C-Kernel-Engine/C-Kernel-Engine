@@ -865,6 +865,16 @@ invalid:
 }
 
 typedef struct {
+    Principal owner;
+    char id[65], language[32];
+    unsigned next;
+    size_t bytes;
+    time_t last;
+    int busy;
+    CKASRTrace trace;
+} ASRSlot;
+
+typedef struct {
     CKSessionV8 *session;
     Admission admission;
     TextHost text, second;
@@ -880,9 +890,8 @@ typedef struct {
     pthread_mutex_t speech_lock;
     int speaking;
     struct SpeechStream *stream;
-    CKASRTrace *active_asr;
-    Principal asr_owner;
-    char asr_id[65];
+    ASRSlot *slots;
+    pthread_mutex_t arena_lock;
     ck_score_v8 score;
     const CKWorkerRouteV8 *route;
     char identity[2048];
@@ -912,7 +921,7 @@ static int wire_valid(const char *p, size_t n) {
     return 1;
 }
 
-typedef struct { const char *model, *hint, *language; int invalid; } ASRQuery;
+typedef struct { const char *model, *hint, *language, *chunk, *final; int invalid; } ASRQuery;
 
 /* Never let header order decide which request or worker a client meant. */
 static enum MHD_Result speech_headers(void *ctx, enum MHD_ValueKind kind,
@@ -941,14 +950,14 @@ static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char
     if (!key || !value || strlen(key) != k || strlen(value) != n ||
         !wire_valid(value, n)) q->invalid = 1;
     else if (!strcmp(key, "model") && !q->model) q->model = value;
+    else if (!strcmp(key, "chunk") && !q->chunk) q->chunk = value;
+    else if (!strcmp(key, "final") && !q->final) q->final = value;
     else if (!strcmp(key, "language") && !q->language) q->language = value;
     else if (!strcmp(key, "vocabulary_hint") && !q->hint) q->hint = value;
     else q->invalid = 1;
     return q->invalid ? MHD_NO : MHD_YES;
 }
 
-/* Describe only the loaded workers. The C loop executes one transcription at
- * a time, without the Python queue, deadlines or active cancellation. */
 /* Publish the exact compiled HTTP contract alongside the live process identity.
  * A restart changes the instance even when the release is unchanged. */
 static void speech_identity(Host *h, json_object *obj) {
@@ -1008,6 +1017,8 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
         json_object *caps = json_object_object_get(body, "capabilities");
         json_object_object_add(caps, "schema", json_object_new_string(h->route->schema));
         json_object_object_add(caps, "active_capacity", json_object_new_int(1));
+        json_object_object_add(caps, "cancellation", json_object_new_boolean(h->route->cancellable));
+        json_object_object_add(caps, "pcm_sessions", json_object_new_int(h->route->pcm_sessions));
         json_object_object_add(caps, "queue_capacity", json_object_new_int(0));
         json_object_object_add(caps, "timestamp_seek", json_object_new_boolean(h->route->full_file != NULL));
         json_object_object_add(body, "model_family", json_object_new_string(h->route->family));
@@ -1045,15 +1056,69 @@ void ck_asr_trace_json(json_object *obj, const CKASRTrace *trace, unsigned frame
     json_object_object_add(obj, "frame_ms", json_object_new_int(frame_ms));
 }
 
+static void asr_clear(ASRSlot *s) {
+    if (s->trace.state) s->trace.release(s->trace.state);
+    memset(s, 0, sizeof *s);
+}
+
+/* Called under speech_lock. No inference or network I/O holds this lock. */
+static int asr_admit(Host *h, const Upload *u, const char *id, const char *language,
+                     int chunk, int more, ASRSlot **selected) {
+    ASRSlot *slot = NULL;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!*language || strlen(language) >= sizeof h->slots[0].language) return 400;
+    for (unsigned i = 0; i < h->route->pcm_sessions; ++i) {
+        ASRSlot *s = &h->slots[i];
+        if (*s->id && !s->busy && now.tv_sec - s->last >= h->route->idle_seconds)
+            asr_clear(s);
+        if (!*s->id) {
+            if (!slot) slot = s;
+        } else if (!strcmp(id, s->id) && same_principal(s->owner, u->principal)) {
+            if (s->busy || chunk < 1 || (unsigned)chunk != s->next ||
+                strcmp(language, s->language)) return 409;
+            slot = s;
+            break;
+        }
+    }
+    if (chunk > 0 && (!slot || !*slot->id)) return 404;
+    if (!slot) return 429;
+    if (chunk >= 0) {
+        size_t limit = (size_t)h->route->max_frames * 2;
+        if (limit > h->route->max_bytes) limit = h->route->max_bytes;
+        if (u->size > limit - slot->bytes) return 413;
+        if ((more && !u->size) || (!more && (!(slot->bytes + u->size) ||
+            (slot->bytes + u->size) % 2))) return 400;
+    }
+    if (!*slot->id) {
+        strcpy(slot->id, id);
+        strcpy(slot->language, language);
+        slot->trace.language = slot->language;
+        slot->owner = u->principal;
+        atomic_init(&slot->trace.cancel, 0);
+    }
+    slot->trace.more = more;
+    slot->bytes += u->size;
+    slot->busy = 1;
+    *selected = slot;
+    return 0;
+}
+
 static enum MHD_Result cancel_asr(Host *h, struct MHD_Connection *c, const char *tail,
                                   Principal owner) {
     const char *slash = strchr(tail, '/');
     pthread_mutex_lock(&h->speech_lock);
-    int ok = h->active_asr && slash && !strcmp(slash, "/cancel") &&
-             same_principal(h->asr_owner, owner) &&
-             (size_t)(slash - tail) == strlen(h->asr_id) &&
-             !strncmp(tail, h->asr_id, slash - tail);
-    if (ok) atomic_store(&h->active_asr->cancel, 1);
+    int ok = 0;
+    for (unsigned i = 0; i < h->route->pcm_sessions; ++i) {
+        ASRSlot *s = &h->slots[i];
+        if (*s->id && slash && !strcmp(slash, "/cancel") && same_principal(s->owner, owner) &&
+            (size_t)(slash - tail) == strlen(s->id) && !strncmp(tail, s->id, slash - tail)) {
+            if (s->busy) atomic_store(&s->trace.cancel, 1);
+            else asr_clear(s);
+            ok = 1;
+            break;
+        }
+    }
     pthread_mutex_unlock(&h->speech_lock);
     return ok ? reply(c, 200, "{\"status\":\"cancelling\"}")
               : reply(c, 404, "{\"error\":\"inactive request\"}");
@@ -1092,25 +1157,53 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     int encoded = host->route->encoded_media && media && !strcmp(media, host->route->encoded_media);
     CKASRTrace trace = {.language = query.language};
     if (host->route->pcm_media && media && !strcmp(media, host->route->pcm_media)) encoded = CK_AUDIO_PCM16;
-    if (query.language) {
-        pthread_mutex_lock(&host->speech_lock);
-        if (host->active_asr) {
-            pthread_mutex_unlock(&host->speech_lock);
+    int chunk = -1, more = 0;
+    if (query.chunk || query.final) {
+        if (!host->route->pcm_sessions || !query.language || !query.chunk || !query.final ||
+            !MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Request-ID") ||
+            encoded != CK_AUDIO_PCM16 || !*query.chunk || strlen(query.chunk) > 9 ||
+            (query.chunk[0] == '0' && query.chunk[1]) ||
+            query.chunk[strspn(query.chunk, "0123456789")] ||
+            (strcmp(query.final, "0") && strcmp(query.final, "1"))) {
             free(out);
-            return reply(c, 429, "{\"error\":\"transcription busy\"}");
+            return reply(c, 400, "{\"error\":\"invalid PCM sequence\"}");
         }
-        host->active_asr = &trace;
-        host->asr_owner = u->principal;
-        strcpy(host->asr_id, id);
-        pthread_mutex_unlock(&host->speech_lock);
+        chunk = atoi(query.chunk);
+        more = query.final[0] == '0';
     }
-    int rc = host->transcribe(entry->pair, &trace, (const uint8_t *)u->body, u->size,
-                              query.hint ? query.hint : "", &hint_count, full, encoded, collect, out, &result);
+    ASRSlot *slot = NULL;
     if (query.language) {
         pthread_mutex_lock(&host->speech_lock);
-        host->active_asr = NULL;
+        int status = asr_admit(host, u, id, query.language, chunk, more, &slot);
         pthread_mutex_unlock(&host->speech_lock);
-        if (atomic_load(&trace.cancel)) {
+        if (status) {
+            free(out);
+            return reply_id(c, status, "{\"error\":\"PCM session not admitted\"}", id);
+        }
+        pthread_mutex_lock(&host->arena_lock);
+    }
+    CKASRTrace *current = slot ? &slot->trace : &trace;
+    int rc = atomic_load(&current->cancel) ? CK_SESSION_V8_ERROR_RUNTIME :
+        host->transcribe(entry->pair, current, (const uint8_t *)u->body, u->size,
+                         query.hint ? query.hint : "", &hint_count, full, encoded, collect, out, &result);
+    if (slot) {
+        pthread_mutex_unlock(&host->arena_lock);
+        pthread_mutex_lock(&host->speech_lock);
+        int cancelled = atomic_load(&current->cancel);
+        trace.count = current->count;
+        memcpy(trace.ids, current->ids, sizeof trace.ids);
+        memcpy(trace.frames, current->frames, sizeof trace.frames);
+        if (!more || cancelled || rc || out->overflow || result.stop_reason != CK_SESSION_STOP_EOS)
+            asr_clear(slot);
+        else {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            slot->last = now.tv_sec;
+            ++slot->next;
+            slot->busy = 0;
+        }
+        pthread_mutex_unlock(&host->speech_lock);
+        if (cancelled) {
             free(out);
             return reply_id(c, 409, "{\"status\":\"cancelled\"}", id);
         }
@@ -1130,16 +1223,17 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     json_object_object_add(response, "full_file", json_object_new_boolean(full));
     json_object_object_add(response, "inference_seconds", json_object_new_double(
         (finish.tv_sec-start.tv_sec)+(finish.tv_nsec-start.tv_nsec)*1e-9));
-    int complete = result.stop_reason == CK_SESSION_STOP_EOS;
+    if (chunk >= 0) json_object_object_add(response, "chunk", json_object_new_int(chunk));
+    int complete = !more && result.stop_reason == CK_SESSION_STOP_EOS;
     json_object_object_add(response, "complete", json_object_new_boolean(complete));
-    json_object_object_add(response, "stop", json_object_new_string(complete ? "eos" : "max_tokens"));
+    json_object_object_add(response, "stop", json_object_new_string(more ? "partial" : complete ? "eos" : "max_tokens"));
     json_object_object_add(response, "model", json_object_new_string(entry->name));
     json_object_object_add(response, "vocabulary_hint_applied", json_object_new_boolean(hint_count > 0));
     json_object_object_add(response, "vocabulary_hint_token_count", json_object_new_int(hint_count));
     json_object_object_add(response, "text", json_object_new_string_len(out->text, (int)out->size));
     json_object_object_add(response, "generated_tokens", json_object_new_int(result.generated_tokens));
     json_object_object_add(response, "finish_reason", json_object_new_string(
-        result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
+        more ? "partial" : result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
     free(out);
     enum MHD_Result ok = reply_id(c, 200, json_object_to_json_string(response), id);
     json_object_put(response);
@@ -1980,7 +2074,17 @@ int ck_http_asr_route_v8(void *pair, int hints, ck_transcribe_v8 callback, int p
     Host host = { .route = route, .asr = &local, .asr_count = 1, .transcribe = callback };
     if (!route->sample_rate || !route->family || !route->schema || new_id(host.instance, "inst_")) return 1;
     if (pthread_mutex_init(&host.speech_lock, NULL)) return 1;
-    int rc = run_server(&host, port);
+    int rc = 1;
+    if (route->pcm_sessions > 8 || !!route->language_required != !!route->pcm_sessions ||
+        (route->pcm_sessions && (!route->idle_seconds || !route->pcm_media))) goto done;
+    if (pthread_mutex_init(&host.arena_lock, NULL)) goto done;
+    if (!route->pcm_sessions || (host.slots = calloc(route->pcm_sessions, sizeof *host.slots))) {
+        rc = run_server(&host, port);
+        for (unsigned i = 0; i < route->pcm_sessions; ++i) asr_clear(&host.slots[i]);
+        free(host.slots);
+    }
+    pthread_mutex_destroy(&host.arena_lock);
+done:
     pthread_mutex_destroy(&host.speech_lock);
     return rc;
 }

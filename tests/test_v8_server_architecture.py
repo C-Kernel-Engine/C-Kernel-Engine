@@ -59,7 +59,8 @@ class ServerArchitectureTests(unittest.TestCase):
             invalid = [("family", ""), ("schema", "invalid"), ("family", 'bad"\n')]
             if service.get("frame_ms"):
                 invalid.extend([("language_required", False), ("cancellable", False),
-                                ("pcm_media", "audio/unknown")])
+                                ("pcm_media", "audio/unknown"), ("pcm_sessions", True),
+                                ("pcm_sessions", 9), ("idle_seconds", 0)])
             for field, value in invalid:
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     compiler.serving_contract(profile, dict(circuit, contract=dict(
@@ -75,3 +76,5 @@ class ServerArchitectureTests(unittest.TestCase):
                 self.assertIn('.cancellable = 1', binding)
                 self.assertIn('.language_required = 1', binding)
                 self.assertIn('.pcm_media = "audio/pcm"', binding)
+                self.assertIn(f'.pcm_sessions = {service["pcm_sessions"]}', binding)
+                self.assertIn(f'.idle_seconds = {service["idle_seconds"]}', binding)

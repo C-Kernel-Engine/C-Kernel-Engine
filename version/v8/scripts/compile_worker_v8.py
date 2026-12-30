@@ -40,7 +40,7 @@ ADAPTERS = {
     "audio_window": Adapter(
         "ck_worker_audio_window", "audio/wav", 1048576, {"archive"},
         [["--audio", "*", "--language", "*"], ["--pcm", "*", "--language", "*"], ["--repl", "--language", "*"]],
-        {"sample_rate": 16000, "max_frames": 448000, "frame_ms": 1000}, windowed=True),
+        {"sample_rate": 16000, "max_frames": 448000, "frame_ms": 1000, "pcm_sessions": 8, "idle_seconds": 3600}, windowed=True),
     "audio_pair": Adapter(
         "ck_worker_audio_pair", "audio/wav", 1048576,
         {"encoder_lib", "encoder_weights", "encoder_manifest",
@@ -97,7 +97,7 @@ def serving_contract(profile, circuit):
             or set(profile["files"]) != adapter.slots):
         raise ValueError("unsupported service contract")
     for field, limit in dict(adapter.limits, max_bytes=adapter.max_bytes).items():
-        if type(service[field]) is not int or not 0 < service[field] <= limit:
+        if type(service.get(field)) is not int or not 0 < service[field] <= limit:
             raise ValueError(f"unsupported service limit {field}")
     if "stream_bytes" in service and service["stream_bytes"] < service["max_text_bytes"]:
         raise ValueError("invalid stream text limit")
@@ -297,6 +297,8 @@ def header(profile, manifest, hashes, policy=""):
              '        .alias = ' + (json.dumps(service["alias"]) if "alias" in service else "NULL") + ',',
              '        .pcm_media = ' + (json.dumps(service["pcm_media"]) if "pcm_media" in service else "NULL") + ',',
              f'        .language_required = {int(service.get("language_required", False))},',
+             f'        .pcm_sessions = {service.get("pcm_sessions", 0)},',
+             f'        .idle_seconds = {service.get("idle_seconds", 0)},',
              f'        .cancellable = {int(service.get("cancellable", False))},',
              '        .media = ' + json.dumps(service["media"]) + ',',
              '        .encoded_media = ' + (json.dumps(service["encoded_media"]) if ingress and ingress.sources else "NULL") + ',',
@@ -397,6 +399,10 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             profile["serving"]["input_types"] = [*profile["serving"].get("input_types", [profile["serving"]["media"]]), profile["serving"]["pcm_media"]]
             profile["serving"]["pcm"] = {"format": "s16le", "channels": 1, "rate": doc["frontend"]["sample_rate"]}
             profile["serving"]["cancel"] = profile["serving"]["post"] + "/{id}/cancel"
+            profile["serving"]["chunk_protocol"] = {
+                "sequence": "chunk", "flush": "final", "first": 0,
+                "identity": "X-CKE-Request-ID", "response": "cumulative",
+            }
             window = Path(temp) / "compiled"
             compile_audio(window, doc, worker=True)
             if visualize:
