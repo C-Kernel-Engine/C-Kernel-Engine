@@ -1544,70 +1544,10 @@
       }
     },
     "src/kernels/rwkv7_decode.c": {
-      "ck_rwkv7_channelmix_hidden_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_channelmix_hidden_rows(const float *xk, const float *Wk, float *hidden, int dim, int hidden_dim, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_channelmix_hidden_rows_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_channelmix_hidden_rows_bf16(const float *xk, const uint16_t *Wk, float *hidden, int dim, int hidden_dim, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_channelmix_out_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_channelmix_out_rows(const float *hidden, const float *Wv, float *out, int dim, int hidden_dim, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_channelmix_out_rows_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_channelmix_out_rows_bf16(const float *hidden, const uint16_t *Wv, float *out, int dim, int hidden_dim, int row_begin, int row_end);"
-      },
       "ck_rwkv7_channelmix_scratch_elems": {
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t ck_rwkv7_channelmix_scratch_elems(int dim, int hidden_dim);"
-      },
-      "ck_rwkv7_lora_a_dim_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_lora_a_dim_rows(const float *tmp, const float *a2, const float *a0, float *a_out, int dim, int rank_a, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_lora_a_rank_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_lora_a_rank_rows(const float *xa, const float *a1, float *tmp, int dim, int rank_a, int rank_begin, int rank_end);"
-      },
-      "ck_rwkv7_lora_g_dim_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_lora_g_dim_rows(const float *tmp, const float *g2, float *g_out, int dim, int rank_g, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_lora_g_rank_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_lora_g_rank_rows(const float *xg, const float *g1, float *tmp, int dim, int rank_g, int rank_begin, int rank_end);"
-      },
-      "ck_rwkv7_lora_w_dim_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_lora_w_dim_rows(const float *tmp, const float *w2, const float *w0, float *w_log, int dim, int rank_w, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_lora_w_rank_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_lora_w_rank_rows(const float *xw, const float *w1, float *tmp, int dim, int rank_w, int rank_begin, int rank_end);"
-      },
-      "ck_rwkv7_state_readout": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int ck_rwkv7_state_readout(const float *state, const float *r, float *y, int head_dim);"
-      },
-      "ck_rwkv7_state_step": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int ck_rwkv7_state_step(const float *w_log, const float *k, const float *v, const float *kk, const float *a, const float *state_in, float *state_out, int head_dim);"
       },
       "ck_rwkv7_time_mix_block": {
         "role": "compute",
@@ -1623,21 +1563,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t ck_rwkv7_time_mix_scratch_elems(int dim);"
-      },
-      "ck_rwkv7_token_shift_lerp": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int ck_rwkv7_token_shift_lerp(const float *x, const float *shift_in, const float *mu, float *xm, float *shift_out, int dim);"
-      },
-      "ck_rwkv7_vgate_dim_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_vgate_dim_rows(const float *tmp, const float *v2, const float *v0, const float *v_in, const float *v_first, float *v_out, float *v_first_out, float *v_gate, int dim, int rank_v, int row_begin, int row_end);"
-      },
-      "ck_rwkv7_vgate_rank_rows": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_rwkv7_vgate_rank_rows(const float *xv, const float *v1, float *tmp, int dim, int rank_v, int rank_begin, int rank_end);"
       }
     },
     "src/kernels/sigmoid_kernels.c": {

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1245,
+      "total": 1260,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -138,6 +138,7 @@
         "causal_silu_step_checked": 1,
         "causal_softmax": 3,
         "channel_l2_scale_bf16_checked": 1,
+        "channel_mix": 4,
         "channel_scale_rows_checked": 1,
         "clamped_relu2_checked": 1,
         "clamped_swiglu_rows_checked": 1,
@@ -312,6 +313,7 @@
         "linear_rows_q8_0_checked": 2,
         "log_position_scale_rows_checked": 1,
         "logits_store_indexed": 1,
+        "low_rank_projection": 8,
         "mamba2_step_checked": 1,
         "mamba_conv1d_state_update": 1,
         "mamba_dt_softplus": 1,
@@ -382,6 +384,7 @@
         "recurrent_split_conv_qkv": 2,
         "recurrent_split_qkv": 1,
         "recurrent_split_qkv_backward": 1,
+        "recurrent_state": 2,
         "relative_position_terms_bf16_checked": 1,
         "relu": 3,
         "relu2": 2,
@@ -525,6 +528,7 @@
         "tensor_unary": 1,
         "threshold_rows_checked": 1,
         "token_head_layout_checked": 2,
+        "token_shift": 1,
         "token_span_mean_backward_checked": 2,
         "token_span_mean_checked": 1,
         "tokenizer": 1,
@@ -63167,6 +63171,2245 @@
       },
       "name": "ck_residual_add_token_major_bf16_storage",
       "_source_file": "ck_residual_add_token_major_bf16_storage.json"
+    },
+    {
+      "id": "ck_rwkv7_channelmix_hidden_rows",
+      "op": "channel_mix",
+      "operation_interface": "channel_mix.ck_rwkv7_channelmix_hidden_rows.v1",
+      "variant": "ck_rwkv7_channelmix_hidden_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_channelmix_hidden_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "xk",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "hidden_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "Wk",
+          "dtype": "fp32",
+          "shape": [
+            "hidden_dim",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "hidden_dim",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_channelmix_hidden_rows",
+        "c_declaration": "void ck_rwkv7_channelmix_hidden_rows(const float *xk, const float *Wk, float *hidden, int dim, int hidden_dim, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "xk",
+            "cast": "const float *",
+            "source": "activation:xk",
+            "ports": [
+              "input:xk"
+            ]
+          },
+          {
+            "name": "Wk",
+            "cast": "const float *",
+            "source": "weight:Wk",
+            "ports": [
+              "weight:Wk"
+            ]
+          },
+          {
+            "name": "hidden",
+            "cast": "float *",
+            "source": "output:hidden",
+            "ports": [
+              "output:hidden"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_channelmix_hidden_rows]"
+      },
+      "name": "ck_rwkv7_channelmix_hidden_rows",
+      "_source_file": "ck_rwkv7_channelmix_hidden_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_channelmix_hidden_rows_bf16",
+      "op": "channel_mix",
+      "operation_interface": "channel_mix.ck_rwkv7_channelmix_hidden_rows_bf16.v1",
+      "variant": "ck_rwkv7_channelmix_hidden_rows_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_channelmix_hidden_rows_bf16",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "xk",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "hidden_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "Wk",
+          "dtype": "bf16",
+          "shape": [
+            "hidden_dim",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "hidden_dim",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_channelmix_hidden_rows_bf16",
+        "c_declaration": "void ck_rwkv7_channelmix_hidden_rows_bf16(const float *xk, const uint16_t *Wk, float *hidden, int dim, int hidden_dim, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "xk",
+            "cast": "const float *",
+            "source": "activation:xk",
+            "ports": [
+              "input:xk"
+            ]
+          },
+          {
+            "name": "Wk",
+            "cast": "const uint16_t *",
+            "source": "weight:Wk",
+            "ports": [
+              "weight:Wk"
+            ]
+          },
+          {
+            "name": "hidden",
+            "cast": "float *",
+            "source": "output:hidden",
+            "ports": [
+              "output:hidden"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_channelmix_hidden_rows_bf16]"
+      },
+      "name": "ck_rwkv7_channelmix_hidden_rows_bf16",
+      "_source_file": "ck_rwkv7_channelmix_hidden_rows_bf16.json"
+    },
+    {
+      "id": "ck_rwkv7_channelmix_out_rows",
+      "op": "channel_mix",
+      "operation_interface": "channel_mix.ck_rwkv7_channelmix_out_rows.v1",
+      "variant": "ck_rwkv7_channelmix_out_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_channelmix_out_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "hidden_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "Wv",
+          "dtype": "fp32",
+          "shape": [
+            "dim",
+            "hidden_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "hidden_dim",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_channelmix_out_rows",
+        "c_declaration": "void ck_rwkv7_channelmix_out_rows(const float *hidden, const float *Wv, float *out, int dim, int hidden_dim, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "cast": "const float *",
+            "source": "activation:hidden",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "Wv",
+            "cast": "const float *",
+            "source": "weight:Wv",
+            "ports": [
+              "weight:Wv"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_channelmix_out_rows]"
+      },
+      "name": "ck_rwkv7_channelmix_out_rows",
+      "_source_file": "ck_rwkv7_channelmix_out_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_channelmix_out_rows_bf16",
+      "op": "channel_mix",
+      "operation_interface": "channel_mix.ck_rwkv7_channelmix_out_rows_bf16.v1",
+      "variant": "ck_rwkv7_channelmix_out_rows_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_channelmix_out_rows_bf16",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "hidden_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "Wv",
+          "dtype": "bf16",
+          "shape": [
+            "dim",
+            "hidden_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "hidden_dim",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_channelmix_out_rows_bf16",
+        "c_declaration": "void ck_rwkv7_channelmix_out_rows_bf16(const float *hidden, const uint16_t *Wv, float *out, int dim, int hidden_dim, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "cast": "const float *",
+            "source": "activation:hidden",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "Wv",
+            "cast": "const uint16_t *",
+            "source": "weight:Wv",
+            "ports": [
+              "weight:Wv"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_channelmix_out_rows_bf16]"
+      },
+      "name": "ck_rwkv7_channelmix_out_rows_bf16",
+      "_source_file": "ck_rwkv7_channelmix_out_rows_bf16.json"
+    },
+    {
+      "id": "ck_rwkv7_lora_a_dim_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_lora_a_dim_rows.v1",
+      "variant": "ck_rwkv7_lora_a_dim_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_lora_a_dim_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_a"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "a_out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "a2",
+          "dtype": "fp32",
+          "shape": [
+            "rank_a",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "a0",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_a",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_lora_a_dim_rows",
+        "c_declaration": "void ck_rwkv7_lora_a_dim_rows(const float *tmp, const float *a2, const float *a0, float *a_out, int dim, int rank_a, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tmp",
+            "cast": "const float *",
+            "source": "activation:tmp",
+            "ports": [
+              "input:tmp"
+            ]
+          },
+          {
+            "name": "a2",
+            "cast": "const float *",
+            "source": "weight:a2",
+            "ports": [
+              "weight:a2"
+            ]
+          },
+          {
+            "name": "a0",
+            "cast": "const float *",
+            "source": "weight:a0",
+            "ports": [
+              "weight:a0"
+            ]
+          },
+          {
+            "name": "a_out",
+            "cast": "float *",
+            "source": "output:a_out",
+            "ports": [
+              "output:a_out"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_a",
+            "source": "dim:rank_a"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_lora_a_dim_rows]"
+      },
+      "name": "ck_rwkv7_lora_a_dim_rows",
+      "_source_file": "ck_rwkv7_lora_a_dim_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_lora_a_rank_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_lora_a_rank_rows.v1",
+      "variant": "ck_rwkv7_lora_a_rank_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_lora_a_rank_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "xa",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_a"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "a1",
+          "dtype": "fp32",
+          "shape": [
+            "dim",
+            "rank_a"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_a",
+        "rank_begin",
+        "rank_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_lora_a_rank_rows",
+        "c_declaration": "void ck_rwkv7_lora_a_rank_rows(const float *xa, const float *a1, float *tmp, int dim, int rank_a, int rank_begin, int rank_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "xa",
+            "cast": "const float *",
+            "source": "activation:xa",
+            "ports": [
+              "input:xa"
+            ]
+          },
+          {
+            "name": "a1",
+            "cast": "const float *",
+            "source": "weight:a1",
+            "ports": [
+              "weight:a1"
+            ]
+          },
+          {
+            "name": "tmp",
+            "cast": "float *",
+            "source": "output:tmp",
+            "ports": [
+              "output:tmp"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_a",
+            "source": "dim:rank_a"
+          },
+          {
+            "name": "rank_begin",
+            "source": "dim:rank_begin"
+          },
+          {
+            "name": "rank_end",
+            "source": "dim:rank_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_lora_a_rank_rows]"
+      },
+      "name": "ck_rwkv7_lora_a_rank_rows",
+      "_source_file": "ck_rwkv7_lora_a_rank_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_lora_g_dim_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_lora_g_dim_rows.v1",
+      "variant": "ck_rwkv7_lora_g_dim_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_lora_g_dim_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_g"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "g_out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "g2",
+          "dtype": "fp32",
+          "shape": [
+            "rank_g",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_g",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_lora_g_dim_rows",
+        "c_declaration": "void ck_rwkv7_lora_g_dim_rows(const float *tmp, const float *g2, float *g_out, int dim, int rank_g, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tmp",
+            "cast": "const float *",
+            "source": "activation:tmp",
+            "ports": [
+              "input:tmp"
+            ]
+          },
+          {
+            "name": "g2",
+            "cast": "const float *",
+            "source": "weight:g2",
+            "ports": [
+              "weight:g2"
+            ]
+          },
+          {
+            "name": "g_out",
+            "cast": "float *",
+            "source": "output:g_out",
+            "ports": [
+              "output:g_out"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_g",
+            "source": "dim:rank_g"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_lora_g_dim_rows]"
+      },
+      "name": "ck_rwkv7_lora_g_dim_rows",
+      "_source_file": "ck_rwkv7_lora_g_dim_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_lora_g_rank_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_lora_g_rank_rows.v1",
+      "variant": "ck_rwkv7_lora_g_rank_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_lora_g_rank_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "xg",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_g"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "g1",
+          "dtype": "fp32",
+          "shape": [
+            "dim",
+            "rank_g"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_g",
+        "rank_begin",
+        "rank_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_lora_g_rank_rows",
+        "c_declaration": "void ck_rwkv7_lora_g_rank_rows(const float *xg, const float *g1, float *tmp, int dim, int rank_g, int rank_begin, int rank_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "xg",
+            "cast": "const float *",
+            "source": "activation:xg",
+            "ports": [
+              "input:xg"
+            ]
+          },
+          {
+            "name": "g1",
+            "cast": "const float *",
+            "source": "weight:g1",
+            "ports": [
+              "weight:g1"
+            ]
+          },
+          {
+            "name": "tmp",
+            "cast": "float *",
+            "source": "output:tmp",
+            "ports": [
+              "output:tmp"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_g",
+            "source": "dim:rank_g"
+          },
+          {
+            "name": "rank_begin",
+            "source": "dim:rank_begin"
+          },
+          {
+            "name": "rank_end",
+            "source": "dim:rank_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_lora_g_rank_rows]"
+      },
+      "name": "ck_rwkv7_lora_g_rank_rows",
+      "_source_file": "ck_rwkv7_lora_g_rank_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_lora_w_dim_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_lora_w_dim_rows.v1",
+      "variant": "ck_rwkv7_lora_w_dim_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_lora_w_dim_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_w"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "w_log",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w2",
+          "dtype": "fp32",
+          "shape": [
+            "rank_w",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w0",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_w",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_lora_w_dim_rows",
+        "c_declaration": "void ck_rwkv7_lora_w_dim_rows(const float *tmp, const float *w2, const float *w0, float *w_log, int dim, int rank_w, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tmp",
+            "cast": "const float *",
+            "source": "activation:tmp",
+            "ports": [
+              "input:tmp"
+            ]
+          },
+          {
+            "name": "w2",
+            "cast": "const float *",
+            "source": "weight:w2",
+            "ports": [
+              "weight:w2"
+            ]
+          },
+          {
+            "name": "w0",
+            "cast": "const float *",
+            "source": "weight:w0",
+            "ports": [
+              "weight:w0"
+            ]
+          },
+          {
+            "name": "w_log",
+            "cast": "float *",
+            "source": "output:w_log",
+            "ports": [
+              "output:w_log"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_w",
+            "source": "dim:rank_w"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_lora_w_dim_rows]"
+      },
+      "name": "ck_rwkv7_lora_w_dim_rows",
+      "_source_file": "ck_rwkv7_lora_w_dim_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_lora_w_rank_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_lora_w_rank_rows.v1",
+      "variant": "ck_rwkv7_lora_w_rank_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_lora_w_rank_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "xw",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_w"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w1",
+          "dtype": "fp32",
+          "shape": [
+            "dim",
+            "rank_w"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_w",
+        "rank_begin",
+        "rank_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_lora_w_rank_rows",
+        "c_declaration": "void ck_rwkv7_lora_w_rank_rows(const float *xw, const float *w1, float *tmp, int dim, int rank_w, int rank_begin, int rank_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "xw",
+            "cast": "const float *",
+            "source": "activation:xw",
+            "ports": [
+              "input:xw"
+            ]
+          },
+          {
+            "name": "w1",
+            "cast": "const float *",
+            "source": "weight:w1",
+            "ports": [
+              "weight:w1"
+            ]
+          },
+          {
+            "name": "tmp",
+            "cast": "float *",
+            "source": "output:tmp",
+            "ports": [
+              "output:tmp"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_w",
+            "source": "dim:rank_w"
+          },
+          {
+            "name": "rank_begin",
+            "source": "dim:rank_begin"
+          },
+          {
+            "name": "rank_end",
+            "source": "dim:rank_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_lora_w_rank_rows]"
+      },
+      "name": "ck_rwkv7_lora_w_rank_rows",
+      "_source_file": "ck_rwkv7_lora_w_rank_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_state_readout",
+      "op": "recurrent_state",
+      "operation_interface": "recurrent_state.ck_rwkv7_state_readout.v1",
+      "variant": "ck_rwkv7_state_readout",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_state_readout",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "state",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "r",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_state_readout",
+        "c_declaration": "int ck_rwkv7_state_readout(const float *state, const float *r, float *y, int head_dim);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "state",
+            "cast": "const float *",
+            "source": "activation:state",
+            "ports": [
+              "input:state"
+            ]
+          },
+          {
+            "name": "r",
+            "cast": "const float *",
+            "source": "activation:r",
+            "ports": [
+              "input:r"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_state_readout]"
+      },
+      "name": "ck_rwkv7_state_readout",
+      "_source_file": "ck_rwkv7_state_readout.json"
+    },
+    {
+      "id": "ck_rwkv7_state_step",
+      "op": "recurrent_state",
+      "operation_interface": "recurrent_state.ck_rwkv7_state_step.v1",
+      "variant": "ck_rwkv7_state_step",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_state_step",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "w_log",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "kk",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_state_step",
+        "c_declaration": "int ck_rwkv7_state_step(const float *w_log, const float *k, const float *v, const float *kk, const float *a, const float *state_in, float *state_out, int head_dim);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_log",
+            "cast": "const float *",
+            "source": "activation:w_log",
+            "ports": [
+              "input:w_log"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "kk",
+            "cast": "const float *",
+            "source": "activation:kk",
+            "ports": [
+              "input:kk"
+            ]
+          },
+          {
+            "name": "a",
+            "cast": "const float *",
+            "source": "weight:a",
+            "ports": [
+              "weight:a"
+            ]
+          },
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_state_step]"
+      },
+      "name": "ck_rwkv7_state_step",
+      "_source_file": "ck_rwkv7_state_step.json"
+    },
+    {
+      "id": "ck_rwkv7_token_shift_lerp",
+      "op": "token_shift",
+      "operation_interface": "token_shift.ck_rwkv7_token_shift_lerp.v1",
+      "variant": "ck_rwkv7_token_shift_lerp",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_token_shift_lerp",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "shift_in",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "xm",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "shift_out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "mu",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_token_shift_lerp",
+        "c_declaration": "int ck_rwkv7_token_shift_lerp(const float *x, const float *shift_in, const float *mu, float *xm, float *shift_out, int dim);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "shift_in",
+            "cast": "const float *",
+            "source": "activation:shift_in",
+            "ports": [
+              "input:shift_in"
+            ]
+          },
+          {
+            "name": "mu",
+            "cast": "const float *",
+            "source": "weight:mu",
+            "ports": [
+              "weight:mu"
+            ]
+          },
+          {
+            "name": "xm",
+            "cast": "float *",
+            "source": "output:xm",
+            "ports": [
+              "output:xm"
+            ]
+          },
+          {
+            "name": "shift_out",
+            "cast": "float *",
+            "source": "output:shift_out",
+            "ports": [
+              "output:shift_out"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_token_shift_lerp]"
+      },
+      "name": "ck_rwkv7_token_shift_lerp",
+      "_source_file": "ck_rwkv7_token_shift_lerp.json"
+    },
+    {
+      "id": "ck_rwkv7_vgate_dim_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_vgate_dim_rows.v1",
+      "variant": "ck_rwkv7_vgate_dim_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_vgate_dim_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_v"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_in",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_first",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "v_out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_first_out",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_gate",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "v2",
+          "dtype": "fp32",
+          "shape": [
+            "rank_v",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "v0",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_v",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_vgate_dim_rows",
+        "c_declaration": "void ck_rwkv7_vgate_dim_rows(const float *tmp, const float *v2, const float *v0, const float *v_in, const float *v_first, float *v_out, float *v_first_out, float *v_gate, int dim, int rank_v, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tmp",
+            "cast": "const float *",
+            "source": "activation:tmp",
+            "ports": [
+              "input:tmp"
+            ]
+          },
+          {
+            "name": "v2",
+            "cast": "const float *",
+            "source": "weight:v2",
+            "ports": [
+              "weight:v2"
+            ]
+          },
+          {
+            "name": "v0",
+            "cast": "const float *",
+            "source": "weight:v0",
+            "ports": [
+              "weight:v0"
+            ]
+          },
+          {
+            "name": "v_in",
+            "cast": "const float *",
+            "source": "activation:v_in",
+            "ports": [
+              "input:v_in"
+            ]
+          },
+          {
+            "name": "v_first",
+            "cast": "const float *",
+            "source": "activation:v_first",
+            "ports": [
+              "input:v_first"
+            ]
+          },
+          {
+            "name": "v_out",
+            "cast": "float *",
+            "source": "output:v_out",
+            "ports": [
+              "output:v_out"
+            ]
+          },
+          {
+            "name": "v_first_out",
+            "cast": "float *",
+            "source": "output:v_first_out",
+            "ports": [
+              "output:v_first_out"
+            ]
+          },
+          {
+            "name": "v_gate",
+            "cast": "float *",
+            "source": "output:v_gate",
+            "ports": [
+              "output:v_gate"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_v",
+            "source": "dim:rank_v"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_vgate_dim_rows]"
+      },
+      "name": "ck_rwkv7_vgate_dim_rows",
+      "_source_file": "ck_rwkv7_vgate_dim_rows.json"
+    },
+    {
+      "id": "ck_rwkv7_vgate_rank_rows",
+      "op": "low_rank_projection",
+      "operation_interface": "low_rank_projection.ck_rwkv7_vgate_rank_rows.v1",
+      "variant": "ck_rwkv7_vgate_rank_rows",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_vgate_rank_rows",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "xv",
+          "dtype": "fp32",
+          "shape": [
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "tmp",
+          "dtype": "fp32",
+          "shape": [
+            "rank_v"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "v1",
+          "dtype": "fp32",
+          "shape": [
+            "dim",
+            "rank_v"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "rank_v",
+        "rank_begin",
+        "rank_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_vgate_rank_rows",
+        "c_declaration": "void ck_rwkv7_vgate_rank_rows(const float *xv, const float *v1, float *tmp, int dim, int rank_v, int rank_begin, int rank_end);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "xv",
+            "cast": "const float *",
+            "source": "activation:xv",
+            "ports": [
+              "input:xv"
+            ]
+          },
+          {
+            "name": "v1",
+            "cast": "const float *",
+            "source": "weight:v1",
+            "ports": [
+              "weight:v1"
+            ]
+          },
+          {
+            "name": "tmp",
+            "cast": "float *",
+            "source": "output:tmp",
+            "ports": [
+              "output:tmp"
+            ]
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "rank_v",
+            "source": "dim:rank_v"
+          },
+          {
+            "name": "rank_begin",
+            "source": "dim:rank_begin"
+          },
+          {
+            "name": "rank_end",
+            "source": "dim:rank_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_recurrent_leaf_replay.py"
+        ],
+        "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_vgate_rank_rows]"
+      },
+      "name": "ck_rwkv7_vgate_rank_rows",
+      "_source_file": "ck_rwkv7_vgate_rank_rows.json"
     },
     {
       "id": "ck_scale_f32_to_f16",
