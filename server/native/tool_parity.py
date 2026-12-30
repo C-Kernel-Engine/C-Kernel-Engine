@@ -18,7 +18,7 @@ from server.chat_render import render_selected_template
 def check(client, template, *, protocol="chatml_json_v1"):
     from server.schemas.tool_definitions import FunctionTool
 
-    if protocol not in {"qwen_xml", "chatml_json_v1", "nemotron_toolcall_v1", "muse_atem_v1"}:
+    if protocol not in {"qwen_xml", "qwen_code_xml", "qwen_code_xml_raw_v2", "chatml_json_v1", "nemotron_toolcall_v1", "muse_atem_v1"}:
         raise ValueError("unsupported tool probe protocol")
     tools = [dict(type="function", function=dict(name="lookup", description='Path /tmp/a, label: "café"',
              parameters=dict(type="object", properties=dict(n=dict(type="integer")), required=["n"])))]
@@ -66,11 +66,15 @@ def probe(bundle, port, family=None):
         declarations = json.loads(path.read_text()).get("contract", {})
         pin = declarations.get("chat_contract_by_template_sha256", {}).get(digest, {})
         if pin.get("tool_protocol"):
-            protocols.add(pin["tool_protocol"])
+            from scripts.chat_contract import resolve_tool_variant
+            protocol, variant = resolve_tool_variant(bundle, pin)
+            if protocol:
+                protocols.add((protocol, variant))
     if len(protocols) != 1:
         raise ValueError("expected a unique pinned native tool protocol for this template")
     with httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=300) as client:
-        return check(client, source.decode("utf-8"), protocol=protocols.pop())
+        protocol, variant = protocols.pop()
+        return check(client, (variant or source).decode("utf-8"), protocol=protocol)
 
 
 if __name__ == "__main__":

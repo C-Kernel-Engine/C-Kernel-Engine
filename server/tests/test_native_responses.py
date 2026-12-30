@@ -17,6 +17,17 @@ ROOT = Path(__file__).resolve().parents[2]
 HOST = ROOT / "build/ck-host-v8"
 
 
+def stage_code_variant(folder, template, protocol="qwen_code_xml_raw_v2"):
+    variant = (ROOT / "server/tests/fixtures/qwen_code_xml_compat.jinja").read_bytes()
+    (folder / "chat_template.jinja").write_text(template)
+    extra = folder / "additional_chat_templates"
+    extra.mkdir()
+    (extra / "tool_use.jinja").write_bytes(variant)
+    (folder / "tool_protocol.json").write_text(json.dumps(dict(
+        schema="cke.v8.tool_protocol.v1", protocol=protocol,
+        template_sha256=hashlib.sha256(variant).hexdigest())))
+
+
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
     def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
@@ -39,6 +50,10 @@ class NativeHTTP(unittest.TestCase):
                 chat = resolve_declared_chat_contract(circuit["contract"], template)
                 chat["thinking_mode_default"] = "suppressed"
                 contract = {"chat_contract": chat}
+            if isinstance(generated, tuple) and (variant := options.pop("code_variant", None)):
+                from scripts.chat_contract import resolve_tool_variant
+                stage_code_variant(folder, template, variant)
+                chat["tool_protocol"], _ = resolve_tool_variant(folder, chat)
             if generated == "publisher":
                 from scripts.chat_contract import resolve_declared_chat_contract
                 circuit = json.loads((ROOT / "version/v8/circuits/qwen3.json").read_text())
@@ -332,6 +347,69 @@ class NativeHTTP(unittest.TestCase):
             if selected.get("tool_thinking_modes"):
                 selected["thinking_mode_default"] = "visible"
                 self.assertNotIn(protocol, _generate_chat_contract_c_api(selected))
+
+    def test_legacy_code_wire(self):
+        from server.native.protocol_codegen import CASES
+        from server.live import _extract_tool_calls_from_text
+        case = next(c for c in CASES if c[0] == "qwen38")
+        folder = self.start(False, generated=case, code_variant="qwen_code_xml", CK_NATIVE_REQUIRE_TOOLS="1")
+        params = dict(type="object", properties={"text": {"type": "string"}}, required=["text"])
+        tools = [dict(type="function", name="edit", parameters=params)]
+        script = folder / "output"
+        for value in ("&lt;p&gt; a&amp;b &quot;&apos;", "a&b", "&unknown;", "<tag/>", "<!DOCTYPE x>"):
+            raw = '<function_calls><invoke name="edit"><parameter name="text">' + value + '</parameter></invoke></function_calls>'
+            script.write_text(raw)
+            item, = self.post(input="edit", tools=tools, max_output_tokens=256)["output"]
+            parsed, error, _ = _extract_tool_calls_from_text(raw, {"edit"}, tool_syntax="qwen_code_xml",
+                                                            tool_parameters={"edit": params})
+            if error:
+                self.assertEqual(item["type"], "message")
+            else:
+                self.assertEqual(json.loads(item["arguments"]), json.loads(parsed[0]["arguments"]))
+
+    def test_operator_code_wire(self):
+        from server.native.protocol_codegen import CASES
+        from server.chat_render import render_selected_template
+        from server.live import _extract_tool_calls_from_text
+        case = next(c for c in CASES if c[0] == "qwen38")
+        folder = self.start(False, generated=case, code_variant="qwen_code_xml_raw_v2", CK_NATIVE_REQUIRE_TOOLS="1")
+        template = (folder / "additional_chat_templates/tool_use.jinja").read_text()
+        route = "/v1/chat/completions"
+        messages = [dict(role="system", content="Use tools"), dict(role="user", content="Edit")]
+        params = dict(type="object", properties={"text": {"type": "string"}}, required=["text"])
+        tools = [dict(type="function", function=dict(name="edit", parameters=params))]
+        value = "\n<p> a&amp;b </p>\n"
+        raw = ('<function_calls><invoke name="edit"><parameter name="text">' + value +
+               '</parameter></invoke></function_calls>')
+        parsed, error, _ = _extract_tool_calls_from_text(raw, {"edit"}, tool_syntax="qwen_code_xml_raw_v2",
+                                                        tool_parameters={"edit": params})
+        self.assertIsNone(error)
+        script = folder / "output"
+        script.write_text(raw)
+        def check_prompt():
+            expected = render_selected_template(template, messages, tools=tools)
+            self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+        choice = self.post(route, messages=messages, tools=tools, max_tokens=256)["choices"][0]
+        check_prompt()
+        call, = choice["message"]["tool_calls"]
+        self.assertEqual(json.loads(call["function"]["arguments"]), json.loads(parsed[0]["arguments"]))
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"text": value})
+        with self.stream(route, messages=messages, tools=tools, max_tokens=256) as stream:
+            self.assertIn(b"tool_calls", b"".join(stream))
+        script.write_text("Editing now.\n\n" + raw)
+        reply = self.post(route, messages=messages, tools=tools, max_tokens=256)["choices"][0]
+        self.assertEqual(reply["finish_reason"], "tool_calls")
+        for bad in ("Example: " + raw, "```\n\n" + raw, raw + raw, raw + " PASS", raw.replace("</parameter>", ""),
+                    raw.replace(value, '<parameter name="other">'), raw.replace("edit", "unknown")):
+            script.write_text(bad)
+            reply = self.post(route, messages=messages, tools=tools, max_tokens=256)["choices"][0]
+            self.assertNotIn("tool_calls", reply["message"])
+        messages.extend([dict(role="assistant", content="", tool_calls=[call]),
+                         dict(role="tool", content="done", tool_call_id=call["id"])])
+        script.write_text("ok")
+        self.post(route, messages=messages, tools=tools, max_tokens=256)
+        call["function"]["arguments"] = {"text": value}
+        check_prompt()
 
     def test_namespace_wire_roundtrip(self):
         from server.tests.muse_protocol_fixture import NAMESPACE_TOOL, NAMESPACE_CALL, FINAL, TEMPLATE, TOKENS
