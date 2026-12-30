@@ -1,5 +1,6 @@
 """Run checked, buffer-only diagnostic entries on an emulated CPU."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -41,6 +42,9 @@ def replay_cross(directory, entry, operation, values, target):
         if typ == "int" and type(value) is int:
             text.append(f"int {name};")
             payload += value.to_bytes(4, "little", signed=True)
+        elif typ == "size_t":
+            text.append(f"size_t {name};")
+            payload += value.to_bytes(8, "little")
         elif typ == "float":
             text.append(f"float {name};")
             payload += struct.pack("<f", value)
@@ -55,9 +59,9 @@ def replay_cross(directory, entry, operation, values, target):
             payload += value
             if not typ.startswith("const"):
                 outputs[name] = size
-        elif typ.removeprefix("const ") in ("float *", "void *", "uint16_t *", "int8_t *", "int32_t *") and isinstance(value, bytes):
+        elif typ.removeprefix("const ") in ("float *", "void *", "uint16_t *", "int8_t *", "int32_t *", "int *") and isinstance(value, bytes):
             base = typ.removeprefix("const ").removesuffix(" *")
-            width = {"float": 4, "uint16_t": 2, "int32_t": 4}.get(base, 1)
+            width = {"float": 4, "uint16_t": 2, "int32_t": 4, "int": 4}.get(base, 1)
             size = len(value)
             if not 0 < size <= 1048576 or size % width:
                 raise ValueError("invalid diagnostic buffer extent")
@@ -96,22 +100,48 @@ def replay_cross(directory, entry, operation, values, target):
     sources = provider["impl"]["sources"]
     if "src/kernels/attention_kernels.c" in sources:
         flags.append("-Wno-error=unused-function")
+    runtime = provider["impl"].get("cross_runtime")
+    deps, libraries = {}, []
+    env = dict(os.environ, OMP_NUM_THREADS="1", CK_NUM_THREADS="1")
+    if runtime:
+        variable, folder, revision = {
+            "onednn312": ("DNNL_ROOT", "dnnl", "80afa71049cd69a3df32adcccb623b12cd7baa22"),
+            "onednn37": ("DNNL37_ROOT", "dnnl37", "8d263e693366ef8db40acc569cc7d8edf644556d"),
+        }[runtime]
+        prefix = Path(env.get(variable, ROOT / "build" / folder)).resolve()
+        header = prefix / "include/oneapi/dnnl/dnnl_version_hash.h"
+        if f'"{revision}"' not in header.read_text():
+            raise ValueError("unexpected oneDNN source revision")
+        flags.extend(["-DUSE_ONEDNN", "-I", str(prefix / "include")])
+        lib = prefix / "lib/libdnnl.so"
+        libraries.extend([lib, "-Wl,-rpath," + str(lib.parent)])
+        deps[runtime] = hashlib.sha256(lib.read_bytes()).hexdigest()
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (str(lib.parent), env.get("LD_LIBRARY_PATH"))))
+        if any(p.endswith(("attention_kernels.c", "swiglu_kernels.c")) for p in sources):
+            torch = Path(importlib.util.find_spec("torch").origin).parent / "lib/libtorch_cpu.so"
+            env["CK_SLEEF_LIBRARY"] = env["CK_MKL_LIBRARY"] = str(torch)
+            with torch.open("rb") as handle:
+                deps["torch_cpu"] = hashlib.file_digest(handle, "sha256").hexdigest()
     build = subprocess.run([compiler, *flags, "-I", ROOT / "include", unit, *(ROOT / p for p in sources),
-                    "-Wl,--gc-sections", "-lm", "-o", exe], check=True, text=True,
+                    "-Wl,--gc-sections", *libraries, "-lm", "-o", exe], text=True,
                     stderr=subprocess.PIPE, env={**os.environ, "LC_ALL": "C"})
+    if build.returncode:
+        raise RuntimeError(build.stderr)
     warnings = check_provider_warnings(build.stderr)
     image = exe.read_bytes()
     if image[:6] != b"\x7fELF\x02\x01" or int.from_bytes(image[18:20], "little") != machine:
         raise ValueError("cross compiler did not produce the requested ELF")
     result = subprocess.run([emulator, *options, exe], input=payload, capture_output=True,
-                            check=True, timeout=30)
+                            env=env, timeout=180)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors="replace")[-2000:])
     if len(result.stdout) != sum(outputs.values()):
         raise ValueError("unexpected cross replay output length")
 
     def sha(data):
         return hashlib.sha256(data).hexdigest()
 
-    evidence = dict(warnings=warnings, target=target, options=options, flags=flags, compiler=sha(Path(compiler).read_bytes()),
+    evidence = dict(dependencies=deps, warnings=warnings, target=target, options=options, flags=flags, compiler=sha(Path(compiler).read_bytes()),
                     emulator=sha(Path(emulator).read_bytes()), binary=sha(image), generated=sha(unit.read_bytes()),
                     provider=digest_json(provider), sources={p: sha((ROOT / p).read_bytes()) for p in sources},
                     input=sha(payload), output=sha(result.stdout))

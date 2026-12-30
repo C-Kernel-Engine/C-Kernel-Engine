@@ -345,6 +345,8 @@ jobs:
           echo "=== Built libraries ==="
           ls -la build/*.so 2>/dev/null || echo "No .so files"
 
+      - uses: ./.github/actions/onednn-replay
+
       - name: Check quantized projection panels and planner
         run: |
           CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python benchmarks/gate_quantized_projections.py --iters 5

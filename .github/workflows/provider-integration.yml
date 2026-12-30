@@ -51,7 +51,10 @@ jobs:
         id: consumers
         run: |
           python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
-          if grep -Eq "^tests/test_v8_(spr|panel|capacity)_leaf_replay.py::" /tmp/provider-consumers; then
+          if grep -q "^tests/test_v8_bfserve_leaf_replay.py::" /tmp/provider-consumers; then
+            echo "bfserve=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq "^tests/test_v8_(spr|panel|capacity|bfserve)_leaf_replay.py::" /tmp/provider-consumers; then
             echo "spr_replay=true" >> "$GITHUB_OUTPUT"
           fi
           if grep -q '^tests/test_v8_neon_leaf_replay.py::' /tmp/provider-consumers; then
@@ -85,6 +88,8 @@ jobs:
       - name: Build native engine for generated training consumers
         if: steps.consumers.outputs.training == 'true'
         run: make -j2 PYTHON=python build/libckernel_engine.so
+      - uses: ./.github/actions/onednn-replay
+        if: steps.consumers.outputs.bfserve == 'true'
       - name: Install Intel SDE for Sapphire Rapids replays
         if: steps.consumers.outputs.spr_replay == 'true'
         run: bash scripts/install_sde_replay.sh
