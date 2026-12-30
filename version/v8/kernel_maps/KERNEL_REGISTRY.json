@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1488,
+      "total": 1490,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -302,6 +302,7 @@
         "kv_lora_decompress": 2,
         "last_valid_row_checked": 1,
         "latent_mxfp4_checked": 1,
+        "layer_decode": 2,
         "layernorm": 14,
         "layernorm_backward_kernel_bf16": 1,
         "layernorm_rows_step_bf16_checked": 1,
@@ -68557,6 +68558,230 @@
       },
       "name": "ck_kokoro_plan_shape_v8",
       "_source_file": "ck_kokoro_plan_shape_v8.json"
+    },
+    {
+      "id": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn",
+      "op": "layer_decode",
+      "operation_interface": "layer_decode.ck_layer_forward_rmsnorm_swiglu_decode_fused_attn.v1",
+      "variant": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "p",
+          "dtype": "CKLayerForwardParams",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_p",
+          "dtype": "CKLayerForwardParams",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:p"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "token_index",
+        "cache_capacity"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn",
+        "c_declaration": "void ck_layer_forward_rmsnorm_swiglu_decode_fused_attn(const CKLayerForwardParams *p, int token_index, int cache_capacity);",
+        "sources": [
+          "src/kernels/attention_decode_fused.c",
+          "src/ckernel_orchestration.c",
+          "src/kernels/mlp_fused_decode.c",
+          "src/kernels/attention_kernels.c",
+          "src/kernels/rope_kernels.c",
+          "src/kernels/kv_cache_kernels.c",
+          "src/kernels/gemm_kernels.c",
+          "src/kernels/gemm_microkernel.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/cpu_features.c",
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "p",
+            "cast": "const CKLayerForwardParams *",
+            "source": "activation:p",
+            "ports": [
+              "input:p",
+              "output:new_p"
+            ]
+          },
+          {
+            "name": "token_index",
+            "source": "dim:token_index"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_layers_leaf_replay.py"
+        ],
+        "oracle": "Independent layer reference in tests/test_v8_layers_leaf_replay.py::test_layers_leaf[ck_layer_forward_rmsnorm_swiglu_decode_fused_attn]"
+      },
+      "description": "Single-token decode. The parameter record owns pointers to the mutable K and V cache, residual, normalized hidden state, MLP and final token buffers. The record itself stays unchanged.",
+      "name": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn",
+      "_source_file": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn.json"
+    },
+    {
+      "id": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp",
+      "op": "layer_decode",
+      "operation_interface": "layer_decode.ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp.v1",
+      "variant": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "p",
+          "dtype": "CKLayerForwardParams",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_p",
+          "dtype": "CKLayerForwardParams",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:p"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "token_index",
+        "cache_capacity"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp",
+        "c_declaration": "void ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp(const CKLayerForwardParams *p, int token_index, int cache_capacity);",
+        "sources": [
+          "src/kernels/attention_decode_fused.c",
+          "src/ckernel_orchestration.c",
+          "src/kernels/mlp_fused_decode.c",
+          "src/kernels/attention_kernels.c",
+          "src/kernels/rope_kernels.c",
+          "src/kernels/kv_cache_kernels.c",
+          "src/kernels/gemm_kernels.c",
+          "src/kernels/gemm_microkernel.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/cpu_features.c",
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "p",
+            "cast": "const CKLayerForwardParams *",
+            "source": "activation:p",
+            "ports": [
+              "input:p",
+              "output:new_p"
+            ]
+          },
+          {
+            "name": "token_index",
+            "source": "dim:token_index"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_layers_leaf_replay.py"
+        ],
+        "oracle": "Independent layer reference in tests/test_v8_layers_leaf_replay.py::test_layers_leaf[ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp]"
+      },
+      "description": "Single-token decode. The parameter record owns pointers to the mutable K and V cache, residual, normalized hidden state, MLP and final token buffers. The record itself stays unchanged.",
+      "name": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp",
+      "_source_file": "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp.json"
     },
     {
       "id": "ck_layernorm_row_fixed_chunk4_f32",
