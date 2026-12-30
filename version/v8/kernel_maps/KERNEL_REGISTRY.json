@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1273,
+      "total": 1284,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -131,6 +131,7 @@
         "cast": 4,
         "cast_bf16_f32_checked": 1,
         "cast_f32_bf16_checked": 1,
+        "causal_conv1d": 2,
         "causal_depthwise_residual_checked": 2,
         "causal_dynamic_depthwise_residual_checked": 1,
         "causal_mqa_step_checked": 1,
@@ -202,7 +203,7 @@
         "fused_linear_bias": 3,
         "fused_mlp_block": 1,
         "fused_qkv_block": 1,
-        "gated_deltanet": 10,
+        "gated_deltanet": 14,
         "gated_fir_checked": 1,
         "gated_shared_swiglu_expert_mlp": 6,
         "gather_rows_bf16_checked": 2,
@@ -468,6 +469,7 @@
         "scaled_head_l2_clip_checked": 1,
         "select_next_id_checked": 1,
         "selected_softmax_checked": 1,
+        "selective_scan": 2,
         "sgd_momentum": 2,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
@@ -505,7 +507,7 @@
         "split_rope_pack_checked": 1,
         "sqrtsoftplus_table_router_checked": 1,
         "sqrtsoftplus_topk_router_checked": 1,
-        "ssm_conv1d": 4,
+        "ssm_conv1d": 7,
         "ssm_conv1d_backward": 1,
         "standardize_vector_f32_checked": 1,
         "stream_mix": 2,
@@ -86722,6 +86724,389 @@
       "_source_file": "gated_deltanet_autoregressive_backward.json"
     },
     {
+      "id": "gated_deltanet_autoregressive_backward_ref",
+      "op": "gated_deltanet",
+      "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_backward_ref.v1",
+      "variant": "gated_deltanet_autoregressive_backward_ref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gated_deltanet_autoregressive_backward_ref",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_state_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "g",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_g",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_beta",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_state_in",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "state_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_autoregressive_backward_ref",
+        "c_declaration": "void gated_deltanet_autoregressive_backward_ref(const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps);",
+        "sources": [
+          "src/kernels/deltanet_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_out",
+            "cast": "const float *",
+            "source": "activation:d_out",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "d_state_out",
+            "cast": "const float *",
+            "source": "activation:d_state_out",
+            "ports": [
+              "input:d_state_out"
+            ]
+          },
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "g",
+            "cast": "const float *",
+            "source": "activation:g",
+            "ports": [
+              "input:g"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "const float *",
+            "source": "activation:state_out",
+            "ports": [
+              "input:state_out"
+            ]
+          },
+          {
+            "name": "d_q",
+            "cast": "float *",
+            "source": "output:d_q",
+            "ports": [
+              "output:d_q"
+            ]
+          },
+          {
+            "name": "d_k",
+            "cast": "float *",
+            "source": "output:d_k",
+            "ports": [
+              "output:d_k"
+            ]
+          },
+          {
+            "name": "d_v",
+            "cast": "float *",
+            "source": "output:d_v",
+            "ports": [
+              "output:d_v"
+            ]
+          },
+          {
+            "name": "d_g",
+            "cast": "float *",
+            "source": "output:d_g",
+            "ports": [
+              "output:d_g"
+            ]
+          },
+          {
+            "name": "d_beta",
+            "cast": "float *",
+            "source": "output:d_beta",
+            "ports": [
+              "output:d_beta"
+            ]
+          },
+          {
+            "name": "d_state_in",
+            "cast": "float *",
+            "source": "output:d_state_in",
+            "ports": [
+              "output:d_state_in"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          },
+          {
+            "name": "norm_eps",
+            "source": "runtime:norm_eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_backward_ref]"
+      },
+      "name": "gated_deltanet_autoregressive_backward_ref",
+      "_source_file": "gated_deltanet_autoregressive_backward_ref.json"
+    },
+    {
       "id": "gated_deltanet_autoregressive_forward",
       "op": "gated_deltanet",
       "variant": "fp32",
@@ -86901,6 +87286,714 @@
       "notes": "Gated DeltaNet single-token recurrent update used by qwen3next/Qwen3.5 linear attention blocks.",
       "name": "gated_deltanet_autoregressive_forward",
       "_source_file": "gated_deltanet_autoregressive_forward.json"
+    },
+    {
+      "id": "gated_deltanet_autoregressive_forward_avx",
+      "op": "gated_deltanet",
+      "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_forward_avx.v1",
+      "variant": "gated_deltanet_autoregressive_forward_avx",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gated_deltanet_autoregressive_forward_avx",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "g",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "state_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_autoregressive_forward_avx",
+        "c_declaration": "void gated_deltanet_autoregressive_forward_avx(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);",
+        "sources": [
+          "src/kernels/deltanet_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "g",
+            "cast": "const float *",
+            "source": "activation:g",
+            "ports": [
+              "input:g"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          },
+          {
+            "name": "norm_eps",
+            "source": "runtime:norm_eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_forward_avx]"
+      },
+      "name": "gated_deltanet_autoregressive_forward_avx",
+      "_source_file": "gated_deltanet_autoregressive_forward_avx.json"
+    },
+    {
+      "id": "gated_deltanet_autoregressive_forward_avx2",
+      "op": "gated_deltanet",
+      "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_forward_avx2.v1",
+      "variant": "gated_deltanet_autoregressive_forward_avx2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gated_deltanet_autoregressive_forward_avx2",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "g",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "state_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_autoregressive_forward_avx2",
+        "c_declaration": "void gated_deltanet_autoregressive_forward_avx2(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);",
+        "sources": [
+          "src/kernels/deltanet_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "g",
+            "cast": "const float *",
+            "source": "activation:g",
+            "ports": [
+              "input:g"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          },
+          {
+            "name": "norm_eps",
+            "source": "runtime:norm_eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_forward_avx2]"
+      },
+      "name": "gated_deltanet_autoregressive_forward_avx2",
+      "_source_file": "gated_deltanet_autoregressive_forward_avx2.json"
+    },
+    {
+      "id": "gated_deltanet_autoregressive_forward_ref",
+      "op": "gated_deltanet",
+      "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_forward_ref.v1",
+      "variant": "gated_deltanet_autoregressive_forward_ref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gated_deltanet_autoregressive_forward_ref",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "g",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "beta",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "state_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gated_deltanet_autoregressive_forward_ref",
+        "c_declaration": "void gated_deltanet_autoregressive_forward_ref(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);",
+        "sources": [
+          "src/kernels/deltanet_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "g",
+            "cast": "const float *",
+            "source": "activation:g",
+            "ports": [
+              "input:g"
+            ]
+          },
+          {
+            "name": "beta",
+            "cast": "const float *",
+            "source": "weight:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          },
+          {
+            "name": "norm_eps",
+            "source": "runtime:norm_eps"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_forward_ref]"
+      },
+      "name": "gated_deltanet_autoregressive_forward_ref",
+      "_source_file": "gated_deltanet_autoregressive_forward_ref.json"
     },
     {
       "id": "gated_deltanet_chunked_bf16_prefill_forward",
@@ -157793,6 +158886,404 @@
       "_source_file": "mamba2_conv1d_decode_f32.json"
     },
     {
+      "id": "mamba2_conv1d_decode_f32_native",
+      "op": "causal_conv1d",
+      "operation_interface": "causal_conv1d.mamba2_conv1d_decode_f32_native.v1",
+      "variant": "mamba2_conv1d_decode_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mamba2_conv1d_decode_f32_native",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "conv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conv_out",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "conv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "conv_dim",
+        "kernel_size"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mamba2_conv1d_decode_f32",
+        "c_declaration": "void mamba2_conv1d_decode_f32(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size);",
+        "sources": [
+          "src/kernels/mamba2_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "weight",
+            "cast": "const float *",
+            "source": "weight:weight",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "conv_out",
+            "cast": "float *",
+            "source": "output:conv_out",
+            "ports": [
+              "output:conv_out"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "conv_dim",
+            "source": "dim:conv_dim"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_conv1d_decode_f32_native]"
+      },
+      "name": "mamba2_conv1d_decode_f32_native",
+      "_source_file": "mamba2_conv1d_decode_f32_native.json"
+    },
+    {
+      "id": "mamba2_conv1d_f32_channel_range",
+      "op": "causal_conv1d",
+      "operation_interface": "causal_conv1d.mamba2_conv1d_f32_channel_range.v1",
+      "variant": "mamba2_conv1d_f32_channel_range",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mamba2_conv1d_f32_channel_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "state_in",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "conv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "conv_out",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "conv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "conv_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "conv_dim",
+        "kernel_size",
+        "channel_begin",
+        "channel_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mamba2_conv1d_f32_channel_range",
+        "c_declaration": "void mamba2_conv1d_f32_channel_range(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size, int channel_begin, int channel_end);",
+        "sources": [
+          "src/kernels/mamba2_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "state_in",
+            "cast": "const float *",
+            "source": "activation:state_in",
+            "ports": [
+              "input:state_in"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "weight",
+            "cast": "const float *",
+            "source": "weight:weight",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "conv_out",
+            "cast": "float *",
+            "source": "output:conv_out",
+            "ports": [
+              "output:conv_out"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "conv_dim",
+            "source": "dim:conv_dim"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "channel_begin",
+            "source": "dim:channel_begin"
+          },
+          {
+            "name": "channel_end",
+            "source": "dim:channel_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_conv1d_f32_channel_range]"
+      },
+      "name": "mamba2_conv1d_f32_channel_range",
+      "_source_file": "mamba2_conv1d_f32_channel_range.json"
+    },
+    {
       "id": "mamba2_dt_softplus_f32",
       "op": "mamba_dt_softplus",
       "variant": "fp32",
@@ -158372,6 +159863,584 @@
       },
       "name": "mamba2_selective_scan_f32",
       "_source_file": "mamba2_selective_scan_f32.json"
+    },
+    {
+      "id": "mamba2_selective_scan_f32_head_range",
+      "op": "selective_scan",
+      "operation_interface": "selective_scan.mamba2_selective_scan_f32_head_range.v1",
+      "variant": "mamba2_selective_scan_f32_head_range",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mamba2_selective_scan_f32_head_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "state_init",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "num_heads",
+            "head_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "dt",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_groups",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "c",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_groups",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "num_heads",
+            "head_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "d",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "batch",
+        "seq_len",
+        "num_heads",
+        "head_dim",
+        "state_dim",
+        "num_groups",
+        "head_begin",
+        "head_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mamba2_selective_scan_f32_head_range",
+        "c_declaration": "void mamba2_selective_scan_f32_head_range(const float *state_init, const float *x, const float *dt, const float *a, const float *b, const float *c, const float *d, float *state_out, float *y, int batch, int seq_len, int num_heads, int head_dim, int state_dim, int num_groups, int head_begin, int head_end);",
+        "sources": [
+          "src/kernels/mamba2_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "state_init",
+            "cast": "const float *",
+            "source": "activation:state_init",
+            "ports": [
+              "input:state_init"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "dt",
+            "cast": "const float *",
+            "source": "activation:dt",
+            "ports": [
+              "input:dt"
+            ]
+          },
+          {
+            "name": "a",
+            "cast": "const float *",
+            "source": "weight:a",
+            "ports": [
+              "weight:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const float *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "c",
+            "cast": "const float *",
+            "source": "activation:c",
+            "ports": [
+              "input:c"
+            ]
+          },
+          {
+            "name": "d",
+            "cast": "const float *",
+            "source": "weight:d",
+            "ports": [
+              "weight:d"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "batch",
+            "source": "dim:batch"
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          },
+          {
+            "name": "num_groups",
+            "source": "dim:num_groups"
+          },
+          {
+            "name": "head_begin",
+            "source": "dim:head_begin"
+          },
+          {
+            "name": "head_end",
+            "source": "dim:head_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_selective_scan_f32_head_range]"
+      },
+      "name": "mamba2_selective_scan_f32_head_range",
+      "_source_file": "mamba2_selective_scan_f32_head_range.json"
+    },
+    {
+      "id": "mamba2_selective_scan_f32_native",
+      "op": "selective_scan",
+      "operation_interface": "selective_scan.mamba2_selective_scan_f32_native.v1",
+      "variant": "mamba2_selective_scan_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mamba2_selective_scan_f32_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "state_init",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "num_heads",
+            "head_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "dt",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_groups",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "c",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_groups",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "state_out",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "num_heads",
+            "head_dim",
+            "state_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "batch",
+            "seq_len",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "d",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "batch",
+        "seq_len",
+        "num_heads",
+        "head_dim",
+        "state_dim",
+        "num_groups"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mamba2_selective_scan_f32",
+        "c_declaration": "void mamba2_selective_scan_f32(const float *state_init, const float *x, const float *dt, const float *a, const float *b, const float *c, const float *d, float *state_out, float *y, int batch, int seq_len, int num_heads, int head_dim, int state_dim, int num_groups);",
+        "sources": [
+          "src/kernels/mamba2_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "state_init",
+            "cast": "const float *",
+            "source": "activation:state_init",
+            "ports": [
+              "input:state_init"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "dt",
+            "cast": "const float *",
+            "source": "activation:dt",
+            "ports": [
+              "input:dt"
+            ]
+          },
+          {
+            "name": "a",
+            "cast": "const float *",
+            "source": "weight:a",
+            "ports": [
+              "weight:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const float *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "c",
+            "cast": "const float *",
+            "source": "activation:c",
+            "ports": [
+              "input:c"
+            ]
+          },
+          {
+            "name": "d",
+            "cast": "const float *",
+            "source": "weight:d",
+            "ports": [
+              "weight:d"
+            ]
+          },
+          {
+            "name": "state_out",
+            "cast": "float *",
+            "source": "output:state_out",
+            "ports": [
+              "output:state_out"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "batch",
+            "source": "dim:batch"
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "state_dim",
+            "source": "dim:state_dim"
+          },
+          {
+            "name": "num_groups",
+            "source": "dim:num_groups"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_selective_scan_f32_native]"
+      },
+      "name": "mamba2_selective_scan_f32_native",
+      "_source_file": "mamba2_selective_scan_f32_native.json"
     },
     {
       "id": "mamba2_selective_state_update_decode_f32",
@@ -246400,6 +248469,188 @@
       "_source_file": "ssm_conv1d_backward.json"
     },
     {
+      "id": "ssm_conv1d_backward_ref",
+      "op": "ssm_conv1d",
+      "operation_interface": "ssm_conv1d.ssm_conv1d_backward_ref.v1",
+      "variant": "ssm_conv1d_backward_ref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ssm_conv1d_backward_ref",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_tokens",
+            "num_channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "conv_x",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_channels",
+            "kernel_size - 1 + num_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_conv_x",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_channels",
+            "kernel_size - 1 + num_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_kernel",
+          "dtype": "fp32",
+          "shape": [
+            "num_channels",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "kernel",
+          "dtype": "fp32",
+          "shape": [
+            "num_channels",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "kernel_size",
+        "num_channels",
+        "num_tokens",
+        "num_seqs"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ssm_conv1d_backward_ref",
+        "c_declaration": "void ssm_conv1d_backward_ref(const float *d_out, const float *conv_x, const float *kernel, float *d_conv_x, float *d_kernel, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
+        "sources": [
+          "src/kernels/ssm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_out",
+            "cast": "const float *",
+            "source": "activation:d_out",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "conv_x",
+            "cast": "const float *",
+            "source": "activation:conv_x",
+            "ports": [
+              "input:conv_x"
+            ]
+          },
+          {
+            "name": "kernel",
+            "cast": "const float *",
+            "source": "weight:kernel",
+            "ports": [
+              "weight:kernel"
+            ]
+          },
+          {
+            "name": "d_conv_x",
+            "cast": "float *",
+            "source": "output:d_conv_x",
+            "ports": [
+              "output:d_conv_x"
+            ]
+          },
+          {
+            "name": "d_kernel",
+            "cast": "float *",
+            "source": "output:d_kernel",
+            "ports": [
+              "output:d_kernel"
+            ]
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "num_channels",
+            "source": "dim:num_channels"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "num_seqs",
+            "source": "dim:num_seqs"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_backward_ref]"
+      },
+      "name": "ssm_conv1d_backward_ref",
+      "_source_file": "ssm_conv1d_backward_ref.json"
+    },
+    {
       "id": "ssm_conv1d_forward",
       "op": "ssm_conv1d",
       "variant": "fp32",
@@ -246928,6 +249179,145 @@
       "_source_file": "ssm_conv1d_forward_llama_production.json"
     },
     {
+      "id": "ssm_conv1d_forward_llama_production_serial",
+      "op": "ssm_conv1d",
+      "operation_interface": "ssm_conv1d.ssm_conv1d_forward_llama_production_serial.v1",
+      "variant": "ssm_conv1d_forward_llama_production_serial",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ssm_conv1d_forward_llama_production_serial",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "conv_x",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_channels",
+            "kernel_size - 1 + num_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_tokens",
+            "num_channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "kernel",
+          "dtype": "fp32",
+          "shape": [
+            "num_channels",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "kernel_size",
+        "num_channels",
+        "num_tokens",
+        "num_seqs"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ssm_conv1d_forward_llama_production_serial",
+        "c_declaration": "void ssm_conv1d_forward_llama_production_serial(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
+        "sources": [
+          "src/kernels/ssm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "conv_x",
+            "cast": "const float *",
+            "source": "activation:conv_x",
+            "ports": [
+              "input:conv_x"
+            ]
+          },
+          {
+            "name": "kernel",
+            "cast": "const float *",
+            "source": "weight:kernel",
+            "ports": [
+              "weight:kernel"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "num_channels",
+            "source": "dim:num_channels"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "num_seqs",
+            "source": "dim:num_seqs"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_llama_production_serial]"
+      },
+      "name": "ssm_conv1d_forward_llama_production_serial",
+      "_source_file": "ssm_conv1d_forward_llama_production_serial.json"
+    },
+    {
       "id": "ssm_conv1d_forward_pytorch_bf16_storage",
       "op": "ssm_conv1d",
       "operation_interface": "ssm_conv1d.fp32_bf16_values.v1",
@@ -247110,6 +249500,145 @@
       "notes": "PyTorch BF16 storage boundary after the recurrent causal depthwise convolution.",
       "name": "ssm_conv1d_forward_pytorch_bf16_storage",
       "_source_file": "ssm_conv1d_forward_pytorch_bf16_storage.json"
+    },
+    {
+      "id": "ssm_conv1d_forward_ref",
+      "op": "ssm_conv1d",
+      "operation_interface": "ssm_conv1d.ssm_conv1d_forward_ref.v1",
+      "variant": "ssm_conv1d_forward_ref",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ssm_conv1d_forward_ref",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "conv_x",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_channels",
+            "kernel_size - 1 + num_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "num_seqs",
+            "num_tokens",
+            "num_channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "kernel",
+          "dtype": "fp32",
+          "shape": [
+            "num_channels",
+            "kernel_size"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "kernel_size",
+        "num_channels",
+        "num_tokens",
+        "num_seqs"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ssm_conv1d_forward_ref",
+        "c_declaration": "void ssm_conv1d_forward_ref(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
+        "sources": [
+          "src/kernels/ssm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "conv_x",
+            "cast": "const float *",
+            "source": "activation:conv_x",
+            "ports": [
+              "input:conv_x"
+            ]
+          },
+          {
+            "name": "kernel",
+            "cast": "const float *",
+            "source": "weight:kernel",
+            "ports": [
+              "weight:kernel"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "num_channels",
+            "source": "dim:num_channels"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "num_seqs",
+            "source": "dim:num_seqs"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_state_leaf_replay.py"
+        ],
+        "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_ref]"
+      },
+      "name": "ssm_conv1d_forward_ref",
+      "_source_file": "ssm_conv1d_forward_ref.json"
     },
     {
       "id": "standardize_vector_f32_checked",

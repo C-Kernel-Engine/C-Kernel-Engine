@@ -291,30 +291,10 @@
       }
     },
     "src/kernels/deltanet_kernels.c": {
-      "gated_deltanet_autoregressive_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_autoregressive_backward_ref(const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_autoregressive_forward_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_autoregressive_forward_avx(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_autoregressive_forward_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_autoregressive_forward_avx2(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);"
-      },
       "gated_deltanet_autoregressive_forward_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gated_deltanet_autoregressive_forward_avx512(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_autoregressive_forward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_autoregressive_forward_ref(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);"
       },
       "gated_deltanet_impl_name": {
         "role": "introspection",
@@ -1316,28 +1296,6 @@
         "prototype": "int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements);"
       }
     },
-    "src/kernels/mamba2_kernels.c": {
-      "mamba2_conv1d_decode_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mamba2_conv1d_decode_f32(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size);"
-      },
-      "mamba2_conv1d_f32_channel_range": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mamba2_conv1d_f32_channel_range(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size, int channel_begin, int channel_end);"
-      },
-      "mamba2_selective_scan_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mamba2_selective_scan_f32(const float *state_init, const float *x, const float *dt, const float *a, const float *b, const float *c, const float *d, float *state_out, float *y, int batch, int seq_len, int num_heads, int head_dim, int state_dim, int num_groups);"
-      },
-      "mamba2_selective_scan_f32_head_range": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mamba2_selective_scan_f32_head_range(const float *state_init, const float *x, const float *dt, const float *a, const float *b, const float *c, const float *d, float *state_out, float *y, int batch, int seq_len, int num_heads, int head_dim, int state_dim, int num_groups, int head_begin, int head_end);"
-      }
-    },
     "src/kernels/mlp_fused_decode.c": {
       "fused_mlp_swiglu_decode": {
         "role": "compute",
@@ -1503,23 +1461,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "float sigmoid_scalar(float x);"
-      }
-    },
-    "src/kernels/ssm_kernels.c": {
-      "ssm_conv1d_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void ssm_conv1d_backward_ref(const float *d_out, const float *conv_x, const float *kernel, float *d_conv_x, float *d_kernel, int kernel_size, int num_channels, int num_tokens, int num_seqs);"
-      },
-      "ssm_conv1d_forward_llama_production_serial": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ssm_conv1d_forward_llama_production_serial(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);"
-      },
-      "ssm_conv1d_forward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void ssm_conv1d_forward_ref(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);"
       }
     },
     "src/kernels/swiglu_kernels.c": {
