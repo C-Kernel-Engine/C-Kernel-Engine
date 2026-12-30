@@ -360,7 +360,6 @@ _GEOMETRY = r"(?:num_)?(?:layers|hidden_layers|vocab_size|experts|experts_per_to
 _NATIVE_RULES = {
     "fixed_geometry": rf"\b{_GEOMETRY}\s*(?:=\s*|\s+)\d+\b",
     "layer_schedule": r"\b(?:i|l|layer\w*|block\w*)\s*(?:[+-]\s*\d+\s*\))?\s*%\s*[1-9]\d*\s*(?:==|!=|\?)",
-    "model_dispatch": r"\b(?:strn?casecmp|strn?cmp|strstr)\s*\([^;]*?\b(?:arch|family|model_type|model_name)\b",
     "state_commit": r"\bmem(?:cpy|move)\s*\([^;]*?\b(?:state|cache|past|kv_cache)\b[^;]*?\b(?:candidate|proposed|next_cache|next_state)\b",
     "expert_cache": r"\b(?:expert\w*|banks?)\b[^;{}]{0,80}(?:->|\.)\s*(?:used|last_used|age)\b",
     "private_dispatch": r"\b(?:invoke|run_stage|call_stage)\s*\([^;{}]*;[^{}]*?\b(?:invoke|run_stage|call_stage)\s*\(",
@@ -392,6 +391,30 @@ def _selects_token(expr):
     return False
 
 
+def _native_model_comparisons(code):
+    """Check only comparison arguments, including nested calls and casts."""
+    comparisons = []
+    depth = 0
+    for token in re.finditer(
+        r"\b(?:strn?casecmp|strn?cmp|strstr)\s*\(|[()]|\b(?:arch|family|model_type|model_name)\b",
+        code, re.I,
+    ):
+        value = token[0]
+        if value.endswith("("):
+            depth += 1
+            if value != "(":
+                comparisons.append((depth, token.start()))
+        elif value == ")":
+            if comparisons and comparisons[-1][0] == depth:
+                comparisons.pop()
+            depth -= 1
+        elif comparisons:
+            # Report each open comparison once, including its enclosing calls.
+            for _, start in comparisons:
+                yield start
+            comparisons.clear()
+
+
 def execution_findings(source: str, *, path: str) -> list[dict[str, Any]]:
     """Find ownership violations in a source blob without importing the candidate."""
     ext = Path(path).suffix.lower()
@@ -412,24 +435,36 @@ def execution_findings(source: str, *, path: str) -> list[dict[str, Any]]:
     if ext != ".py":
         for m in re.finditer(r'(?m)^\s*#\s*include\s*[<"][^">]*\breference/', source):
             report("reference_dependency", source.count("\n", 0, m.start()) + 1)
+        # C splices escaped newlines before recognizing comments and tokens.
+        # Keep the physical source line for diagnostics and baseline matching.
+        physical = [1]
+        for number, line in enumerate(source.splitlines(keepends=True), 1):
+            if line.endswith("\n") and not line.endswith(("\\\n", "\\\r\n")):
+                physical.append(number + 1)
         code = _NATIVE_TOKEN.sub(
-            lambda m: " " + "\n" * m[0].count("\n"), source.replace("\\\n", " ")
+            lambda m: " " + "\n" * m[0].count("\n"), re.sub(r"\\\r?\n", "", source)
         )
+
+        def native_line(offset):
+            return physical[code.count("\n", 0, offset)]
+
+        for start in _native_model_comparisons(code):
+            report("model_dispatch", native_line(start))
         if re.search(
             r"\b(?:steps|tokens?|prompt|next_id|next_token|\w+_decode)\b", code, re.I
         ):
             for match in _NATIVE_SELECTION.finditer(code):
-                report("host_token_selection", code.count("\n", 0, match.start()) + 1)
+                report("host_token_selection", native_line(match.start()))
         for kind, pattern in _NATIVE_RULES.items():
             for m in re.finditer(pattern, code, re.I):
-                report(kind, code.count("\n", 0, m.start()) + 1)
+                report(kind, native_line(m.start()))
         if re.search(r"\b(?:invoke|run_stage|call_stage)\s*\(", code) and re.search(
             r"\b(?:layers|num_layers)\b", code, re.I
         ):
             for m in re.finditer(
                 r"\b(?:for|while)\s*\([^)]*\b(?:layers|num_layers)\b", code, re.I
             ):
-                report("private_dispatch", code.count("\n", 0, m.start()) + 1)
+                report("private_dispatch", native_line(m.start()))
         return findings
 
     tree = ast.parse(source, filename=path)
