@@ -124,44 +124,6 @@
         "prototype": "void ck_fp32_to_fp16_avx512(const float *src, uint16_t *dst, int n);"
       }
     },
-    "src/kernels/fused/attention_mlp_fused.c": {
-      "attention_mlp_fused_q4k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_mlp_fused_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const void *wo, const float *residual_1, const float *rms_weight, float eps, const void *w_gate, const void *w_up, const void *w_down, int embed_dim, int intermediate_dim, float *hidden_out);"
-      },
-      "layer_fused_attn_mlp_qkv_q4k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void layer_fused_attn_mlp_qkv_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, float attn_scale, const void *wo, const float *rms_weight_mlp, const void *w_gate, const void *w_up, const void *w_down, const float *rms_weight_attn, const void *wq_next, const void *wk_next, const void *wv_next, const float *residual_in, int embed_dim, int intermediate_dim, int num_heads, int num_kv_heads, int head_dim, float eps, float *q_next, float *k_next, float *v_next, float *hidden_out);"
-      }
-    },
-    "src/kernels/fused/mega_fused_attention_decode_q5_0.c": {
-      "mega_fused_attention_decode_q5_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mega_fused_attention_decode_q5_0(float *output, const float *input, const float *residual, const void *wq_q5_0, const void *wk_q5_0, const void *wv_q8_0, const void *wo_q5_0, const float *ln_gamma, const float *bq, const float *bk, const float *bv, const float *bo, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int pos, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int cache_capacity, float eps, void *scratch);"
-      }
-    },
-    "src/kernels/fused/mega_fused_attention_prefill_q8_0.c": {
-      "mega_fused_attention_prefill_q8_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mega_fused_attention_prefill_q8_0(float *output, const float *input, const float *residual, const float *ln1_gamma, const void *wq, const float *bq, CKDataType wq_dt, const void *wk, const float *bk, CKDataType wk_dt, const void *wv, const float *bv, CKDataType wv_dt, const void *wo, const float *bo, CKDataType wo_dt, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int start_pos, int tokens, int cache_capacity, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps, void *scratch);"
-      }
-    },
-    "src/kernels/fused/prefill_fused_gemm.c": {
-      "fused_mlp_swiglu_prefill_w1w2_quant": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_mlp_swiglu_prefill_w1w2_quant(const float *x, const void *W1, const float *B1, CKDataType w1_dt, const void *W2, const float *B2, CKDataType w2_dt, float *output, int seq_len, int embed_dim, int aligned_embed_dim, int intermediate_dim, int aligned_intermediate_dim, void *scratch);"
-      },
-      "fused_rmsnorm_qkv_prefill_head_major": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_rmsnorm_qkv_prefill_head_major(const float *x, const float *gamma, const float *Wq, const float *Bq, const float *Wk, const float *Bk, const float *Wv, const float *Bv, float *Q, float *K, float *V, int seq_len, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int kv_stride_tokens, float eps, float *scratch);"
-      }
-    },
     "src/kernels/gemm_batch_int8.c": {
       "gemm_nt_q5_0_q8_0_amx": {
         "role": "compute",

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1480,
+      "total": 1486,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -212,9 +212,12 @@
         "full_softmax_topk_checked": 1,
         "full_softmax_topk_router": 3,
         "full_softmax_topk_unrenormalized_f32_checked": 2,
+        "fused_attention": 2,
         "fused_attention_block": 3,
         "fused_attention_decode": 1,
+        "fused_attention_mlp": 2,
         "fused_linear_bias": 3,
+        "fused_mlp": 1,
         "fused_mlp_block": 1,
         "fused_qkv_block": 1,
         "gated_deltanet": 20,
@@ -432,7 +435,7 @@
         "rmsnorm_backward_int8": 1,
         "rmsnorm_f32_square_f64_sum_rows_checked": 1,
         "rmsnorm_linear": 2,
-        "rmsnorm_qkv": 8,
+        "rmsnorm_qkv": 9,
         "rmsnorm_rows_bf16_checked": 3,
         "rmsnorm_rows_checked": 1,
         "rope": 21,
@@ -32716,6 +32719,312 @@
       },
       "name": "attention_mlp_fused_fp32",
       "_source_file": "attention_mlp_fused_fp32.json"
+    },
+    {
+      "id": "attention_mlp_fused_q4k",
+      "op": "fused_attention_mlp",
+      "operation_interface": "fused_attention_mlp.attention_mlp_fused_q4k.v1",
+      "variant": "attention_mlp_fused_q4k",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_mlp_fused_q4k",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "residual_1",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "q4_k",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "q4_k",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "q4_k",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "q4_k",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "seq_len",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_mlp_fused_q4k",
+        "c_declaration": "void attention_mlp_fused_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const void *wo, const float *residual_1, const float *rms_weight, float eps, const void *w_gate, const void *w_up, const void *w_down, int embed_dim, int intermediate_dim, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c",
+          "src/kernels/gemm_kernels_q4k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const float *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const float *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "attn_scale",
+            "source": "runtime:attn_scale"
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "residual_1",
+            "cast": "const float *",
+            "source": "activation:residual_1",
+            "ports": [
+              "input:residual_1"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "w_gate",
+            "cast": "const void *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const void *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const void *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_fusion_leaf_replay.py"
+        ],
+        "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[attention_mlp_fused_q4k]"
+      },
+      "name": "attention_mlp_fused_q4k",
+      "_source_file": "attention_mlp_fused_q4k.json"
     },
     {
       "id": "attention_mlp_separate_fp32",
@@ -96106,6 +96415,248 @@
       "_source_file": "fused_mlp_swiglu_prefill_bias.json"
     },
     {
+      "id": "fused_mlp_swiglu_prefill_w1w2_quant",
+      "op": "fused_mlp",
+      "operation_interface": "fused_mlp.fused_mlp_swiglu_prefill_w1w2_quant.v1",
+      "variant": "fused_mlp_swiglu_prefill_w1w2_quant",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_prefill_w1w2_quant",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W1",
+          "dtype": "q8_0",
+          "shape": [
+            "2",
+            "aligned_intermediate_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "B1",
+          "dtype": "fp32",
+          "shape": [
+            "2",
+            "aligned_intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W2",
+          "dtype": "q4_k",
+          "shape": [
+            "aligned_embed_dim",
+            "aligned_intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "B2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "64",
+            "aligned_embed_dim + 3 * aligned_intermediate_dim + 48"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * ((64) * (aligned_embed_dim + 3 * aligned_intermediate_dim + 48))",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "seq_len",
+        "embed_dim",
+        "aligned_embed_dim",
+        "intermediate_dim",
+        "aligned_intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_prefill_w1w2_quant",
+        "c_declaration": "void fused_mlp_swiglu_prefill_w1w2_quant(const float *x, const void *W1, const float *B1, CKDataType w1_dt, const void *W2, const float *B2, CKDataType w2_dt, float *output, int seq_len, int embed_dim, int aligned_embed_dim, int intermediate_dim, int aligned_intermediate_dim, void *scratch);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/kernels/gemm_batch_int8.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W1",
+            "cast": "const void *",
+            "source": "weight:W1",
+            "ports": [
+              "weight:W1"
+            ]
+          },
+          {
+            "name": "B1",
+            "cast": "const float *",
+            "source": "weight:B1",
+            "ports": [
+              "weight:B1"
+            ]
+          },
+          {
+            "name": "w1_dt",
+            "source": "const:9"
+          },
+          {
+            "name": "W2",
+            "cast": "const void *",
+            "source": "weight:W2",
+            "ports": [
+              "weight:W2"
+            ]
+          },
+          {
+            "name": "B2",
+            "cast": "const float *",
+            "source": "weight:B2",
+            "ports": [
+              "weight:B2"
+            ]
+          },
+          {
+            "name": "w2_dt",
+            "source": "const:7"
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "aligned_intermediate_dim",
+            "source": "dim:aligned_intermediate_dim"
+          },
+          {
+            "name": "scratch",
+            "cast": "void *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_fusion_leaf_replay.py"
+        ],
+        "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[fused_mlp_swiglu_prefill_w1w2_quant]"
+      },
+      "name": "fused_mlp_swiglu_prefill_w1w2_quant",
+      "_source_file": "fused_mlp_swiglu_prefill_w1w2_quant.json"
+    },
+    {
       "id": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size",
       "op": "workspace_size",
       "operation_interface": "workspace_size.fused_mlp_swiglu_prefill_w1w2_quant_scratch_size.v1",
@@ -96666,6 +97217,364 @@
       },
       "name": "fused_rmsnorm_qkv_prefill",
       "_source_file": "fused_rmsnorm_qkv_prefill.json"
+    },
+    {
+      "id": "fused_rmsnorm_qkv_prefill_head_major",
+      "op": "rmsnorm_qkv",
+      "operation_interface": "rmsnorm_qkv.fused_rmsnorm_qkv_prefill_head_major.v1",
+      "variant": "fused_rmsnorm_qkv_prefill_head_major",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_rmsnorm_qkv_prefill_head_major",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "seq_len",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "K",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "kv_stride_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "V",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "kv_stride_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wq",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Bq",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wk",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Bk",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Wv",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "Bv",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "64",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * ((64) * (aligned_embed_dim))",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "seq_len",
+        "embed_dim",
+        "aligned_embed_dim",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "aligned_head_dim",
+        "kv_stride_tokens"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_rmsnorm_qkv_prefill_head_major",
+        "c_declaration": "void fused_rmsnorm_qkv_prefill_head_major(const float *x, const float *gamma, const float *Wq, const float *Bq, const float *Wk, const float *Bk, const float *Wv, const float *Bv, float *Q, float *K, float *V, int seq_len, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int kv_stride_tokens, float eps, float *scratch);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "Wq",
+            "cast": "const float *",
+            "source": "weight:Wq",
+            "ports": [
+              "weight:Wq"
+            ]
+          },
+          {
+            "name": "Bq",
+            "cast": "const float *",
+            "source": "weight:Bq",
+            "ports": [
+              "weight:Bq"
+            ]
+          },
+          {
+            "name": "Wk",
+            "cast": "const float *",
+            "source": "weight:Wk",
+            "ports": [
+              "weight:Wk"
+            ]
+          },
+          {
+            "name": "Bk",
+            "cast": "const float *",
+            "source": "weight:Bk",
+            "ports": [
+              "weight:Bk"
+            ]
+          },
+          {
+            "name": "Wv",
+            "cast": "const float *",
+            "source": "weight:Wv",
+            "ports": [
+              "weight:Wv"
+            ]
+          },
+          {
+            "name": "Bv",
+            "cast": "const float *",
+            "source": "weight:Bv",
+            "ports": [
+              "weight:Bv"
+            ]
+          },
+          {
+            "name": "Q",
+            "cast": "float *",
+            "source": "output:Q",
+            "ports": [
+              "output:Q"
+            ]
+          },
+          {
+            "name": "K",
+            "cast": "float *",
+            "source": "output:K",
+            "ports": [
+              "output:K"
+            ]
+          },
+          {
+            "name": "V",
+            "cast": "float *",
+            "source": "output:V",
+            "ports": [
+              "output:V"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "dim:kv_stride_tokens"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_fusion_leaf_replay.py"
+        ],
+        "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[fused_rmsnorm_qkv_prefill_head_major]"
+      },
+      "name": "fused_rmsnorm_qkv_prefill_head_major",
+      "_source_file": "fused_rmsnorm_qkv_prefill_head_major.json"
     },
     {
       "id": "fused_rmsnorm_qkv_prefill_head_major_quant",
@@ -163332,6 +164241,461 @@
       "_source_file": "latent_mxfp4_checked.json"
     },
     {
+      "id": "layer_fused_attn_mlp_qkv_q4k",
+      "op": "fused_attention_mlp",
+      "operation_interface": "fused_attention_mlp.layer_fused_attn_mlp_qkv_q4k.v1",
+      "variant": "layer_fused_attn_mlp_qkv_q4k",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "layer_fused_attn_mlp_qkv_q4k",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "residual_in",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "q_next",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_next",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_next",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "q4_k",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "rms_weight_mlp",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "q4_k",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "q4_k",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "q4_k",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "rms_weight_attn",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wq_next",
+          "dtype": "q4_k",
+          "shape": [
+            "num_heads",
+            "head_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk_next",
+          "dtype": "q4_k",
+          "shape": [
+            "num_kv_heads",
+            "head_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv_next",
+          "dtype": "q4_k",
+          "shape": [
+            "num_kv_heads",
+            "head_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "seq_len",
+        "embed_dim",
+        "intermediate_dim",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "layer_fused_attn_mlp_qkv_q4k",
+        "c_declaration": "void layer_fused_attn_mlp_qkv_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, float attn_scale, const void *wo, const float *rms_weight_mlp, const void *w_gate, const void *w_up, const void *w_down, const float *rms_weight_attn, const void *wq_next, const void *wk_next, const void *wv_next, const float *residual_in, int embed_dim, int intermediate_dim, int num_heads, int num_kv_heads, int head_dim, float eps, float *q_next, float *k_next, float *v_next, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c",
+          "src/kernels/gemm_kernels_q4k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const float *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const float *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "attn_scale",
+            "source": "runtime:attn_scale"
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "rms_weight_mlp",
+            "cast": "const float *",
+            "source": "weight:rms_weight_mlp",
+            "ports": [
+              "weight:rms_weight_mlp"
+            ]
+          },
+          {
+            "name": "w_gate",
+            "cast": "const void *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const void *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const void *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "rms_weight_attn",
+            "cast": "const float *",
+            "source": "weight:rms_weight_attn",
+            "ports": [
+              "weight:rms_weight_attn"
+            ]
+          },
+          {
+            "name": "wq_next",
+            "cast": "const void *",
+            "source": "weight:wq_next",
+            "ports": [
+              "weight:wq_next"
+            ]
+          },
+          {
+            "name": "wk_next",
+            "cast": "const void *",
+            "source": "weight:wk_next",
+            "ports": [
+              "weight:wk_next"
+            ]
+          },
+          {
+            "name": "wv_next",
+            "cast": "const void *",
+            "source": "weight:wv_next",
+            "ports": [
+              "weight:wv_next"
+            ]
+          },
+          {
+            "name": "residual_in",
+            "cast": "const float *",
+            "source": "activation:residual_in",
+            "ports": [
+              "input:residual_in"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "q_next",
+            "cast": "float *",
+            "source": "output:q_next",
+            "ports": [
+              "output:q_next"
+            ]
+          },
+          {
+            "name": "k_next",
+            "cast": "float *",
+            "source": "output:k_next",
+            "ports": [
+              "output:k_next"
+            ]
+          },
+          {
+            "name": "v_next",
+            "cast": "float *",
+            "source": "output:v_next",
+            "ports": [
+              "output:v_next"
+            ]
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_fusion_leaf_replay.py"
+        ],
+        "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[layer_fused_attn_mlp_qkv_q4k]"
+      },
+      "name": "layer_fused_attn_mlp_qkv_q4k",
+      "_source_file": "layer_fused_attn_mlp_qkv_q4k.json"
+    },
+    {
       "id": "layernorm_backward_kernel_bf16",
       "op": "layernorm_backward_kernel_bf16",
       "operation_interface": "layernorm_backward_kernel_bf16.v1",
@@ -182634,6 +183998,502 @@
       "_source_file": "mega_fused_attention_decode_q5_0.json"
     },
     {
+      "id": "mega_fused_attention_decode_q5_0_native",
+      "op": "fused_attention",
+      "operation_interface": "fused_attention.mega_fused_attention_decode_q5_0_native.v1",
+      "variant": "mega_fused_attention_decode_q5_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mega_fused_attention_decode_q5_0_native",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "residual",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "kv_cache_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "kv_cache_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rope_cos",
+          "dtype": "fp32",
+          "shape": [
+            "pos + 1",
+            "aligned_head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rope_sin",
+          "dtype": "fp32",
+          "shape": [
+            "pos + 1",
+            "aligned_head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "new_kv_cache_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:kv_cache_k"
+        },
+        {
+          "name": "new_kv_cache_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:kv_cache_v"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wq_q5_0",
+          "dtype": "q5_0",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk_q5_0",
+          "dtype": "q5_0",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv_q8_0",
+          "dtype": "q8_0",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wo_q5_0",
+          "dtype": "q5_0",
+          "shape": [
+            "aligned_embed_dim",
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "ln_gamma",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bq",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bk",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bv",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bo",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "3 * aligned_embed_dim + (3 * num_heads + 2 * num_kv_heads) * aligned_head_dim + 64"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * ((3 * aligned_embed_dim + (3 * num_heads + 2 * num_kv_heads) * aligned_head_dim + 64))",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "pos",
+        "embed_dim",
+        "aligned_embed_dim",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "aligned_head_dim",
+        "cache_capacity"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mega_fused_attention_decode_q5_0",
+        "c_declaration": "void mega_fused_attention_decode_q5_0(float *output, const float *input, const float *residual, const void *wq_q5_0, const void *wk_q5_0, const void *wv_q8_0, const void *wo_q5_0, const float *ln_gamma, const float *bq, const float *bk, const float *bv, const float *bo, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int pos, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int cache_capacity, float eps, void *scratch);",
+        "sources": [
+          "src/kernels/fused/mega_fused_attention_decode_q5_0.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/attention_kernels.c",
+          "src/kernels/attention_flash_true.c",
+          "src/kernels/softmax_kernels.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/kernels/rmsnorm_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "residual",
+            "cast": "const float *",
+            "source": "activation:residual",
+            "ports": [
+              "input:residual"
+            ]
+          },
+          {
+            "name": "wq_q5_0",
+            "cast": "const void *",
+            "source": "weight:wq_q5_0",
+            "ports": [
+              "weight:wq_q5_0"
+            ]
+          },
+          {
+            "name": "wk_q5_0",
+            "cast": "const void *",
+            "source": "weight:wk_q5_0",
+            "ports": [
+              "weight:wk_q5_0"
+            ]
+          },
+          {
+            "name": "wv_q8_0",
+            "cast": "const void *",
+            "source": "weight:wv_q8_0",
+            "ports": [
+              "weight:wv_q8_0"
+            ]
+          },
+          {
+            "name": "wo_q5_0",
+            "cast": "const void *",
+            "source": "weight:wo_q5_0",
+            "ports": [
+              "weight:wo_q5_0"
+            ]
+          },
+          {
+            "name": "ln_gamma",
+            "cast": "const float *",
+            "source": "weight:ln_gamma",
+            "ports": [
+              "weight:ln_gamma"
+            ]
+          },
+          {
+            "name": "bq",
+            "cast": "const float *",
+            "source": "weight:bq",
+            "ports": [
+              "weight:bq"
+            ]
+          },
+          {
+            "name": "bk",
+            "cast": "const float *",
+            "source": "weight:bk",
+            "ports": [
+              "weight:bk"
+            ]
+          },
+          {
+            "name": "bv",
+            "cast": "const float *",
+            "source": "weight:bv",
+            "ports": [
+              "weight:bv"
+            ]
+          },
+          {
+            "name": "bo",
+            "cast": "const float *",
+            "source": "weight:bo",
+            "ports": [
+              "weight:bo"
+            ]
+          },
+          {
+            "name": "kv_cache_k",
+            "cast": "float *",
+            "source": "activation:kv_cache_k",
+            "ports": [
+              "input:kv_cache_k",
+              "output:new_kv_cache_k"
+            ]
+          },
+          {
+            "name": "kv_cache_v",
+            "cast": "float *",
+            "source": "activation:kv_cache_v",
+            "ports": [
+              "input:kv_cache_v",
+              "output:new_kv_cache_v"
+            ]
+          },
+          {
+            "name": "rope_cos",
+            "cast": "const float *",
+            "source": "activation:rope_cos",
+            "ports": [
+              "input:rope_cos"
+            ]
+          },
+          {
+            "name": "rope_sin",
+            "cast": "const float *",
+            "source": "activation:rope_sin",
+            "ports": [
+              "input:rope_sin"
+            ]
+          },
+          {
+            "name": "pos",
+            "source": "dim:pos"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch",
+            "cast": "void *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_fusion_leaf_replay.py"
+        ],
+        "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[mega_fused_attention_decode_q5_0_native]"
+      },
+      "name": "mega_fused_attention_decode_q5_0_native",
+      "_source_file": "mega_fused_attention_decode_q5_0_native.json"
+    },
+    {
       "id": "mega_fused_attention_decode_scratch_size",
       "op": "workspace_size",
       "operation_interface": "workspace_size.mega_fused_attention_decode_scratch_size.v1",
@@ -183002,6 +184862,532 @@
       "notes": "This is the 'holy grail' fusion - RMSNorm+QKV+RoPE+Attention+OutProj+Residual in single DRAM round-trip",
       "name": "mega_fused_attention_prefill",
       "_source_file": "mega_fused_attention_prefill.json"
+    },
+    {
+      "id": "mega_fused_attention_prefill_q8_0",
+      "op": "fused_attention",
+      "operation_interface": "fused_attention.mega_fused_attention_prefill_q8_0.v1",
+      "variant": "mega_fused_attention_prefill_q8_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mega_fused_attention_prefill_q8_0",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "residual",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "ln1_gamma",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "kv_cache_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "kv_cache_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rope_cos",
+          "dtype": "fp32",
+          "shape": [
+            "start_pos + tokens",
+            "aligned_head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rope_sin",
+          "dtype": "fp32",
+          "shape": [
+            "start_pos + tokens",
+            "aligned_head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "new_kv_cache_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:kv_cache_k"
+        },
+        {
+          "name": "new_kv_cache_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:kv_cache_v"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wq",
+          "dtype": "q8_0",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bq",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wk",
+          "dtype": "q8_0",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bk",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wv",
+          "dtype": "q8_0",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bv",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "wo",
+          "dtype": "q8_0",
+          "shape": [
+            "aligned_embed_dim",
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bo",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "(3 * tokens + 192) * aligned_embed_dim + 64"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * (((3 * tokens + 192) * aligned_embed_dim + 64))",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "start_pos",
+        "tokens",
+        "cache_capacity",
+        "embed_dim",
+        "aligned_embed_dim",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "aligned_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mega_fused_attention_prefill_q8_0",
+        "c_declaration": "void mega_fused_attention_prefill_q8_0(float *output, const float *input, const float *residual, const float *ln1_gamma, const void *wq, const float *bq, CKDataType wq_dt, const void *wk, const float *bk, CKDataType wk_dt, const void *wv, const float *bv, CKDataType wv_dt, const void *wo, const float *bo, CKDataType wo_dt, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int start_pos, int tokens, int cache_capacity, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps, void *scratch);",
+        "sources": [
+          "src/kernels/fused/mega_fused_attention_prefill_q8_0.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/attention_kernels.c",
+          "src/kernels/attention_flash_true.c",
+          "src/kernels/softmax_kernels.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/kernels/fused/prefill_fused_gemm.c",
+          "src/kernels/rope_kernels.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_batch_int8.c",
+          "src/ckernel_orchestration.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "residual",
+            "cast": "const float *",
+            "source": "activation:residual",
+            "ports": [
+              "input:residual"
+            ]
+          },
+          {
+            "name": "ln1_gamma",
+            "cast": "const float *",
+            "source": "activation:ln1_gamma",
+            "ports": [
+              "input:ln1_gamma"
+            ]
+          },
+          {
+            "name": "wq",
+            "cast": "const void *",
+            "source": "weight:wq",
+            "ports": [
+              "weight:wq"
+            ]
+          },
+          {
+            "name": "bq",
+            "cast": "const float *",
+            "source": "weight:bq",
+            "ports": [
+              "weight:bq"
+            ]
+          },
+          {
+            "name": "wq_dt",
+            "source": "const:9"
+          },
+          {
+            "name": "wk",
+            "cast": "const void *",
+            "source": "weight:wk",
+            "ports": [
+              "weight:wk"
+            ]
+          },
+          {
+            "name": "bk",
+            "cast": "const float *",
+            "source": "weight:bk",
+            "ports": [
+              "weight:bk"
+            ]
+          },
+          {
+            "name": "wk_dt",
+            "source": "const:9"
+          },
+          {
+            "name": "wv",
+            "cast": "const void *",
+            "source": "weight:wv",
+            "ports": [
+              "weight:wv"
+            ]
+          },
+          {
+            "name": "bv",
+            "cast": "const float *",
+            "source": "weight:bv",
+            "ports": [
+              "weight:bv"
+            ]
+          },
+          {
+            "name": "wv_dt",
+            "source": "const:9"
+          },
+          {
+            "name": "wo",
+            "cast": "const void *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "bo",
+            "cast": "const float *",
+            "source": "weight:bo",
+            "ports": [
+              "weight:bo"
+            ]
+          },
+          {
+            "name": "wo_dt",
+            "source": "const:9"
+          },
+          {
+            "name": "kv_cache_k",
+            "cast": "float *",
+            "source": "activation:kv_cache_k",
+            "ports": [
+              "input:kv_cache_k",
+              "output:new_kv_cache_k"
+            ]
+          },
+          {
+            "name": "kv_cache_v",
+            "cast": "float *",
+            "source": "activation:kv_cache_v",
+            "ports": [
+              "input:kv_cache_v",
+              "output:new_kv_cache_v"
+            ]
+          },
+          {
+            "name": "rope_cos",
+            "cast": "const float *",
+            "source": "activation:rope_cos",
+            "ports": [
+              "input:rope_cos"
+            ]
+          },
+          {
+            "name": "rope_sin",
+            "cast": "const float *",
+            "source": "activation:rope_sin",
+            "ports": [
+              "input:rope_sin"
+            ]
+          },
+          {
+            "name": "start_pos",
+            "source": "dim:start_pos"
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch",
+            "cast": "void *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_fusion_leaf_replay.py"
+        ],
+        "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[mega_fused_attention_prefill_q8_0]"
+      },
+      "name": "mega_fused_attention_prefill_q8_0",
+      "_source_file": "mega_fused_attention_prefill_q8_0.json"
     },
     {
       "id": "mega_fused_attention_prefill_q8_0_scratch_size",
