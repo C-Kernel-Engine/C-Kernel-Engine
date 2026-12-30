@@ -97,6 +97,22 @@ def stream_bindings(doc, buffers, slots, registry):
     return lines + ["};"], decoder["impl"]["sources"]
 
 
+def resolve_window_resampler(front, registry):
+    """The radius-bearing worker ABI requires one validated sinc provider."""
+    candidates = [
+        m["impl"] for m in registry["kernels"]
+        if m["op"] == "audio_resample"
+        and m["variant"] == "rational_coordinate_hann_windowed_sinc_fp64_accum_fp32_output"
+        and any(cap["contract_id"] == front.get("resample_contract")
+                and cap["status"] == "validated" and "prefill" in cap["phases"]
+                and cap["function"] == m["impl"]["function"]
+                for cap in m.get("numerical_capabilities", []))
+    ]
+    if len(candidates) != 1:
+        raise ValueError("expected one compatible window resampler")
+    return candidates[0]
+
+
 def compile_audio(folder, doc, *, worker=False):
     front = doc["frontend"]
     pcm, tokens = front["pcm"], front["tokens"]
@@ -129,6 +145,8 @@ def compile_audio(folder, doc, *, worker=False):
         or provider["variant"] != "riff_wave_pcm16_window_parse_channel_mean_fp32"
     ):
         raise ValueError("expected a registered PCM16 window decoder")
+    if worker:
+        resampler = resolve_window_resampler(front, registry)
     slots = {}
     graph, names, declarations = expand(
         doc, state_slots=slots if "stream" in doc else None
@@ -212,13 +230,14 @@ def compile_audio(folder, doc, *, worker=False):
         frames, rem = divmod(numerator, rate * frame_ms)
         if rem or not frames or constants["TOKEN_COUNT"] % frames:
             raise ValueError("inconsistent frame and token geometry")
-        lines += [f"#define FRAME_MS {frame_ms}",
+        lines += ["#define CK_RESAMPLE " + resampler["function"],
+                  f"#define FRAME_MS {frame_ms}",
                   f"#define SYMBOLS_PER_FRAME {constants['TOKEN_COUNT'] // frames}"]
     (folder / "audio_bindings.h").write_text("\n".join(lines) + "\n")
     if worker:
         if "stream" not in doc:
             raise ValueError("window worker requires a streaming circuit")
-        sources.add("src/kernels/audio_kernels.c")
+        sources.update(resampler["sources"])
     exe = folder / ("window.o" if worker else "audio-request")
     subprocess.run(
         [

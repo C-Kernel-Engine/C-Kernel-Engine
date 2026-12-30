@@ -547,3 +547,129 @@ def test_diagnostic_round_trip(tmp_path):
     raw.write_bytes(values[:-1].tobytes())
     with pytest.raises(ValueError, match="short generated"):
         export_outputs(raw, target, shapes, shapes)
+
+
+def composed_prefix(monkeypatch):
+    """Two static components, deliberately stored in reverse declaration order."""
+    from version.v8.dsl_compiler import tensor_blocks
+
+    def node(name, source):
+        return dict(id=name, op="tensor_tanh", kernel="tensor_tanh_f32_checked",
+                    returns_status=True, graph_slots=dict(inputs=dict(a=source), outputs=dict(output=name)),
+                    params=dict(a_n=4, output_n=4, A_N=4, OUTPUT_N=4))
+
+    doc = load_unique_json(CIRCUIT)
+    rules = {"tensor_tanh": doc["required_numerical_contracts"]["tensor_tanh"]}
+    prefix = dict(
+        checked_native_entry=True,
+        sequence=["first", "second"],
+        block_types=dict(
+            second=dict(sequence=["header", "body", "footer"], header=[],
+                        body=dict(type="dense", ops=[node("d", "c")]), footer=[]),
+            first=dict(sequence=["header", "body", "footer"], header=[node("a", "external:x")],
+                       body=dict(type="dense", ops=[node("b", "a")]), footer=[node("c", "b")]),
+        ),
+        activation_buffers={k: dict(shape=[4]) for k in "xabcd"},
+        activation_bindings={k: k for k in "xabcd"},
+        required_numerical_contracts=rules,
+    )
+    monkeypatch.setattr(tensor_blocks, "load_unique_json", lambda path: copy.deepcopy(prefix))
+    tail = dict(name="composed", prefix="fixture", tensor_blocks_version=1, entry="last",
+                inputs={"x": 4}, outputs=["final"], tensor_storage={},
+                block_types=dict(last=dict(instructions=[
+                    ["final", "tensor_tanh_f32_checked", [4], ["d"], []]])),
+                required_numerical_contracts=copy.deepcopy(rules))
+    return prefix, tail
+
+
+def test_generated_multi_stage_prefix(tmp_path, monkeypatch):
+    _, doc = composed_prefix(monkeypatch)
+    graph, _, _ = expand(doc)
+    assert graph["sequence"] == ["prefix_first", "prefix_second", "block"]
+    fn, arena, view, _ = compile_blocks(tmp_path, doc, {}, observe=list("abcd"))
+    values = np.array([-1.5, -.125, .5, 2.], dtype="f")
+    view("x")[:] = values
+    assert fn(arena, len(arena)) == 0
+    for name in ("a", "b", "c", "d", "final"):
+        values = np.tanh(values)
+        close(view(name), values)
+
+
+@pytest.mark.parametrize("fault", ["order", "missing", "stages", "provider", "writer",
+                                   "contract", "port", "shadow", "bindings", "hybrid",
+                                   "conditional", "disabled", "extent"])
+def test_invalid_multi_stage_prefix(monkeypatch, fault):
+    prefix, doc = composed_prefix(monkeypatch)
+    first = prefix["block_types"]["first"]
+    if fault == "order":
+        prefix["sequence"].reverse()
+    elif fault == "missing":
+        prefix["sequence"].pop()
+    elif fault == "stages":
+        first["sequence"].reverse()
+    elif fault == "provider":
+        first["footer"][0]["kernel"] = "not_registered"
+    elif fault == "writer":
+        first["footer"][0]["graph_slots"]["outputs"]["output"] = "b"
+    elif fault == "contract":
+        doc["required_numerical_contracts"]["tensor_tanh"]["phases"]["prefill"]["contract_id"] = "other"
+    elif fault == "port":
+        first["header"][0]["graph_slots"]["inputs"] = {"wrong": "external:x"}
+    elif fault == "shadow":
+        first["header"][0]["id"] = "final"
+    elif fault == "conditional":
+        first["header"][0]["when"] = {"config_key": "test", "equals": True}
+    elif fault == "disabled":
+        first["footer"][0]["lowering"] = {"enabled": False}
+    elif fault == "extent":
+        prefix["activation_buffers"]["a"]["shape"] = [0]
+    elif fault == "bindings":
+        prefix["activation_bindings"]["d"] = "a"
+    else:
+        first["body"]["type"] = "hybrid"
+    with pytest.raises(ValueError):
+        expand(doc)
+
+
+def test_window_resampler_contract():
+    from version.v8.scripts.run_tensor_blocks_v8 import resolve_window_resampler
+    front = load_unique_json(CIRCUIT)["frontend"]
+    reg = load_unique_json(V8 / "kernel_maps/KERNEL_REGISTRY.json")
+    implementation = resolve_window_resampler(front, reg)
+    assert implementation["function"] == "audio_resample_windowed_sinc_f32"
+    with pytest.raises(ValueError, match="compatible window resampler"):
+        resolve_window_resampler(dict(front, resample_contract="wrong"), reg)
+    with pytest.raises(ValueError, match="compatible window resampler"):
+        resolve_window_resampler(front, {"kernels": reg["kernels"] * 2})
+
+
+def test_checked_stage_containers_preserve_execution(tmp_path, monkeypatch):
+    """Every ordered partition is legal, including empty headers, bodies and footers."""
+    prefix, doc = composed_prefix(monkeypatch)
+    first = prefix["block_types"]["first"]
+    ops = first["header"] + first["body"]["ops"] + first["footer"]
+    golden = None
+    for left in range(len(ops) + 1):
+        for right in range(left, len(ops) + 1):
+            first.update(header=ops[:left], body=dict(type="dense", ops=ops[left:right]),
+                         footer=ops[right:])
+            graph, _, _ = expand(doc)
+            block = graph["block_types"]["prefix_first"]
+            assert block["header"] + block["body"]["ops"] + block["footer"] == ops
+            assert graph["required_numerical_contracts"] == doc["required_numerical_contracts"]
+            # Run the same kernels entirely in each of the three containers.
+            if (left, right) not in {(0, 0), (0, 3), (3, 3)}:
+                continue
+            (tmp_path / f"case{left}{right}").mkdir()
+            fn, arena, view, _ = compile_blocks(tmp_path / f"case{left}{right}", doc, {},
+                                                observe=list("abcd"))
+            view("x")[:] = [-1.5, -.125, .5, 2.]
+            assert fn(arena, len(arena)) == 0
+            observed = [view(k).tobytes() for k in ("a", "b", "c", "d", "final")]
+            if golden is None:
+                golden = observed
+            assert observed == golden
+
+    first.update(header=[ops[1]], body=dict(type="dense", ops=[ops[0]]), footer=[ops[2]])
+    with pytest.raises(ValueError, match="read before production"):
+        expand(doc)

@@ -5905,6 +5905,13 @@ ck-host-bundle-v8: ck-host-v8
 	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
+.PHONY: test-checked-composition-v8
+# These same suites are included in the sequence and training nightly lanes.
+test-checked-composition-v8: test-server-architecture-v8
+	$(PYTHON) -c "import torch"  # Require the independent gradient oracle for certification.
+	$(PYTHON) -m pytest -q tests/test_sequence_tensors.py -k 'multi_stage or containers or resampler'
+	$(PYTHON) -m pytest -q tests/test_v8_circuit_training_lowering.py
+
 .PHONY: check-server-architecture-v8 test-server-architecture-v8 generate-service-defaults-v8
 check-server-architecture-v8:
 	$(PYTHON) -m version.v8.scripts.audit_server_architecture_v8

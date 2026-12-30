@@ -25,6 +25,9 @@ class ServerArchitectureTests(unittest.TestCase):
             '#define ROUTE "/v1/audio/speech"',
             'return "cke.fake.capabilities.v1";',
             'open("weights.bump", 0);',
+            'return tensor_tanh_f32_checked(x, y, n);',
+            'route->pcm_sessions = 3;',
+            'callback = audio_resample_windowed_sinc_f32;',
         ):
             with self.subTest(snippet=snippet), self.assertRaises(ValueError):
                 audit.check_source("ck_http_new.c", snippet)

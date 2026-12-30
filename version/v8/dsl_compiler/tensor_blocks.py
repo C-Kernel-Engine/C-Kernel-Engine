@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 
 from version.v8.scripts.checked_circuit_authoring_v8 import Graph
+from version.v8.scripts.strict_json_v8 import load_unique_json
+from .checked_blocks import STAGES, ordered_blocks
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +47,74 @@ def select_variant(doc, name):
     )
 
 
+def _import_prefix(graph, prefix, inputs, providers):
+    """Import a closed, weight-free checked graph without losing stage boundaries."""
+    if not isinstance(prefix, str) or not re.fullmatch("[a-z][a-z0-9_]*", prefix):
+        raise ValueError("invalid prefix")
+    base = load_unique_json(ROOT / "circuits" / f"{prefix}.json")
+    buffers = base["activation_buffers"]
+    if (base.get("checked_native_entry") is not True
+            or base.get("activation_bindings") != {key: key for key in buffers}
+            or base.get("runtime_lengths") or base.get("execution_exports")):
+        raise ValueError("expected static checked prefix with identity bindings")
+    for key in inputs.intersection(buffers):
+        if graph.buffers[key] != buffers[key]:
+            raise ValueError("prefix input mismatch")
+    for key, spec in buffers.items():
+        shape = spec.get("shape") if isinstance(spec, dict) else None
+        if (not isinstance(shape, list) or not shape
+                or any(type(n) is not int or n <= 0 for n in shape)
+                or math.prod(shape) > 2**27):
+            raise ValueError(f"invalid prefix extent for {key}")
+    available = set()
+    ids = set()
+    blocks = {}
+    for name, stages in ordered_blocks(base):
+        block = base["block_types"][name]
+        if (not re.fullmatch("[A-Za-z][A-Za-z0-9_]*", name)
+                or set(block) - {"sequence", "header", "body", "footer"}
+                or set(block.get("body", {})) - {"type", "ops"}):
+            raise ValueError(f"{name}: unsupported prefix control")
+        for stage, ops in zip(STAGES, stages):
+            for op in ops:
+                where = f"{prefix}.{name}.{stage}"
+                if not isinstance(op, dict) or not isinstance(op.get("id"), str) or not op["id"]:
+                    raise ValueError(f"{where}: missing operation ID")
+                ident = op["id"]
+                if ident in ids or len(ids) >= 4096:
+                    raise ValueError(f"{where}: duplicate or excessive operation {ident}")
+                ids.add(ident)
+                provider = providers.get(op.get("kernel"))
+                if (not provider or provider["op"] != op.get("op") or op.get("weight_refs")
+                        or provider.get("weights") or op.get("returns_status") is not True):
+                    raise ValueError(f"{where}: unsupported prefix provider for {ident}")
+                slots = op.get("graph_slots")
+                if not isinstance(slots, dict) or set(slots) != {"inputs", "outputs"}:
+                    raise ValueError(f"{where}: missing or extra graph slots for {ident}")
+                for role, ports in (("inputs", provider["inputs"]), ("outputs", provider["outputs"])):
+                    if set(slots[role]) != {port["name"] for port in ports}:
+                        raise ValueError(f"{where}: invalid {role} for {ident}")
+                for source in slots["inputs"].values():
+                    if source.startswith("external:"):
+                        key = source.removeprefix("external:")
+                        if key not in inputs or key not in buffers:
+                            raise ValueError(f"{where}: undeclared prefix input {key}")
+                    elif source not in available:
+                        raise ValueError(f"{where}: read before production {source}")
+                for key in slots["outputs"].values():
+                    if key not in buffers or key in inputs or key in available:
+                        raise ValueError(f"{where}: invalid prefix output {key}")
+                    available.add(key)
+        blocks["prefix_" + name] = block
+    if set(buffers) - inputs - available:
+        raise ValueError("unproduced prefix buffer")
+    graph.buffers.update(buffers)
+    graph.circuit["sequence"] = list(blocks) + graph.circuit["sequence"]
+    graph.circuit["block_types"] = blocks | graph.circuit["block_types"]
+    graph.circuit["required_numerical_contracts"] = base["required_numerical_contracts"]
+    return ids
+
+
 def expand(doc, *, state_slots=None):
     if doc["tensor_blocks_version"] != 1:
         raise ValueError("unsupported tensor block version")
@@ -68,40 +138,19 @@ def expand(doc, *, state_slots=None):
 
     for key, count in doc["inputs"].items():
         graph.buffers[key] = {"shape": [size(count)]}
-    if "prefix" in doc:
-        prefix = doc["prefix"]
-        if not re.fullmatch("[a-z][a-z0-9_]*", prefix):
-            raise ValueError("invalid prefix")
-        base = json.loads((ROOT / "circuits" / f"{prefix}.json").read_text())
-        if base["sequence"] != list(base["block_types"]) or len(base["sequence"]) != 1:
-            raise ValueError("expected one bounded prefix block")
-        for key in inputs.intersection(base["activation_buffers"]):
-            if graph.buffers[key] != base["activation_buffers"][key]:
-                raise ValueError("prefix input mismatch")
-        graph.buffers.update(base["activation_buffers"])
-        block = base["block_types"][base["sequence"][0]]
-        if block["header"] or block["footer"]:
-            raise ValueError("expected a dense prefix")
-        for op in block["body"]["ops"]:
-            for source in op["graph_slots"]["inputs"].values():
-                if source.startswith("external:"):
-                    key = source.removeprefix("external:")
-                    if key not in inputs or key not in base["activation_buffers"]:
-                        raise ValueError("undeclared prefix input")
-        graph.ops.extend(block["body"]["ops"])
-        graph.circuit["required_numerical_contracts"] = base[
-            "required_numerical_contracts"
-        ]
+    prefix_ids = _import_prefix(graph, doc["prefix"], inputs, providers) if "prefix" in doc else set()
+    rules = graph.circuit.setdefault("required_numerical_contracts", {})
+    for key, rule in doc.get("required_numerical_contracts", {}).items():
+        if key in rules and rules[key] != rule:
+            raise ValueError(f"conflicting prefix numerical contract {key}")
+        rules[key] = rule
 
     substitutions = doc.get("providers", {})
     used = set()
-    graph.circuit.setdefault("required_numerical_contracts", {}).update(
-        doc.get("required_numerical_contracts", {})
-    )
 
     def emit(inst):
         slot, provider, shape, sources, attrs = inst
-        if slot in graph.buffers or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", slot):
+        if slot in prefix_ids or slot in graph.buffers or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", slot):
             raise ValueError(f"invalid or duplicate result {slot}")
         original = providers[provider]
         if provider in substitutions:
@@ -178,7 +227,7 @@ def expand(doc, *, state_slots=None):
         if block in path or len(path) >= 16:
             raise ValueError("recursive or excessive block expansion")
         for item in doc["block_types"][block]["instructions"]:
-            if len(graph.ops) >= 4096:
+            if len(prefix_ids) + len(graph.ops) >= 4096:
                 raise ValueError("too many operations")
             if isinstance(item, list):
                 emit(resolve(item, env))

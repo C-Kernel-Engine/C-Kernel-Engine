@@ -1,4 +1,5 @@
 """Check service ownership across all circuits and shared native HTTP sources."""
+import functools
 import json
 import re
 
@@ -41,17 +42,29 @@ def families(circuits):
     return names
 
 
+@functools.lru_cache(maxsize=1)
+def numerical_symbols():
+    registry = json.loads((V8 / "kernel_maps/KERNEL_REGISTRY.json").read_text())
+    return {m["impl"]["function"] for m in registry["kernels"] if m.get("impl", {}).get("sources")}
+
+
 def check_source(path, source, names=None):
     names = families(load()[1]) if names is None else names
     # Keep string contents, including URLs. Ignore comments and join adjacent C strings.
     source = re.sub(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|//[^\n]*|/\*.*?\*/',
                     lambda m: m[1] or " ", source.replace("\\\n", ""), flags=re.S)
     source = re.sub(r'"\s*"', '', source)
+    # Include function pointers as well as calls. Data movement from libc
+    # has no kernel source and remains available to the shared host.
+    code = re.sub(r'"(?:\\.|[^"\\])*"', "", source)
+    direct = set(re.findall(r"\b[A-Za-z_]\w*\b", code)) & numerical_symbols()
+    if direct:
+        raise ValueError(f"{path}: direct numerical binding {sorted(direct)}. Generate it from a kernel map.")
     rules = {
         "family literal or symbol": r"(?<![a-z])(?:" + "|".join(map(re.escape, sorted(names))) + r")(?![a-z])",
         "literal model comparison": r'\b(?:str(?:n?cmp|n?casecmp|str|casestr)|memcmp)\s*\(\s*(?:[\w.>-]+(?:->|\.))?model\s*,\s*"',
         "model dispatch": r"\b(?:str(?:n?cmp|n?casecmp|str|casestr)|memcmp)\s*\([^;{}]*?\b(?:family|model_id|model_name|architecture)\b",
-        "hardcoded worker metadata": r'(?:->|\.)\s*(?:family|schema|hint_bytes|hint_tokens|stream_bytes|file_tokens|file_windows|max_text_bytes|max_frames)\s*=\s*(?:"|[0-9])',
+        "hardcoded worker metadata": r'(?:->|\.)\s*(?:family|schema|hint_bytes|hint_tokens|stream_bytes|file_tokens|file_windows|max_text_bytes|max_frames|pcm_sessions|idle_seconds)\s*=\s*(?:"|[0-9])',
         "speech route or schema": r'/(?:v1/)?audio/(?:speech|transcriptions)|cke\.[\w.-]+\.capabilities\.v\d+',
         "direct weights access": r'\b(?:open|fopen|openat)\s*\([^;]*?\.bump"',
         "package asset": r'"[^"\n]*\.(?:ckvoice|cklex|gguf|safetensors)"',
