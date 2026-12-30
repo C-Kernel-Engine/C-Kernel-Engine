@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the bounded native two-slot session against isolated Gemma decode.
+"""Compare the bounded native two-slot session against isolated decode.
 
 This is a local artifact-specific check. It does not certify HTTP scheduling,
 prefill cancellation, sampling, or a throughput improvement.
@@ -73,7 +73,7 @@ def bind_session(session):
     session.ck_session_v8_batch2_position.restype = ctypes.c_int
 
 
-def certify(bundle: Path, session_library: Path, max_extra_bytes: int) -> dict:
+def certify(bundle: Path, session_library: Path, max_extra_bytes: int, *, rewind=False) -> dict:
     model_path = bundle / "libmodel.so"
     weights_path = bundle / "weights.bump"
     manifest_path = bundle / "weights_manifest.map"
@@ -113,7 +113,11 @@ def certify(bundle: Path, session_library: Path, max_extra_bytes: int) -> dict:
         raise RuntimeError("isolated model init failed")
     isolated = []
     try:
-        for prompt, token in zip(PROMPTS, NEXT_TOKENS):
+        cases = list(zip(PROMPTS, NEXT_TOKENS))
+        replacement = 103
+        if rewind:
+            cases.append((PROMPTS[0], replacement))
+        for prompt, token in cases:
             model.ck_model_kv_cache_reset()
             values = (ctypes.c_int32 * len(prompt))(*prompt)
             output = (ctypes.c_float * vocab)()
@@ -142,6 +146,7 @@ def certify(bundle: Path, session_library: Path, max_extra_bytes: int) -> dict:
         if status != 0:
             raise RuntimeError(f"batch admission failed: {status}; needs {needed.value} bytes")
         outputs = [(ctypes.c_float * vocab)() for _ in range(2)]
+        tickets = []
         for slot, prompt in enumerate(PROMPTS):
             values = (ctypes.c_int32 * len(prompt))(*prompt)
             ticket = ctypes.c_uint64()
@@ -149,6 +154,7 @@ def certify(bundle: Path, session_library: Path, max_extra_bytes: int) -> dict:
                 handle, slot, values, len(prompt), outputs[slot], ctypes.byref(ticket))
             if status != 0 or not ticket.value:
                 raise RuntimeError(f"slot {slot} prefill failed: {status}")
+            tickets.append(ticket.value)
         output_ptrs = (ctypes.POINTER(ctypes.c_float) * 2)(*outputs)
         mask = ctypes.c_uint32()
         status = session.ck_session_v8_batch2_step(
@@ -171,6 +177,35 @@ def certify(bundle: Path, session_library: Path, max_extra_bytes: int) -> dict:
         if not all(all(value for key, value in row.items() if key.startswith("exact_"))
                    for row in comparisons):
             raise AssertionError("native two-slot output/state differs from isolated execution")
+        if rewind:
+            # Replace the last evaluated row at equal length so the entire
+            # active KV range can be compared to the isolated replay.
+            slot_args = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint64]
+            i32 = ctypes.c_int32
+            session.ck_session_v8_batch2_suspend.argtypes = slot_args + [i32]
+            session.ck_session_v8_batch2_resume_prefix.argtypes = slot_args + [
+                i32, i32, i32, ctypes.POINTER(ctypes.c_uint64)]
+            session.ck_session_v8_batch2_prefill_append.argtypes = slot_args + [
+                ctypes.POINTER(i32), i32, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(i32)]
+            old = isolated[0][2]
+            fresh, done = ctypes.c_uint64(), i32()
+            if session.ck_session_v8_batch2_suspend(handle, 0, tickets[0], old):
+                raise RuntimeError("could not park edited slot")
+            if session.ck_session_v8_batch2_resume_prefix(
+                    handle, 0, tickets[0], old, old - 1, old, ctypes.byref(fresh)
+            ) or fresh.value in (0, *tickets):
+                raise RuntimeError("could not rewind with a fresh ticket")
+            if session.ck_session_v8_batch2_prefill_append(
+                    handle, 0, fresh, (i32 * 1)(replacement), 1, outputs[0], ctypes.byref(done)
+            ) or done.value != old:
+                raise RuntimeError("replacement row failed")
+            for slot, reference in enumerate((isolated[2], isolated[1])):
+                position = i32()
+                if session.ck_session_v8_batch2_position(handle, slot, ctypes.byref(position)):
+                    raise RuntimeError("position after edit unavailable")
+                if (bytes(outputs[slot]), kv_hash(), position.value) != reference:
+                    raise AssertionError(f"slot {slot} diverged after edit")
+                comparisons[slot]["exact_after_peer_or_self_edit"] = True
         return {"status": "pass", "model": model_identity,
                 "engine": engine_identity, "tokenizer": tokenizer_identity,
                 "session": session_identity,
@@ -188,9 +223,11 @@ def main() -> None:
     parser.add_argument("--session-library", type=Path, required=True)
     parser.add_argument("--max-extra-bytes", type=int, default=1 << 30)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--rewind", action="store_true",
+                        help="require exact replacement-row and unchanged peer state")
     args = parser.parse_args()
     report = certify(args.bundle.resolve(), args.session_library.resolve(),
-                     args.max_extra_bytes)
+                     args.max_extra_bytes, rewind=args.rewind)
     output = json.dumps(report, indent=2, sort_keys=True)
     if args.report:
         args.report.write_text(output + "\n")

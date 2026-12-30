@@ -239,6 +239,86 @@ def _description(path, data, digest):
     }
 
 
+def checked_graph_pair(root):
+    """Read the two outputs of compile_checked_bundle_v8 as a single phase."""
+    call_path, layout_path = root / 'call.json', root / 'layout.json'
+    if not call_path.is_file() or not layout_path.is_file():
+        return {}
+    call, call_sha, _, call_error = _read(call_path, MAX_FILE_BYTES)
+    layout, layout_sha, _, layout_error = _read(layout_path, MAX_FILE_BYTES)
+    if call_error or layout_error:
+        raise ValueError('invalid call.json or layout.json')
+    mode = call.get('mode')
+    if call.get('format') != 'lowered-ir-v3' or not isinstance(call.get('entry'), dict):
+        return {}
+    if (mode not in ('prefill', 'decode') or layout.get('mode') != mode
+            or layout.get('format') != 'memory-layout-v7'
+            or not isinstance(call.get('operations'), list)
+            or not isinstance(call.get('memory'), dict) or not call['memory']
+            or call['memory'] != layout.get('memory')
+            or not isinstance(call.get('config'), dict) or not isinstance(layout.get('config'), dict)
+            or not call['config'].get('model') or call['config']['model'] != layout['config'].get('model')):
+        raise ValueError('incompatible checked call and layout')
+    return {f'lowered_{mode}_call': (call, call_path, call_sha),
+            f'layout_{mode}': (layout, layout_path, layout_sha)}
+
+
+def _declaration(value):
+    """Describe local templates without expanding inheritance or picking a runtime path."""
+    blocks = value.get('block_types') or value.get('components') or {}
+    result = {'extends': _label(value.get('extends')), 'blocks': []}
+    if not isinstance(blocks, dict):
+        return result
+    sequence = value.get('sequence')
+    order = sequence if isinstance(sequence, list) else list(blocks)
+    result['ordered'] = isinstance(sequence, list)
+    for key in order:
+        block = blocks.get(key) if isinstance(key, str) else None
+        if not isinstance(block, dict):
+            continue
+        groups = []
+
+        def add(label, ops):
+            if not isinstance(ops, list):
+                return
+            names = []
+            for op in ops:
+                if isinstance(op, dict):
+                    name = _label(op.get('op'))
+                    if name and op.get('when'):
+                        name += ' (conditional)'
+                else:
+                    name = _label(op)
+                if name:
+                    names.append(name)
+            if names:
+                groups.append({'label': label, 'ops': names})
+
+        sections = block.get('sequence')
+        if isinstance(sections, list) and any(isinstance(item, dict) for item in sections):
+            add('sequence', sections)
+        else:
+            for section in sections or ('header', 'body', 'footer'):
+                data = block.get(section) if isinstance(section, str) else None
+                if isinstance(data, dict):
+                    add(section, data.get('ops'))
+                    variants = data.get('ops_by_kind')
+                    if isinstance(variants, dict):
+                        for kind, ops in variants.items():
+                            add(f'{section} / {kind}', ops)
+                else:
+                    add(section, data)
+        if not groups:
+            add('sequence', block.get('declared_sequence') or sections)
+        add('ops', block.get('ops'))
+        for branch in block.get('branches') or []:
+            if isinstance(branch, dict):
+                add(f"branch / {branch.get('name', '?')}", (branch.get('producer') or branch).get('ops'))
+        result['blocks'].append({'name': key, 'groups': groups,
+                                 'reference': _label(block.get('circuit') or block.get('template'))})
+    return result
+
+
 def build_component_inventory(root: Path, circuits: Path | None = None):
     root = root.resolve()
     issues = []
@@ -288,6 +368,7 @@ def build_component_inventory(root: Path, circuits: Path | None = None):
                     contract = value.get('contract') if isinstance(value.get('contract'), dict) else {}
                     serving = value.get('serving') if isinstance(value.get('serving'), dict) else {}
                     catalog.append({'name': _label(value.get('name', entry.name)), 'family': _label(value.get('family')),
+                        'structure': _declaration(value),
                         'path': entry.name, 'sha256': digest, 'declared_status': _label(value.get('status')),
                         'contract_sections': sorted(contract), 'serving_profile': _label(serving.get('profile_ref')),
                         'runtime_invariants': _invariants(contract.get('runtime_invariants')),

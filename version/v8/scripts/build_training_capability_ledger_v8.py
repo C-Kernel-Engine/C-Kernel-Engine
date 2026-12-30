@@ -224,8 +224,11 @@ def render_html(ledger: dict[str, Any]) -> str:
              'circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized '
              'forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: '
              '<code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>',
-             '<p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers '
-             'compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate '
+             '<p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats '
+             'compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. '
+             'Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. '
+             'Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 '
+             'destinations and accumulate in FP32 for mixed destinations. The separate '
              '<code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. '
              'The base stays frozen while the FP32 adapters learn. See '
              '<code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and '

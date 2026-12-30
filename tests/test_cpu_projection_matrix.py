@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from benchmarks.compare_projection_cpu import FORMATS, fixture
+from benchmarks.compare_projection_cpu import FORMATS, reference_files, max_error
+from tests.projection_cpu_oracle import fixture
 
 
 @pytest.mark.parametrize('kind', FORMATS)
@@ -45,3 +46,17 @@ def test_q5_native_tiles_match_individual_dot_products(m, n, k):
              out[1:].ctypes.data, m, n, k)
         assert np.isnan(out[[0,-1]]).all()
         assert out[1:-1].tobytes() == (expected if bias is None else expected + bias).tobytes()
+
+
+@pytest.mark.parametrize("kind", ["q4_k", "q6_k"])
+def test_isolated_oracle(tmp_path, kind):
+    x, w, expected, diagnostic = fixture(kind, 2, 8, 256, diagnostic=True)
+    actual, converted = reference_files(tmp_path, kind, 2, 8, 256)
+    assert (tmp_path / "x").read_bytes() == x.tobytes()
+    assert (tmp_path / "w").read_bytes() == w.tobytes()
+    assert bytes(actual) == expected.tobytes()
+    assert (None if converted is None else bytes(converted)) == (
+        None if diagnostic is None else diagnostic.tobytes())
+    assert max_error(expected.flatten(), actual) == 0
+    assert max_error([float("nan")], [0.0]) is None
+    assert max_error([1.5], [0.5]) == 1.0
