@@ -87,8 +87,8 @@
   },
   "impl": {
     "function": "gemv_q4_k_q8_k_repacked_parallel_dispatch",
-    "c_declaration": "void gemv_q4_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);",
-    "sources": ["src/kernels/gemm_kernels_q4k.c"],
+    "c_declaration": "void gemv_q4_k_q8_k_repacked_parallel_dispatch(float *y, const void *W, const void *x_q8, int M, int K);",
+    "sources": ["version/v8/src/ck_parallel_prefill_v8.c"],
     "variants": [
       {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
       {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},

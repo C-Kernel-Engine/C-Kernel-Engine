@@ -15,6 +15,60 @@
     "builder": "decision/build_clef_flash_option_summary_circuit.py",
     "sha256": "cb01eb617e83e668bcc855acad27845099fbed6d8dc0ac26dc3434b8d30fd153"
   },
+  "deepseek_v2_lite_chat": {
+    "builder": "scripts/deepseek_lite_v8.py",
+    "entry": "decoder",
+    "kwargs": {},
+    "sha256": "336f2beb6821596c19412246cac73674746c99de5f7f16fb5903d4d2c1488ae1"
+  },
+  "glm4v_flash_text": {
+    "builder": "scripts/glm4v_v8.py",
+    "entry": "decoder",
+    "kwargs": {},
+    "sha256": "5610868ac7ed7b8938ee43a4e75bb29a95c09215a375315c3f4c61d9190141a8"
+  },
+  "gpt_oss_120b": {
+    "builder": "scripts/gpt_oss_v8.py",
+    "entry": "decoder",
+    "kwargs": {
+      "variant": "120b"
+    },
+    "sha256": "c89b3df28e049a777cc38f9115b0adc7f700454bcfccd4e16946b5ca2f588ea5"
+  },
+  "gpt_oss_20b": {
+    "builder": "scripts/gpt_oss_v8.py",
+    "entry": "decoder",
+    "kwargs": {},
+    "sha256": "e0e35395f5a9b873864ce7e836280490e7ca9f248e3f4bbc1bace884e237d8a2"
+  },
+  "indra_tiny_footer": {
+    "builder": "scripts/indra_footer_circuit_v8.py",
+    "entry": "footer_circuit",
+    "kwargs": {},
+    "sha256": "d9cbb6891118415166686bad65687f970155b4dd03dc74a28ee3ae42d1f01990"
+  },
+  "intellect4_iq2_xs": {
+    "builder": "scripts/intellect4_native.py",
+    "entry": "decoder",
+    "kwargs": {
+      "capacity": 9
+    },
+    "sha256": "b83f1dc8ff0f96a20a9cdbc66dbf503bb877e9081e23638bfee778f2dface66d"
+  },
+  "lfm2_350m": {
+    "builder": "scripts/lfm2_v8.py",
+    "entry": "decoder",
+    "kwargs": {
+      "model": "lfm2_350m"
+    },
+    "sha256": "32f09fbde5d169f333316c6112625d09a43d51823e515b60d0bb70db46f1645f"
+  },
+  "lfm2_5_1_2b": {
+    "builder": "scripts/lfm2_v8.py",
+    "entry": "decoder",
+    "kwargs": {},
+    "sha256": "ef32d1c2546e28ce8d6e074015d52d3eb3bdf670d09419e1debac85e91981736"
+  },
   "ming3_aggregator_fp32_bounded": {
     "builder": "tts/build_ming3_aggregator_circuit.py",
     "sha256": "14ec0c56346d0aa193fccd6e62eb2513301c901e7b07d51da564253feebb29c9"
@@ -34,6 +88,26 @@
   "ming3_tts_flow_step_bounded": {
     "builder": "tts/build_ming3_flow_step_circuit.py",
     "sha256": "9d51ae291f3a03f5722d7caf59a054fc88dd5a4b11d17d67d41fe1ffe5c6f83d"
+  },
+  "ministral_decision": {
+    "builder": "decision/nemotron_decision.py",
+    "entry": "diagnostic_circuit",
+    "kwargs": {},
+    "sha256": "d4e6c81e2a749c32fe0a1f56dd836a2ed245ec197642ab37e9ff083e6c30fa41"
+  },
+  "nemochonk_nano_decode": {
+    "builder": "scripts/nemochonk_nano_v8.py",
+    "entry": "decoder",
+    "kwargs": {},
+    "sha256": "683cb71f7be4136d751d93ddb134fea28fea42e87078d04903be677b128231a2"
+  },
+  "nemochonk_nano_draft": {
+    "builder": "scripts/nemochonk_nano_v8.py",
+    "entry": "decoder",
+    "kwargs": {
+      "draft": true
+    },
+    "sha256": "7070ed72c9b0437662da9a899aaace36b74eca073d5f59948fa0c0e8956d7e6e"
   },
   "qwen3_tts_code_predictor_decode_bounded": {
     "builder": "tts/build_qwen3_tts_code_predictor_decode_circuit.py",
@@ -186,5 +260,19 @@
   "qwen3_tts_two_frame_waveform_bounded": {
     "builder": "tts/build_qwen3_tts_two_frame_waveform_circuit.py",
     "sha256": "fe4eb5687b0b0c5ff3d7af9a3e2f3c5ca888c2b5d83eea283743bf25b1df4c2f"
+  },
+  "unlimited_ocr_cached_logits": {
+    "builder": "scripts/unlimited_ocr_decoder_v8.py",
+    "entry": "unlimited_ocr_cached_logits_circuit",
+    "kwargs": {
+      "past_rows": 1
+    },
+    "sha256": "a2264d95e6477a27fe824e4b2682e4233502fdaacaf93500825e7a6db424cf4a"
+  },
+  "unlimited_ocr_clip": {
+    "builder": "scripts/unlimited_ocr_clip_v8.py",
+    "entry": "unlimited_ocr_clip_circuit",
+    "kwargs": {},
+    "sha256": "5643326b138c8a027a605723e5c4e88e21c0ff445f8fe5f570cc39e9eec01748"
   }
 }

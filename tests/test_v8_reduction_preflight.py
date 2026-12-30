@@ -182,7 +182,7 @@ def test_diagnostic_builders_declare_shared_reductions(monkeypatch, shared_plans
     import importlib
 
     from dsl_compiler.reduction_preflight import operation_sites
-    from version.v8.scripts.export_diagnostic_circuit_v8 import catalog, verify_snapshot
+    from version.v8.scripts.export_diagnostic_circuit_v8 import build_named_graph, catalog, verify_snapshot
 
     _, _, plans = shared_plans
     operations = {}
@@ -193,9 +193,10 @@ def test_diagnostic_builders_declare_shared_reductions(monkeypatch, shared_plans
         monkeypatch.syspath_prepend(str(V8 / folder))
     for name, recipe in catalog().items():
         source = V8 / recipe["builder"]
-        builder = importlib.import_module(source.stem)
+        builder = importlib.import_module("version.v8." + recipe["builder"][:-3].replace("/", ".")
+                                          if "entry" in recipe else source.stem)
         assert Path(builder.__file__).resolve() == source
-        graph = builder.build_circuit()
+        graph = build_named_graph(recipe) if "entry" in recipe else builder.build_circuit()
         for block, section, node in operation_sites(graph):
             provider = node.get("kernel")
             if provider in operations:

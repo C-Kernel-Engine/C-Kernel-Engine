@@ -50,6 +50,51 @@ def emit_snapshot(build_graph, default_output, description):
     emit_diagnostic(build_graph, default_output, catalog()[name]["sha256"], description)
 
 
+def build_graph(builder, kwargs):
+    match = re.fullmatch(r"(scripts|decision|tts)\.([A-Za-z_]\w*):([A-Za-z_]\w*)", builder)
+    if not match:
+        raise ValueError("expected scripts, decision or tts followed by .module:function")
+    if not isinstance(kwargs, dict):
+        raise ValueError("--kwargs must be a JSON object")
+    area, module, function = match.groups()
+    original = sys.path[:]
+    try:
+        sys.path[:0] = [str(V8.parents[1]), str(V8 / area)]
+        source = importlib.import_module(f"version.v8.{area}.{module}")
+        if Path(source.__file__).resolve() != V8 / area / (module + ".py"):
+            raise ValueError("builder loaded from unexpected location")
+        result = getattr(source, function)(**kwargs)
+        from version.v8.scripts.checked_sequence_v8 import Sequence
+        from version.v8.scripts.checked_circuit_authoring_v8 import Graph
+    finally:
+        sys.path[:] = original
+    if isinstance(result, Sequence):
+        result = result.finish()
+    graph = result[0] if isinstance(result, tuple) else result
+    if isinstance(graph, Graph):
+        graph = graph.circuit
+    if not isinstance(graph, dict) or "block_types" not in graph or "sequence" not in graph:
+        raise ValueError("builder did not return a circuit or a tuple starting with a circuit")
+    return graph
+
+
+def build_named_graph(recipe):
+    module = Path(recipe["builder"]).with_suffix("").as_posix().replace("/", ".")
+    return build_graph(module + ":" + recipe["entry"], recipe["kwargs"])
+
+
+def export_recipe(name, recipe, candidate):
+    if "entry" in recipe:
+        graph = build_named_graph(recipe)
+        if graph.get("name") != name:
+            raise ValueError("generated circuit identity differs from catalog")
+        candidate.write_bytes(verified_bytes(graph, name, recipe["sha256"]))
+    else:
+        subprocess.run([sys.executable, str(V8 / recipe["builder"]), "--output", str(candidate)], check=True)
+    if hashlib.sha256(candidate.read_bytes()).hexdigest() != recipe["sha256"]:
+        raise ValueError(f"{name}: export differs from its pinned circuit")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     choice = parser.add_mutually_exclusive_group(required=True)
@@ -92,28 +137,11 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
             candidate = Path(tmp) / path.name
-            recipe = recipes[args.name]
-            subprocess.run([sys.executable, str(V8 / recipe["builder"]), "--output", str(candidate)], check=True)
-            if hashlib.sha256(candidate.read_bytes()).hexdigest() != recipe["sha256"]:
-                raise SystemExit(f"{args.name}: export differs from its pinned circuit")
+            export_recipe(args.name, recipes[args.name], candidate)
             candidate.replace(path)
     else:
         # Only import a repository authoring module explicitly selected by the caller.
-        match = re.fullmatch(r"(scripts|decision|tts)\.([A-Za-z_]\w*):([A-Za-z_]\w*)", args.builder)
-        if not match:
-            parser.error("expected scripts, decision or tts followed by .module:function")
-        kwargs = json.loads(args.kwargs or "{}")
-        if not isinstance(kwargs, dict):
-            parser.error("--kwargs must be a JSON object")
-        area, module, function = match.groups()
-        sys.path[:0] = [str(V8.parents[1]), str(V8 / area)]
-        result = getattr(importlib.import_module(f"version.v8.{area}.{module}"), function)(**kwargs)
-        graph = result[0] if isinstance(result, tuple) else result
-        from version.v8.scripts.checked_circuit_authoring_v8 import Graph
-        if isinstance(graph, Graph):
-            graph = graph.circuit
-        if not isinstance(graph, dict) or "block_types" not in graph or "sequence" not in graph:
-            parser.error("builder did not return a circuit or a tuple starting with a circuit")
+        graph = build_graph(args.builder, json.loads(args.kwargs or "{}"))
         name = graph.get("name")
         if not isinstance(name, str) or not re.fullmatch(r"[\w.-]+", name):
             parser.error("builder returned an invalid circuit name")

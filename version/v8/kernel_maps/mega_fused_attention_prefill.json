@@ -74,8 +74,7 @@
     "c_declaration": "void mega_fused_attention_prefill(float *output, const float *input, const float *residual, const float *ln1_gamma, const void *wq, const float *bq, CKDataType wq_dt, const void *wk, const float *bk, CKDataType wk_dt, const void *wv, const float *bv, CKDataType wv_dt, const void *wo, const float *bo, CKDataType wo_dt, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int start_pos, int tokens, int cache_capacity, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps, void *scratch);",
     "sources": [
       "src/kernels/fused/mega_fused_attention_prefill.c",
-      "src/kernels/fused/prefill_fused_gemm.c",
-      "src/kernels/fused/attention_fused_gqa.c"
+      "src/kernels/fused/prefill_fused_gemm.c"
     ],
     "variants": [
       {"name": "default", "requires": [], "compile_flags": []}

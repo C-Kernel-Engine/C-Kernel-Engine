@@ -45,3 +45,32 @@ class Representation(unittest.TestCase):
         self.assertTrue(gaps(["x", "x"]) - gaps(["x"]))
         self.assertTrue(gaps(["y"]) - gaps(["x"]))
         self.assertFalse(gaps([]) - gaps(["x"]))
+
+    def test_provider_macro_needs_a_real_public_definition(self):
+        source = r"""
+#define PROJECTION(id, type) \
+static float id##_internal(void) { return 0; } \
+int rows_##id##_checked(type x) { return id##_internal(); }
+PROJECTION(q4, float)
+#undef PROJECTION
+PROJECTION(q8, float)
+#define DECLARE(id) int id(void);
+DECLARE(prototype)
+"""
+        self.assertEqual(list(definitions(source)), ["rows_q4_checked"])
+
+    def test_static_path_does_not_grant_a_direct_binding(self):
+        from scripts.check_kernel_representation import symbol_index
+        root = self.path, "rows"
+        helper = self.path, "helper"
+        leaf = "src/kernels/math.c", "leaf"
+        calls = {root: {"helper"}, helper: {"leaf", "rows"}, leaf: set()}
+        index = {x["symbol"]: x for x in symbol_index({root, leaf}, calls, [self.row])}
+        self.assertEqual(index["leaf"]["direct_maps"], [])
+        self.assertEqual(index["leaf"]["root_maps"], ["rows_v1"])
+        self.assertEqual(index["leaf"]["caller_chain"], ["::".join(helper), "::".join(root)])
+        self.assertTrue(compare({root, leaf}, [self.row], {self.path}, [])[0])
+        duplicate = "src/kernels/other.c", "leaf"
+        for entry in symbol_index({root, leaf, duplicate}, calls, [self.row]):
+            if entry["symbol"] == "leaf":
+                self.assertFalse(entry["caller_chain"])

@@ -159,7 +159,19 @@ def check(body, base, head):
     require(len(lines) == 1, "declare one Execution line as described in CONTRIBUTING.md")
     line = lines[0].strip()
     if re.fullmatch(r"infrastructure .{12,}", line):
-        require(not records, "infrastructure cannot change model completion records")
+        # Permit a one-way migration of pre-ownership partial records. Never
+        # permit a change to an existing link, capability, status or evidence.
+        for path in records:
+            for revision in (base, head):
+                require(path.endswith(".json") and git("ls-tree", revision, "--", path).startswith(b"100644 blob "),
+                        "infrastructure cannot create or delete execution records")
+            before, after = read(base, path), read(head, path)
+            require(before.get("status") == "partial" and "circuit" not in before
+                    and "related_circuits" not in before and isinstance(after.get("circuit"), str)
+                    and after["circuit"] and before == {k: v for k, v in after.items()
+                                                        if k not in {"circuit", "related_circuits"}},
+                    "infrastructure can only link existing unbound partial records")
+            check_record(after, before, set())
         require(
             not any(
                 p.startswith(("version/v8/circuits/", "version/v8/model_maps/")) and p.endswith(".json")

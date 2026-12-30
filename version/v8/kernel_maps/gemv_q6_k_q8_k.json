@@ -80,7 +80,7 @@
   "impl": {
     "function": "gemv_q6_k_q8_k",
     "c_declaration": "void gemv_q6_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);",
-    "sources": ["src/kernels/gemm_kernels_q6k.c"],
+    "sources": ["src/kernels/gemm_kernels_q6k_q8k.c"],
     "variants": [
       {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
       {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},

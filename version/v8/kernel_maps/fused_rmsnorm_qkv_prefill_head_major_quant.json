@@ -54,7 +54,7 @@
   ],
   "impl": {
     "function": "fused_rmsnorm_qkv_prefill_head_major_quant",
-    "sources": ["src/kernels/fused/rmsnorm_qkv.c"],
+    "sources": ["src/kernels/fused/prefill_fused_gemm.c"],
     "variants": [
       {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
     ]

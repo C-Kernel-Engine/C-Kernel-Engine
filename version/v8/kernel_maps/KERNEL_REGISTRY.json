@@ -71270,7 +71270,7 @@
       "impl": {
         "function": "fused_rmsnorm_qkv_prefill_head_major_quant",
         "sources": [
-          "src/kernels/fused/rmsnorm_qkv.c"
+          "src/kernels/fused/prefill_fused_gemm.c"
         ],
         "variants": [
           {
@@ -74826,8 +74826,7 @@
         "function": "geglu_forward_bf16",
         "c_declaration": "void geglu_forward_bf16(const uint16_t *x, uint16_t *out, int tokens, int dim, float *scratch);",
         "sources": [
-          "src/kernels/geglu_kernels.c",
-          "src/kernels/bf16_utils.c"
+          "src/kernels/geglu_kernels.c"
         ],
         "variants": [
           {
@@ -88014,9 +88013,9 @@
       },
       "impl": {
         "function": "gemv_q4_k_q8_k_repacked_parallel_dispatch",
-        "c_declaration": "void gemv_q4_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);",
+        "c_declaration": "void gemv_q4_k_q8_k_repacked_parallel_dispatch(float *y, const void *W, const void *x_q8, int M, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_q4k.c"
+          "version/v8/src/ck_parallel_prefill_v8.c"
         ],
         "variants": [
           {
@@ -88981,7 +88980,7 @@
         "function": "gemv_q6_k_q8_k",
         "c_declaration": "void gemv_q6_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_q6k.c"
+          "src/kernels/gemm_kernels_q6k_q8k.c"
         ],
         "variants": [
           {
@@ -102977,7 +102976,7 @@
         "function": "kv_cache_store",
         "c_declaration": "void kv_cache_store(float *kv_cache_k, float *kv_cache_v, const float *k, const float *v, int layer, int pos, int num_kv_heads, int head_dim, int max_seq_len);",
         "sources": [
-          "src/kernels/kv_cache.c"
+          "src/kernels/kv_cache_kernels.c"
         ],
         "inline": true,
         "inline_code": "/* KV cache store is inlined as memcpy in codegen */"
@@ -121076,8 +121075,7 @@
         "c_declaration": "void mega_fused_attention_prefill(float *output, const float *input, const float *residual, const float *ln1_gamma, const void *wq, const float *bq, CKDataType wq_dt, const void *wk, const float *bk, CKDataType wk_dt, const void *wv, const float *bv, CKDataType wv_dt, const void *wo, const float *bo, CKDataType wo_dt, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int start_pos, int tokens, int cache_capacity, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps, void *scratch);",
         "sources": [
           "src/kernels/fused/mega_fused_attention_prefill.c",
-          "src/kernels/fused/prefill_fused_gemm.c",
-          "src/kernels/fused/attention_fused_gqa.c"
+          "src/kernels/fused/prefill_fused_gemm.c"
         ],
         "variants": [
           {
@@ -145197,7 +145195,7 @@
       "impl": {
         "function": "quantize_row_q8_0",
         "sources": [
-          "src/kernels/quantize_row_q8_k_sse.c"
+          "src/kernels/gemm_kernels_q8_0.c"
         ],
         "variants": [
           {

@@ -117,3 +117,23 @@ for row in logits:
                 self.assertIn("neutral.py", issues[0])
                 self.assertIn("symlink", issues[1])
                 self.assertFalse(list(gate.audit(head, base)))
+
+    def test_native_feedback_cannot_delegate_steps_to_python(self):
+        for cb in ("decoder.step", "lambda token: decoder.step([token])", "callback=model.forward"):
+            self.assertTrue(list(gate.python_issues(f"greedy_replay(runtime, seed, n, {cb})")))
+        self.assertFalse(list(gate.python_issues("greedy_replay(runtime, seed, n, observe)")))
+
+    def test_validate_related_and_unmodified_records(self):
+        for related in ("tiny", ["tiny"], ["../escape"], ["missing"], ["ok", "ok"]):
+            with patch.object(gate, "document", return_value={"circuit": "tiny", "related_circuits": related}):
+                with self.assertRaises(ValueError):
+                    gate.check_record("HEAD", "record.json", {"tiny": "a", "ok": "b"})
+        record = gate.RECORDS + "old.json"
+        def committed(command, *args):
+            if command == "ls-tree" and args[-1] == gate.RECORDS:
+                return (record + "\0").encode()
+            return b""
+        with patch.object(gate, "git", committed), patch.object(gate, "document", side_effect=[
+            {"circuit": "tiny", "related_circuits": ["removed"]}, {"block_types": {"b": {}}}, {}
+        ]):
+            self.assertIn("removed", list(gate.audit("base", "head"))[0])
