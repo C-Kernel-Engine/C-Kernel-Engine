@@ -230,6 +230,11 @@ def render_html(ledger: dict[str, Any]) -> str:
              'The base stays frozen while the FP32 adapters learn. See '
              '<code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and '
              '<code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>',
+             '<p><strong>Frozen eight-bit LoRA bases.</strong> Use <code>quant="int8"</code> for signed '
+              'bytes with zero point zero or <code>quant="fp8_e4m3fn"</code> for finite E4M3FN bytes. '
+              'Provide row-major weights and a positive FP32 <code>tensor_scale</code> multiplier. '
+              'Both paths compute input gradients in FP32 and train FP32 adapters. GGML Q8_0 uses '
+              'separate block scales. ModelOpt activation rounding and E5M2 are outside this contract.</p>',
              '<p><strong>Authoring, lowering, and execution are separate.</strong> The public '
              '<code>cke.nn</code> module list below comes from its Python source. A class existing there does '
              'not establish that v8 can lower it, select a backward provider, or certify a generated training '

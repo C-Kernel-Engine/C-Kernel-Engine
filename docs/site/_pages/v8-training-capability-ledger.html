@@ -1,8 +1,9 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>e522e1da5aecb582f595eb328df1a8ee44717c21c84451d2dfcd536fbd88c972</code>; provider maps: 917.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>7b7765b1d0afac1f415b87275b945fd00014118534c5683fdeafb592576ac1f3</code>; provider maps: 917.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
+<p><strong>Frozen eight-bit LoRA bases.</strong> Use <code>quant="int8"</code> for signed bytes with zero point zero or <code>quant="fp8_e4m3fn"</code> for finite E4M3FN bytes. Provide row-major weights and a positive FP32 <code>tensor_scale</code> multiplier. Both paths compute input gradients in FP32 and train FP32 adapters. GGML Q8_0 uses separate block scales. ModelOpt activation rounding and E5M2 are outside this contract.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>509</td><td>448</td><td>36</td><td>61</td><td>0</td><td>509</td></tr>
@@ -523,6 +524,8 @@
 <p>Each provider returns FP32 input gradients. Packed codes and scales stay fixed. The generated path accepts up to 1 MiB of block data including any tensor multiplier. MXFP4 uses an E8M0 scale per 32 values. GGML NVFP4 uses four unsigned E4M3 scales per 64 values and requires an explicit FP32 tensor multiplier. These contracts exclude ModelOpt rows, routed experts and derivatives through rounding.</p>
 <table class="table"><thead><tr><th>Frozen weight format</th><th>Input gradient providers</th></tr></thead><tbody>
 <tr><td>BF16</td><td>packed_projection_backward</td></tr>
+<tr><td>FP8_E4M3FN</td><td>packed_projection_backward</td></tr>
+<tr><td>INT8</td><td>packed_projection_backward</td></tr>
 <tr><td>MXFP4</td><td>packed_projection_backward</td></tr>
 <tr><td>NF4</td><td>packed_projection_backward</td></tr>
 <tr><td>NVFP4</td><td>packed_projection_backward</td></tr>
