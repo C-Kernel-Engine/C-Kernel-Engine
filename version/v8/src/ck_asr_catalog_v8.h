@@ -21,10 +21,15 @@ static int catalog_paths(char paths[][4096], const char *base, json_object *item
     return 1;
 }
 
-static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, size_t index) {
-    if (!json_object_is_type(spec, json_type_object) || json_object_object_length(spec) != 3 ||
-        !json_object_is_type(json_object_object_get(spec,"family"), json_type_string) ||
-        strcmp(json_object_get_string(json_object_object_get(spec,"family")), "whisper") ||
+static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, size_t index, const CKASRProfile *profile) {
+    if (!json_object_is_type(spec, json_type_object) || json_object_object_length(spec) != 3)
+        return 0;
+    json_object *declared = json_object_object_get(spec, "family");
+    /* Check the entire JSON string, including any embedded NUL bytes. */
+    if (!profile || !profile->family ||
+        !json_object_is_type(declared, json_type_string) ||
+        (size_t)json_object_get_string_len(declared) != strlen(profile->family) ||
+        memcmp(json_object_get_string(declared), profile->family, strlen(profile->family)) ||
         !catalog_paths(slot->paths, base, spec, "decoder") ||
         !catalog_paths(slot->paths+3, base, spec, "encoder")) return 0;
     CLIOptions *opt = &slot->options;
@@ -61,7 +66,7 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
     return resolve_symbol(enc->handle, "audio_wav_parse_memory", (void **)&slot->pair.parse_wav, true);
 }
 
-static int catalog_server(const char *file, int port) {
+static int catalog_server(const char *file, int port, const CKASRProfile *profile) {
     char base[4096];
     if (!realpath(file, base)) return 1;
     strrchr(base, '/')[1] = 0;
@@ -81,14 +86,14 @@ static int catalog_server(const char *file, int port) {
     json_object_object_foreach(models, name, spec) {
         if (!*name || strlen(name) > 128 ||
             strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") != strlen(name) ||
-            !catalog_load(slots+index, base, spec, index)) goto cleanup;
-        entries[index] = (CKASREntry){name, &slots[index].pair};
+            !catalog_load(slots+index, base, spec, index, profile)) goto cleanup;
+        entries[index] = (CKASREntry){name, &slots[index].pair, audio_supports_hints(&slots[index].decoder)};
         if (!strcmp(name,json_object_get_string(def))) {
             CKASREntry tmp = entries[0]; entries[0] = entries[index]; entries[index] = tmp;
         }
         index++;
     }
-    rc = ck_http_catalog_v8(entries, n, transcribe_upload, port);
+    rc = ck_http_catalog_v8(profile, entries, n, transcribe_upload, port);
 cleanup:
     for (int i=n-1; i>=0; i--) {
         ModelAPI *apis[] = {&slots[i].encoder, &slots[i].decoder};
@@ -100,6 +105,6 @@ cleanup:
     free(slots);
 done:
     json_object_put(root);
-    if (rc) fprintf(stderr, "Cannot serve ASR catalog. Supply distinct compatible Whisper pairs.\n");
+    if (rc) fprintf(stderr, "Cannot serve ASR catalog. Supply distinct compatible encoder and decoder pairs.\n");
     return rc;
 }

@@ -91,6 +91,14 @@ def post(url, payload, media="application/json", status=200):
         assert "error" in json.load(error)
 
 
+def same_transcription(first, other):
+    assert first["id"] and other["id"] and first["id"] != other["id"]
+    assert first["inference_seconds"] >= 0 and other["inference_seconds"] >= 0
+    def stable(result):
+        return {k: v for k, v in result.items() if k not in {"id", "inference_seconds"}}
+    assert stable(first) == stable(other)
+
+
 def test_audio_pair_matches_native_one_shot(tmp_path):
     root = package("CK_ASR_PAIR")
     encoder = root / "encoder"
@@ -118,7 +126,11 @@ def test_audio_pair_matches_native_one_shot(tmp_path):
         assert repeated.count(first["text"]) == 2
         assert first["generated_tokens"] == len(original["token_ids"])
         assert first["finish_reason"] == "stop"
-        assert json.loads(post(endpoint + "?model=local", data, "Audio/WAV")) == first
+        assert first["complete"] and first["stop"] == "eos"
+        from server.examples.whisper_http_client import transcribe
+        same_transcription(first, transcribe(url, WAV))
+        assert transcribe(url, WAV, hint="C kernel")["vocabulary_hint_applied"]
+        same_transcription(first, json.loads(post(endpoint + "?model=local", data, "Audio/WAV")))
         post(endpoint + "?model=other", data, "audio/wav", 404)
         post(endpoint + "?model=local&model=local", data, "audio/wav", 400)
         post(endpoint, b"bad", status=415)
@@ -126,7 +138,7 @@ def test_audio_pair_matches_native_one_shot(tmp_path):
         post(endpoint, b"x" * 1048577, "audio/wav", 413)
         post(endpoint + "?timestamps=true", data, "audio/wav", 400)
         post(url + "/v1/chat/completions", b"{}", status=404)
-        assert json.loads(post(url + "/audio/transcriptions", data, "audio/wav")) == first
+        same_transcription(first, json.loads(post(url + "/audio/transcriptions", data, "audio/wav")))
 
 
 def test_lexicon_speech_matches_generated_wav(tmp_path):
@@ -188,7 +200,28 @@ def test_media_contract(mode, tmp_path):
     with resident(mode, tmp_path, package("CK_MEDIA_TEST_HOST")) as url:
         post(url + "/v1/chat/completions", b"{}", status=404)
         if mode == "--asr":
+            with urlopen(url + "/health") as response:
+                health = json.load(response)
+            cap = health["capabilities"]
+            assert health["ready"] and cap["schema"] == "cke.fixture.capabilities.v1"
+            assert cap["audio"]["sample_rate_hz"] == 8000
+            assert cap["audio"]["max_seconds"] == 5
+            assert cap["vocabulary_hint"]["max_utf8_bytes"] == 16
+            with urlopen(url + cap["speech_discovery_path"]) as response:
+                descriptor, = json.load(response)["http_endpoints"]
+            assert descriptor["model_family"] == "fixture"
+            assert descriptor["service_instance_id"] == health["service_instance_id"]
             endpoint = url + "/v1/audio/transcriptions"
+            req = Request(endpoint, b"w\0av", {"Content-Type": "audio/wav", "X-CKE-Request-ID": "speech_17"})
+            with urlopen(req) as response:
+                result = json.load(response)
+                assert result["id"] == response.headers["X-CKE-Request-ID"] == "speech_17"
+                assert result["service_instance_id"] == health["service_instance_id"]
+            req.add_header("X-CKE-Request-ID", "invalid/id")
+            with pytest.raises(HTTPError) as error:
+                urlopen(req)
+            assert error.value.code == 400
+            post(endpoint + "?vocabulary_hint=" + "a"*17, b"w\0av", "audio/wav", 400)
             post(endpoint + "?model=other", b"w\0av", "audio/wav", 404)
             post(endpoint + "?model=local&model=local", b"w\0av", "audio/wav", 400)
             post(endpoint, b"w\0av", "text/plain", 415)
@@ -263,4 +296,4 @@ def test_native_whisper_catalog(tmp_path):
         if "second" in entries:
             second = json.loads(post(endpoint + "?model=second", data, "audio/wav"))
             assert second["model"] == "second" and second["text"]
-        assert json.loads(post(endpoint, data, "audio/wav")) == first
+        same_transcription(first, json.loads(post(endpoint, data, "audio/wav")))

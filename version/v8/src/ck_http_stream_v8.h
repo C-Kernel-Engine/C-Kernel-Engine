@@ -87,7 +87,7 @@ static int speech_chunk(SpeechStream *s, json_object *event, size_t start, size_
     if (!raw || used != n || n <= 44 || n%2 || memcmp(raw, "RIFF", 4) ||
         speech_le32(raw+4) != n-8 || memcmp(raw+8, "WAVEfmt ", 8) ||
         speech_le32(raw+16) != 16 || speech_le32(raw+20) != 65537 ||
-        speech_le32(raw+24) != 24000 || speech_le32(raw+28) != 48000 ||
+        speech_le32(raw+24) != s->host->rate || speech_le32(raw+28) != 2*s->host->rate ||
         speech_le32(raw+32) != 1048578 || memcmp(raw+36, "data", 4) ||
         speech_le32(raw+40) != n-44 || !SHA256(raw, n, digest)) {
         free(raw);
@@ -106,7 +106,7 @@ static int speech_chunk(SpeechStream *s, json_object *event, size_t start, size_
     json_object_object_add(event, "source_text", json_object_new_string(text));
     json_object_object_add(event, "source_start", json_object_new_int(ck_utf8_count_chars(s->text, start)));
     json_object_object_add(event, "source_end", json_object_new_int(ck_utf8_count_chars(s->text, end)));
-    json_object_object_add(event, "sample_rate_hz", json_object_new_int(24000));
+    json_object_object_add(event, "sample_rate_hz", json_object_new_int(s->host->rate));
     json_object_object_add(event, "samples", json_object_new_int((n-44)/2));
     json_object_object_add(event, "audio_start_sample", json_object_new_uint64(s->samples));
     s->samples += (n-44)/2;

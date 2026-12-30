@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include <poll.h>
+#include <limits.h>
 #include "ck_http_v8.h"
 #include "tokenizer/utf8.h"
 #include "ck_http_batch_v8.h"
@@ -51,16 +52,22 @@ static int collect(void *data, int32_t id, const char *text, size_t n, int32_t i
     return 0;
 }
 
-static enum MHD_Result reply(struct MHD_Connection *c, unsigned status, const char *body) {
+static enum MHD_Result reply_id(struct MHD_Connection *c, unsigned status, const char *body,
+                                const char *id) {
     struct MHD_Response *response = MHD_create_response_from_buffer(
         strlen(body), (void *)body, MHD_RESPMEM_MUST_COPY);
     if (!response) return MHD_NO;
     MHD_add_response_header(response, "Content-Type", "application/json");
     MHD_add_response_header(response, "Cache-Control", "no-store");
+    if (id) MHD_add_response_header(response, "X-CKE-Request-ID", id);
     if (status == 401) MHD_add_response_header(response, "WWW-Authenticate", "Bearer");
     enum MHD_Result result = MHD_queue_response(c, status, response);
     MHD_destroy_response(response);
     return result;
+}
+
+static enum MHD_Result reply(struct MHD_Connection *c, unsigned status, const char *body) {
+    return reply_id(c, status, body, NULL);
 }
 
 /* Same opaque ID shape as the Python host. Never recycle PIDs as keys
@@ -927,8 +934,18 @@ invalid:
     return reply(c, 400, "{\"error\":\"invalid or unsupported Responses request\"}");
 }
 
+/* Use the same descriptor for discovery, routing and upload limits. Each
+ * package supplies one callback. Image readers can also serve document/SVG. */
+typedef struct {
+    const char *path, *input, *output, *format;
+    size_t limit;
+} MediaRoute;
+
 typedef struct {
     CKSessionV8 *session;
+    const CKASRProfile *profile;
+    MediaRoute audio;
+    unsigned rate;
     Admission admission;
     TextHost text, second;
     ck_read_image_v8 read_image;
@@ -936,6 +953,8 @@ typedef struct {
     ck_transcribe_v8 transcribe;
     const CKASREntry *asr;
     size_t asr_count;
+    int catalog;
+    char instance[30];
     ck_synthesize_v8 synthesize;
     const char *speech_identity;
     pthread_mutex_t speech_lock;
@@ -948,21 +967,12 @@ typedef struct {
 #include "ck_http_identity_v8.h"
 #include "ck_http_image_v8.h"
 
-/* Use the same descriptor for discovery, routing and upload limits. Each
- * package supplies one callback. Image readers can also serve document/SVG. */
-typedef struct {
-    const char *path, *input, *output, *format;
-    size_t limit;
-} MediaRoute;
-
 static const MediaRoute *media_route(const Host *host) {
-    static const MediaRoute asr = { "/v1/audio/transcriptions", "audio/wav", "application/json",
-                                    "PCM16 mono 16000 Hz, up to 28 seconds", 1024 * 1024 };
     static const MediaRoute tts = { "/v1/audio/speech", "application/json", "audio/wav",
                                     "input up to 1024 UTF-8 bytes, default voice, WAV only", BODY_LIMIT };
     static const MediaRoute reader = { "/v1/images/read", "image/x-portable-pixmap", "application/json",
                                        "P6 RGB, maxval 255, one image", 8 * 1024 * 1024 };
-    if (host->transcribe) return &asr;
+    if (host->transcribe) return &host->audio;
     if (host->synthesize) return &tts;
     if (host->read_image && !host->session) return &reader;
     return NULL;
@@ -989,8 +999,14 @@ static json_object *media_info(Host *host, const MediaRoute *route, const char *
         json_object_object_add(media, "input_types", json_tokener_parse(
             "[\"image/x-portable-pixmap\",\"image/png\",\"image/jpeg\"]"));
 #endif
-    if (!strcmp(route->input, "audio/wav"))
-        json_object_object_add(media, "query", json_tokener_parse("[\"model\",\"vocabulary_hint\"]"));
+    if (host->asr) {
+        for (size_t i = 0; i < host->asr_count; ++i) {
+            if (strcmp(host->asr[i].name, name)) continue;
+            json_object_object_add(media, "query", json_tokener_parse(host->asr[i].hints ?
+                                   "[\"model\",\"vocabulary_hint\"]" : "[\"model\"]"));
+            break;
+        }
+    }
     return model;
 }
 
@@ -1063,12 +1079,67 @@ static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char
                                   size_t k, const char *value, size_t n) {
     (void)kind;
     ASRQuery *q = ctx;
-    if (!key || !value || strlen(key) != k || strlen(value) != n || n > 1024 ||
+    if (!key || !value || strlen(key) != k || strlen(value) != n ||
         !wire_valid(value, n)) q->invalid = 1;
     else if (!strcmp(key, "model") && !q->model) q->model = value;
     else if (!strcmp(key, "vocabulary_hint") && !q->hint) q->hint = value;
     else q->invalid = 1;
     return q->invalid ? MHD_NO : MHD_YES;
+}
+
+/* Describe only the loaded workers. The C loop executes one transcription at
+ * a time, without the Python queue, deadlines or active cancellation. */
+static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int discovery) {
+    json_object *body;
+    if (discovery) {
+        body = json_tokener_parse("{\"schema\":\"cke.speech.discovery.v1\",\"http_scope\":\"this_service\"}");
+        json_object *list = json_object_new_array();
+        json_object_object_add(body, "http_endpoints", list);
+        for (size_t i = 0; i < h->asr_count; ++i) {
+            json_object *item = json_tokener_parse(
+                "{\"method\":\"POST\",\"path\":\"/audio/transcriptions\","
+                "\"health_path\":\"/health\",\"ready\":true,\"long_audio\":false,"
+                "\"word_alignment\":false,\"segment_timestamps\":false}");
+            json_object_object_add(item, "model_family", json_object_new_string(h->profile->family));
+            json_object_object_add(item, "model", json_object_new_string(h->asr[i].name));
+            json_object_object_add(item, "default", json_object_new_boolean(i == 0));
+            json_object_object_add(item, "vocabulary_hint", json_object_new_boolean(h->asr[i].hints));
+            json_object_object_add(item, "service_instance_id", json_object_new_string(h->instance));
+            json_object_array_add(list, item);
+        }
+    } else {
+        body = json_tokener_parse(
+            "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true,\"ready\":true,"
+            "\"capabilities\":{\"resident\":true,"
+            "\"audio\":{\"format\":\"wav_pcm16\",\"channels\":1},"
+            "\"vocabulary_hint\":{},"
+            "\"speech_discovery_path\":\"/audio/discovery\",\"long_audio\":false,"
+            "\"word_alignment\":false,\"segment_timestamps\":false,\"request_deadlines\":false,"
+            "\"cancellation\":false}}");
+        json_object *caps = json_object_object_get(body, "capabilities");
+        json_object_object_add(caps, "schema", json_object_new_string(
+            h->catalog ? "cke.asr.capabilities.v1" : h->profile->schema));
+        json_object_object_add(body, "model_family", json_object_new_string(h->profile->family));
+        json_object *audio = json_object_object_get(caps, "audio");
+        json_object *hint = json_object_object_get(caps, "vocabulary_hint");
+        json_object_object_add(audio, "sample_rate_hz", json_object_new_int(h->profile->sample_rate_hz));
+        json_object_object_add(audio, "max_seconds", json_object_new_int(h->profile->max_seconds));
+        json_object_object_add(hint, "max_utf8_bytes", json_object_new_int(h->profile->hint_bytes));
+        json_object_object_add(hint, "max_tokens", json_object_new_int(h->profile->hint_tokens));
+        json_object_object_add(json_object_object_get(caps, "audio"), "max_upload_bytes",
+                               json_object_new_uint64(media_route(h)->limit));
+        json_object_object_add(json_object_object_get(caps, "vocabulary_hint"), "supported",
+                               json_object_new_boolean(h->asr[0].hints));
+        json_object_object_add(body, "service_instance_id", json_object_new_string(h->instance));
+        json_object_object_add(body, "model", json_object_new_string(h->asr[0].name));
+        json_object *models = json_object_new_array();
+        for (size_t i = 0; i < h->asr_count; ++i)
+            json_object_array_add(models, json_object_new_string(h->asr[i].name));
+        json_object_object_add(body, "models", models);
+    }
+    enum MHD_Result rc = reply(c, 200, json_object_to_json_string(body));
+    json_object_put(body);
+    return rc;
 }
 
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u) {
@@ -1077,22 +1148,45 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     if (query.invalid) return reply(c, 400, "{\"error\":\"unsupported or duplicate ASR option\"}");
     const CKASREntry *entry = find_asr(host, query.model);
     if (!entry) return reply(c, 404, "{\"error\":\"unknown ASR model\"}");
+    const char *id = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Request-ID");
+    char generated[30];
+    if (!id) {
+        if (new_id(generated, "asr__")) return MHD_NO;
+        id = generated;
+    }
+    if (!*id || strlen(id) > 64 ||
+        id[strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")])
+        return reply(c, 400, "{\"error\":\"invalid request ID\"}");
+    if (query.hint && *query.hint && !entry->hints)
+        return reply(c, 501, "{\"error\":\"vocabulary prompting unavailable\"}");
+    if (query.hint && strlen(query.hint) > host->profile->hint_bytes)
+        return reply(c, 400, "{\"error\":\"vocabulary hint exceeds provider byte limit\"}");
     int hint_count = 0;
     Output *out = calloc(1, sizeof(*out));
     if (!out) return MHD_NO;
     CKSessionGenerateResultV8 result = {
         .struct_size = sizeof(result), .abi_version = CK_SESSION_ABI_V8_VERSION
     };
+    struct timespec start, finish;
+    clock_gettime(CLOCK_MONOTONIC, &start);
     int rc = host->transcribe(entry->pair, (const uint8_t *)u->body, u->size,
                               query.hint ? query.hint : "", &hint_count, collect, out, &result);
+    clock_gettime(CLOCK_MONOTONIC, &finish);
     if (rc || out->overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
                                 result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
         free(out);
         if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT)
-            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or PCM16 WAV (mono, 16 kHz, up to 28 seconds)\"}");
+            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or PCM16 WAV\"}");
         return reply(c, 500, "{\"error\":\"transcription failed\"}");
     }
     json_object *response = json_object_new_object();
+    json_object_object_add(response, "id", json_object_new_string(id));
+    json_object_object_add(response, "service_instance_id", json_object_new_string(host->instance));
+    json_object_object_add(response, "inference_seconds", json_object_new_double(
+        (finish.tv_sec-start.tv_sec)+(finish.tv_nsec-start.tv_nsec)*1e-9));
+    int complete = result.stop_reason == CK_SESSION_STOP_EOS;
+    json_object_object_add(response, "complete", json_object_new_boolean(complete));
+    json_object_object_add(response, "stop", json_object_new_string(complete ? "eos" : "max_tokens"));
     json_object_object_add(response, "model", json_object_new_string(entry->name));
     json_object_object_add(response, "vocabulary_hint_applied", json_object_new_boolean(hint_count > 0));
     json_object_object_add(response, "vocabulary_hint_token_count", json_object_new_int(hint_count));
@@ -1101,7 +1195,7 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     json_object_object_add(response, "finish_reason", json_object_new_string(
         result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
     free(out);
-    enum MHD_Result ok = reply(c, 200, json_object_to_json_string(response));
+    enum MHD_Result ok = reply_id(c, 200, json_object_to_json_string(response), id);
     json_object_put(response);
     return ok;
 }
@@ -1630,6 +1724,11 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/cke/loaded-identity"))
         return host->identity[0] ? reply(c, 200, host->identity) :
             reply(c, 404, "{\"error\":\"identity unavailable\"}");
+    if (host->transcribe && !strcmp(method, "GET") && !strcmp(path, "/audio/discovery"))
+        return audio_status(host, c, 1);
+    if (host->transcribe && !strcmp(method, "GET") &&
+        (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
+        return audio_status(host, c, 0);
     if (!strcmp(method, "GET") && (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
         return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
@@ -1938,19 +2037,31 @@ bad_config:
     return 1;
 }
 
-int ck_http_asr_v8(void *pair, ck_transcribe_v8 callback, int port) {
-    const CKASREntry local = {"local", pair};
-    return ck_http_catalog_v8(&local, 1, callback, port);
+static int start_asr(Host *host, const CKASRProfile *profile, int port) {
+    if (!profile || !profile->schema || !profile->family || !profile->sample_rate_hz ||
+        !profile->max_seconds || !profile->max_upload_bytes || profile->max_upload_bytes > INT_MAX ||
+        !host->transcribe || new_id(host->instance, "inst_")) return 1;
+    host->profile = profile;
+    host->audio = (MediaRoute){"/v1/audio/transcriptions", "audio/wav", "application/json",
+                               "PCM16 mono WAV, see /health for limits", profile->max_upload_bytes};
+    return run_server(host, port);
 }
 
-int ck_http_catalog_v8(const CKASREntry *models, size_t count, ck_transcribe_v8 callback, int port) {
+int ck_http_asr_v8(const CKASRProfile *profile, void *pair, int hints, ck_transcribe_v8 callback, int port) {
+    CKASREntry local = {"local", pair, hints};
+    Host host = { .asr = &local, .asr_count = 1, .transcribe = callback };
+    return start_asr(&host, profile, port);
+}
+
+int ck_http_catalog_v8(const CKASRProfile *profile, const CKASREntry *models, size_t count, ck_transcribe_v8 callback, int port) {
     if (!models || !count || !callback) return 1;
-    Host host = { .asr = models, .asr_count = count, .transcribe = callback };
-    return run_server(&host, port);
+    Host host = { .catalog = 1, .asr = models, .asr_count = count, .transcribe = callback };
+    return start_asr(&host, profile, port);
 }
 
-int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, const char *identity, int port) {
-    Host host = { .provider = package, .synthesize = callback, .speech_identity = identity,
+int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, const char *identity, unsigned rate, int port) {
+    if (!rate || rate > INT_MAX/2) return 1;
+    Host host = { .rate = rate, .provider = package, .synthesize = callback, .speech_identity = identity,
                   .speech_lock = PTHREAD_MUTEX_INITIALIZER };
     return run_server(&host, port);
 }
