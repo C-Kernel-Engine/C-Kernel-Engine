@@ -2418,6 +2418,23 @@ FP32 projection with a scalar FP64 accumulator. Inspect the required and resolve
 contract in <code>footer/call.json</code>. The generated projection test checks
 both the provider and the result. Set <code>CKE_INDRA_TINY</code> to the pinned
 asset directory to include all nine page fixtures.</p>
+  <h3 id="native-stage-check">Check who executes each stage</h3>
+  <p>Run the import audit from the repository root before claiming native execution.
+  It follows local helpers, including untracked files. Keep reference frameworks in a
+  separate process so they cannot supply a missing operation in the candidate.</p>
+  <pre class="mb-code">python3 scripts/audit_model_runtime_dependencies.py --candidate path/to/runner.py
+python3 version/v8/scripts/bringup_checklist_v8.py native &#92;
+  --checked-bundle "$bundle" --output build/native-stage.json</pre>
+  <p>Use a trusted Linux bundle with a bound <code>arena.bin</code> containing the
+  weights, input and initial state. Keep that file private. The second command checks
+  the generated call sequence, memory layout, build identity and provider dependencies.
+  An isolated worker disables site packages, checks that a truncated arena fails and
+  executes the bound entry on a private copy. Inspect the loaded providers in the report.</p>
+  <p>A pass covers that entry and input. Keep the capability <code>partial</code> until
+  the full request path has independent parity evidence. List every candidate harness
+  under <code>evidence.candidate_sources</code> when submitting a
+  <code>generated-e2e</code> record.</p>
+
   <h3 id="reverse-native-audit">Trace a checked native entry back to its circuit</h3>
   <p>For a trusted single-entry bundle, supply the build identity hash from its build receipt.
   The audit checks the declared operation sequence against call IR, provider maps and the calls

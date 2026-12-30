@@ -1,6 +1,8 @@
 """Compare the serial Q8_0 experiment bit for bit with the existing x4 route."""
 import ctypes as ct
 import os
+import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +18,18 @@ def test_serial_panel():
     gemm.restype = gemv.restype = None
     panel = getattr(lib, "ck_q8_try_serial_panel", None)
     if os.environ.get("CK_REQUIRE_Q8_PANEL") == "1":
-        assert panel is not None
+        # The panel is private to GEMM. Exercise it directly via the same
+        # implementation in a test-only library without adding a public ABI.
+        symbols = subprocess.check_output(["nm", "--defined-only", lib._name], text=True)
+        assert any(line.split()[-1].split(".")[0] == "ck_q8_try_serial_panel"
+                   for line in symbols.splitlines() if line.strip()), "expected an unstripped panel build"
+        root = default.parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            so = Path(tmp) / "panel.so"
+            subprocess.run(["cc", "-O3", "-march=native", "-shared", "-fPIC",
+                            "-I" + str(root / "include"), str(root / "tests/q8_serial_panel_probe.c"),
+                            "-o", str(so)], check=True)
+            panel = ct.CDLL(str(so)).probe_q8_serial_panel
     if panel:
         panel.argtypes = [ct.c_void_p] * 3 + [ct.c_int] * 3
         panel.restype = ct.c_int

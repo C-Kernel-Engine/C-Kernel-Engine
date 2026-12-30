@@ -1,0 +1,371 @@
+{
+  "id": "attention_backward_causal_head_major_gqa_bf16",
+  "op": "attention_backward_causal_head_major_gqa_bf16",
+  "operation_interface": "attention_backward_causal_head_major_gqa_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "q",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "bf16",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "bf16",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "attn_weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "d_scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_d_output",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    }
+  ],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "aligned_context_window"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "attention_backward_causal_head_major_gqa_bf16",
+    "c_declaration": "void attention_backward_causal_head_major_gqa_bf16(const uint16_t *d_output, float *d_x, const uint16_t *q, const uint16_t *k, const uint16_t *v, const float *attn_weights, float *d_q, float *d_k, float *d_v, float *d_scores, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window, float *scratch_d_output, float *scratch_q, float *scratch_k, float *scratch_v);",
+    "sources": [
+      "src/kernels/attention_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_x",
+        "source": "null",
+        "cast": "float *"
+      },
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "source": "activation:v",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "attn_weights",
+        "source": "activation:attn_weights",
+        "cast": "const float *",
+        "ports": [
+          "input:attn_weights"
+        ]
+      },
+      {
+        "name": "d_q",
+        "source": "output:d_q",
+        "cast": "float *",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "source": "output:d_k",
+        "cast": "float *",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "d_v",
+        "source": "output:d_v",
+        "cast": "float *",
+        "ports": [
+          "output:d_v"
+        ]
+      },
+      {
+        "name": "d_scores",
+        "source": "scratch:d_scores",
+        "cast": "float *"
+      },
+      {
+        "name": "num_heads",
+        "source": "runtime:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "runtime:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "runtime:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "runtime:aligned_head_dim"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "runtime:aligned_context_window"
+      },
+      {
+        "name": "scratch_d_output",
+        "source": "scratch:scratch_d_output",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_q",
+        "source": "scratch:scratch_q",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_k",
+        "source": "scratch:scratch_k",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_v",
+        "source": "scratch:scratch_v",
+        "cast": "float *"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "BF16 Q, K, V and upstream gradient. FP32 probabilities and returned gradients. Legacy d_x is unused. Requires whole head groups and square context capacity."
+}

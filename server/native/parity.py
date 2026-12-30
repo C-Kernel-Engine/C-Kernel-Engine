@@ -7,7 +7,9 @@ from pathlib import Path
 import httpx
 from fastapi.testclient import TestClient
 
+from server.batch_http import Batch2HTTPOwner
 from server.live import create_app
+from server.serving_bundle import runtime_auto_bos_token, runtime_renderer_tokens
 from server.session_v8 import CK_SESSION_REQUEST_RAW_PROMPT, SessionV8
 from version.v8.scripts.ck_chat_completions_v8 import add_chat_completions_route
 from version.v8.scripts.test_serve_localhost_e2e import _parse_sse, _validate_stream
@@ -90,19 +92,31 @@ def main():
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument("--batch-replay-bytes", type=int,
+                        help="compare with Python batch2 decode replay using this arena budget")
     args = parser.parse_args()
     bundle = args.bundle.resolve()
     capacity = json.loads((bundle / "layout_decode.json").read_text())["config"]["context_length"]
     session = SessionV8.open(bundle, context_length=capacity, num_threads=args.threads)
+    batch = None
     try:
+        if args.batch_replay_bytes is not None:
+            batch = Batch2HTTPOwner(session, max_extra_bytes=args.batch_replay_bytes,
+                                    max_prompt_tokens=capacity,
+                                    stop_ids=session.generated_stop_ids(),
+                                    decode_replay_chunk_tokens=1, mixed_one_row=True)
         app = create_app(session, model="local", context_length=capacity, temperature=0,
+                         renderer_tokens=runtime_renderer_tokens(bundle),
+                         auto_bos_token_text=runtime_auto_bos_token(bundle),
                          chat_template=(bundle / "chat_template.jinja").read_text(),
                          flags=CK_SESSION_REQUEST_RAW_PROMPT, stats=False,
-                         extra_route_registrar=add_chat_completions_route)
+                         batch_http=batch, extra_route_registrar=add_chat_completions_route)
         with TestClient(app) as oracle, httpx.Client(
                 base_url=f"http://127.0.0.1:{args.port}", trust_env=False, timeout=180) as worker:
             return compare(oracle, worker, "local")
     finally:
+        if batch is not None:
+            batch.close()
         session.close()
 
 

@@ -928,6 +928,11 @@ def _generate_chat_contract_c_api(
         and "assistant" in turn_prefix_by_role))
     history_prefix = history_prefix.replace("{role}", str(role_labels.get("assistant") or "assistant"))
 
+    # Only restore an explicitly declared, active generation preamble.
+    lead = str(chat_contract.get("assistant_history_preamble") or "")
+    if not history_enabled or assistant_prefix != history_prefix + lead:
+        lead = ""
+
     def lit(value: str) -> str:
         return _c_string_literal(value)
 
@@ -970,6 +975,10 @@ static int ck_model_chat_append(char *output, int capacity, int position, const 
     return position + length;
 }}
 
+CK_EXPORT const char *ck_model_tool_protocol(void) {{
+    return {lit(str(chat_contract.get("tool_protocol") or ""))};
+}}
+
 CK_EXPORT int ck_model_has_chat_template(void) {{
     return 1;
 }}
@@ -1002,6 +1011,8 @@ CK_EXPORT int ck_model_format_turns(const char *system_text,
         if (!user_value) return -1;
         if (turn & 1) {{
             position = ck_model_chat_append(output, output_capacity, position, {lit(history_prefix)});
+            if ({int(bool(lead))} && strncmp(user_value, {lit(lead)}, sizeof({lit(lead)}) - 1))
+                position = ck_model_chat_append(output, output_capacity, position, {lit(lead)});
             position = ck_model_chat_append(output, output_capacity, position, user_value);
             position = ck_model_chat_append(output, output_capacity, position, {lit(history_suffix)});
             continue;

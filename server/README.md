@@ -18,7 +18,7 @@ behind the C session ABI shared with the native C worker.
 ## Native C worker
 
 Build with `make ck-host-v8` and run `make test-native-responses-v8` with
-libmicrohttpd and json-c development headers installed. Run
+libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
 CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
@@ -247,3 +247,150 @@ single-turn, bounded generation and a follow-up across Responses and Chat Comple
 the existing localhost SSE schema validator. Chat streams require a consistent ID,
 a final usage chunk and the completion marker. The command exits nonzero on
 a difference. These are functional checks. Measure latency separately.
+
+### Native scheduler acceptance
+
+Use the [native scheduler guide](../docs/site/serving.html#native-scheduling)
+to choose a resident or two-row worker. Rebuild the model's init, prefill
+and decode IR before generating C. Updating the host alone cannot add a
+missing model entry. Test with `make test-native-responses-v8` and the
+twelve live checks above for every selected schedule.
+
+For a resident worker, send A, unrelated B, then an extension of A. Verify
+the previous request ID and evaluated token count. Change system instructions
+and require a miss. For two-row execution, overlap a long response with two
+successive shorter responses. Verify output against isolated requests and
+positive symmetric per-peer step counts. A mixed step must be observed to
+certify prompt/decode overlap. Repeat after cancellation. A 200 response
+alone provides no evidence of sharing.
+
+The Python server remains supported. Deprecation requires equivalent
+tool and harness workflows, conversation APIs, supported sampling controls,
+modality coverage, admission and cancellation behavior, and verified deployment.
+For optional bearer authentication on loopback build with pkg-config and
+libcrypto development files. Configure `CK_NATIVE_KEYS_FILE` according to
+[local principals](../docs/site/serving.html#native-principals). Without it
+use one trusted client. Shared capacity, timing, rate limits and transport
+security still require deployment controls.
+
+See [native conversation items](../docs/site/serving.html#native-conversation-api)
+for item storage limits and sampling controls. Cache tests should vary one of
+user, conversation ID, safety identifier and prompt cache key at a time.
+Reusing an exact prefix under a changed identity is a regression. This rule
+does not secure the process-local history against other clients.
+
+### Bound concurrent native text requests
+
+Set `CK_NATIVE_QUEUE_DEPTH=2` to let two additional Chat or Responses
+requests wait for a free generation lane. Values 0 (default) through 4
+are supported. The oldest waiting request gets the next free lane.
+The server returns HTTP 429 on overflow or a 30 second wait timeout.
+Allow for this delay in client first-byte timeouts. Waiting clients
+receive no SSE keep-alives. Each holds an HTTP connection and request
+body within the existing limits. Control endpoints bypass the queue
+but share the eight-connection limit. Local unauthenticated workers
+expose `queued_requests` on `GET /v1/cke/native-progress`.
+
+Waiting requests own no model scratch, resident tickets or batch slots.
+The producer releases its lane after generation and history commit or
+cleanup. Cancellation never reassigns an active lane mid-prefill.
+This applies to serial and two-lane text serving. It adds no compute
+parallelism. Image and speech endpoints retain their existing behavior.
+
+### Reuse a changed tool history
+
+Enable serial reuse with `CK_NATIVE_RESIDENT_SLOTS=1`. Rebuild a combined
+bundle to expose `ck_model_rewind_kv_prefix` when the compiler recognizes
+full, position-indexed FP32 KV stores, causal prefill and bounded decode.
+The server compares actual rendered token IDs within the same owner.
+A user label alone provides no authentication.
+
+On divergence the worker validates the slot generation and old position,
+then moves both token and rotary cursors back. Attention cannot read the
+discarded suffix. Decode overwrites it without copying the cache. Repeated
+or shortened prompts replay at least the final token to produce logits.
+Inspect `performance.prefix_cache.rewound_tokens` for rows discarded and
+`usage.prompt_tokens_details.cached_tokens` in Chat for rows retained.
+Equivalent text can tokenize differently across tool turns. Compare cold
+and resumed logits before certifying a new bundle or arithmetic schedule.
+
+Legacy bundles, recurrent or windowed state, and two-slot replay still
+require an exact extension. No inverse recurrent update is attempted.
+
+### Combine prefix reuse and two-slot execution
+
+Set all three environment variables on the worker. Reuse requires a strict
+extension with exact token IDs and matching identity fields. A busy state
+cannot serve a second request. A miss takes the least recently used idle
+arena. The HTTP lane number is independent of the chosen physical slot.
+
+```sh
+CK_NATIVE_BATCH2=replay CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+python -m server.native.parity "$BUNDLE" --batch-replay-bytes 1073741824
+```
+
+Run the Python command on the builder. Also compare without the replay
+flag to check the original prefill schedule. Replay uses generated decode
+arithmetic for every prompt row. It can make a cold request slower. On
+Gemma 3, switching from cached decode to prefill-phase history changed
+a trailing newline versus cold prefill. That combination is rejected.
+A successful replay comparison says nothing about task quality or
+equivalence across all possible prompts.
+
+### Live native tool acceptance
+
+Use a disposable loopback worker with the generated Qwen3 tool contract.
+Set `CK_NATIVE_REQUIRE_TOOLS=1` when launching it. The versioned publisher
+template must match the circuit. Check the actual context capacity before
+starting Qwen Code. The client sends several thousand tokens of schemas.
+
+```sh
+make test-native-responses-v8
+make test-native-agent-clients-v8 NATIVE_AGENT_PORT=8080 NATIVE_AGENT_CONTEXT=8192 \
+    NATIVE_AGENT_RUN="$(mktemp -d)/run" NATIVE_QWEN_VERSION=0.25.1
+```
+
+The second target runs both installed coding clients and fails on either
+failure. Use a disposable test account and workspace. Clients execute tools.
+The native worker only returns structured calls. The OpenCode verifier
+requires an actual edit, passing test tool and final status. Qwen Code
+also requires artifact identity for certification.
+Supply independent digests through `NATIVE_AGENT_IDENTITY` and `NATIVE_SESSION_SHA256`.
+For Linux builds with libcrypto, prepare independent pins on the trusted
+builder. Use the exact staged binary, including any stripping.
+
+```sh
+python -m server.native.identity "$BUNDLE" build/ck-host-v8 > pins.json
+export NATIVE_AGENT_IDENTITY="$(jq -r .serving_identity pins.json)"
+export NATIVE_SESSION_SHA256="$(jq -r .session_library_sha256 pins.json)"
+LD_LIBRARY_PATH="$BUNDLE:${LD_LIBRARY_PATH:-/usr/lib}" CK_NATIVE_MEASURE_IDENTITY=1 \
+  CK_NATIVE_REQUIRE_TOOLS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
+```
+
+Pass both pins to the client test in a separate shell. Never take expected
+values from the running endpoint. The local harness reads
+`GET /v1/cke/loaded-identity` before and after the task. Without opt-in or
+with bearer keys enabled this internal endpoint returns 404.
+
+The native method `native_ordered_assets_v1` hashes compact JSON of the
+SHA-256 values in builder order for the model, engine and tokenizer libraries,
+weights, weights manifest map and tokenizer JSON. This digest differs from a
+Python serving.json identity. The session code is linked into ck-host-v8,
+so the session digest covers that executable. On startup the worker checks
+the executable mappings of the three libraries against device and inode,
+checks file metadata across initialization and hashing, and records a new
+instance ID. Allow for one full read of the weights. Keep trusted assets
+immutable. This startup snapshot provides no continuous integrity monitoring,
+signatures or isolation from untrusted native code. Keep Python serving
+available until the coding and modality checks pass.
+
+The HTTP fixture covers one call per turn, streamed and nonstreamed, stored
+and explicit histories, bad result IDs, invalid definitions and token limits.
+It uses scripted logits and does not certify model reasoning or task success.
+
+Chat also accepts complete groups of up to eight calls. A malformed member
+prevents the entire group from becoming executable calls. Results are
+paired by ID and replayed in declaration order. Set `parallel_tool_calls`
+to false when your client cannot manage dependencies between calls.
+Responses currently supports one call per turn.

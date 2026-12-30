@@ -38,6 +38,17 @@ def host():
                 revision=revision.stdout.strip() if not revision.returncode else None)
 
 
+def read_trial(db, key, phase, excluded):
+    """Validate the shared ledger envelope without importing any calibration code."""
+    row = db.execute("SELECT payload FROM runtime_trials_v1 WHERE id=?", (key,)).fetchone()
+    if key in excluded or not row or hashlib.sha256(row[0].encode()).hexdigest() != key:
+        raise ValueError('missing, superseded or corrupt trial')
+    trial = json.loads(row[0])
+    if trial['phase'] != phase:
+        raise ValueError('unexpected trial type')
+    return trial
+
+
 def summarize(samples, verified):
     medians = {}
     for name, values in samples.items():

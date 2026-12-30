@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger
 from benchmarks.plan_projection_cpu import replay
-from benchmarks.rebuild_q8_plan import read
+from benchmarks.runtime_ledger import read_trial as read
 from version.v8.scripts.scheduler_cost_v8 import POLICY
 
 

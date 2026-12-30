@@ -3,56 +3,64 @@ import argparse
 from contextlib import ExitStack
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger, scheduler_probe as probe
 from version.v8.scripts import scheduler_cost_v8 as scheduler
-from benchmarks.compare_runtime_gqa import adapter_identity
-from benchmarks.sweep_projection_contracts import blocks
 from version.v8.scripts.performance_planner_v8 import runtime_gate
 
 FORMATS = ('fp32', 'fp16', 'bf16', 'q8_0', 'q5_0', 'q4_k', 'q5_k', 'q6_k')
 
 
-def q6_requantized_oracle(x, logical):
-    """Diagnostic only. Emulate ik's Q6_K to Q8_0_R8 weight conversion on this fixture."""
-    groups = logical.astype(np.float32).reshape(-1, 32)
-    scale = np.max(np.abs(groups), axis=1, keepdims=True) / np.float32(127)
-    quantized = np.rint(groups * np.reciprocal(np.where(scale == 0, 1, scale)))
-    decoded = (quantized * scale.astype(np.float16)).reshape(logical.shape)
-    return x.astype(float) @ decoded.astype(float).T
+def adapter_identity(path):
+    # Only run on trusted, locally built adapters.
+    linked = subprocess.check_output(["ldd", str(path)], text=True)
+    libraries = {}
+    for line in linked.splitlines():
+        lib, sep, dest = line.strip().partition(" => ")
+        if sep and lib.startswith("libggml"):
+            libraries[lib] = ledger.fingerprint(dest.rsplit(" (", 1)[0])
+    if not libraries:
+        raise ValueError("expected shared GGML dependencies")
+    return dict(binary=ledger.fingerprint(path), libraries=libraries)
 
 
-def fixture(kind, m, n, k, *, diagnostic=False):
-    rng = np.random.default_rng(73)
-    x = rng.integers(-3, 4, (m, k)).astype('f4') / 16
-    # Align 32-value ik Q8_2_X4 and 256-value Q8_K maxima. Both scales are dyadic.
-    if kind.endswith('_k'):
-        x[:, ::32] = -127/16
-    elif kind.endswith('_0'):
-        x[:, ::32] = 127/16
-    w, logical = blocks(rng.integers(-7, 8, (n, k)).astype('f4') / 16, kind, rng)
-    result = x, w, x.astype(float) @ logical.astype(float).T
-    if diagnostic:
-        return (*result, q6_requantized_oracle(x, logical) if kind == 'q6_k' else None)
-    return result
+def reference_files(folder, kind, m, n, k):
+    """Finish oracle computation before launching any timed native process."""
+    script = Path(__file__).resolve().parents[1] / "tests/projection_cpu_oracle.py"
+    subprocess.run([sys.executable, str(script), str(folder), kind, str(m), str(n), str(k)], check=True)
+
+    def doubles(name):
+        data = (folder / name).read_bytes()
+        if len(data) != 8 * m * n:
+            raise ValueError("invalid reference size")
+        return memoryview(data).cast("d")
+
+    return doubles("expected"), doubles("converted") if kind == "q6_k" else None
+
+
+def max_error(output, expected):
+    error = 0.0
+    for value, ref in zip(output, expected, strict=True):
+        if not math.isfinite(value) or not math.isfinite(ref):
+            return None
+        error = max(error, abs(value - ref))
+    return error
 
 
 def compare(args, adapters, identity, kind, m, directory, *, record=None):
     n, k = args.width, args.depth
-    x, w, expected, converted = fixture(kind, m, n, k, diagnostic=True)
-    x.tofile(directory/'x')
-    w.tofile(directory/'w')
+    expected, converted = reference_files(directory, kind, m, n, k)
     ctx = dict(ledger.host(), shape=[m, n, k], weight=kind, activation='fp32', workers=1,
                seed=73, builds=identity, runner=ledger.fingerprint(__file__),
-               x=hashlib.sha256(x).hexdigest(), w=hashlib.sha256(w).hexdigest(),
+               x=ledger.fingerprint(directory/'x'), w=ledger.fingerprint(directory/'w'),
                oracle=hashlib.sha256(expected).hexdigest())
     samples = {name: [] for name in adapters}
     checks = {name: [] for name in adapters}
@@ -64,7 +72,7 @@ def compare(args, adapters, identity, kind, m, directory, *, record=None):
         processes = {}
         for name, binary in adapters.items():
             cmd = [binary.resolve(), str(m), str(n), str(k), str(FORMATS.index(kind)),
-                   str(w.nbytes), directory/'x', directory/'w', args.library.resolve()]
+                   str((directory/'w').stat().st_size), directory/'x', directory/'w', args.library.resolve()]
             processes[name] = stack.enter_context(subprocess.Popen(
                 cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE))
         for i in range(13):
@@ -78,21 +86,23 @@ def compare(args, adapters, identity, kind, m, directory, *, record=None):
                 data = p.stdout.read(40 + m*n*4)
                 if len(data) != 40 + m*n*4:
                     raise RuntimeError(f'{name} failed on {kind}. Rebuild the scheduler-aware adapters.')
-                cpu, wait, voluntary, involuntary = np.frombuffer(data, np.uint64, count=4).tolist()
+                cpu, wait, voluntary, involuntary = struct.unpack_from("=4Q", data)
                 if i:
                     observed[name].append(dict(cpu_ns=cpu, wait_ns=wait, voluntary=voluntary,
                                                involuntary=involuntary, threads=1) if cpu else None)
                 data = memoryview(data)[32:]
                 elapsed = int.from_bytes(data[:8], sys.byteorder)
-                output = np.frombuffer(data, np.float32, offset=8).reshape(m, n)
-                exact = np.array_equal(expected, output)
-                if converted is not None and name == 'ik_llama.cpp' and not i and np.isfinite(output).all():
-                    diagnostic = dict(original_max_abs=float(np.max(abs(output-expected))),
-                                      requantized_max_abs=float(np.max(abs(output-converted))))
+                output = data[8:].cast("f")
+                sha = hashlib.sha256(output).hexdigest()
+                # Repeated identical output need not be rescanned on the measured core.
+                previous = checks[name][-1] if checks[name] else None
+                error = (previous["max_abs"] if previous and previous["sha"] == sha
+                         else max_error(output, expected))
+                exact = error == 0.0
+                if converted is not None and name == 'ik_llama.cpp' and not i and error is not None:
+                    diagnostic = dict(original_max_abs=error, requantized_max_abs=max_error(output, converted))
                 verified &= exact
-                checks[name].append(dict(exact=exact, sha=hashlib.sha256(output).hexdigest(),
-                                         max_abs=float(np.max(abs(output-expected)))
-                                         if np.isfinite(output).all() else None))
+                checks[name].append(dict(exact=exact, sha=sha, max_abs=error))
                 if i:
                     samples[name].append(elapsed*1e-9)
         host = probe.host_delta(host_start, probe.host(ctx['affinity']))

@@ -9,7 +9,7 @@ from benchmarks import plan_projection_cpu as projections
 from benchmarks import plan_generated_session as sessions
 from benchmarks import rebuild_generated_session as generated
 from benchmarks import runtime_ledger as ledger
-from benchmarks.compare_projection_cpu import q6_requantized_oracle
+from tests.projection_cpu_oracle import q6_requantized_oracle
 from version.v8.scripts import projection_cost_v8 as model
 
 
