@@ -965,7 +965,7 @@ typedef struct {
 } Host;
 
 #include "ck_http_identity_v8.h"
-#include "ck_http_image_v8.h"
+#include "ck_image_input_v8.h"
 
 static const MediaRoute *media_route(const Host *host) {
     static const MediaRoute tts = { "/v1/audio/speech", "application/json", "audio/wav",
@@ -1839,7 +1839,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (host->read_image && !host->session) {
         char *json = NULL;
         const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
-        int status = read_upload(host, type, (const uint8_t *)u->body, u->size, &json);
+        int status = ck_reader_submit_image_v8(host->provider, host->read_image, type, (const uint8_t *)u->body, u->size, &json);
         enum MHD_Result result;
         if (status == 200 && json) result = reply(c, 200, json);
         else if (status == 400) result = reply(c, 400, "{\"error\":\"invalid or oversized image\"}");
