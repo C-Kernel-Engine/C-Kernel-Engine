@@ -25,18 +25,6 @@
         "prototype": "size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim);"
       }
     },
-    "src/kernels/attention_oracle_ggml.c": {
-      "ck_attention_full_ggml_graph_oracle_multihead": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "int ck_attention_full_ggml_graph_oracle_multihead(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float scale);"
-      },
-      "ck_attention_head_full_ggml_graph_oracle_regular": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "int ck_attention_head_full_ggml_graph_oracle_regular(const float *q_head, const float *k_head, const float *v_head, float *out_head, int num_tokens, int head_dim, int aligned_head_dim, float scale);"
-      }
-    },
     "src/kernels/axpy_kernels.c": {
       "ck_moe_q4k_reuse_stats_reset": {
         "role": "introspection",
@@ -172,11 +160,6 @@
       }
     },
     "src/kernels/gemm_kernels_f16.c": {
-      "ck_gemm_nt_f16_ggml_oracle": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "int ck_gemm_nt_f16_ggml_oracle(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
       "gemm_f16_avx512": {
         "role": "compute",
         "target": "sapphirerapids",

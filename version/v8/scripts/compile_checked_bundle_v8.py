@@ -153,6 +153,23 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         provider_defines.add("-DCK_SERIAL_ATTENTION")
     if provider_defines:
         policy = {**policy, "provider_defines": sorted(provider_defines)}
+    oracle_flags = []
+    if policy.get("provider_replay"):
+        dependencies = {providers[key]["impl"]["replay_dependency"] for key in selected
+                        if "replay_dependency" in providers[key]["impl"]}
+        if dependencies:
+            catalog = json.loads((ROOT / "version/v8/contracts/diagnostic_dependencies.json").read_text())
+            hashes = {}
+            for name in sorted(dependencies):
+                item = catalog[name]
+                directory = (ROOT / item["include"]).resolve()
+                if (not directory.is_relative_to(ROOT / "third_party/oracles")
+                        or not (directory / item["required_header"]).is_file()):
+                    raise RuntimeError(f"Initialize the pinned oracle submodule for {name}")
+                hashes.update({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+                               for path in sorted(directory.glob("*.h"))})
+                oracle_flags.extend(["-I", str(directory)])
+            policy = {**policy, "oracle_headers": hashes}
     # Generated code remains ISO C checked. Legacy dependencies include POSIX
     # dlsym conversions; compile/link them under their established conventions.
     compiler_env = dict(os.environ, LC_ALL="C", LANG="C")
@@ -193,7 +210,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     object_build = None
     try:
         compile_flags = [
-            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags, *sorted(provider_defines),
+            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *oracle_flags, *target_flags, *pragma_flags, *sorted(provider_defines),
             *(['-Werror'] if provider_warnings == 'error' else []), '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
         ]

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1493,
+      "total": 1496,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -49,6 +49,7 @@
         "attention_full_token_major_checked": 2,
         "attention_last_query_prob_trace": 1,
         "attention_mlp": 2,
+        "attention_oracle": 2,
         "attention_output_projection": 1,
         "attention_projection": 1,
         "attention_ranges_checked": 6,
@@ -244,6 +245,7 @@
         "gemm_backward_input_accum64_f32": 1,
         "gemm_gelu": 1,
         "gemm_nt": 19,
+        "gemm_oracle": 1,
         "gemm_q4_0_backward": 1,
         "gemm_q4_1_backward": 1,
         "gemm_q4_k_backward": 1,
@@ -66654,6 +66656,343 @@
       "_source_file": "ck_attention_bf16_pytorch_gqa_available.json"
     },
     {
+      "id": "ck_attention_full_ggml_graph_oracle_multihead",
+      "op": "attention_oracle",
+      "operation_interface": "attention_oracle.ck_attention_full_ggml_graph_oracle_multihead.v1",
+      "variant": "ck_attention_full_ggml_graph_oracle_multihead",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_attention_full_ggml_graph_oracle_multihead",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "num_tokens",
+        "head_dim",
+        "aligned_head_dim",
+        "kv_stride_tokens"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_attention_full_ggml_graph_oracle_multihead",
+        "c_declaration": "int ck_attention_full_ggml_graph_oracle_multihead(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float scale);",
+        "sources": [
+          "src/kernels/attention_oracle_ggml.c",
+          "src/ckernel_strict.c"
+        ],
+        "replay_dependency": "ggml"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "dim:kv_stride_tokens"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ggml_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_ggml_leaf_replay.py::test_ggml_leaf[ck_attention_full_ggml_graph_oracle_multihead]"
+      },
+      "description": "Single-call parity diagnostic using the pinned GGML graph library. A return value of one indicates completion.",
+      "name": "ck_attention_full_ggml_graph_oracle_multihead",
+      "_source_file": "ck_attention_full_ggml_graph_oracle_multihead.json"
+    },
+    {
+      "id": "ck_attention_head_full_ggml_graph_oracle_regular",
+      "op": "attention_oracle",
+      "operation_interface": "attention_oracle.ck_attention_head_full_ggml_graph_oracle_regular.v1",
+      "variant": "ck_attention_head_full_ggml_graph_oracle_regular",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_attention_head_full_ggml_graph_oracle_regular",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q_head",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_head",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_head",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out_head",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_tokens",
+        "head_dim",
+        "aligned_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_attention_head_full_ggml_graph_oracle_regular",
+        "c_declaration": "int ck_attention_head_full_ggml_graph_oracle_regular(const float *q_head, const float *k_head, const float *v_head, float *out_head, int num_tokens, int head_dim, int aligned_head_dim, float scale);",
+        "sources": [
+          "src/kernels/attention_oracle_ggml.c",
+          "src/ckernel_strict.c"
+        ],
+        "replay_dependency": "ggml"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q_head",
+            "cast": "const float *",
+            "source": "activation:q_head",
+            "ports": [
+              "input:q_head"
+            ]
+          },
+          {
+            "name": "k_head",
+            "cast": "const float *",
+            "source": "activation:k_head",
+            "ports": [
+              "input:k_head"
+            ]
+          },
+          {
+            "name": "v_head",
+            "cast": "const float *",
+            "source": "activation:v_head",
+            "ports": [
+              "input:v_head"
+            ]
+          },
+          {
+            "name": "out_head",
+            "cast": "float *",
+            "source": "output:out_head",
+            "ports": [
+              "output:out_head"
+            ]
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ggml_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_ggml_leaf_replay.py::test_ggml_leaf[ck_attention_head_full_ggml_graph_oracle_regular]"
+      },
+      "description": "Single-call parity diagnostic using the pinned GGML graph library. A return value of one indicates completion.",
+      "name": "ck_attention_head_full_ggml_graph_oracle_regular",
+      "_source_file": "ck_attention_head_full_ggml_graph_oracle_regular.json"
+    },
+    {
       "id": "ck_attention_project_head_major_decode_token",
       "op": "attention_output_projection",
       "operation_interface": "attention_output_projection.ck_attention_project_head_major_decode_token.v1",
@@ -68399,6 +68738,161 @@
       },
       "name": "ck_gemm_bf16_amx_available",
       "_source_file": "ck_gemm_bf16_amx_available.json"
+    },
+    {
+      "id": "ck_gemm_nt_f16_ggml_oracle",
+      "op": "gemm_oracle",
+      "operation_interface": "gemm_oracle.ck_gemm_nt_f16_ggml_oracle.v1",
+      "variant": "ck_gemm_nt_f16_ggml_oracle",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_gemm_nt_f16_ggml_oracle",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_gemm_nt_f16_ggml_oracle",
+        "c_declaration": "int ck_gemm_nt_f16_ggml_oracle(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c",
+          "src/ckernel_strict.c"
+        ],
+        "replay_dependency": "ggml"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "activation:bias",
+            "ports": [
+              "input:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_ggml_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_ggml_leaf_replay.py::test_ggml_leaf[ck_gemm_nt_f16_ggml_oracle]"
+      },
+      "description": "Single-call parity diagnostic using the pinned GGML graph library. A return value of one indicates completion.",
+      "name": "ck_gemm_nt_f16_ggml_oracle",
+      "_source_file": "ck_gemm_nt_f16_ggml_oracle.json"
     },
     {
       "id": "ck_gemm_nt_f16_simd_lanes",

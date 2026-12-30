@@ -1029,12 +1029,12 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>7181731b9c0c6039db68f8d3b1b8a9d7dd0d5a71681403f5e8303dc330d09282</code>; provider maps: 1493.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>ef0f5ad58f3c8b0ef96f629405abb0627b1e9358361296a415315b297f28539b</code>; provider maps: 1496.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>713</td><td>631</td><td>36</td><td>82</td><td>0</td><td>713</td></tr>
+<tr><td>fp32-tagged</td><td>716</td><td>634</td><td>36</td><td>82</td><td>0</td><td>716</td></tr>
 <tr><td>bf16-tagged</td><td>311</td><td>278</td><td>7</td><td>33</td><td>0</td><td>311</td></tr>
 <tr><td>quantized</td><td>410</td><td>389</td><td>1</td><td>21</td><td>0</td><td>410</td></tr>
 <tr><td>unspecified</td><td>59</td><td>59</td><td>1</td><td>0</td><td>1</td><td>59</td></tr>
@@ -1042,7 +1042,7 @@
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>514</td><td>26</td><td>488</td></tr>
+<tr><td>fp32-tagged</td><td>517</td><td>26</td><td>491</td></tr>
 <tr><td>bf16-tagged</td><td>232</td><td>12</td><td>220</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
@@ -1204,6 +1204,8 @@
 <li><code>causal_softmax_head_major_exact</code></li>
 <li><code>channel_scale_rows_checked_f32</code></li>
 <li><code>channel_time_transpose_f32_checked</code></li>
+<li><code>ck_attention_full_ggml_graph_oracle_multihead</code></li>
+<li><code>ck_attention_head_full_ggml_graph_oracle_regular</code></li>
 <li><code>ck_attention_project_head_major_decode_token</code></li>
 <li><code>ck_attention_pytorch_sdpa_scale_f32</code></li>
 <li><code>ck_audio_conv1d_checked_execute</code></li>
@@ -1215,6 +1217,7 @@
 <li><code>ck_fp32_to_fp16_avx</code></li>
 <li><code>ck_fp32_to_fp16_inplace</code></li>
 <li><code>ck_fp32_to_fp16_row</code></li>
+<li><code>ck_gemm_nt_f16_ggml_oracle</code></li>
 <li><code>ck_layer_forward_rmsnorm_swiglu_decode_fused_attn</code></li>
 <li><code>ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp</code></li>
 <li><code>ck_layernorm_row_fixed_chunk4_f32</code></li>
@@ -2094,6 +2097,7 @@
 <tr><td>fp32-tagged</td><td>attention_full_token_major_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>attention_last_query_prob_trace</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>attention_mlp</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>attention_oracle</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>attention_output_projection</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>attention_ranges_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>attention_relative_ranges_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2232,6 +2236,7 @@
 <tr><td>fp32-tagged</td><td>gemm_backward</td><td>2</td><td>gemm_backward_f32, gemm_f16_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemm_backward_input_accum64_f32</td><td>1</td><td>gemm_backward_input_accum64_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemm_gelu</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm_oracle</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemm_relu</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemm_silu</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemm_swiglu</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2563,7 +2568,7 @@
 <tr><td>unspecified</td><td>wav_parse</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1493 provider maps</summary>
+<details><summary>All 1496 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2868,6 +2873,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/channel_scale_rows_checked_f32.json">version/v8/kernel_maps/channel_scale_rows_checked_f32.json</a></td><td>channel_scale_rows_checked_f32</td><td>channel_scale_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/channel_time_transpose_f32_checked.json">version/v8/kernel_maps/channel_time_transpose_f32_checked.json</a></td><td>channel_time_transpose_f32_checked</td><td>layout_transform</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_bf16_pytorch_gqa_available.json">version/v8/kernel_maps/ck_attention_bf16_pytorch_gqa_available.json</a></td><td>ck_attention_bf16_pytorch_gqa_available</td><td>provider_capability</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_full_ggml_graph_oracle_multihead.json">version/v8/kernel_maps/ck_attention_full_ggml_graph_oracle_multihead.json</a></td><td>ck_attention_full_ggml_graph_oracle_multihead</td><td>attention_oracle</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_head_full_ggml_graph_oracle_regular.json">version/v8/kernel_maps/ck_attention_head_full_ggml_graph_oracle_regular.json</a></td><td>ck_attention_head_full_ggml_graph_oracle_regular</td><td>attention_oracle</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_project_head_major_decode_token.json">version/v8/kernel_maps/ck_attention_project_head_major_decode_token.json</a></td><td>ck_attention_project_head_major_decode_token</td><td>attention_output_projection</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_project_head_major_quant.json">version/v8/kernel_maps/ck_attention_project_head_major_quant.json</a></td><td>ck_attention_project_head_major_quant</td><td>attention_projection</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_pytorch_sdpa_scale_f32.json">version/v8/kernel_maps/ck_attention_pytorch_sdpa_scale_f32.json</a></td><td>ck_attention_pytorch_sdpa_scale_f32</td><td>attention_scale</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2884,6 +2891,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_inplace.json">version/v8/kernel_maps/ck_fp32_to_fp16_inplace.json</a></td><td>ck_fp32_to_fp16_inplace</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_row.json">version/v8/kernel_maps/ck_fp32_to_fp16_row.json</a></td><td>ck_fp32_to_fp16_row</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_bf16_amx_available.json">version/v8/kernel_maps/ck_gemm_bf16_amx_available.json</a></td><td>ck_gemm_bf16_amx_available</td><td>provider_capability</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_nt_f16_ggml_oracle.json">version/v8/kernel_maps/ck_gemm_nt_f16_ggml_oracle.json</a></td><td>ck_gemm_nt_f16_ggml_oracle</td><td>gemm_oracle</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_nt_f16_simd_lanes.json">version/v8/kernel_maps/ck_gemm_nt_f16_simd_lanes.json</a></td><td>ck_gemm_nt_f16_simd_lanes</td><td>simd_width</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_nt_head_major_q5_0.json">version/v8/kernel_maps/ck_gemm_nt_head_major_q5_0.json</a></td><td>ck_gemm_nt_head_major_q5_0</td><td>head_major_projection</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_nt_head_major_q8_0.json">version/v8/kernel_maps/ck_gemm_nt_head_major_q8_0.json</a></td><td>ck_gemm_nt_head_major_q8_0</td><td>head_major_projection</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
