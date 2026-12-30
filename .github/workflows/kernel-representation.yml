@@ -31,6 +31,9 @@ jobs:
           fi
           git show "$revision:$checker" > "$RUNNER_TEMP/representation.py"
           python -I -S "$RUNNER_TEMP/representation.py" "$BASE_SHA" HEAD --out build/coverage/standards | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! cmp -s "$RUNNER_TEMP/representation.py" "$checker"; then
+            python -I -S "$checker" "$BASE_SHA" HEAD --out build/coverage/standards/proposed | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Validate live registry, interfaces, arithmetic and circuit inventories
         if: ${{ !cancelled() }}
         run: |

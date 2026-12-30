@@ -20,7 +20,7 @@
   "impl": {
     "function": "geglu_forward_bf16",
     "c_declaration": "void geglu_forward_bf16(const uint16_t *x, uint16_t *out, int tokens, int dim, float *scratch);",
-    "sources": ["src/kernels/geglu_kernels.c", "src/kernels/bf16_utils.c"],
+    "sources": ["src/kernels/geglu_kernels.c"],
     "variants": [
       {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
       {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},

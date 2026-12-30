@@ -92,8 +92,13 @@ make coverage-standards
 ```
 
 The artifact lists new, resolved and existing gaps. Source scanning covers
-ordinary functions in kernel translation units before preprocessing. Macro
-expansions, inline implementations and platform-specific symbols still need
+ordinary functions and local provider macros that build a function name from
+their first argument. Use `kernel-symbols.json` to look up source signatures,
+direct registry IDs and one possible shortest chain of callers back to a
+mapped implementation. The chain is a source-level review aid. It cannot
+resolve indirect calls or prove runtime reachability and gives no mapping
+credit. Unmatched public definitions remain in the debt comparison even if
+a registered kernel may call them. Complex macros and ISA-specific code need
 compiled provider and ABI checks. A source match alone cannot prove parity.
 
 ### Generated C execution boundary
@@ -138,11 +143,22 @@ cache publication, token selection and feedback through the shared request
 runtime. A generated single-step entry alone does not establish ownership of
 the request.
 
-Every added, edited or PR-claimed execution record, including partial work, must include
+Every execution record, including partial work, must include
 a `"circuit"` string. Use the stem of a tracked v8 declaration (for example
 `llama` or `vision/deit_tiny`) or a pinned builder name in
-`version/v8/reports/diagnostic_circuit_exports.json`. Follow the existing
-[`--output` export convention](version/v8/circuits/README.md). CI replays
+`version/v8/reports/diagnostic_circuit_exports.json`. List additional distinct circuit names in
+`related_circuits` for composite or multi-model work. The primary link names a
+specific inspectable graph. It may cover just one stage, such as the Indra
+recognition footer. Keep missing stages and independent verification in
+`remaining`. The gate checks the complete inventory even when only a circuit
+changes. Infrastructure may add links to previously unbound partial records
+once, preserving every existing field.
+
+Follow the existing [`--output` convention](version/v8/circuits/README.md)
+or pin an existing weight-free builder with its `entry` function, `kwargs`
+and SHA-256 of the exported JSON. For example, inspect an actual bounded
+decoder with `python3 version/v8/scripts/export_diagnostic_circuit_v8.py --name intellect4_iq2_xs`.
+CI replays
 each generator, compares the JSON hash, resolves explicit kernel IDs and
 runs DSL reduction preflight. Generators may author graphs. They may not
 take over execution. For genuinely new stitching, extend the shared

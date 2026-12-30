@@ -25,7 +25,7 @@
   "impl": {
     "function": "kv_cache_store",
     "c_declaration": "void kv_cache_store(float *kv_cache_k, float *kv_cache_v, const float *k, const float *v, int layer, int pos, int num_kv_heads, int head_dim, int max_seq_len);",
-    "sources": ["src/kernels/kv_cache.c"],
+    "sources": ["src/kernels/kv_cache_kernels.c"],
     "inline": true,
     "inline_code": "/* KV cache store is inlined as memcpy in codegen */"
   },
