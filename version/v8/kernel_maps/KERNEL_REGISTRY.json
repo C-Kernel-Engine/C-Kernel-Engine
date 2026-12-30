@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1260,
+      "total": 1273,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -35,7 +35,7 @@
         "argmax_last_row_checked": 1,
         "argmax_values_bf16_checked": 1,
         "assistant_layer_scale": 1,
-        "attention": 71,
+        "attention": 78,
         "attention_additive_bias_f32_checked": 1,
         "attention_backward_causal_head_major_gqa_bf16": 1,
         "attention_causal_bounded": 1,
@@ -277,6 +277,7 @@
         "kv_cache_store_batch_bf16": 1,
         "kv_cache_store_batch_f16": 1,
         "kv_cache_store_batch_f32": 1,
+        "kv_decompress": 2,
         "kv_lora_decompress": 2,
         "last_valid_row_checked": 1,
         "latent_mxfp4_checked": 1,
@@ -507,6 +508,7 @@
         "ssm_conv1d": 4,
         "ssm_conv1d_backward": 1,
         "standardize_vector_f32_checked": 1,
+        "stream_mix": 2,
         "stream_projection4_checked": 1,
         "stream_readout4_checked": 1,
         "stream_rescale4_checked": 1,
@@ -534,7 +536,7 @@
         "tokenizer": 1,
         "topk": 1,
         "topk_batched": 1,
-        "topk_softmax": 1,
+        "topk_softmax": 3,
         "topk_softmax_backward": 1,
         "transpose_strided_checked": 1,
         "unary_bf16_train_backward": 1,
@@ -69444,6 +69446,1331 @@
       "_source_file": "decoder_features_sequence_checked_f32.json"
     },
     {
+      "id": "deepseek_csa_attention_backward_f32",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_csa_attention_backward_f32.v1",
+      "variant": "deepseek_csa_attention_backward_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_csa_attention_backward_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_out",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "attn",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_q",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_k",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_v",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "query_tokens",
+        "key_tokens",
+        "heads",
+        "dim",
+        "top_k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_csa_attention_backward_f32",
+        "c_declaration": "void deepseek_csa_attention_backward_f32(const float *d_out, const float *q, const float *k, const float *v, const int *indices, const float *attn, float *d_q, float *d_k, float *d_v, int query_tokens, int key_tokens, int heads, int dim, int top_k, float scale);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_out",
+            "cast": "const float *",
+            "source": "activation:d_out",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "indices",
+            "cast": "const int *",
+            "source": "activation:indices",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "attn",
+            "cast": "const float *",
+            "source": "activation:attn",
+            "ports": [
+              "input:attn"
+            ]
+          },
+          {
+            "name": "d_q",
+            "cast": "float *",
+            "source": "output:d_q",
+            "ports": [
+              "output:d_q"
+            ]
+          },
+          {
+            "name": "d_k",
+            "cast": "float *",
+            "source": "output:d_k",
+            "ports": [
+              "output:d_k"
+            ]
+          },
+          {
+            "name": "d_v",
+            "cast": "float *",
+            "source": "output:d_v",
+            "ports": [
+              "output:d_v"
+            ]
+          },
+          {
+            "name": "query_tokens",
+            "source": "dim:query_tokens"
+          },
+          {
+            "name": "key_tokens",
+            "source": "dim:key_tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:top_k"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_csa_attention_backward_f32]"
+      },
+      "name": "deepseek_csa_attention_backward_f32",
+      "_source_file": "deepseek_csa_attention_backward_f32.json"
+    },
+    {
+      "id": "deepseek_csa_attention_f32",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_csa_attention_f32.v1",
+      "variant": "deepseek_csa_attention_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_csa_attention_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "attn",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "query_tokens",
+        "key_tokens",
+        "heads",
+        "dim",
+        "top_k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_csa_attention_f32",
+        "c_declaration": "void deepseek_csa_attention_f32(const float *q, const float *k, const float *v, const int *indices, float *out, float *attn, int query_tokens, int key_tokens, int heads, int dim, int top_k, float scale);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "indices",
+            "cast": "const int *",
+            "source": "activation:indices",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "attn",
+            "cast": "float *",
+            "source": "output:attn",
+            "ports": [
+              "output:attn"
+            ]
+          },
+          {
+            "name": "query_tokens",
+            "source": "dim:query_tokens"
+          },
+          {
+            "name": "key_tokens",
+            "source": "dim:key_tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:top_k"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_csa_attention_f32]"
+      },
+      "name": "deepseek_csa_attention_f32",
+      "_source_file": "deepseek_csa_attention_f32.json"
+    },
+    {
+      "id": "deepseek_dsa_topk_softmax_backward_f32",
+      "op": "topk_softmax",
+      "operation_interface": "topk_softmax.deepseek_dsa_topk_softmax_backward_f32.v1",
+      "variant": "deepseek_dsa_topk_softmax_backward_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_dsa_topk_softmax_backward_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_weights",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_scores",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "key_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "heads",
+        "key_count",
+        "top_k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_dsa_topk_softmax_backward_f32",
+        "c_declaration": "void deepseek_dsa_topk_softmax_backward_f32(const int *indices, const float *weights, const float *d_weights, float *d_scores, int tokens, int heads, int key_count, int top_k);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c",
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "indices",
+            "cast": "const int *",
+            "source": "activation:indices",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "const float *",
+            "source": "activation:weights",
+            "ports": [
+              "input:weights"
+            ]
+          },
+          {
+            "name": "d_weights",
+            "cast": "const float *",
+            "source": "activation:d_weights",
+            "ports": [
+              "input:d_weights"
+            ]
+          },
+          {
+            "name": "d_scores",
+            "cast": "float *",
+            "source": "output:d_scores",
+            "ports": [
+              "output:d_scores"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "key_count",
+            "source": "dim:key_count"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:top_k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_dsa_topk_softmax_backward_f32]"
+      },
+      "name": "deepseek_dsa_topk_softmax_backward_f32",
+      "_source_file": "deepseek_dsa_topk_softmax_backward_f32.json"
+    },
+    {
+      "id": "deepseek_dsa_topk_softmax_f32",
+      "op": "topk_softmax",
+      "operation_interface": "topk_softmax.deepseek_dsa_topk_softmax_f32.v1",
+      "variant": "deepseek_dsa_topk_softmax_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_dsa_topk_softmax_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "key_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "heads",
+        "key_count",
+        "top_k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_dsa_topk_softmax_f32",
+        "c_declaration": "void deepseek_dsa_topk_softmax_f32(const float *scores, int *indices, float *weights, int tokens, int heads, int key_count, int top_k);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "const float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "indices",
+            "cast": "int *",
+            "source": "output:indices",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "float *",
+            "source": "output:weights",
+            "ports": [
+              "output:weights"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "key_count",
+            "source": "dim:key_count"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:top_k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_dsa_topk_softmax_f32]"
+      },
+      "name": "deepseek_dsa_topk_softmax_f32",
+      "_source_file": "deepseek_dsa_topk_softmax_f32.json"
+    },
+    {
+      "id": "deepseek_hybrid_attention_f32",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_hybrid_attention_f32.v1",
+      "variant": "deepseek_hybrid_attention_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_hybrid_attention_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "key_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "attn",
+          "dtype": "fp32",
+          "shape": [
+            "query_tokens",
+            "heads",
+            "top_k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "query_tokens",
+        "key_tokens",
+        "heads",
+        "dim",
+        "top_k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_hybrid_attention_f32",
+        "c_declaration": "void deepseek_hybrid_attention_f32(const float *q, const float *k, const float *v, const int *indices, float *out, float *attn, int query_tokens, int key_tokens, int heads, int dim, int top_k, float scale, int mode);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "indices",
+            "cast": "const int *",
+            "source": "activation:indices",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "attn",
+            "cast": "float *",
+            "source": "output:attn",
+            "ports": [
+              "output:attn"
+            ]
+          },
+          {
+            "name": "query_tokens",
+            "source": "dim:query_tokens"
+          },
+          {
+            "name": "key_tokens",
+            "source": "dim:key_tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:top_k"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          },
+          {
+            "name": "mode",
+            "source": "const:1"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_hybrid_attention_f32]"
+      },
+      "name": "deepseek_hybrid_attention_f32",
+      "_source_file": "deepseek_hybrid_attention_f32.json"
+    },
+    {
+      "id": "deepseek_mhc_mix_backward_f32",
+      "op": "stream_mix",
+      "operation_interface": "stream_mix.deepseek_mhc_mix_backward_f32.v1",
+      "variant": "deepseek_mhc_mix_backward_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mhc_mix_backward_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_out",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "n_streams"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_streams",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_mix",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "n_streams"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "n_streams",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mhc_mix_backward_f32",
+        "c_declaration": "void deepseek_mhc_mix_backward_f32(const float *d_out, const float *streams, const float *mix, float *d_streams, float *d_mix, int tokens, int n_streams, int dim);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_out",
+            "cast": "const float *",
+            "source": "activation:d_out",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "streams",
+            "cast": "const float *",
+            "source": "activation:streams",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "mix",
+            "cast": "const float *",
+            "source": "activation:mix",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "d_streams",
+            "cast": "float *",
+            "source": "output:d_streams",
+            "ports": [
+              "output:d_streams"
+            ]
+          },
+          {
+            "name": "d_mix",
+            "cast": "float *",
+            "source": "output:d_mix",
+            "ports": [
+              "output:d_mix"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "n_streams",
+            "source": "dim:n_streams"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mhc_mix_backward_f32]"
+      },
+      "name": "deepseek_mhc_mix_backward_f32",
+      "_source_file": "deepseek_mhc_mix_backward_f32.json"
+    },
+    {
+      "id": "deepseek_mhc_mix_f32",
+      "op": "stream_mix",
+      "operation_interface": "stream_mix.deepseek_mhc_mix_f32.v1",
+      "variant": "deepseek_mhc_mix_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mhc_mix_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "n_streams"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "n_streams",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "n_streams",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mhc_mix_f32",
+        "c_declaration": "void deepseek_mhc_mix_f32(const float *streams, const float *mix, float *out, int tokens, int n_streams, int dim);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "cast": "const float *",
+            "source": "activation:streams",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "mix",
+            "cast": "const float *",
+            "source": "activation:mix",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "n_streams",
+            "source": "dim:n_streams"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mhc_mix_f32]"
+      },
+      "name": "deepseek_mhc_mix_f32",
+      "_source_file": "deepseek_mhc_mix_f32.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_instella_mla_bf16_phases.py"
@@ -69671,6 +70998,201 @@
       "weights": [],
       "name": "deepseek_mla_attention_bf16_phases",
       "_source_file": "deepseek_mla_attention_bf16_phases.json"
+    },
+    {
+      "id": "deepseek_mla_attention_bf16_phases_workspace",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_mla_attention_bf16_phases_workspace.v1",
+      "variant": "deepseek_mla_attention_bf16_phases_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mla_attention_bf16_phases_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_kv_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_kv_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_tokens",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "num_tokens",
+        "qk_head_dim",
+        "v_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mla_attention_bf16_phases_workspace",
+        "c_declaration": "void deepseek_mla_attention_bf16_phases_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int qk_head_dim, int v_head_dim, float scale, float *scores, size_t scores_bytes);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "qk_head_dim",
+            "source": "dim:qk_head_dim"
+          },
+          {
+            "name": "v_head_dim",
+            "source": "dim:v_head_dim"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          },
+          {
+            "name": "scores",
+            "cast": "float *",
+            "source": "scratch:scores"
+          },
+          {
+            "name": "scores_bytes",
+            "source": "scratch_size:scores"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_attention_bf16_phases_workspace]"
+      },
+      "name": "deepseek_mla_attention_bf16_phases_workspace",
+      "_source_file": "deepseek_mla_attention_bf16_phases_workspace.json"
     },
     {
       "tests": {
@@ -70109,6 +71631,180 @@
       "_source_file": "deepseek_mla_attention_decode_f32.json"
     },
     {
+      "id": "deepseek_mla_attention_decode_f32_native",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_mla_attention_decode_f32_native.v1",
+      "variant": "deepseek_mla_attention_decode_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mla_attention_decode_f32_native",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "max_seq_len",
+            "cache_stride"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "max_seq_len",
+            "cache_stride"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "cache_len",
+        "qk_head_dim",
+        "v_head_dim",
+        "max_seq_len",
+        "cache_stride"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mla_attention_decode_f32",
+        "c_declaration": "void deepseek_mla_attention_decode_f32(const float *q, const float *k_cache, const float *v_cache, float *output, int num_heads, int num_kv_heads, int cache_len, int qk_head_dim, int v_head_dim, int max_seq_len, int cache_stride);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const float *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const float *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "cache_len",
+            "source": "dim:cache_len"
+          },
+          {
+            "name": "qk_head_dim",
+            "source": "dim:qk_head_dim"
+          },
+          {
+            "name": "v_head_dim",
+            "source": "dim:v_head_dim"
+          },
+          {
+            "name": "max_seq_len",
+            "source": "dim:max_seq_len"
+          },
+          {
+            "name": "cache_stride",
+            "source": "dim:cache_stride"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_attention_decode_f32_native]"
+      },
+      "name": "deepseek_mla_attention_decode_f32_native",
+      "_source_file": "deepseek_mla_attention_decode_f32_native.json"
+    },
+    {
       "numerical_contract": "mla_scaled_dot_softmax_weighted_sum_fp32",
       "tests": {
         "unit": [
@@ -70270,6 +71966,367 @@
       "notes": "Reference causal MLA prefill attention over the current token sequence. Workers dynamically claim complete token rows to balance both increasing causal-history cost and asymmetric core throughput. Query/head rows remain independent and retain their original reduction order; planner-owned score rows prevent cross-worker aliasing. The model-derived softmax scale is explicit. This provider does not read persistent KV history, so appended prefill rows must use a history-aware provider or decode replay.",
       "name": "deepseek_mla_attention_f32",
       "_source_file": "deepseek_mla_attention_f32.json"
+    },
+    {
+      "id": "deepseek_mla_attention_f32_native",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_mla_attention_f32_native.v1",
+      "variant": "deepseek_mla_attention_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mla_attention_f32_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_kv_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_kv_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "num_tokens",
+        "qk_head_dim",
+        "v_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mla_attention_f32",
+        "c_declaration": "void deepseek_mla_attention_f32(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int qk_head_dim, int v_head_dim);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "qk_head_dim",
+            "source": "dim:qk_head_dim"
+          },
+          {
+            "name": "v_head_dim",
+            "source": "dim:v_head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_attention_f32_native]"
+      },
+      "name": "deepseek_mla_attention_f32_native",
+      "_source_file": "deepseek_mla_attention_f32_native.json"
+    },
+    {
+      "id": "deepseek_mla_attention_f32_workspace",
+      "op": "attention",
+      "operation_interface": "attention.deepseek_mla_attention_f32_workspace.v1",
+      "variant": "deepseek_mla_attention_f32_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mla_attention_f32_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_kv_heads",
+            "qk_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_kv_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens",
+            "num_heads",
+            "v_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_tokens",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "num_tokens",
+        "qk_head_dim",
+        "v_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mla_attention_f32_workspace",
+        "c_declaration": "void deepseek_mla_attention_f32_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int qk_head_dim, int v_head_dim, float scale, float *scores, size_t scores_bytes);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "qk_head_dim",
+            "source": "dim:qk_head_dim"
+          },
+          {
+            "name": "v_head_dim",
+            "source": "dim:v_head_dim"
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          },
+          {
+            "name": "scores",
+            "cast": "float *",
+            "source": "scratch:scores"
+          },
+          {
+            "name": "scores_bytes",
+            "source": "scratch_size:scores"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_attention_f32_workspace]"
+      },
+      "name": "deepseek_mla_attention_f32_workspace",
+      "_source_file": "deepseek_mla_attention_f32_workspace.json"
     },
     {
       "tests": {
@@ -70718,6 +72775,348 @@
       "notes": "Model-agnostic MLA KV-B projection for BF16 checkpoints. Prefill partitions independent token rows through the common thread pool; decode retains the serial single-row leaf. Input and outputs use BF16-RNE values in FP32 activation carriers.",
       "name": "deepseek_mla_kv_decompress_bf16",
       "_source_file": "deepseek_mla_kv_decompress_bf16.json"
+    },
+    {
+      "id": "deepseek_mla_kv_decompress_bf16_native",
+      "op": "kv_decompress",
+      "operation_interface": "kv_decompress.deepseek_mla_kv_decompress_bf16_native.v1",
+      "variant": "deepseek_mla_kv_decompress_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mla_kv_decompress_bf16_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "compressed_kv",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "kv_lora_rank"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "k_nope",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "qk_nope_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "v_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "kv_b_proj",
+          "dtype": "bf16",
+          "shape": [
+            "heads",
+            "qk_nope_dim + v_dim",
+            "kv_lora_rank"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "heads",
+        "kv_lora_rank",
+        "qk_nope_dim",
+        "v_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mla_kv_decompress_bf16",
+        "c_declaration": "void deepseek_mla_kv_decompress_bf16(const float *compressed_kv, const uint16_t *kv_b_proj, float *k_nope, float *value, int tokens, int heads, int kv_lora_rank, int qk_nope_dim, int v_dim);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "compressed_kv",
+            "cast": "const float *",
+            "source": "activation:compressed_kv",
+            "ports": [
+              "input:compressed_kv"
+            ]
+          },
+          {
+            "name": "kv_b_proj",
+            "cast": "const uint16_t *",
+            "source": "weight:kv_b_proj",
+            "ports": [
+              "weight:kv_b_proj"
+            ]
+          },
+          {
+            "name": "k_nope",
+            "cast": "float *",
+            "source": "output:k_nope",
+            "ports": [
+              "output:k_nope"
+            ]
+          },
+          {
+            "name": "value",
+            "cast": "float *",
+            "source": "output:value",
+            "ports": [
+              "output:value"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "kv_lora_rank",
+            "source": "dim:kv_lora_rank"
+          },
+          {
+            "name": "qk_nope_dim",
+            "source": "dim:qk_nope_dim"
+          },
+          {
+            "name": "v_dim",
+            "source": "dim:v_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_kv_decompress_bf16_native]"
+      },
+      "name": "deepseek_mla_kv_decompress_bf16_native",
+      "_source_file": "deepseek_mla_kv_decompress_bf16_native.json"
+    },
+    {
+      "id": "deepseek_mla_kv_decompress_bf16_token_range",
+      "op": "kv_decompress",
+      "operation_interface": "kv_decompress.deepseek_mla_kv_decompress_bf16_token_range.v1",
+      "variant": "deepseek_mla_kv_decompress_bf16_token_range",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "deepseek_mla_kv_decompress_bf16_token_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "compressed_kv",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "kv_lora_rank"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "k_nope",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "qk_nope_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "heads",
+            "v_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "kv_b_proj",
+          "dtype": "bf16",
+          "shape": [
+            "heads",
+            "qk_nope_dim + v_dim",
+            "kv_lora_rank"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "heads",
+        "kv_lora_rank",
+        "qk_nope_dim",
+        "v_dim",
+        "token_begin",
+        "token_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "deepseek_mla_kv_decompress_bf16_token_range",
+        "c_declaration": "void deepseek_mla_kv_decompress_bf16_token_range(const float *compressed_kv, const uint16_t *kv_b_proj, float *k_nope, float *value, int tokens, int heads, int kv_lora_rank, int qk_nope_dim, int v_dim, int token_begin, int token_end);",
+        "sources": [
+          "src/kernels/deepseek_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "compressed_kv",
+            "cast": "const float *",
+            "source": "activation:compressed_kv",
+            "ports": [
+              "input:compressed_kv"
+            ]
+          },
+          {
+            "name": "kv_b_proj",
+            "cast": "const uint16_t *",
+            "source": "weight:kv_b_proj",
+            "ports": [
+              "weight:kv_b_proj"
+            ]
+          },
+          {
+            "name": "k_nope",
+            "cast": "float *",
+            "source": "output:k_nope",
+            "ports": [
+              "output:k_nope"
+            ]
+          },
+          {
+            "name": "value",
+            "cast": "float *",
+            "source": "output:value",
+            "ports": [
+              "output:value"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "kv_lora_rank",
+            "source": "dim:kv_lora_rank"
+          },
+          {
+            "name": "qk_nope_dim",
+            "source": "dim:qk_nope_dim"
+          },
+          {
+            "name": "v_dim",
+            "source": "dim:v_dim"
+          },
+          {
+            "name": "token_begin",
+            "source": "dim:token_begin"
+          },
+          {
+            "name": "token_end",
+            "source": "dim:token_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_sparse_leaf_replay.py"
+        ],
+        "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_kv_decompress_bf16_token_range]"
+      },
+      "name": "deepseek_mla_kv_decompress_bf16_token_range",
+      "_source_file": "deepseek_mla_kv_decompress_bf16_token_range.json"
     },
     {
       "id": "deepseek_mla_kv_decompress_f32",

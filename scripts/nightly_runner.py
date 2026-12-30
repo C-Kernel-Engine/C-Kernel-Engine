@@ -838,6 +838,10 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_sparse_leaf_replay": TestSuite(
+        "Sparse and latent attention kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_sparse_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_recurrent_leaf_replay": TestSuite(
         "Recurrent kernel replay", "kernels",
         ROOT / "tests" / "test_v8_recurrent_leaf_replay.py", timeout_sec=420, pytest=True,
