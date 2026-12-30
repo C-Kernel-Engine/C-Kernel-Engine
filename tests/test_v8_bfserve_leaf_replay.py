@@ -162,7 +162,7 @@ def _case(name):
 ])
 def test_bfserve_leaf(tmp_path, provider):
     from tests.test_v8_decision_provider_replay import MAPS, _provider_call
-    from version.v8.scripts.cross_provider_replay_v8 import replay_cross
+    from tests.cross_provider_replay_v8 import replay_cross
 
     spec = json.loads((MAPS / (provider + ".json")).read_text())
     given, expected = _case(provider)
@@ -287,7 +287,7 @@ def _dispatch_case(name, params):
 def test_bfserve_dispatch(tmp_path, provider):
     from scripts.check_kernel_source_abi import signature
     from tests.test_v8_decision_provider_replay import MAPS, _provider_call
-    from version.v8.scripts.cross_provider_replay_v8 import replay_cross
+    from tests.cross_provider_replay_v8 import replay_cross
 
     spec = json.loads((MAPS / (provider + ".json")).read_text())
     impl = spec["impl"]
