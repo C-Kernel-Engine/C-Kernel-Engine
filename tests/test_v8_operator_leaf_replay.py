@@ -190,6 +190,20 @@ def _reference(name, rng, dims, given):
     "patch2im_bf16",
 ])
 def test_operator_leaf(tmp_path, provider):
+    _run_operator_leaf(tmp_path, provider, "portable")
+
+
+def test_rolled_layernorm_unaligned_rows(tmp_path):
+    # The 13-float stride breaks alignment even for aligned base pointers.
+    from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
+    try:
+        checked_target_flags("avx2")
+    except ValueError as exc:
+        pytest.skip(str(exc))
+    _run_operator_leaf(tmp_path, "layernorm_forward_rolled_slice", "avx2")
+
+
+def _run_operator_leaf(tmp_path, provider, target_isa):
     from tests.test_v8_decision_provider_replay import _provider_call
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
 
@@ -231,7 +245,7 @@ def test_operator_leaf(tmp_path, provider):
     call, args = _provider_call("leaf", provider, bindings, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_operator_leaf", "params": params}, [call],
-        mode=spec["selection"]["phases"][0], provider_warnings="report")
+        mode=spec["selection"]["phases"][0], provider_warnings="report", target_isa=target_isa)
     assert run(*args) == 0
     for key, reference in expected.items():
         actual = storage[key]

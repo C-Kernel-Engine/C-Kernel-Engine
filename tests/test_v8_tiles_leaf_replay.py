@@ -106,11 +106,16 @@ def test_tiles_leaf(tmp_path, provider):
         bindings[key] = typ, value
     params = []
     call, args = _provider_call("leaf", provider, bindings, params)
-    *_, run = compile_checked_provider_replay(
-        tmp_path, {"function": "ck_tiles_leaf", "params": params}, [call],
-        target_isa="avx_vnni" if "vnni_x8" in name and not pack else "avx2_fma",
-        provider_warnings="report")
-    assert run(*args) == 0
+    entry = {"function": "ck_tiles_leaf", "params": params}
+    if "vnni_x8" in name and not pack:
+        from tests.cross_provider_replay_v8 import replay_vnni
+        buffers = dict(A_q8=xq, input_q8=xq, B_packed_vnni_x8=packed,
+                       weights_packed=packed, C=out, output=out, bias=bias)
+        replay_vnni(tmp_path, entry, call, args, buffers)
+    else:
+        *_, run = compile_checked_provider_replay(
+            tmp_path, entry, [call], target_isa="avx2_fma", provider_warnings="report")
+        assert run(*args) == 0
     if pack:
         np.testing.assert_array_equal(out, expected)
     else:

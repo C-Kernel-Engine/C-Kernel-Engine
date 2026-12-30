@@ -3,6 +3,7 @@
 import ctypes
 import hashlib
 import json
+import platform
 from pathlib import Path
 import re
 from collections import Counter
@@ -13,8 +14,10 @@ IDENTITY_SYMBOL = "ck_checked_bundle_build_identity"
 
 
 def checked_target_flags(target_isa):
+    # Some Linux toolchains default to x86-64-v3, even without -march.
+    baseline = ("-march=x86-64",) if platform.machine().lower() in ("x86_64", "amd64") else ()
     if target_isa == "portable":
-        return ()
+        return baseline
     profiles = {
         "neon_i8mm": (("asimd", "i8mm"), ("-march=armv8.2-a+i8mm",)),
         "sse42": (("sse4_2",), ("-msse4.2",)),
@@ -38,7 +41,7 @@ def checked_target_flags(target_isa):
     required, flags = profiles[target_isa]
     if not targets or not all(set(required).issubset(cpu) for cpu in targets):
         raise ValueError(f"checked-bundle target {target_isa.upper()} is unavailable on this host")
-    return flags
+    return baseline + flags
 
 
 def digest_json(value):
