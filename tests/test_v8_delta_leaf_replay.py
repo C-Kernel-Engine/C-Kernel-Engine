@@ -44,8 +44,10 @@ def _reference(name, rng, dims, given):
         state = prior + key[..., None] * delta[:, None]
         out[row] = np.einsum("hi,hij->hj", q[row, index], state) / np.sqrt(width)
         if debug:
-            result.update(decayed_state=prior, memory=memory, delta=delta)
-            out[row] = _rounded(out[row].astype("f4"))
+            if name.endswith("_debug"):
+                result.update(decayed_state=prior, memory=memory, delta=delta)
+            if "prefill" not in name:
+                out[row] = _rounded(out[row].astype("f4"))
     if "head_range" in name or "chunk64_head" in name:
         untouched = [0, 3] if "head_range" in name else [0, 1, 3]
         out[:, untouched] = np.nan
@@ -56,6 +58,10 @@ def _reference(name, rng, dims, given):
 
 
 @pytest.mark.parametrize("provider", [
+    "gated_deltanet_llama_avx2_forward",
+    "gated_deltanet_llama_avx2_prefill_forward",
+    "gated_deltanet_pytorch_grouped_bf16_forward",
+    "gated_deltanet_pytorch_grouped_bf16_prefill_forward",
     "gated_deltanet_llama_avx2_forward_native",
     "gated_deltanet_llama_avx2_forward_head_range",
     "gated_deltanet_llama_avx2_prefill_forward_native",
@@ -93,10 +99,19 @@ def test_delta_leaf(tmp_path, provider, monkeypatch):
     call, args = _provider_call("leaf", provider, bindings, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_delta_leaf", "params": params}, [call],
-        mode=spec["selection"]["phases"][0], provider_warnings="report",
+        mode=spec.get("selection", {}).get("phases", ["prefill"])[0], provider_warnings="report",
         target_isa="avx2_fma" if "llama" in name else "portable")
     assert run(*args) == 0
     # Chunked triangular solves and sequential recurrence round differently over 67 steps.
-    atol = 3e-6 if "chunk64" in name else 1e-6
+    atol = 3e-6 if "chunk64" in name or "prefill" in name else 1e-6
     for key, reference in expected.items():
-        np.testing.assert_allclose(storage[key], reference, atol=atol, rtol=1e-5, equal_nan=True)
+        if key == "out" and "pytorch" in name and "prefill" in name:
+            # Bound FP32 recurrence error before BF16 rounding. One rounding
+            # boundary can separate two otherwise equivalent 67-step results.
+            actual = storage[key]
+            np.testing.assert_array_equal(actual, _rounded(actual))
+            margin = atol + 1e-5 * np.abs(reference)
+            assert np.all(actual >= _rounded((reference - margin).astype("f4")))
+            assert np.all(actual <= _rounded((reference + margin).astype("f4")))
+        else:
+            np.testing.assert_allclose(storage[key], reference, atol=atol, rtol=1e-5, equal_nan=True)

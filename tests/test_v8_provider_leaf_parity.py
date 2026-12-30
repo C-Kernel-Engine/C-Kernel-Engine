@@ -502,6 +502,7 @@ def test_generated_rotary_cache(tmp_path, symbol):
 
 
 @pytest.mark.parametrize("provider", [
+    "mrope_qk_vision", "mrope_qk_vision_bf16_storage", "mrope_qk_vision_fp16_storage",
     "mrope_qk_vision_serial", "mrope_qk_vision_bf16_storage_serial",
     "mrope_qk_vision_fp16_storage_serial", "rope_forward_q_split_direct_f32",
     "rope_forward_qk_split_direct_compat", "rope_forward_qk_split_direct_token_range_f32",

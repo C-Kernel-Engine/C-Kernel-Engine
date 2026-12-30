@@ -227,11 +227,29 @@
   "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[mega_fused_attention_decode_native]": [
     "mega_fused_attention_decode_native.json"
   ],
+  "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[qk_norm_forward]": [
+    "qk_norm_forward.json"
+  ],
+  "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[qk_norm_forward_llama_production_parallel_prefill]": [
+    "qk_norm_forward_llama_production_parallel_prefill.json"
+  ],
   "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[qk_norm_forward_native]": [
     "qk_norm_forward_native.json"
   ],
   "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[recurrent_conv_state_update_backward_native]": [
     "recurrent_conv_state_update_backward_native.json"
+  ],
+  "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[recurrent_norm_gate_llama_avx2_parallel_prefill]": [
+    "recurrent_norm_gate_llama_avx2_parallel_prefill.json"
+  ],
+  "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[recurrent_norm_sigmoid_gate_llama_avx2_parallel_prefill]": [
+    "recurrent_norm_sigmoid_gate_llama_avx2_parallel_prefill.json"
+  ],
+  "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[rope_forward_qk_split_direct]": [
+    "rope_forward_qk_split_direct.json"
+  ],
+  "tests/test_v8_cache_leaf_replay.py::test_cache_leaf[rope_forward_qk_split_llama]": [
+    "rope_forward_qk_split_llama.json"
   ],
   "tests/test_v8_capacity_leaf_replay.py::test_capacity_leaf[attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes]": [
     "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes.json"
@@ -435,11 +453,17 @@
     "routed_swiglu_experts_checked_f32.json",
     "silu_mul_rows_checked_f32.json"
   ],
+  "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_llama_avx2_forward]": [
+    "gated_deltanet_llama_avx2_forward.json"
+  ],
   "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_llama_avx2_forward_head_range]": [
     "gated_deltanet_llama_avx2_forward_head_range.json"
   ],
   "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_llama_avx2_forward_native]": [
     "gated_deltanet_llama_avx2_forward_native.json"
+  ],
+  "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_llama_avx2_prefill_forward]": [
+    "gated_deltanet_llama_avx2_prefill_forward.json"
   ],
   "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_llama_avx2_prefill_forward_native]": [
     "gated_deltanet_llama_avx2_prefill_forward_native.json"
@@ -453,8 +477,14 @@
   "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_pytorch_gate_values_debug]": [
     "gated_deltanet_pytorch_gate_values_debug.json"
   ],
+  "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_pytorch_grouped_bf16_forward]": [
+    "gated_deltanet_pytorch_grouped_bf16_forward.json"
+  ],
   "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_pytorch_grouped_bf16_forward_debug]": [
     "gated_deltanet_pytorch_grouped_bf16_forward_debug.json"
+  ],
+  "tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_pytorch_grouped_bf16_prefill_forward]": [
+    "gated_deltanet_pytorch_grouped_bf16_prefill_forward.json"
   ],
   "tests/test_v8_dense_contracts.py::test_generated_factored_rope[llama-rope_precompute_cache_factored_llama_cpu]": [
     "rope_precompute_cache_factored_llama_cpu.json"
@@ -1160,6 +1190,41 @@
     "linear_rows_nvfp4_q8_0_checked_f32.json",
     "scale_vector_checked_f32.json",
     "softcapped_swiglu_rows_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[IQ2_S-NVFP4-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_iq2_s_nvfp4_scaled.json",
+    "sigmoid_topk_router_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[IQ2_XS-NVFP4-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_iq2_xs_nvfp4_scaled.json",
+    "sigmoid_topk_router_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[IQ3_S-IQ4_NL-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_iq3_s_iq4_nl.json",
+    "sigmoid_topk_router_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[IQ3_XXS-IQ4_NL-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_iq3_xxs_iq4_nl.json",
+    "sigmoid_topk_router_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[IQ3_XXS-NVFP4-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_iq3_xxs_nvfp4_scaled.json",
+    "sigmoid_topk_router_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[NVFP4-NVFP4-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_nvfp4_nvfp4_scaled.json",
+    "sigmoid_topk_router_checked_f32.json"
+  ],
+  "tests/test_v8_inkling2_scaled_expert_routing.py::test_generated_routing_resolves_scales_by_bank_slot[Q3_K-NVFP4-2]": [
+    "linear_rows_checked_no_bias_f32.json",
+    "routed_softcapped_experts_checked_q3_k_nvfp4_scaled.json",
+    "sigmoid_topk_router_checked_f32.json"
   ],
   "tests/test_v8_input_leaf_replay.py::test_input_leaf[audio_conv1d_checked_channel_major_f32]": [
     "audio_conv1d_checked_channel_major_f32.json"
@@ -2409,8 +2474,17 @@
   "tests/test_v8_provider_leaf_parity.py::test_generated_rotary_cache[rope_forward_with_rotary_dim]": [
     "rope_forward_with_rotary_dim.json"
   ],
+  "tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[mrope_qk_vision]": [
+    "mrope_qk_vision.json"
+  ],
+  "tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[mrope_qk_vision_bf16_storage]": [
+    "mrope_qk_vision_bf16_storage.json"
+  ],
   "tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[mrope_qk_vision_bf16_storage_serial]": [
     "mrope_qk_vision_bf16_storage_serial.json"
+  ],
+  "tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[mrope_qk_vision_fp16_storage]": [
+    "mrope_qk_vision_fp16_storage.json"
   ],
   "tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[mrope_qk_vision_fp16_storage_serial]": [
     "mrope_qk_vision_fp16_storage_serial.json"
@@ -3203,6 +3277,9 @@
   "tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_backward_ref]": [
     "gated_deltanet_autoregressive_backward_ref.json"
   ],
+  "tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_forward]": [
+    "gated_deltanet_autoregressive_forward.json"
+  ],
   "tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_forward_avx2]": [
     "gated_deltanet_autoregressive_forward_avx2.json"
   ],
@@ -3212,11 +3289,17 @@
   "tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_forward_ref]": [
     "gated_deltanet_autoregressive_forward_ref.json"
   ],
+  "tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_conv1d_decode_f32]": [
+    "mamba2_conv1d_decode_f32.json"
+  ],
   "tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_conv1d_decode_f32_native]": [
     "mamba2_conv1d_decode_f32_native.json"
   ],
   "tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_conv1d_f32_channel_range]": [
     "mamba2_conv1d_f32_channel_range.json"
+  ],
+  "tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_selective_scan_f32]": [
+    "mamba2_selective_scan_f32.json"
   ],
   "tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_selective_scan_f32_head_range]": [
     "mamba2_selective_scan_f32_head_range.json"

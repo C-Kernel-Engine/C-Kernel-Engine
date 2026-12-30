@@ -52,7 +52,22 @@ def _reference(name, rng, dims, given):
             keys[:, i % 4], values[:, i % 4] = k, v
             out.append(attend(q, keys[:, :i+1], values[:, :i+1]))
         return dict(keys=keys, values=values, out=np.stack(out))
-    if name == "qk_norm_forward":
+    if name.startswith("recurrent_norm"):
+        dims.update(rows=3)
+        gate = data("gate", 3, 4, 16)
+        normed = norm(data("x", 3, 4, 16), data("weight", 16))
+        return dict(out=normed * (1 if "sigmoid" in name else gate) / (1 + np.exp(-gate)))
+    if name.startswith("rope_forward_qk_split"):
+        dims.update(use_freq_factors=1, pos_offset=3, rotary_dim=16, freq_base=10000.)
+        given["freq_factors"] = np.ones(8, dtype="f4")
+        theta = np.arange(3, 6)[:, None] / 10000.**(np.arange(8) / 8)
+        result = {}
+        for key, heads in zip("qk", (4, 2)):
+            left, right = np.split(data(key, heads, 3, 16), 2, axis=-1)
+            result[key] = np.concatenate([left*np.cos(theta)-right*np.sin(theta),
+                                          right*np.cos(theta)+left*np.sin(theta)], axis=-1)
+        return result
+    if name.startswith("qk_norm_forward"):
         return {key: norm(data(key, h, 3, 16), data(key + "_gamma", 16))
                 for key, h in zip("qk", (4, 2))}
 
@@ -96,6 +111,12 @@ def _reference(name, rng, dims, given):
 
 
 @pytest.mark.parametrize("provider", [
+    "qk_norm_forward",
+    "qk_norm_forward_llama_production_parallel_prefill",
+    "recurrent_norm_gate_llama_avx2_parallel_prefill",
+    "recurrent_norm_sigmoid_gate_llama_avx2_parallel_prefill",
+    "rope_forward_qk_split_direct",
+    "rope_forward_qk_split_llama",
     "ck_attention_project_head_major_decode_token",
     "ck_qkv_project_head_major_token",
     "attention_gqa_ring_append_f32",
@@ -123,7 +144,7 @@ def test_cache_leaf(tmp_path, provider):
         key = param["name"]
         if "cast" not in param:
             typ = "size_t" if "size_t "+key in spec["impl"]["c_declaration"] else (
-                "float" if key == "eps" else "int")
+                "float" if key in ("eps", "freq_base") else "int")
             bindings[key] = (typ, dims[key])
             continue
         typ = param["cast"]
@@ -134,7 +155,7 @@ def test_cache_leaf(tmp_path, provider):
     call, args = _provider_call("leaf", provider, bindings, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_cache_leaf", "params": params}, [call],
-        mode=spec["selection"]["phases"][0], provider_warnings="report")
+        mode=spec.get("selection", {}).get("phases", ["prefill"])[0], provider_warnings="report")
     assert run(*args) == 0
     for key, reference in expected.items():
         np.testing.assert_allclose(storage[key], reference, atol=2e-6, rtol=1e-5)

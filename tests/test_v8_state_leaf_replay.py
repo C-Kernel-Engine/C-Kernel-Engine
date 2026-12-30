@@ -41,6 +41,8 @@ def _reference(name, rng, dims, given):
         return dict(conv_out=out, state_out=final)
 
     if "scan" in name:
+        if name.endswith("_parallel_dispatch"):
+            n = 1  # This entry fixes batch to one in its call ABI.
         h, width, s = 4, 3, 5
         dims.update(batch=n, seq_len=t, num_heads=h, head_dim=width, state_dim=s,
                     num_groups=2, head_begin=1, head_end=h-1)
@@ -83,6 +85,9 @@ def _reference(name, rng, dims, given):
 
 
 @pytest.mark.parametrize("provider", [
+    "gated_deltanet_autoregressive_forward",
+    "mamba2_conv1d_decode_f32",
+    "mamba2_selective_scan_f32",
     "gated_deltanet_autoregressive_backward_ref",
     "gated_deltanet_autoregressive_forward_avx",
     "gated_deltanet_autoregressive_forward_avx2",
@@ -121,7 +126,7 @@ def test_state_leaf(tmp_path, provider):
     call, args = _provider_call("leaf", provider, bindings, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_state_leaf", "params": params}, [call],
-        mode=spec["selection"]["phases"][0], provider_warnings="report",
+        mode=spec.get("selection", {}).get("phases", ["prefill"])[0], provider_warnings="report",
         target_isa="avx2_fma" if "_avx" in name else "portable")
     assert run(*args) == 0
     for key, reference in expected.items():
