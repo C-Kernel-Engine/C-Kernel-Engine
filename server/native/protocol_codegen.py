@@ -45,8 +45,9 @@ def generate():
             after = prompt.split(json.dumps(fn))[1].split('# Valid recipients:')[0]
         else:
             raise ValueError(protocol)
+        symbol = {"qwen_xml": "function_xml", "nemotron_toolcall_v1": "tool_array", "muse_atem_v1": "atem"}[protocol]
         for part, value in [('id', protocol), ('before', before), ('after', after)]:
-            lines.append(f'static const char {protocol}_{part}[] = {json.dumps(value)};')
+            lines.append(f'static const char {symbol}_{part}[] = {json.dumps(value)};')
     return '\n'.join(lines) + '\n'
 
 
