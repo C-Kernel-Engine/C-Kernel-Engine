@@ -4757,5 +4757,50 @@
     ],
     "oracle": "pytorch",
     "python": "generated_composition_training"
+  },
+  "block_e4m3_matvec_checked": {
+    "cases": [
+      "tests/test_v8_streamed_decoder.py::test_block_matvec"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_streamed_decoder"
+  },
+  "channel_delta_step_checked": {
+    "cases": [
+      "tests/test_v8_streamed_decoder.py::test_channel_decay_with_nonzero_state"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_streamed_decoder"
+  },
+  "conv4_silu_step_checked": {
+    "cases": [
+      "tests/test_v8_streamed_decoder.py::test_prefix_filter_and_route_accumulation"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_streamed_decoder"
+  },
+  "mla_interleaved_step_checked": {
+    "cases": [
+      "tests/test_v8_streamed_decoder.py::test_mla_nonzero_position[4-2]",
+      "tests/test_v8_streamed_decoder.py::test_mla_nonzero_position[2048-2047]",
+      "tests/test_v8_streamed_decoder.py::test_mla_nonzero_position[8192-8191]",
+      "tests/test_v8_streamed_decoder.py::test_mla_nonzero_position[32768-32767]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_streamed_decoder"
+  },
+  "rms_prefix_f32_checked": {
+    "cases": [
+      "tests/test_v8_streamed_decoder.py::test_prefix_filter_and_route_accumulation"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_streamed_decoder"
+  },
+  "weighted_residual_checked": {
+    "cases": [
+      "tests/test_v8_streamed_decoder.py::test_prefix_filter_and_route_accumulation"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_streamed_decoder"
   }
 }

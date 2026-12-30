@@ -78,6 +78,20 @@ def build_graph(builder, kwargs):
     return graph
 
 
+def mapped_stage(request, stage, capacity, packed=None, mixed=False):
+    """Export one checked stage using the production mapped request lowering."""
+    from version.v8.scripts.mapped_graph_v8 import stages
+    from version.v8.scripts.strict_json_v8 import load_unique_json
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", request):
+        raise ValueError("invalid mapped request name")
+    spec = load_unique_json(CIRCUITS / "requests" / (request + ".json"))
+    for item in stages(spec, capacity, packed, mixed):
+        if item.name == stage:
+            return item.g
+    raise ValueError(f"unknown mapped stage {stage!r}")
+
+
 def build_named_graph(recipe):
     module = Path(recipe["builder"]).with_suffix("").as_posix().replace("/", ".")
     return build_graph(module + ":" + recipe["entry"], recipe["kwargs"])

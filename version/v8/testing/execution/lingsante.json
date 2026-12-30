@@ -1,0 +1,9 @@
+{
+  "circuit": "ling_kda",
+  "related_circuits": ["ling_embedding", "ling_mla", "ling_router", "ling_dense", "ling_shared", "ling_shared_clamped", "ling_expert", "ling_expert_clamped", "ling_skip_sum", "ling_head"],
+  "model": "inclusionAI/LingSante-3.1-flash",
+  "capability": "LingSanté mapped FP8 and mixed-precision text generation",
+  "status": "partial",
+  "stages": ["tokenizer", "embedding", "channel-delta", "latent-attention", "routing", "selected-expert", "shared-expert", "logits", "greedy-decoding"],
+  "remaining": "The generated C request matches saved CKE baselines on one token each for FP8, IQ1_S, IQ2_XXS and IQ3_XXS. With Q4_K projections, a Q6_K head and IQ3_XXS experts, a 128-step Hello replay matched all 20,119,552 logits byte for byte and 69,632 expert selections. The 32K test covers repeated MLA history only. Independent CPU checks use publisher components with a separate KDA recurrence. Full upstream fused parity, the publisher MLP clamp discrepancy, long-context end-to-end parity, sustained IQ1_S and IQ2_XXS decoding, full composition certification and serving remain open."
+}

@@ -1198,6 +1198,18 @@ OP_DATAFLOW = {
         "outputs": {"expert_output": {"slot": "expert_output", "dtype": "fp32"},
                     "output": {"slot": "mixture", "dtype": "fp32"}},
     },
+    "linear_rows_iq1_s_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
+    },
+    "linear_rows_iq2_xxs_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
+    },
+    "linear_rows_iq3_xxs_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
+    },
     "linear_rows_q8_0_checked": {
         "inputs": {"input": "external:input"},
         "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
@@ -1314,6 +1326,38 @@ OP_DATAFLOW = {
     "plain_gqa_step_checked": {
         "inputs": {"packed": "external:packed", "cache": "external:cache", "position": "external:position"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
+    },
+    "block_e4m3_matvec_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "channel_delta_step_checked": {
+        "inputs": {"query": "external:query", "key": "external:key", "value": "external:value", "forget": "external:forget", "beta": "external:beta", "gate": "external:gate", "state": "external:state"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "candidate": {"slot": "candidate", "dtype": "fp32"}},
+    },
+    "clamped_swiglu_rows_checked": {
+        "inputs": {"gate": "external:gate", "up": "external:up"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "conv4_silu_step_checked": {
+        "inputs": {"input": "external:input", "history": "external:history"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "candidate": {"slot": "candidate", "dtype": "fp32"}},
+    },
+    "grouped_sigmoid_router_checked": {
+        "inputs": {"logits": "external:logits"},
+        "outputs": {"indices": {"slot": "indices", "dtype": "i32"}, "weights": {"slot": "weights", "dtype": "fp32"}},
+    },
+    "mla_interleaved_step_checked": {
+        "inputs": {"query": "external:query", "features": "external:features", "projected": "external:projected", "gate": "external:gate", "position": "external:position", "cache": "external:cache"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "candidate": {"slot": "candidate", "dtype": "fp32"}},
+    },
+    "rms_prefix_f32_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "weighted_residual_checked": {
+        "inputs": {"base": "external:base", "input": "external:input", "gain": "external:gain"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
     },
     "rms_prefix_checked": {
         "inputs": {"input": "external:input"},

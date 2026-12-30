@@ -52,7 +52,7 @@ def candidate_imports(roots, paths, source):
             if not level and parts[0] in PACKAGES:
                 found.setdefault(path, set()).add(parts[0])
             parent = Path(path).parent
-            bases = [parent, Path(".")] if not level else [parent.joinpath(*([".."] * (level - 1)))]
+            bases = [parent, Path("."), Path("version/v8/scripts")] if not level else [parent.joinpath(*([".."] * (level - 1)))]
             for base in bases:
                 for part in parts:
                     base = base / part
@@ -93,7 +93,19 @@ def local_candidate_imports(root, candidates):
             path = (root / name).resolve()
             return path.is_relative_to(root) and path.is_file()
 
-    return candidate_imports(roots, LocalFiles(), lambda name: (root / name).read_text())
+    sys.path.insert(0, str(ROOT))
+    from version.v8.scripts.audit_dsl_policy_v8 import execution_findings, offline_reference
+
+    def checked_source(path):
+        source=(root/path).read_text()
+        if offline_reference(path):
+            raise ValueError(f"oracle cannot be a candidate: {path}")
+        findings=execution_findings(source,path=path)
+        if findings:
+            raise ValueError(f"candidate ownership violations: {findings}")
+        return source
+
+    return candidate_imports(roots, LocalFiles(), checked_source)
 
 
 def strings(value):
