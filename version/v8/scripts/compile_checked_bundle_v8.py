@@ -262,6 +262,8 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
 
     def parameter_type(parameter):
         if policy.get("provider_replay"):
+            if parameter["c_type"] == "const void *const *":
+                return ctypes.POINTER(ctypes.c_void_p)
             diagnostic = {"double *": ctypes.c_double, "bool *": ctypes.c_bool,
                           "const char **": ctypes.c_char_p}
             if parameter["c_type"] in diagnostic:

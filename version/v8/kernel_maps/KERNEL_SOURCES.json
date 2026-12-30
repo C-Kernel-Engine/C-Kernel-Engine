@@ -361,16 +361,6 @@
         "target": "sapphirerapids",
         "prototype": "int ck_q4_vnni_panel16(float *out, int stride, const block_q4_K *w, const block_q8_K *x, int rows, int cols, int nb);"
       },
-      "gemm_nt_q4_k_packed_meta_x16_gateup_swiglu_fused_vnni": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x16_gateup_swiglu_fused_vnni(const void *A_q8, const void *B_packed_x16, const float *bias, float *C, int M, int D, int K, int tile_m, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);"
-      },
       "gemm_nt_q4_k_packed_vnni_x16_q8_k_gemv_order": {
         "role": "compute",
         "target": "haswell",
@@ -386,35 +376,10 @@
         "target": "haswell",
         "prototype": "void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_4m(const void *A_q8, const void *B_packed_vnni_x16, const float *bias, float *C, int M, int N, int K, int active_threads);"
       },
-      "gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(const void *A_q8, const void *B_packed_vnni_x8, const float *bias, float *C, int M, int N, int K, int active_threads);"
-      },
       "gemm_nt_q4_k_q8_k_gateup_swiglu_fused_vnni": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void gemm_nt_q4_k_q8_k_gateup_swiglu_fused_vnni(const void *A_q8, const void *B_gate_up, const float *bias, float *C, int M, int D, int K, int threads);"
-      },
-      "gemm_q4_k_q8_k_compact_rows4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q4_k_q8_k_compact_rows4(float *output, int output_stride, const void *weights, const void *const input_rows[4], int rows, int output_dim, int input_dim);"
-      },
-      "gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4(float *output, const void *weights_packed, const void *input_q8, int rows, int output_dim, int input_dim);"
-      },
-      "pack_q4_k_to_packed_vnni_x16": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K);"
-      },
-      "pack_q4_k_to_packed_vnni_x8": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_vnni_x8(const void *src, void *dst, int N, int K);"
       }
     },
     "src/kernels/gemm_kernels_q5_0.c": {
@@ -451,13 +416,6 @@
         "role": "conversion",
         "target": "armv8.2-dotprod",
         "prototype": "void quantize_row_q8_1_neon(const float *x, void *vy, int k);"
-      }
-    },
-    "src/kernels/gemm_kernels_q5_k.c": {
-      "gemm_q5_k_q8_k_compact_rows4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q5_k_q8_k_compact_rows4(float *output, int output_stride, const void *weights, const void *const input_rows[4], int rows, int output_dim, int input_dim);"
       }
     },
     "src/kernels/gemm_kernels_q6k_q8k.c": {
