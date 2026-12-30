@@ -2794,6 +2794,17 @@ def chat_loop(model: CKModel, temperature: float = 0.7, max_tokens: int = 100,
             conversation.append(("assistant", response))
 
 
+def warn_legacy_repl() -> None:
+    """Keep imports, one-shot prompts and machine-readable stdout unchanged."""
+    print(
+        "Warning: the Python text REPL is deprecated and scheduled for retirement. "
+        "For a compiled v8 chat bundle, run make ck-cli-v8 then "
+        "build/ck-cli-v8 --bundle MODEL_DIR (optional --memory and --multiline-input). "
+        "Keep using Python for automatic validation and unsupported sampling options.",
+        file=sys.stderr,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="C-Kernel-Engine Chat Interface")
     parser.add_argument("--model-dir", required=True, help="Path to model directory")
@@ -2864,6 +2875,8 @@ def main():
     parser.add_argument("--token-trace-json", type=Path,
                         help="Save prompt and generated IDs and speculation counts for a single prompt")
     args = parser.parse_args()
+    if not args.prompt:
+        warn_legacy_repl()
     if args.min_new_tokens is not None and not 0 <= args.min_new_tokens <= args.max_tokens:
         parser.error("--min-new-tokens must be between zero and --max-tokens")
     if args.token_trace_json and not args.prompt:

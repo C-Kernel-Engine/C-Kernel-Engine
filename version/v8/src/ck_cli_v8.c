@@ -38,11 +38,6 @@
 #include <sys/random.h>
 #include <pthread.h>
 
-#ifdef HAVE_READLINE
-#include <readline/readline.h>
-#include <readline/history.h>
-#endif
-
 #include "tokenizer/true_bpe.h"
 #include "ck_features.h"
 #include "ck_model_abi_v8.h"
@@ -53,6 +48,7 @@
 #include "ck_http_v8.h"
 #endif
 #include "ck_session_internal_v8.h"
+#include "ck_repl_v8.h"
 #include "ckernel_audio.h"
 #include "ck_threadpool.h"
 
@@ -64,7 +60,7 @@
 #define CK_CLI_DEFAULT_MAX_TOKENS  256
 #define CK_CLI_EOS_MAX             8
 #define CK_CLI_OUTPUT_BUF_SIZE     4096
-#define CK_CLI_HISTORY_FILE        ".ck_cli_history"
+
 
 static volatile sig_atomic_t g_exit_requested = 0;
 static volatile sig_atomic_t g_generation_active = 0;
@@ -186,6 +182,9 @@ typedef struct {
     bool quiet_output;
     bool no_chat_template;
     bool multiline_input;
+    bool memory;
+    const char *const *turns;
+    int turn_count;
     int eos_ids[CK_CLI_EOS_MAX];
     int eos_count;
     ck_session_token_callback_v8 token_callback;
@@ -2181,6 +2180,8 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     }
 
     #undef SAMPLE_NEXT_TOKEN
+    if (!g_generation_active && stop_reason == CK_SESSION_STOP_TOKEN_LIMIT)
+        stop_reason = CK_SESSION_STOP_CANCELLED;
     g_generation_active = 0;
     if (!opt->quiet_output) {
         output_flush(out_buf, &out_len);
@@ -3002,7 +3003,19 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
     /* Chat formatting belongs to the loaded runtime. */
     char *formatted = NULL;
     const bool generated_chat = !opt->no_chat_template && has_generated_chat(api);
-    if (generated_chat) {
+    if (generated_chat && opt->turns) {
+        int n = api->format_turns(opt->system_prompt, opt->turns, opt->turn_count, NULL, 0);
+        if (n < 0 || n == INT_MAX) {
+            fprintf(stderr, "Error: generated formatter rejected conversation. Use /reset.\n");
+            return -1;
+        }
+        formatted = malloc((size_t)n + 1);
+        if (!formatted || api->format_turns(opt->system_prompt, opt->turns, opt->turn_count,
+                                             formatted, n + 1) != n) {
+            free(formatted);
+            return -1;
+        }
+    } else if (generated_chat) {
         int required = api->format_chat(opt->system_prompt, input, NULL, 0);
         if (required >= 0 && required < INT_MAX) {
             formatted = (char *)malloc((size_t)required + 1);
@@ -4962,6 +4975,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --require-generated-abi Accepted for compatibility. Always enforced.\n");
     fprintf(stderr, "  --synthetic-prefix-tokens N  Use N zero prefix rows with ck_model_forward_mixed\n");
     fprintf(stderr, "  --prompt, -p TEXT       Run single prompt (non-interactive)\n");
+    fprintf(stderr, "  --memory                Replay complete text REPL turns through the generated formatter\n");
     fprintf(stderr, "  -mli, --multiline-input Accept pasted multiline turns; submit with /send or /\n");
     fprintf(stderr, "  --prompt-tokens IDS     Comma-separated prompt token IDs for tokenizer-free runtimes\n");
     fprintf(stderr, "  --prompt-token-file PATH  Read comma/whitespace-separated prompt token IDs from a file\n");
@@ -4984,8 +4998,8 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --help, -h              Show this help\n");
     fprintf(stderr, "\nREPL Commands:\n");
     fprintf(stderr, "  /exit, /quit            Exit the REPL\n");
-    fprintf(stderr, "  /reset                  Reset KV cache\n");
-    fprintf(stderr, "  /timing                 Toggle timing display\n");
+    fprintf(stderr, "  /reset                  Clear conversation and KV cache\n");
+    fprintf(stderr, "  /timing, /stats         Toggle timing display\n");
     fprintf(stderr, "  /temp <value>           Set temperature\n");
     fprintf(stderr, "  /system <text>          Set system prompt\n");
     fprintf(stderr, "  /help                   Show help\n");
@@ -5012,14 +5026,6 @@ static bool parse_sampler_value(const char *text, bool top_p, float *out) {
     }
     *out = value;
     return true;
-}
-
-static bool repl_command_is(const char *line, const char *command) {
-    size_t len = strlen(command);
-    if (strncmp(line, command, len) != 0) return false;
-    line += len;
-    while (isspace((unsigned char)*line)) ++line;
-    return *line == '\0';
 }
 
 static bool parse_args(int argc, char **argv, CLIOptions *opt,
@@ -5088,6 +5094,8 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
             opt->synthetic_prefix_tokens = atoi(argv[++i]);
         } else if ((!strcmp(arg, "--prompt") || !strcmp(arg, "-p")) && i + 1 < argc) {
             opt->prompt_once = argv[++i];
+        } else if (!strcmp(arg, "--memory")) {
+            opt->memory = true;
         } else if (!strcmp(arg, "--multiline-input") || !strcmp(arg, "-mli")) {
             opt->multiline_input = true;
         } else if (!strcmp(arg, "--prompt-tokens") && i + 1 < argc) {
@@ -5248,172 +5256,6 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
 /* ============================================================================
  * REPL Command Processing
  * ============================================================================ */
-
-static bool process_repl_command(const char *line, CLIOptions *opt, ModelAPI *api, char **owned_system) {
-    if (!line || line[0] != '/') return false;
-
-    if (repl_command_is(line, "/exit") || repl_command_is(line, "/quit")) {
-        g_exit_requested = 1;
-        return true;
-    }
-    if (repl_command_is(line, "/help")) {
-        printf("REPL Commands:\n");
-        printf("  /exit, /quit        Exit\n");
-        printf("  /reset              Reset KV cache\n");
-        printf("  /timing             Toggle timing display\n");
-        printf("  /temp <value>       Set temperature (0 = greedy)\n");
-        printf("  /top-p <value>      Set top-p\n");
-        printf("  /system <text>      Set system prompt\n");
-        printf("  /clear              Clear system prompt\n");
-        printf("  /verbose            Toggle verbose mode\n");
-        return true;
-    }
-    if (repl_command_is(line, "/reset")) {
-        if (api->kv_reset) {
-            api->kv_reset();
-            printf("[KV cache reset]\n");
-        }
-        return true;
-    }
-    if (repl_command_is(line, "/timing")) {
-        opt->timing = !opt->timing;
-        printf("[Timing %s]\n", opt->timing ? "enabled" : "disabled");
-        return true;
-    }
-    if (repl_command_is(line, "/verbose")) {
-        opt->verbose = !opt->verbose;
-        printf("[Verbose %s]\n", opt->verbose ? "enabled" : "disabled");
-        return true;
-    }
-    if (!strncmp(line, "/temp ", 6)) {
-        if (!parse_sampler_value(line + 6, false, &opt->temperature)) return true;
-        printf("[Temperature set to %.2f]\n", opt->temperature);
-        return true;
-    }
-    if (!strncmp(line, "/top-p ", 7)) {
-        if (!parse_sampler_value(line + 7, true, &opt->top_p)) return true;
-        printf("[Top-p set to %.2f]\n", opt->top_p);
-        return true;
-    }
-    if (!strncmp(line, "/system ", 8)) {
-        char *next = strdup(line + 8);
-        if (!next) {
-            fprintf(stderr, "Error: unable to save system prompt\n");
-            return true;
-        }
-        free(*owned_system);
-        *owned_system = next;
-        opt->system_prompt = next;
-        printf("[System prompt set]\n");
-        return true;
-    }
-    if (repl_command_is(line, "/clear")) {
-        free(*owned_system);
-        *owned_system = NULL;
-        opt->system_prompt = NULL;
-        printf("[System prompt cleared]\n");
-        return true;
-    }
-
-    printf("Unknown command: %s\n", line);
-    return true;
-}
-
-static char *read_repl_line(const char *prompt) {
-#ifdef HAVE_READLINE
-    return readline(prompt);
-#else
-    printf("%s", prompt);
-    fflush(stdout);
-    char *line = NULL;
-    size_t capacity = 0;
-    ssize_t length = getline(&line, &capacity, stdin);
-    if (length < 0) {
-        free(line);
-        return NULL;
-    }
-    while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
-        line[--length] = '\0';
-    }
-    return line;
-#endif
-}
-
-static bool is_repl_submit_line(const char *line) {
-    if (!line) return false;
-    while (*line && isspace((unsigned char)*line)) line++;
-    size_t length = strlen(line);
-    while (length > 0 && isspace((unsigned char)line[length - 1])) length--;
-    return (length == 1 && line[0] == '/') ||
-           (length == 5 && !strncmp(line, "/send", 5));
-}
-
-static bool append_repl_line(char **turn, size_t *length, size_t *capacity, const char *line) {
-    const size_t line_length = strlen(line);
-    const size_t separator = *length > 0 ? 1 : 0;
-    const size_t needed = *length + separator + line_length + 1;
-    if (needed > *capacity) {
-        size_t next = *capacity ? *capacity : 256;
-        while (next < needed) {
-            if (next > SIZE_MAX / 2) return false;
-            next *= 2;
-        }
-        char *grown = (char *)realloc(*turn, next);
-        if (!grown) return false;
-        *turn = grown;
-        *capacity = next;
-    }
-    if (separator) (*turn)[(*length)++] = '\n';
-    memcpy(*turn + *length, line, line_length);
-    *length += line_length;
-    (*turn)[*length] = '\0';
-    return true;
-}
-
-static char *read_repl_turn(bool multiline_input) {
-    char *turn = NULL;
-    size_t length = 0;
-    size_t capacity = 0;
-
-    for (;;) {
-        char *line = read_repl_line(
-            length == 0 ? "\033[1;32mYou:\033[0m " : "\033[1;32m...\033[0m "
-        );
-        if (!line) {
-            free(turn);
-            return NULL;
-        }
-
-        if (!multiline_input) {
-#ifdef HAVE_READLINE
-            if (*line) add_history(line);
-#endif
-            return line;
-        }
-
-        if (length == 0 && line[0] == '/' && !is_repl_submit_line(line)) {
-#ifdef HAVE_READLINE
-            add_history(line);
-#endif
-            return line;
-        }
-        if (is_repl_submit_line(line)) {
-            free(line);
-            if (!turn) turn = strdup("");
-#ifdef HAVE_READLINE
-            if (turn && *turn) add_history(turn);
-#endif
-            return turn;
-        }
-        if (!append_repl_line(&turn, &length, &capacity, line)) {
-            fprintf(stderr, "Error: multiline input exceeds available memory\n");
-            free(line);
-            free(turn);
-            return NULL;
-        }
-        free(line);
-    }
-}
 
 /* ============================================================================
  * Session lifecycle and execution
@@ -6279,6 +6121,33 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 
 #ifndef CK_CLI_V8_NO_MAIN
 
+typedef struct { ModelAPI *api; const CLIOptions *options; } ReplContext;
+
+static int generate_turn(void *opaque, const CKReplV8 *repl, const char *const *turns, int count,
+                         ck_session_token_callback_v8 capture, void *data) {
+    ReplContext *ctx = opaque;
+    CLIOptions opt = *ctx->options;
+    opt.system_prompt = repl->system_prompt;
+    opt.temperature = repl->temperature;
+    opt.top_p = repl->top_p;
+    opt.timing = repl->timing;
+    opt.verbose = repl->verbose;
+    CKSessionGenerateResultV8 result = {0};
+    if (repl->memory) {
+        opt.turns = turns;
+        opt.turn_count = count;
+        opt.reject_prompt_token_truncation = true;
+        opt.token_callback = capture;
+        opt.token_callback_user_data = data;
+        opt.session_result = &result;
+    }
+    int rc = run_prompt(ctx->api, &opt, turns[count - 1]);
+    if (rc || !repl->memory) return rc;
+    if (result.stop_reason == CK_SESSION_STOP_CANCELLED) return 1;
+    return result.stop_reason == CK_SESSION_STOP_EOS ||
+           result.stop_reason == CK_SESSION_STOP_TOKEN_LIMIT ? 0 : -1;
+}
+
 /* Packages are trusted native code. Both entry points use one resident provider. */
 static int reader_package(const char *dir, const char *file, int port) {
     char path[4096];
@@ -6535,6 +6404,12 @@ int main(int argc, char **argv) {
     if (!parse_args(argc, argv, &opt, bundle ? lib : NULL, weights, manifest)) {
         return 1;
     }
+    if (opt.memory && (asr || opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
+                       opt.no_chat_template || opt.audio_path || opt.image_tensor_f32_path ||
+                       opt.bridge_report_path || opt.encoder_lib_path)) {
+        fprintf(stderr, "Error: --memory requires an interactive text chat template\n");
+        return 1;
+    }
     if (asr) {
         if (opt.encoder_lib_path || opt.encoder_weights_path || opt.encoder_manifest_path ||
             opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
@@ -6658,48 +6533,21 @@ int main(int argc, char **argv) {
     } else if (opt.prompt_once) {
         run_rc = run_prompt(&api, &opt, opt.prompt_once);
     } else {
-        /* The initial --system argument belongs to argv. Only /system allocates. */
-        char *owned_system = NULL;
-#ifdef HAVE_READLINE
-        char *home = getenv("HOME");
-        char history_path[4096];
-        if (home) {
-            snprintf(history_path, sizeof(history_path), "%s/%s", home, CK_CLI_HISTORY_FILE);
-            read_history(history_path);
+        const char *probe[] = {"user", "assistant", "user"};
+        if (opt.memory && (!generated_chat || !api.format_turns ||
+                           api.format_turns(opt.system_prompt, probe, 3, NULL, 0) <= 0)) {
+            fprintf(stderr, "Error: --memory requires generated multi-turn chat support\n");
+            run_rc = 1;
+        } else {
+            ReplContext context = {&api, &opt};
+            CKReplV8 repl = {
+                .system_prompt = opt.system_prompt, .temperature = opt.temperature, .top_p = opt.top_p,
+                .timing = opt.timing, .verbose = opt.verbose, .memory = opt.memory,
+                .multiline_input = opt.multiline_input, .exit_requested = &g_exit_requested,
+                .reset = api.kv_reset, .parse_sampler = parse_sampler_value, .generate = generate_turn,
+            };
+            run_rc = ck_repl_run_v8(repl, &context);
         }
-#endif
-
-        if (opt.multiline_input) {
-            printf("[Multiline input enabled; finish each turn with /send or / on its own line]\n");
-        }
-
-        while (!g_exit_requested) {
-            char *line = read_repl_turn(opt.multiline_input);
-            if (!line) break;
-
-            if (line[0] == '\0') {
-                free(line);
-                continue;
-            }
-
-            if (line[0] == '/') {
-                process_repl_command(line, &opt, &api, &owned_system);
-                free(line);
-                continue;
-            }
-
-            printf("\033[1;34mAssistant:\033[0m ");
-            fflush(stdout);
-            if (run_prompt(&api, &opt, line) != 0) run_rc = 1;
-            free(line);
-        }
-
-        free(owned_system);
-#ifdef HAVE_READLINE
-        if (home) {
-            write_history(history_path);
-        }
-#endif
     }
 
     /* Model handles its own cleanup via ck_model_free */

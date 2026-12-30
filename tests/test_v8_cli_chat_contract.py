@@ -1,6 +1,7 @@
 """No model download or Python inference required for native prompt policy tests."""
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -8,6 +9,33 @@ from version.v8.scripts.audit_native_host_v8 import ROOT, check
 
 
 class CliChatTests(unittest.TestCase):
+    def test_legacy_text_entry_points_warn_only_in_interactive_mode(self):
+        with tempfile.TemporaryDirectory() as td:
+            for name in ("ck_chat.py", "ck_chat_validated.py"):
+                for flags in ([], ["--prompt", "hi"], ["--help"]):
+                    with self.subTest(script=name, flags=flags):
+                        run = subprocess.run(
+                            [sys.executable, ROOT / "scripts" / name, "--model-dir", td, *flags],
+                            input="", capture_output=True, text=True, timeout=30)
+                        marker = "Python text REPL is deprecated"
+                        self.assertNotIn(marker, run.stdout)
+                        self.assertEqual(run.stderr.count(marker), int(not flags), run.stderr)
+                        if not flags:
+                            self.assertIn("ck-cli-v8 --bundle", run.stderr)
+
+    def test_repl_preserves_only_complete_turns(self):
+        with tempfile.TemporaryDirectory() as td:
+            binary = Path(td) / "repl"
+            subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Iinclude",
+                            "-Iversion/v8/src", "version/v8/src/ck_repl_v8.c", "-x", "c", "-",
+                            "-o", binary], input=REPL_FIXTURE, text=True, check=True, cwd=ROOT)
+            run = subprocess.run([binary], env={"PATH": td}, cwd=td, capture_output=True,
+                                 input=REPL_INPUT, text=True, timeout=10)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn("Timing enabled", run.stdout)
+            self.assertIn("Conversation unchanged", run.stderr)
+            self.assertIn("Conversation cleared", run.stdout)
+
     def test_repository(self):
         check()
 
@@ -158,6 +186,39 @@ int main(void) {
     assert(pthread_mutex_trylock(&session.generation_lock) == 0);
     assert(pthread_mutex_unlock(&session.generation_lock) == 0);
     assert(pthread_mutex_destroy(&session.generation_lock) == 0);
+    return 0;
+}
+"""
+
+REPL_INPUT = "/stats\nfirst\nline\n/send\ncancel\n/\nnext\n/\n/reset\nfresh\n/\nQUIT\nignored\n/\n"
+REPL_FIXTURE = r"""
+#include "ck_repl_v8.h"
+#include <assert.h>
+#include <string.h>
+
+static int generate(void *opaque, const CKReplV8 *options, const char *const *turns,
+                    int n, ck_session_token_callback_v8 capture, void *data) {
+    int call = (*(int *)opaque)++;
+    assert(options->timing && capture && data);
+    if (call == 0 || call == 3) {
+        assert(n == 1 && !strcmp(turns[0], call ? "fresh" : "first\nline"));
+    } else {
+        assert(n == 3 && !strcmp(turns[0], "first\nline"));
+        assert(!strcmp(turns[1], "résumé"));
+        assert(!strcmp(turns[2], call == 1 ? "cancel" : "next"));
+    }
+    assert(capture(data, 1, "r\xc3", 2, 0) == 0);
+    if (call == 1) return 1;
+    assert(capture(data, 2, "\xa9sum\xc3\xa9", 6, 1) == 0);
+    return 0;
+}
+int main(void) {
+    volatile sig_atomic_t done = 0;
+    int calls = 0;
+    CKReplV8 options = {.memory=true, .multiline_input=true, .exit_requested=&done,
+                        .generate=generate};
+    assert(ck_repl_run_v8(options, &calls) == 0);
+    assert(done && calls == 4);
     return 0;
 }
 """

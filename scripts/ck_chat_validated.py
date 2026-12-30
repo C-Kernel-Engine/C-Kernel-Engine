@@ -30,7 +30,7 @@ import argparse
 from typing import List, Optional
 
 # Import the original chat module
-from ck_chat import CKModel, generate, sample_top_k, main as chat_main
+from ck_chat import CKModel, generate, sample_top_k, main as chat_main, warn_legacy_repl
 
 # Import validation - add unittest path for proper imports
 sys.path.insert(0, str(PROJECT_ROOT / "unittest"))
@@ -238,6 +238,8 @@ def main():
     parser.add_argument("--verbose", "-v", action="store_true")
 
     args = parser.parse_args()
+    if not args.prompt:
+        warn_legacy_repl()
 
     session = ValidatedChatSession(
         model_dir=args.model_dir,
