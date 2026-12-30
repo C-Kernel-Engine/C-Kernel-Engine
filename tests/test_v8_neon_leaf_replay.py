@@ -15,7 +15,7 @@ from tests.test_v8_quantized_leaf_replay import _activations, _weights
 ])
 def test_neon_leaf(tmp_path, provider):
     from tests.test_v8_decision_provider_replay import _provider_call
-    from version.v8.scripts.cross_provider_replay_v8 import replay_aarch64
+    from tests.cross_provider_replay_v8 import replay_aarch64
 
     rng = np.random.default_rng(871)
     k = 512

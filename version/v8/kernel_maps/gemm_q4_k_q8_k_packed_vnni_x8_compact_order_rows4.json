@@ -75,6 +75,7 @@
   ],
   "params": [],
   "impl": {
+    "replay_target": "avx_vnni",
     "function": "gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4",
     "c_declaration": "void gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4(float *output, const void *weights_packed, const void *input_q8, int rows, int output_dim, int input_dim);",
     "sources": [
