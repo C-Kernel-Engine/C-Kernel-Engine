@@ -54,6 +54,11 @@ def explicit_kernels(node):
     if isinstance(node, dict):
         if isinstance(node.get("op"), str) and isinstance(node.get("kernel"), str):
             yield node["kernel"]
+        # Tensor instructions encode [slot, provider, shape, sources, attributes].
+        # Block invocations are objects and do not name providers.
+        for inst in node.get("instructions", []):
+            if isinstance(inst, list) and len(inst) == 5 and isinstance(inst[1], str):
+                yield inst[1]
         for value in node.values():
             yield from explicit_kernels(value)
     elif isinstance(node, list):
