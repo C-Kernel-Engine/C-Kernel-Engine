@@ -534,7 +534,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/relu_kernels_bf16.c \
 	           src/kernels/vision_kernels.c \
 	           src/kernels/vision_kernels_bf16.c \
-	           src/kernels/audio_kernels.c \
+	           src/kernels/audio_kernels.c src/kernels/audio_filterbank.c \
 	           src/kernels/audio_lstm_scan.c \
 	           src/kernels/audio_adaptive_layer_norm.c \
 	           src/kernels/audio_adain_instance_norm.c \
@@ -1384,8 +1384,8 @@ $(LIB_RELU): $(BUILD_STAMP) src/kernels/relu_kernels.c src/kernels/relu_kernels_
 $(LIB_VISION): $(BUILD_STAMP) src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -lm -lpthread
 
-$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
-	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
+$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
+	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
 
 $(LIB_ATTENTION): $(LIB) $(BUILD_STAMP) src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,--no-undefined,-rpath,'$$ORIGIN' -lm -lpthread
@@ -5616,7 +5616,7 @@ PARITY_SRCS := src/ck_parity_api.c \
                src/kernels/gemm_kernels_q8_0.c \
                src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
                src/kernels/gemm_kernels_bf16.c \
-               src/kernels/audio_kernels.c \
+               src/kernels/audio_kernels.c src/kernels/audio_filterbank.c \
                src/kernels/qk_norm_kernels.c \
                src/kernels/layernorm_kernels.c \
                src/kernels/gemm_kernels.c \
@@ -5911,7 +5911,7 @@ generate-service-defaults-v8:
 .PHONY: test-native-responses-v8
 test-native-responses-v8: test-server-architecture-v8 ck-host-v8
 	@test -x build/ck-host-v8
-	$(PYTHON) -m unittest server.tests.test_native_responses tests.test_v8_compiled_worker
+	$(PYTHON) -m unittest server.tests.test_native_responses tests.test_v8_compiled_worker tests.test_v8_audio_filterbank
 
 # Live acceptance on a disposable, already-running loopback worker.
 .PHONY: test-native-agent-clients-v8
@@ -5963,7 +5963,7 @@ worker-v8: check-server-architecture-v8 ck-host-v8
 worker-link-v8: $(LIB_TOKENIZER)
 	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
 	@test -s "$(WORKER_BUILD)/binding.h"
-	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections -Xlinker --gc-sections -I$(WORKER_BUILD) -Iversion/v8/src version/v8/src/ck_worker_v8.c)
+	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections -Xlinker --gc-sections -I$(WORKER_BUILD) -Iversion/v8/src version/v8/src/ck_worker_v8.c $(WORKER_INPUT_SOURCES))
 
 define link-native-host
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $(1) version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \

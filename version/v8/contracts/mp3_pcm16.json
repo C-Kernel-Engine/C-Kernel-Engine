@@ -1,0 +1,47 @@
+{
+  "name": "mp3_pcm16",
+  "required_numerical_contracts": {
+    "audio_filterbank_project": {
+      "op": "audio_filterbank_project",
+      "template_ops": [
+        "audio_filterbank_project"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_filterbank_project_fp64_serial",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_filterbank.py"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.audio_filterbank_project",
+        "producer": "audio_filterbank_project",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    },
+    "audio_overlap_add": {
+      "op": "audio_overlap_add",
+      "template_ops": [
+        "audio_overlap_add"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_overlap_add_fp32_pair",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_filterbank.py"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.audio_overlap_add",
+        "producer": "audio_overlap_add",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    }
+  }
+}

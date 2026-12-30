@@ -6,7 +6,7 @@
 
 /* The caller owns the provider until the server returns. */
 typedef struct { const char *name; void *pair; int hints; } CKASREntry;
-typedef int (*ck_transcribe_v8)(void *, const uint8_t *, size_t, const char *, int *, int,
+typedef int (*ck_transcribe_v8)(void *, const uint8_t *, size_t, const char *, int *, int, int,
                                 ck_session_token_callback_v8, void *, CKSessionGenerateResultV8 *);
 typedef int (*ck_synthesize_v8)(void *, const char *, const char *, uint64_t, const atomic_int *);
 typedef int (*ck_read_image_v8)(void *, const uint8_t *, size_t, char **);

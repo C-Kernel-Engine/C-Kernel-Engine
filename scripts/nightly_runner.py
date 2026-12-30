@@ -1091,6 +1091,10 @@ TEST_SUITES = {
         "Checked Clamped Cartesian Spectrum", "inference",
         ROOT / "tests" / "test_v8_audio_spectrum_cartesian.py", timeout_sec=120,
     ),
+    "audio_filterbank": TestSuite(
+        "Audio Filterbank, Overlap and MP3 Speech", "kernels",
+        ROOT / "tests" / "test_v8_audio_filterbank.py", pytest=True, timeout_sec=120,
+    ),
     "audio_istft_complex_window_checked": TestSuite(
         "Audio Explicit-Window Cropped ISTFT and BF16 Fold Order", "inference",
         ROOT / "tests" / "test_v8_audio_istft_complex_window.py",

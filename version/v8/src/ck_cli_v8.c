@@ -3037,11 +3037,20 @@ typedef struct {
 } AudioPair;
 
 static int prepare_audio(AudioPair *pair, const uint8_t *bytes, size_t *size,
-                         int full, uint8_t **owned) {
+                         int full, int encoded, uint8_t **owned) {
     const CKWorkerRouteV8 *r = pair->route;
     *owned = NULL;
     if (!r || !r->resample_radius) return 0;
     if (*size > (full ? r->file_bytes : r->max_bytes)) return -1;
+    if (encoded) {
+        float *mono;
+        int frames, rate;
+        unsigned limit = full ? r->file_frames : r->max_frames;
+        if (!r->decode_mono || r->decode_mono(bytes, *size, r->sample_rate, limit, &mono, &frames, &rate))
+            return -1;
+        return ck_pcm_wave(mono, frames, rate, r->sample_rate, limit,
+                           r->resample_radius, pair->resample, owned, size);
+    }
     return ck_wave_input(bytes, *size, r->sample_rate, full ? r->file_frames : r->max_frames,
                          r->resample_radius, pair->resample, owned, size);
 }
@@ -3142,7 +3151,8 @@ static int run_audio_path(AudioPair *pair, const char *path) {
         return -1;
     }
     uint8_t *wav;
-    int rc = prepare_audio(pair, bytes, &size, 0, &wav);
+    int encoded = pair->route && pair->route->decode_mono && size >= 4 && memcmp(bytes, "RIFF", 4);
+    int rc = prepare_audio(pair, bytes, &size, 0, encoded, &wav);
     if (!rc) rc = run_audio_window(pair, pair->options, -1, wav ? wav : bytes, size);
     else fprintf(stderr, "Invalid or oversized audio input\n");
     free(wav);
@@ -3291,10 +3301,10 @@ static int transcribe_wav(void *ctx, const uint8_t *bytes, size_t size, const ch
 }
 
 static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const char *hint,
-                             int *used, int full, ck_session_token_callback_v8 callback,
+                             int *used, int full, int encoded, ck_session_token_callback_v8 callback,
                              void *data, CKSessionGenerateResultV8 *result) {
     uint8_t *wav;
-    if (prepare_audio(ctx, bytes, &size, full, &wav)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (prepare_audio(ctx, bytes, &size, full, encoded, &wav)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     if (wav) bytes = wav;
     int rc = transcribe_wav(ctx, bytes, size, hint, used, full, callback, data, result);
     free(wav);
@@ -3306,6 +3316,8 @@ static int audio_repl(AudioPair *pair) {
     char *line = NULL;
     size_t capacity = 0;
     int rc = 0;
+    if (pair->route && pair->route->encoded_media)
+        printf("Additional input format: %s\n", pair->route->encoded_media);
     puts(pair->resample ? "Enter one PCM16 or G.711 WAV path per line. /reset clears decoder state. /exit quits." :
          "Enter one WAV path per line. /reset clears decoder state. /exit quits.");
     while (!g_exit_requested) {

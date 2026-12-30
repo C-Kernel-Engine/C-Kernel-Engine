@@ -297,6 +297,15 @@ int main(int argc, char **argv) {
                 compiler.bind_input_adapter(profile, "g711_pcm16")
             compiler.bind_input_adapter(profile, "g711_pcm16")
             self.assertEqual(profile["serving"]["wave_encodings"], ["pcm_s16_le", "alaw", "mulaw"])
+            if "mp3_pcm16" in profile["input_adapters"]:
+                from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
+                with patch.object(resolver, "resolve_contract", return_value={"kernel": {"function": "other"}}):
+                    with self.assertRaisesRegex(ValueError, "unexpected audio provider"):
+                        compiler.bind_input_adapter(profile, "mp3_pcm16")
+                compiler.bind_input_adapter(profile, "mp3_pcm16")
+                compressed = profile["serving"]["frontend"]["compressed"]
+                self.assertEqual([k["function"] for k in compressed["kernels"]],
+                                 ["audio_filterbank_project_f32", "audio_overlap_add_f32"])
 
     @unittest.skipUnless(os.getenv("CK_WORKER_ASR_G711"), "provide a short G711 speech sample")
     def test_g711(self):
@@ -317,6 +326,35 @@ int main(int argc, char **argv) {
             for endpoint in (route, health["http"]["full_file"]):
                 with urlopen(Request(url + endpoint, clip, {"Content-Type": "audio/wav"}),
                              timeout=90) as response:
+                    text = json.load(response)["text"]
+                    self.assertTrue(text.strip())
+                    if endpoint == route:
+                        reference = text
+                    else:
+                        self.assertEqual(text, reference)
+        self.assertIn(reference, self.invoke("--audio", path))
+        self.assertIn(reference, self.invoke("--repl", lines=f"{path}\n/exit\n"))
+
+    @unittest.skipUnless(os.getenv("CK_WORKER_ASR_MP3"), "provide a short MP3 speech sample")
+    def test_mp3(self):
+        route = self.release("CK_WORKER_ASR_PAIR", input_adapter="mp3_pcm16")
+        path = Path(os.environ["CK_WORKER_ASR_MP3"])
+        clip = path.read_bytes()
+        with self.service() as (url, health):
+            self.assertIn("audio/mpeg", health["http"]["input_types"])
+            with urlopen(url + "/audio/discovery") as response:
+                item = json.load(response)["http_endpoints"][0]
+                self.assertEqual(item["http"]["frontend"], health["http"]["frontend"])
+            for bad, media in [(clip[:-1], "audio/mpeg"), (clip, "audio/wav"),
+                               (b"garbage", "audio/mpeg")]:
+                with self.assertRaises(HTTPError) as failure:
+                    urlopen(Request(url + route, bad, {"Content-Type": media}), timeout=90)
+                self.assertEqual(failure.exception.code, 400)
+                failure.exception.close()
+            for endpoint in (route, health["http"]["full_file"]):
+                headers = {"Content-Type": "audio/mpeg", "X-CKE-Request-ID": "compressed"}
+                with urlopen(Request(url + endpoint, clip, headers), timeout=90) as response:
+                    self.assertEqual(response.headers["X-CKE-Request-ID"], "compressed")
                     text = json.load(response)["text"]
                     self.assertTrue(text.strip())
                     if endpoint == route:

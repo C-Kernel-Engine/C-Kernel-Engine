@@ -1037,14 +1037,16 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     };
     struct timespec start, finish;
     clock_gettime(CLOCK_MONOTONIC, &start);
+    const char *media = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
+    int encoded = host->route->encoded_media && media && !strcmp(media, host->route->encoded_media);
     int rc = host->transcribe(entry->pair, (const uint8_t *)u->body, u->size,
-                              query.hint ? query.hint : "", &hint_count, full, collect, out, &result);
+                              query.hint ? query.hint : "", &hint_count, full, encoded, collect, out, &result);
     clock_gettime(CLOCK_MONOTONIC, &finish);
     if (rc || out->overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
                                 result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
         free(out);
         if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT)
-            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or WAV input\"}");
+            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or audio input\"}");
         return reply(c, 500, "{\"error\":\"transcription failed\"}");
     }
     json_object *response = json_object_new_object();
@@ -1665,7 +1667,8 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         if (conv || is_response || route->media) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
             const char *expected = route->media ? route->media : "application/json";
-            if (!type || strcmp(type, expected))
+            if (!type || (strcmp(type, expected) &&
+                          !(host->transcribe && route->encoded_media && !strcmp(type, route->encoded_media))))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             if (!host->transcribe && MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
                 return reply(c, 400, "{\"error\":\"unsupported request options\"}");

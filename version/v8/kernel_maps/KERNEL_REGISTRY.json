@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 917,
+      "total": 919,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -73,6 +73,7 @@
         "audio_fastconformer_subsampling": 2,
         "audio_feature_normalize": 1,
         "audio_feature_window": 1,
+        "audio_filterbank_project": 1,
         "audio_glu": 1,
         "audio_hann_window": 1,
         "audio_harmonic_source_checked": 2,
@@ -83,6 +84,7 @@
         "audio_masked_group_norm": 1,
         "audio_mel_filters": 2,
         "audio_noise_counter_gaussian": 1,
+        "audio_overlap_add": 1,
         "audio_pad_or_truncate": 1,
         "audio_pcm_decode": 1,
         "audio_preemphasis": 2,
@@ -39574,6 +39576,169 @@
       "_source_file": "audio_feature_normalize_per_feature_f32.json"
     },
     {
+      "id": "audio_filterbank_project_f32",
+      "op": "audio_filterbank_project",
+      "operation_interface": "audio.filterbank.project.fp32.v1",
+      "variant": "audio_filterbank_project_fp64_serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_filterbank_project_fp64_serial",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "dtype": "fp32",
+          "shape": [
+            "bins"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "basis",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "bins"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "rows"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "bins",
+        "coefficients",
+        "rows"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Disjoint contiguous spans. Row major. coefficients >= rows*bins. Serial left fold in FP64 per output row."
+      },
+      "impl": {
+        "function": "audio_filterbank_project_f32",
+        "c_declaration": "int audio_filterbank_project_f32(const float *samples, size_t bins, const float *basis, size_t coefficients, float *output, size_t rows);",
+        "sources": [
+          "src/kernels/audio_filterbank.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_filterbank_project_fp64_serial",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_filterbank_project_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "source": "activation:samples",
+            "ports": [
+              "input:samples"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "bins",
+            "source": "dim:bins",
+            "value_type": "size_t"
+          },
+          {
+            "name": "basis",
+            "source": "activation:basis",
+            "ports": [
+              "input:basis"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "coefficients",
+            "source": "dim:coefficients",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_filterbank.py"
+        ],
+        "oracle": "Independent Python FP64 left fold and FP32 rounding"
+      },
+      "name": "audio_filterbank_project_f32",
+      "_source_file": "audio_filterbank_project_f32.json"
+    },
+    {
       "id": "audio_glu_split_channel_major_f32",
       "op": "audio_glu",
       "operation_interface": "audio_glu.split_channel_major.fp32.v1",
@@ -42964,6 +43129,156 @@
       "notes": "Inference-only request-local Gaussian excitation. This stream differs from PyTorch; captured-Gaussian parity and independent native synthesis are separate evidence lanes. FP64 libm may differ slightly across CPUs.",
       "name": "audio_noise_counter_gaussian_f32",
       "_source_file": "audio_noise_counter_gaussian_f32.json"
+    },
+    {
+      "id": "audio_overlap_add_f32",
+      "op": "audio_overlap_add",
+      "operation_interface": "audio.overlap.add.fp32.v1",
+      "variant": "audio_overlap_add_fp32_pair",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_overlap_add_fp32_pair",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "tail",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "head",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Disjoint contiguous spans. Add previous tail and current head. Caller retains next tail."
+      },
+      "impl": {
+        "function": "audio_overlap_add_f32",
+        "c_declaration": "int audio_overlap_add_f32(const float *tail, const float *head, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_filterbank.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_overlap_add_fp32_pair",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_overlap_add_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tail",
+            "source": "activation:tail",
+            "ports": [
+              "input:tail"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "head",
+            "source": "activation:head",
+            "ports": [
+              "input:head"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "dim:count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_filterbank.py"
+        ],
+        "oracle": "Independent Python FP64 left fold and FP32 rounding"
+      },
+      "name": "audio_overlap_add_f32",
+      "_source_file": "audio_overlap_add_f32.json"
     },
     {
       "id": "audio_pad_or_truncate_f32",

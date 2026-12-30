@@ -31,29 +31,11 @@ static void audio_le32(uint8_t *p, uint32_t n) {
     audio_le16(p + 2, n >> 16);
 }
 
-/* PCM16 is borrowed unchanged. Companded input yields a request-owned WAV. */
-static int ck_wave_input(const uint8_t *input, size_t bytes, unsigned rate,
-                         unsigned limit, int radius, CKResampleV8 resample,
-                         uint8_t **owned, size_t *wav_bytes) {
-    CKAudioWavInfo info;
-    *owned = NULL;
-    if (!rate || rate > 48000 || !limit || limit > (UINT32_MAX - 44) / 2 ||
-        ck_wave_parse(input, bytes, &info, 1)) return -1;
-    if (info.format_tag == 1) return 0;
-    if (!resample || info.sample_rate < 8000 || info.sample_rate > 48000 ||
-        info.channels > 2 || (uint64_t)info.frames * rate > (uint64_t)limit * info.sample_rate)
-        return -1;
-    int source = info.sample_rate, used = info.frames;
-    if ((size_t)used > SIZE_MAX / sizeof(float)) return -1;
-    float *samples = malloc((size_t)used * sizeof(float)), *converted = NULL;
+/* Takes ownership of mono float samples, including on conversion failure. */
+static int ck_pcm_wave(float *samples, int used, int source, unsigned rate, unsigned limit,
+                       int radius, CKResampleV8 resample, uint8_t **owned, size_t *wav_bytes) {
+    float *converted = NULL;
     uint8_t *wav = NULL;
-    if (!samples) return -1;
-    const uint8_t *pcm = input + info.data_offset;
-    for (int i = 0; i < used; ++i) {
-        int sum = ck_g711_linear(*pcm++, info.format_tag);
-        if (info.channels == 2) sum += ck_g711_linear(*pcm++, info.format_tag);
-        samples[i] = sum / (32768.0f * info.channels);
-    }
     uint64_t frames = 1 + (uint64_t)(used - 1) * rate / source;
     if (frames > limit || frames > SIZE_MAX / sizeof(float)) goto done;
     if ((unsigned)source != rate) {
@@ -87,5 +69,30 @@ done:
     free(samples);
     *owned = wav;
     return wav ? 0 : -1;
+}
+
+/* PCM16 is borrowed unchanged. Companded input yields a request-owned WAV. */
+static int ck_wave_input(const uint8_t *input, size_t bytes, unsigned rate,
+                         unsigned limit, int radius, CKResampleV8 resample,
+                         uint8_t **owned, size_t *wav_bytes) {
+    CKAudioWavInfo info;
+    *owned = NULL;
+    if (!rate || rate > 48000 || !limit || limit > (UINT32_MAX - 44) / 2 ||
+        ck_wave_parse(input, bytes, &info, 1)) return -1;
+    if (info.format_tag == 1) return 0;
+    if (!resample || info.sample_rate < 8000 || info.sample_rate > 48000 ||
+        info.channels > 2 || (uint64_t)info.frames * rate > (uint64_t)limit * info.sample_rate)
+        return -1;
+    int source = info.sample_rate, used = info.frames;
+    if ((size_t)used > SIZE_MAX / sizeof(float)) return -1;
+    float *samples = malloc((size_t)used * sizeof(float));
+    if (!samples) return -1;
+    const uint8_t *pcm = input + info.data_offset;
+    for (int i = 0; i < used; ++i) {
+        int sum = ck_g711_linear(*pcm++, info.format_tag);
+        if (info.channels == 2) sum += ck_g711_linear(*pcm++, info.format_tag);
+        samples[i] = sum / (32768.0f * info.channels);
+    }
+    return ck_pcm_wave(samples, used, source, rate, limit, radius, resample, owned, wav_bytes);
 }
 #endif

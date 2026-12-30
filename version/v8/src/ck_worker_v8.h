@@ -3,6 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+typedef int CKDecodeMonoV8(const uint8_t *, size_t, unsigned, unsigned, float **, int *, int *);
+CKDecodeMonoV8 ck_mp3_mono;
+
 /* One POST operation per compiled speech service. Borrowed for the server lifetime. */
 typedef struct {
     const char *path, *alias, *media;
@@ -17,6 +20,8 @@ typedef struct {
     int (*prefix)(const char *, const char *, uint32_t, int32_t *, int);
     int (*policy)(float *, int, const int32_t *, int, int, uint32_t);
     int resample_radius;
+    const char *encoded_media;
+    CKDecodeMonoV8 *decode_mono;
 } CKWorkerRouteV8;
 
 typedef struct {
