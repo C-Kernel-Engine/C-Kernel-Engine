@@ -4029,7 +4029,18 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
     extern int ck_q4_serial16(const float *, float *, int, const void *,
                               const block_q8_K *, int, int, int);
     if (serial && M == packed_rows && M >= 16 && M <= 128 && N % 16 == 0 &&
+#ifdef CK_Q4_SERIAL_PROFILE_V1
+        /* An explicit zero still disables the compiled profile. Only the
+         * no-bias, vector-packed, single-worker regime was measured. */
+        !bias && (!getenv("CK_ENABLE_Q4K_SERIAL_PANEL16") ||
+                  ck_env_enabled("CK_ENABLE_Q4K_SERIAL_PANEL16")) &&
+        getenv("CK_ENABLE_Q8K_VECTOR_PACK") &&
+        strcmp(getenv("CK_ENABLE_Q8K_VECTOR_PACK"), "1") == 0 &&
+        !ck_env_enabled("CK_DEBUG_Q8K_REF") &&
+        ck_q4_serial_profile_v1(M, N, K, pool ? ck_threadpool_n_threads(pool) : 0) &&
+#else
         ck_env_enabled("CK_ENABLE_Q4K_SERIAL_PANEL16") &&
+#endif
         !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
         ck_q4k_packed_vnni_x16_available()) {
         const void *panel = ck_get_q4k_packed_vnni_x16_cached(B, N, K);

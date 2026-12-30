@@ -544,6 +544,13 @@ const char* gemm_batch_int8_impl_name(void)
  * These match the existing API signature in ckernel_quant.h
  * ============================================================================ */
 
+#if defined(CK_EXPERIMENT_Q8_SERIAL_PANEL) && CK_EXPERIMENT_Q8_SERIAL_PANEL && \
+    defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512VL__) && \
+    defined(__FMA__) && !defined(__AVXVNNIINT8__)
+#define CK_Q8_SERIAL_PANEL_ENABLED
+#include "q8_serial_panel.h"
+#endif
+
 /**
  * @brief gemm_nt_q8_0_q8_0 with optional bias (matches header signature)
  *
@@ -556,6 +563,9 @@ void gemm_nt_q8_0_q8_0(
     float *C,
     int M, int N, int K)
 {
+#ifdef CK_Q8_SERIAL_PANEL_ENABLED
+    if (!bias && ck_q8_try_serial_panel(A, B, C, M, N, K)) return;
+#endif
     /* First compute GEMM */
 #if defined(__AVX2__)
     /*
