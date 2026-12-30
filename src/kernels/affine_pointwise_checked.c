@@ -1,6 +1,9 @@
 #include "checked_float_buffer.h"
 #include "checked_parallel.h"
 #include <float.h>
+#if defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 #include <limits.h>
 #include <string.h>
 
@@ -244,6 +247,50 @@ static void pointwise_range(size_t begin, size_t end, void *data)
                 sum = dot4(sum, workspace+p*channels+k, _mm512_loadu_si512(panel+k*16));
             store_result(output+block*16*positions+p, sum, mul, oscale, lo, hi, stride, valid);
         }
+#elif (defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_NEON)) || defined(__AVX2__)
+        for (size_t p = 0; p < positions; ++p) {
+            int32_t sums[16];
+            const uint8_t *x = workspace + p*channels;
+#if defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_NEON)
+            for (size_t j = 0; j < lanes; j += 4) {
+                int32x4_t sum = vld1q_s32(corrected_bias + block*16 + j);
+                for (size_t k = 0; k < channels; k += 4) {
+                    uint32_t bits;
+                    memcpy(&bits, x+k, 4);
+                    const uint8x16_t input = vreinterpretq_u8_u32(vdupq_n_u32(bits));
+                    const int8x16_t weights4 = vreinterpretq_s8_u8(vld1q_u8(panel+k*16+j*4));
+                    sum = vusdotq_s32(sum, input, weights4);
+                }
+                vst1q_s32(sums+j, sum);
+            }
+#else
+            /* Split the high bit so even 2 * 128 * -128 fits signed int16. */
+            const __m256i mask = _mm256_set1_epi8(127);
+            const __m256i ones = _mm256_set1_epi16(1);
+            for (size_t j = 0; j < lanes; j += 8) {
+                __m256i sum = _mm256_loadu_si256((const __m256i *)(const void *)(corrected_bias+block*16+j));
+                for (size_t k = 0; k < channels; k += 4) {
+                    int32_t bits;
+                    memcpy(&bits, x+k, 4);
+                    const __m256i v = _mm256_set1_epi32(bits);
+                    const __m256i w = _mm256_loadu_si256((const __m256i *)(const void *)(panel+k*16+j*4));
+                    const __m256i lo = _mm256_maddubs_epi16(_mm256_and_si256(v,mask),w);
+                    const __m256i hi = _mm256_maddubs_epi16(_mm256_andnot_si256(mask,v),w);
+                    sum = _mm256_add_epi32(sum, _mm256_madd_epi16(lo,ones));
+                    sum = _mm256_add_epi32(sum, _mm256_madd_epi16(hi,ones));
+                }
+                _mm256_storeu_si256((__m256i *)(void *)(sums+j),sum);
+            }
+#endif
+            for (size_t j = 0; j < lanes; ++j) {
+                const size_t oc = block*16+j;
+                const float value = (float)sums[j]*scales[oc];
+                if (work->byte_output)
+                    work->byte_output[p*outputs+oc] = byte_round(value,oz);
+                else
+                    output[oc*positions+p] = (float)nearest_even(centered(value,oz))*output_scale;
+            }
+        }
 #else
         for (size_t p = 0; p < positions; ++p)
             for (size_t lane = 0; lane < lanes; ++lane) {
@@ -426,12 +473,19 @@ int affine_add_u8(const uint8_t *left, const uint8_t *right, uint8_t *output,
 int affine_dequantize_pc_u8_f32(const uint8_t *input, float *output, size_t n, size_t positions, size_t channels,
                                 float scale, size_t zero)
 {
-    if (!positions || positions > (1u<<16) || !channels || channels > 8192 ||
+    if (!positions || positions > (1u<<16) || !channels ||
+        channels > (positions == 1 ? (1u<<24) : 8192u) ||
         !isfinite(scale) || scale <= 0 || scale > FLT_MAX/255 || zero > 255)
         return -1;
     if (n != positions*channels) return -1;
     if (!valid_region(input,n) || !ck_checked_region(output,n) || overlaps(input,n,output,n*4))
         return -1;
+    /* A flat tensor is its own transpose. Keep the row-major producer layout. */
+    if (positions == 1) {
+        for (size_t i = 0; i < n; ++i)
+            output[i] = (input[i]-(int)zero)*scale;
+        return 0;
+    }
     for (size_t c = 0; c < channels; ++c)
         for (size_t p = 0; p < positions; ++p)
             output[c*positions+p] = (input[p*channels+c]-(int)zero)*scale;

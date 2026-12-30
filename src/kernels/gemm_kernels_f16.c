@@ -1345,7 +1345,7 @@ void gemv_f16_backward_ref(float *dX,
     /* Accumulate: dX += W^T @ dY */
     for (int row = 0; row < M; row++) {
         const float dy = dY[row];
-        const uint16_t *w_row = &W[row * K];
+        const uint16_t *w_row = &W[(size_t)row * K];
 
         for (int k = 0; k < K; k++) {
             float w = fp16_to_fp32(w_row[k]);
@@ -1375,7 +1375,7 @@ void gemv_f16_backward_avx512(float *dX,
 
     for (int row = 0; row < M; row++) {
         const __m512 vdy = _mm512_set1_ps(dY[row]);
-        const uint16_t *w_row = &W[row * K];
+        const uint16_t *w_row = &W[(size_t)row * K];
 
         for (int k = 0; k < K16; k += 16) {
             /* Load and convert F16 weights */
@@ -1406,6 +1406,9 @@ void gemv_f16_backward(float *dX,
                        const float *dY,
                        int M, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || K <= 0) {
+        return;
+    }
 #ifdef __AVX512F__
     gemv_f16_backward_avx512(dX, W, dY, M, K);
 #else
@@ -1421,8 +1424,11 @@ void gemm_f16_backward(float *dX,
                        const float *dY,
                        int M, int N, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || N <= 0 || K <= 0) {
+        return;
+    }
     for (int n = 0; n < N; n++) {
-        gemv_f16_backward(&dX[n * K], W, &dY[n * M], M, K);
+        gemv_f16_backward(&dX[(size_t)n * K], W, &dY[(size_t)n * M], M, K);
     }
 }
 

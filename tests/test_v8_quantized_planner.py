@@ -215,3 +215,12 @@ def test_independent_prompts_require_unanimous_packing_wins():
     runs[0]["decision"]["selected"] = "default"
     assert selected_routes(runs, routes, True) == routes[1:]
     assert not selected_routes(runs[:-1], routes, True)
+
+
+def test_decode_probe_is_opt_in_and_reuses_only_full_groups():
+    keys = [(32, 6656, 19968, 16), (64, 6656, 19968, 16), (32, 6657, 19968, 16)]
+    assert "CK_Q4_DECODE_PROBE_V1" not in q4_geometry_header(keys)
+    probe = q4_geometry_header(keys, probe_decode=True).split("ck_q4_decode_probe_v1")[1]
+    assert probe.count("n == 6656 && k == 19968 && workers == 16") == 1
+    assert "6657" not in probe
+    assert "return 0;" in probe

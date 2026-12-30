@@ -594,6 +594,8 @@ def main():
                    help="wall clock limit for --nano-worker replay (default 240 seconds)")
     p.add_argument("--nano-bundle", "--checked-bundle", type=Path, help="inspect existing base/draft bundle read-only")
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
+    p.add_argument("--native-tool-port", type=int, help="check both tool turns on a disposable raw resident worker")
+    p.add_argument("--native-tool-bundle", type=Path, help="bundle with its pinned publisher template")
     bundles = p.add_mutually_exclusive_group()
     bundles.add_argument("--workflow-root", type=Path, help="trusted bundles by circuit name")
     bundles.add_argument("--workflow-bundle", type=Path, help="trusted generated text bundle for one model")
@@ -601,6 +603,10 @@ def main():
                    help="append report and request metrics to this SQLite performance ledger")
     p.add_argument("--workflow-threads", type=int, default=8)
     args = p.parse_args()
+    if args.native_tool_port is not None or args.native_tool_bundle is not None:
+        if (args.action != "verify" or args.native_tool_bundle is None or
+                not 1 <= (args.native_tool_port or 0) <= 65535 or args.model in ("all", "gemma")):
+            p.error("tool verification requires one circuit, verify, --native-tool-bundle and --native-tool-port")
     if args.action == "native":
         if (not args.nano_bundle or args.model or args.generate or args.capture_pytorch or
                 args.nano_worker or args.nano_worker_timeout is not None or args.workflow_bundle or args.workflow_root):
@@ -712,6 +718,12 @@ def main():
                 print(
                     name, backend, " ".join(f"{length}={result['status']}" for length, result in runs.items())
                 )
+        if args.native_tool_bundle:
+            from server.native.tool_parity import probe
+            try:
+                row["native_tools"] = dict(status="pass", **probe(args.native_tool_bundle, args.native_tool_port, name))
+            except Exception as error:
+                row["native_tools"] = dict(status="fail", reason=str(error))
         report["models"][name] = row
         print(
             name,
@@ -727,6 +739,8 @@ def main():
     if args.action == "inventory":
         return 0
     for row in report["models"].values():
+        if args.native_tool_bundle and row["native_tools"]["status"] != "pass":
+            return 1
         if "workflow" in row and row["workflow"]["status"] != "pass":
             return 1
         if args.nano_worker and row['profile']['status'] != 'pass':

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger
 from benchmarks.compare_projection_cpu import FORMATS, adapter_identity, compare
-from benchmarks.rebuild_q8_plan import read
+from benchmarks.runtime_ledger import read_trial as read
 from version.v8.scripts import projection_cost_v8 as model, scheduler_cost_v8 as scheduler
 
 
@@ -41,16 +41,28 @@ def run(args, directory):
                        runner=ledger.fingerprint(__file__))
             family = args.family
 
-            def measure(width, frozen):
+            def measure(width, frozen, **tags):
                 options = argparse.Namespace(**dict(vars(args), width=width))
                 return compare(options, adapters, builds, kind, m, directory,
-                               record=dict(forecast_id=frozen, scope=ctx['measured_utc'], scheduler=scheduler.POLICY))
+                               record=dict(forecast_id=frozen, scope=ctx['measured_utc'], scheduler=scheduler.POLICY, **tags))
 
-            rows, ids, pressure = {}, [], {}
-            for width in anchors:
+            rows, pressure = {}, {}
+            # An outer pair followed by an inner pair can confuse frequency
+            # ramp with curvature. Give both pairs the same mean sample index.
+            order = anchors
+            if getattr(args, 'settle', False):
+                ctx['calibration'] = 'settled-v1'
+                ctx['prime_ids'] = []
+                for width in anchors:
+                    key, _, exact, pressure[f'prime-{width}'] = measure(width, None, prime=True)
+                    if not exact:
+                        raise ValueError('unverified settling measurement')
+                    ctx['prime_ids'].append(key)
+                order = (anchors[0], anchors[3], anchors[2], anchors[1])
+            for width in order:
                 key, samples, exact, pressure[str(width)] = measure(width, None)
-                rows[width] = dict(samples_seconds=samples, verified=exact)
-                ids.append(key)
+                rows[width] = dict(samples_seconds=samples, verified=exact, key=key)
+            ids = [rows[w]['key'] for w in anchors]
             prediction = predict(n, args.step, rows)
             frozen = ledger.save(family, 'projection_prediction', ctx, {},
                                  dict(anchors=ids, prediction=prediction, scheduler=pressure))
@@ -79,7 +91,7 @@ def replay(path, key):
         if ctx.get('scheduler', scheduler.POLICY) != scheduler.POLICY:
             raise ValueError('unsupported scheduler policy')
 
-        def sample(trial, width, expected):
+        def sample(trial, width, expected, prime=False):
             row = read(db, trial, 'cpu_projection_'+kind, excluded)
             c = row['context']
             identity = {name: c[name] for name in ('cpu','affinity','builds','revision','weight')}
@@ -94,14 +106,21 @@ def replay(path, key):
                 checks = row['evidence'][engine]
                 if len(checks) != 13 or (row['verified'] and any(v['exact'] is not True for v in checks)):
                     raise ValueError('inconsistent verification')
+            if c.get('prime', False) is not prime or (prime and row['verified'] is not True):
+                raise ValueError('invalid settling measurement')
             if c.get('scheduler') != ctx.get('scheduler'):
                 raise ValueError('scheduler scope mismatch')
             if 'scheduler' in ctx:
-                pressure[str(width)] = scheduler.projection(row['evidence']['scheduler'], ledger.RIVALS)
+                pressure[f'prime-{width}' if prime else str(width)] = scheduler.projection(row['evidence']['scheduler'], ledger.RIVALS)
             return row
 
         proof = frozen['evidence']
         anchors = model.widths(n, ctx['step'])
+        if 'calibration' in ctx or 'prime_ids' in ctx:
+            if ctx.get('calibration') != 'settled-v1' or 'prime_ids' not in ctx:
+                raise ValueError('unknown calibration protocol')
+            for w, t in zip(anchors, ctx['prime_ids'], strict=True):
+                sample(t, w, None, prime=True)
         rows = {w: sample(t, w, None) for w, t in zip(anchors, proof['anchors'], strict=True)}
         prediction = predict(n, ctx['step'], rows)
         if 'scheduler' in ctx:
@@ -121,6 +140,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--replay', nargs='+')
     p.add_argument('--database', type=Path, default=ledger.database())
+    p.add_argument('--settle', action='store_true',
+                   help='record a settling pass and interleave the symmetric calibration pairs')
     p.add_argument('--require-qualified', action='store_true')
     p.add_argument('--require-accurate', action='store_true')
     for name in ('cke', 'llama', 'ik', 'library'):

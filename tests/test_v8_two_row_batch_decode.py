@@ -346,6 +346,19 @@ def _avx2_available() -> bool:
 
 
 class BatchContractTests(unittest.TestCase):
+    def test_mapped_rmsnorm_prefix_preserves_local_provider(self):
+        ops, layout, config = _fixture()
+        original = resolve_two_row_batch_contract(ops, layout, config)
+        self.assertIsNotNone(original)
+        name = "rmsnorm_forward_llama_production"
+        ops[2].update(op="rmsnorm", function=name, call_abi={"owner": "kernel_map", "kernel_id": name})
+        self.assertEqual(original, resolve_two_row_batch_contract(ops, layout, config))
+        for change in ({"function": "unregistered"}, {"call_abi": {}}, {"call_abi": "bad"},
+                       {"call_abi": {"owner": "kernel_map", "kernel_id": ops[3]["call_abi"]["kernel_id"]}}):
+            bad = copy.deepcopy(ops)
+            bad[2].update(change)
+            self.assertIsNone(resolve_two_row_batch_contract(bad, layout, config))
+
     def test_recurrent_asset_gate_never_inherits_a_missing_bundle_pass(self) -> None:
         script = ROOT / "version/v8/scripts/certify_recurrent_batch_decode_v8.py"
         with tempfile.TemporaryDirectory() as directory:
