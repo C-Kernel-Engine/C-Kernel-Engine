@@ -20,7 +20,8 @@ typedef struct {
     int (*prefix)(const char *, const char *, uint32_t, int32_t *, int);
     int (*policy)(float *, int, const int32_t *, int, int, uint32_t);
     int resample_radius;
-    const char *encoded_media;
+    const char *encoded_media, *pcm_media;
+    int language_required, cancellable;
     CKDecodeMonoV8 *decode_mono;
 } CKWorkerRouteV8;
 

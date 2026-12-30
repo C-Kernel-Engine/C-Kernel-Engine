@@ -1,8 +1,19 @@
 {
   "model": "TelegramMessenger/TinyASR en-es-it-pt",
-  "capability": "One-second English offline greedy recognition from normalized 16 kHz audio through packed INT4 projections and a bounded transducer",
+  "capability": "Fixed-language streaming greedy recognition and bounded native CLI, REPL and HTTP requests with windowed state",
   "circuit": "zipformer_1s",
   "status": "partial",
-  "stages": ["audio-filterbank", "convolutional-embedding", "zipformer-encoder", "prediction-network", "joiner", "greedy-decoding"],
-  "remaining": "One pinned TZF3 pack and four stream fixtures. Automatic language identification, switching within a session, VAD, beam search, corpus word error rates and serving remain unverified."
+  "stages": [
+    "audio-filterbank",
+    "convolutional-embedding",
+    "zipformer-encoder",
+    "prediction-network",
+    "joiner",
+    "greedy-decoding",
+    "declared-stream-state",
+    "native-frontend",
+    "relocated-worker",
+    "request-cancellation"
+  ],
+  "remaining": "One pinned TZF3 package. No automatic language identification, in-stream language changes, VAD, beam search, continuous HTTP input or representative corpus certification."
 }

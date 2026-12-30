@@ -1062,7 +1062,7 @@ static enum MHD_Result cancel_asr(Host *h, struct MHD_Connection *c, const char 
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u, int full) {
     ASRQuery query = {0};
     MHD_get_connection_values_n(c, MHD_GET_ARGUMENT_KIND, asr_option, &query);
-    if (!!query.language != !!host->route->frame_ms)
+    if (!!query.language != !!host->route->language_required)
         return reply(c, 400, "{\"error\":\"language option does not match service contract\"}");
     if (query.invalid) return reply(c, 400, "{\"error\":\"unsupported or duplicate ASR option\"}");
     const CKASREntry *entry = !query.model || !strcmp(query.model, host->asr->name) ? host->asr : NULL;
@@ -1091,7 +1091,7 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     const char *media = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
     int encoded = host->route->encoded_media && media && !strcmp(media, host->route->encoded_media);
     CKASRTrace trace = {.language = query.language};
-    if (query.language && media && !strcmp(media, "audio/pcm")) encoded = CK_AUDIO_PCM16;
+    if (host->route->pcm_media && media && !strcmp(media, host->route->pcm_media)) encoded = CK_AUDIO_PCM16;
     if (query.language) {
         pthread_mutex_lock(&host->speech_lock);
         if (host->active_asr) {
@@ -1743,7 +1743,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
     const CKWorkerRouteV8 *route = host->route;
-    if (host->transcribe && route->frame_ms && !strcmp(method, "POST")) {
+    if (host->transcribe && route->cancellable && !strcmp(method, "POST")) {
         size_t len = strlen(route->path);
         if (!strncmp(path, route->path, len) && path[len] == '/')
             return cancel_asr(host, c, path + len + 1, principal);
@@ -1766,7 +1766,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
             const char *expected = route->media ? route->media : "application/json";
             if (!type || (strcmp(type, expected) &&
-                          !(host->transcribe && route->frame_ms && !strcmp(type, "audio/pcm")) &&
+                          !(host->transcribe && route->pcm_media && !strcmp(type, route->pcm_media)) &&
                           !(host->transcribe && route->encoded_media && !strcmp(type, route->encoded_media))))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             if (!host->transcribe && MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
@@ -1851,7 +1851,7 @@ static int run_server(Host *host, int port) {
     signal(SIGTERM, stop_server);
     signal(SIGINT, stop_server);
     struct MHD_Daemon *daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD |
-        ((host->session || host->synthesize || (host->transcribe && host->route->frame_ms)) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
+        ((host->session || host->synthesize || (host->transcribe && host->route->cancellable)) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
         NULL, NULL, serve, host, MHD_OPTION_SOCK_ADDR, &local,
         MHD_OPTION_CONNECTION_LIMIT, 8u, MHD_OPTION_CONNECTION_TIMEOUT, 120u,
         MHD_OPTION_NOTIFY_COMPLETED, done, NULL, MHD_OPTION_END);

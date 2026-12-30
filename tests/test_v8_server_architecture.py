@@ -56,7 +56,11 @@ class ServerArchitectureTests(unittest.TestCase):
         for profile in profiles:
             circuit = copy.deepcopy(circuits[profile["circuit"]])
             service = circuit["contract"]["serving"]
-            for field, value in (("family", ""), ("schema", "invalid"), ("family", 'bad"\n')):
+            invalid = [("family", ""), ("schema", "invalid"), ("family", 'bad"\n')]
+            if service.get("frame_ms"):
+                invalid.extend([("language_required", False), ("cancellable", False),
+                                ("pcm_media", "audio/unknown")])
+            for field, value in invalid:
                 with self.subTest(field=field), self.assertRaises(ValueError):
                     compiler.serving_contract(profile, dict(circuit, contract=dict(
                         circuit["contract"], serving=dict(service, **{field: value}))))
@@ -67,3 +71,7 @@ class ServerArchitectureTests(unittest.TestCase):
             binding = compiler.header(dict(profile, serving=checked), json.dumps({"commands": []}), {})
             self.assertIn('.family = "fixture"', binding)
             self.assertIn('.schema = "cke.fixture.capabilities.v1"', binding)
+            if service.get("frame_ms"):
+                self.assertIn('.cancellable = 1', binding)
+                self.assertIn('.language_required = 1', binding)
+                self.assertIn('.pcm_media = "audio/pcm"', binding)
