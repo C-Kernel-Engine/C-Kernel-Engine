@@ -55,12 +55,17 @@ def check(client, template, *, protocol="chatml_json_v1"):
     return dict(protocol=protocol, template_sha256=hashlib.sha256(template.encode()).hexdigest(), probes=rows)
 
 
-def probe(bundle, port, family=None):
+def probe(bundle, port, circuit_id=None):
     """Require an exact circuit binding before counting any matched IDs."""
     source = (bundle / "chat_template.jinja").read_bytes()
     digest = hashlib.sha256(source).hexdigest()
     circuits = Path(__file__).resolve().parents[2] / "version/v8/circuits"
-    paths = circuits.glob("*.json") if not family else [circuits / (family + ".json")]
+    paths = circuits.glob("*.json")
+    if circuit_id is not None:
+        filename = circuit_id + ".json"
+        if not circuit_id or Path(filename).name != filename:
+            raise ValueError("expected a circuit basename")
+        paths = [circuits / filename]
     protocols = set()
     for path in paths:
         declarations = json.loads(path.read_text()).get("contract", {})

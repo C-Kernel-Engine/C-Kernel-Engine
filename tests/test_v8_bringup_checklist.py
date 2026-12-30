@@ -368,3 +368,12 @@ def test_native_ownership_and_selected_reduction():
     del op["call_abi"]
     with pytest.raises(ValueError, match="unowned"):
         resolve()
+
+
+def test_tool_probe_rejects_non_circuit_names(tmp_path):
+    from server.native.tool_parity import probe
+
+    (tmp_path / "chat_template.jinja").write_text("")
+    for name in ("", "../qwen3", "/tmp/other"):
+        with pytest.raises(ValueError, match="circuit basename"):
+            probe(tmp_path, 8080, name)
