@@ -16,6 +16,7 @@ typedef struct {
     unsigned file_bytes, file_frames, window_frames, timestamp_frames;
     int (*prefix)(const char *, const char *, uint32_t, int32_t *, int);
     int (*policy)(float *, int, const int32_t *, int, int, uint32_t);
+    int resample_radius;
 } CKWorkerRouteV8;
 
 typedef struct {

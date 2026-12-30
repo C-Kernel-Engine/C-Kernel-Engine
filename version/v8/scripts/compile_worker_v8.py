@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 V8 = Path(__file__).resolve().parents[1]
 ROOT = V8.parents[1]
@@ -66,6 +66,12 @@ def serving_contract(profile, circuit):
         raise ValueError("incompatible circuit and service provider")
     adapter = ADAPTERS[service["provider"]]
     check_identity(service)
+    inputs = profile.get("input_adapters", [])
+    if (not isinstance(inputs, list) or any(not isinstance(name, str) or name not in INPUT_ADAPTERS
+                                            for name in inputs) or len(inputs) != len(set(inputs))):
+        raise ValueError("unknown or duplicate input adapter")
+    if any(INPUT_ADAPTERS[name].media != adapter.media for name in inputs):
+        raise ValueError("incompatible input adapter")
     keys = {"family", "schema", "provider", "media", "max_bytes", "post", *adapter.limits}
     if "file_bytes" in adapter.limits:
         keys.add("full_file")
@@ -177,6 +183,37 @@ def resolve(package):
     return dict(profile, serving=service)
 
 
+def _bind_g711(profile, adapter):
+    service = profile["serving"]
+    circuit = json.loads((V8 / "circuits" / (profile["circuit"] + ".json")).read_text())
+    frontend = circuit["contract"].get("audio_frontend", {})
+    radius = frontend.get("resample_radius")
+    required = dict(input_modality="wav_bytes", container="riff_wave", sample_encoding="pcm_s16_le",
+                    channel_layout="mono_mean", resample="hann_windowed_sinc",
+                    resample_identity_when_rate_matches=True, sample_rate=service.get("sample_rate"))
+    if (service["media"] != "audio/wav" or type(radius) is not int or not 2 <= radius <= 128
+            or any(type(frontend.get(k)) is not type(v) or frontend[k] != v for k, v in required.items())):
+        raise ValueError("incompatible audio frontend")
+    service["wave_encodings"] = ["pcm_s16_le", "alaw", "mulaw"]
+    service["frontend"] = dict(required, adapter=adapter, source_channels=[1, 2],
+                               source_rate_range=[8000, 48000], resample_radius=radius)
+
+
+class InputAdapter(NamedTuple):
+    media: str
+    bind: Callable
+
+
+# Profiles opt in by name. Only trusted bindings supply fields for emitted C.
+INPUT_ADAPTERS = {"g711_pcm16": InputAdapter("audio/wav", _bind_g711)}
+
+
+def bind_input_adapter(profile, adapter):
+    if adapter not in INPUT_ADAPTERS or adapter not in profile.get("input_adapters", []):
+        raise ValueError("unsupported input adapter for this worker")
+    INPUT_ADAPTERS[adapter].bind(profile, adapter)
+
+
 def report(source, target):
     # Run the existing viewer on a private copy of the compiler evidence.
     with tempfile.TemporaryDirectory() as directory:
@@ -208,6 +245,7 @@ def header(profile, manifest, hashes, policy=""):
              '        .path = ' + json.dumps(service["post"]) + ',',
              '        .alias = ' + (json.dumps(service["alias"]) if "alias" in service else "NULL") + ',',
              '        .media = ' + json.dumps(service["media"]) + ',',
+             f'        .resample_radius = {service.get("frontend", {}).get("resample_radius", 0)},',
              *(f"        .{key} = {service[key]}," for key in adapter.limits),
              f'        .max_bytes = {service["max_bytes"]}', '    },',
              *(f"    .{key} = {json.dumps(value)}," for key, value in profile["files"].items()),
@@ -228,10 +266,12 @@ def inventory(root):
     return {p.relative_to(root).as_posix(): sha(p) for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def compile_worker(package, out, host, visualize):
+def compile_worker(package, out, host, visualize, input_adapter=None):
     if out.exists() or out.is_symlink():
         raise FileExistsError(out)
     profile = resolve(package)
+    if input_adapter is not None:
+        bind_input_adapter(profile, input_adapter)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         stage = Path(temp) / "release"
@@ -314,5 +354,6 @@ if __name__ == "__main__":
     for arg in ("package", "out", "host"):
         parser.add_argument("--" + arg, type=Path, required=True)
     parser.add_argument("--visualize", action="store_true")
+    parser.add_argument("--input-adapter", choices=sorted(INPUT_ADAPTERS))
     args = parser.parse_args()
-    compile_worker(args.package, args.out, args.host, args.visualize)
+    compile_worker(args.package, args.out, args.host, args.visualize, args.input_adapter)

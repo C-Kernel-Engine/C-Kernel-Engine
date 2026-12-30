@@ -1046,6 +1046,9 @@ two-slot batch decode does and does not do, and what true continuous batching st
 <section id="compiled-speech-worker">
 <h2>Compile a native speech worker</h2>
 <p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>
+<h4 id="native-g711">Compressed speech in generated ASR workers</h4>
+<p>Add <code>INPUT_ADAPTER=g711_pcm16</code> to the build below for A-law and μ-law WAV. The compiler checks the worker profile against the circuit’s audio frontend and records <code>http.wave_encodings</code> and <code>http.frontend</code> in <code>worker --capabilities</code>. The default remains PCM16. No additional library is required.</p>
+<p>Use <code>worker --audio call.wav</code>, enter its path in <code>worker --repl</code>, or POST the file as <code>audio/wav</code>. Short request byte and duration limits apply to local compressed input. Use the full-file endpoint for longer recordings. The adapter mixes one or two channels, resamples the entire recording from 8–48 kHz to the declared rate as needed and passes PCM16 to the existing encoder. This option accepts RIFF/WAVE files. Raw telephone packets and MP3 are unsupported.</p>
 <pre><code>make worker-v8 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-release IR=1
 cd /tmp/asr-release
 sha256sum -c SHA256SUMS

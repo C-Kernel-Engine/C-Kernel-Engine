@@ -1044,7 +1044,7 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
                                 result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
         free(out);
         if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT)
-            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or PCM16 WAV\"}");
+            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or WAV input\"}");
         return reply(c, 500, "{\"error\":\"transcription failed\"}");
     }
     json_object *response = json_object_new_object();

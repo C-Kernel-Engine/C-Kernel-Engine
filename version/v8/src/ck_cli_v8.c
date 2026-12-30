@@ -50,6 +50,7 @@
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
 #include "ck_worker_v8.h"
+#include "ck_worker_audio_input_v8.h"
 #if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
 #include "ck_service_defaults_v8.h"
@@ -852,20 +853,25 @@ static bool read_file_text(const char *path, char **out_buf, size_t *out_len) {
     return true;
 }
 
-static bool read_file_blob(const char *path, uint8_t **out_buf, size_t *out_len) {
+static bool read_file_blob_limit(const char *path, uint8_t **out_buf, size_t *out_len, size_t limit) {
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return false; }
     long sz = ftell(f);
-    if (sz < 0) { fclose(f); return false; }
+    if (sz < 0 || (uintmax_t)sz > limit) { fclose(f); return false; }
     if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); return false; }
     uint8_t *buf = (uint8_t*)malloc((size_t)sz);
     if (!buf) { fclose(f); return false; }
     size_t got = fread(buf, 1, (size_t)sz, f);
     fclose(f);
+    if (got != (size_t)sz) { free(buf); return false; }
     *out_buf = buf;
     if (out_len) *out_len = got;
     return true;
+}
+
+static bool read_file_blob(const char *path, uint8_t **out_buf, size_t *out_len) {
+    return read_file_blob_limit(path, out_buf, out_len, SIZE_MAX);
 }
 
 static int parse_json_tokens(const char *json, size_t len, jsmntok_t **out_tokens) {
@@ -3027,7 +3033,18 @@ typedef struct {
     int (*run_window)(const uint8_t *, size_t, int, CKAudioWavInfo *);
     int timestamp_begin;
     int (*parse_wav)(const uint8_t *, size_t, CKAudioWavInfo *);
+    CKResampleV8 resample;
 } AudioPair;
+
+static int prepare_audio(AudioPair *pair, const uint8_t *bytes, size_t *size,
+                         int full, uint8_t **owned) {
+    const CKWorkerRouteV8 *r = pair->route;
+    *owned = NULL;
+    if (!r || !r->resample_radius) return 0;
+    if (*size > (full ? r->file_bytes : r->max_bytes)) return -1;
+    return ck_wave_input(bytes, *size, r->sample_rate, full ? r->file_frames : r->max_frames,
+                         r->resample_radius, pair->resample, owned, size);
+}
 
 static int run_audio_window(AudioPair *pair, CLIOptions *opt, int start,
                            const uint8_t *wav_bytes, size_t wav_size) {
@@ -3119,11 +3136,16 @@ cleanup:
 static int run_audio_path(AudioPair *pair, const char *path) {
     uint8_t *bytes = NULL;
     size_t size = 0;
-    if (!read_file_blob(path, &bytes, &size)) {
-        fprintf(stderr, "Error: unable to read WAV input: %s\n", path);
+    size_t limit = pair->route && pair->route->resample_radius ? pair->route->max_bytes : SIZE_MAX;
+    if (!read_file_blob_limit(path, &bytes, &size, limit)) {
+        fprintf(stderr, "Error: unable to read audio input: %s\n", path);
         return -1;
     }
-    int rc = run_audio_window(pair, pair->options, -1, bytes, size);
+    uint8_t *wav;
+    int rc = prepare_audio(pair, bytes, &size, 0, &wav);
+    if (!rc) rc = run_audio_window(pair, pair->options, -1, wav ? wav : bytes, size);
+    else fprintf(stderr, "Invalid or oversized audio input\n");
+    free(wav);
     free(bytes);
     return rc;
 }
@@ -3238,7 +3260,7 @@ static int transcribe_file(AudioPair *source, const CLIOptions *initial, const u
     return CK_SESSION_V8_ERROR_RUNTIME;
 }
 
-static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const char *hint, int *used, int full,
+static int transcribe_wav(void *ctx, const uint8_t *bytes, size_t size, const char *hint, int *used, int full,
                              ck_session_token_callback_v8 callback, void *data,
                              CKSessionGenerateResultV8 *result) {
     AudioPair *pair = ctx;
@@ -3267,15 +3289,27 @@ static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const
     if (full) return transcribe_file(pair, &options, bytes, size, (unsigned)info.frames);
     return run_audio_window(pair, &options, -1, bytes, size) ? CK_SESSION_V8_ERROR_RUNTIME : 0;
 }
+
+static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const char *hint,
+                             int *used, int full, ck_session_token_callback_v8 callback,
+                             void *data, CKSessionGenerateResultV8 *result) {
+    uint8_t *wav;
+    if (prepare_audio(ctx, bytes, &size, full, &wav)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (wav) bytes = wav;
+    int rc = transcribe_wav(ctx, bytes, size, hint, used, full, callback, data, result);
+    free(wav);
+    return rc;
+}
 #endif
 
 static int audio_repl(AudioPair *pair) {
     char *line = NULL;
     size_t capacity = 0;
     int rc = 0;
-    puts("Enter one WAV path per line. /reset clears decoder state. /exit quits.");
+    puts(pair->resample ? "Enter one PCM16 or G.711 WAV path per line. /reset clears decoder state. /exit quits." :
+         "Enter one WAV path per line. /reset clears decoder state. /exit quits.");
     while (!g_exit_requested) {
-        printf("WAV> ");
+        printf("%s", pair->resample ? "Audio> " : "WAV> ");
         fflush(stdout);
         ssize_t n = getline(&line, &capacity, stdin);
         if (n < 0) break;
@@ -3324,6 +3358,9 @@ static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port, const CKWorke
         goto cleanup;
     }
     AudioPair pair = { .route = route, .encoder = &encoder, .decoder = decoder, .options = opt };
+    if (route && route->resample_radius &&
+        !resolve_symbol(encoder.handle, "audio_resample_windowed_sinc_f32", (void **)&pair.resample, true))
+        goto cleanup;
     if (route && route->full_file) {
         int32_t prefix[16];
         int count = decoder->build_generation_prefix(opt->language, opt->task, 0, prefix, 16);

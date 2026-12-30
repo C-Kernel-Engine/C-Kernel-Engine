@@ -5958,7 +5958,7 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 .PHONY: worker-v8 worker-link-v8
 worker-v8: check-server-architecture-v8 ck-host-v8
 	@test -n "$(PACKAGE)" -a -n "$(OUT)" || { echo 'Set PACKAGE and OUT (new directory)' >&2; exit 2; }
-	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize)
+	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize) $(if $(INPUT_ADAPTER),--input-adapter "$(INPUT_ADAPTER)")
 
 worker-link-v8: $(LIB_TOKENIZER)
 	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
@@ -5971,7 +5971,7 @@ define link-native-host
 		$(2) $(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 endef
 
-$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h
+$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h version/v8/src/ck_worker_audio_input_v8.h include/ck_wave_parse.h
 
 $(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_stream_v8.h version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)

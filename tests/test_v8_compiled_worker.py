@@ -208,12 +208,12 @@ int main(int argc, char **argv) {
         with self.assertRaisesRegex(ValueError, "exactly one"):
             resolve(self.root)
 
-    def release(self, key):
+    def release(self, key, input_adapter=""):
         if not os.getenv(key):
             self.skipTest("provision " + key)
         dest = self.root / "compiled"
         subprocess.run(["make", "worker-v8", "PACKAGE=" + os.environ[key], "OUT=" + str(dest),
-                        "IR=1"], cwd=ROOT, check=True, timeout=300)
+                        "IR=1", f"INPUT_ADAPTER={input_adapter}"], cwd=ROOT, check=True, timeout=300)
         moved = self.root / "relocated worker"
         dest.rename(moved)
         self.worker = moved / "worker"
@@ -266,6 +266,65 @@ int main(int argc, char **argv) {
             with urlopen(req, timeout=90) as response:
                 self.assertEqual(response.headers["X-CKE-Request-ID"], "probe")
                 return response.read()
+
+    def test_wave_input(self):
+        probe = self.root / "wave"
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Iinclude",
+                        "-Iversion/v8/src", "tests/test_v8_audio_input.c", "-lm", "-o", probe],
+                       cwd=ROOT, check=True)
+        data = subprocess.check_output([probe], env=ENV)
+        self.assertEqual(len(data), 1024)
+        # Independent golden PCM for bytes(range(256)) piped through
+        # ffmpeg -f {alaw,mulaw} -ar 16000 -ac 1 -i - -f s16le -
+        self.assertEqual([hashlib.sha256(chunk).hexdigest() for chunk in (data[:512], data[512:])], [
+            "e04788d110e58ff8c70c93b8480190d973e3b67876b6119abbaec766cc75c174",
+            "3dab54339e520bb2c924826e3b72a917a2b612e9fd12fc867500f1d983a75827",
+        ])
+
+    def test_adapter_contract(self):
+        for profile in json.loads((V8 / "contracts/worker_profiles.json").read_text()):
+            circuit = json.loads((V8 / "circuits" / (profile["circuit"] + ".json")).read_text())
+            with patch.dict(profile, input_adapters=["unknown"]), self.assertRaises(ValueError):
+                compiler.serving_contract(profile, circuit)
+            profile["serving"] = compiler.serving_contract(profile, circuit)
+            with self.assertRaises(ValueError):
+                compiler.bind_input_adapter(profile, "unknown")
+            if "g711_pcm16" not in profile.get("input_adapters", []):
+                with self.assertRaises(ValueError):
+                    compiler.bind_input_adapter(profile, "g711_pcm16")
+                continue
+            with patch.dict(profile["serving"], sample_rate=1), self.assertRaises(ValueError):
+                compiler.bind_input_adapter(profile, "g711_pcm16")
+            compiler.bind_input_adapter(profile, "g711_pcm16")
+            self.assertEqual(profile["serving"]["wave_encodings"], ["pcm_s16_le", "alaw", "mulaw"])
+
+    @unittest.skipUnless(os.getenv("CK_WORKER_ASR_G711"), "provide a short G711 speech sample")
+    def test_g711(self):
+        route = self.release("CK_WORKER_ASR_PAIR", input_adapter="g711_pcm16")
+        path = Path(os.environ["CK_WORKER_ASR_G711"])
+        clip = path.read_bytes()
+        with self.service() as (url, health):
+            self.assertIn("mulaw", health["http"]["wave_encodings"])
+            with urlopen(url + "/audio/discovery") as response:
+                item = json.load(response)["http_endpoints"][0]
+                self.assertEqual(item["http"]["frontend"], health["http"]["frontend"])
+            for bad, media in [(clip[:-1], "audio/wav"), (b"garbage", "audio/wav"),
+                               (clip[:32], "audio/wav")]:
+                with self.assertRaises(HTTPError) as failure:
+                    urlopen(Request(url + route, bad, {"Content-Type": media}), timeout=90)
+                self.assertEqual(failure.exception.code, 400)
+                failure.exception.close()
+            for endpoint in (route, health["http"]["full_file"]):
+                with urlopen(Request(url + endpoint, clip, {"Content-Type": "audio/wav"}),
+                             timeout=90) as response:
+                    text = json.load(response)["text"]
+                    self.assertTrue(text.strip())
+                    if endpoint == route:
+                        reference = text
+                    else:
+                        self.assertEqual(text, reference)
+        self.assertIn(reference, self.invoke("--audio", path))
+        self.assertIn(reference, self.invoke("--repl", lines=f"{path}\n/exit\n"))
 
     def test_asr(self):
         route = self.release("CK_WORKER_ASR_PAIR")
