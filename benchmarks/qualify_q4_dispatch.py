@@ -60,7 +60,8 @@ def qualify(path, keys, adapters):
             ctx, sample = report['context'], target['context']
             build = ctx['builds']['cke']
             mode = adapters.index(build['binary'])
-            if (report['family'] != f'q4-dispatch-{mode}' or ctx.get('scheduler') != POLICY
+            ledger.require_trial_metadata(report, family=f'q4-dispatch-{mode}')
+            if (ctx.get('scheduler') != POLICY
                     or target['verified'] is not True or sample['activation'] != 'fp32'
                     or len(ctx['affinity']) != 1):
                 raise ValueError('unverified or incompatible Q4 dispatch measurement')

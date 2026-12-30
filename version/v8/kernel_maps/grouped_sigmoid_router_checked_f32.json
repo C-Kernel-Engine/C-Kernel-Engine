@@ -219,5 +219,36 @@
       "tests/test_v8_deepseek_mtp.py"
     ]
   },
-  "notes": "Rank groups by the two highest bias-corrected scores, select experts and normalize unbiased sigmoid weights."
+  "notes": "Rank groups by the two highest bias-corrected scores, select experts and normalize unbiased sigmoid weights.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "grouped_sigmoid_router_checked_f32_ordered_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "grouped_sigmoid_router_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

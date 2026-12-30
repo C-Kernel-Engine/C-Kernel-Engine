@@ -648,6 +648,50 @@ def test_q4_segment_keys_and_cpu_accounting():
             cpu_occupancy(*invalid)
 
 
+def test_routed_mapping_budget():
+    from version.v8.scripts.performance_planner_v8 import routed_mapping_plan
+
+    geometry = dict(layer_bytes=[90, 110], experts=32, top_k=3, steps=128,
+                    fixed_bytes=500)
+    assert routed_mapping_plan(**geometry)["expert_limit_per_layer"] == 32
+    assert routed_mapping_plan(**dict(geometry, steps=2))["max_mapping_bytes"] == 1700
+    assert routed_mapping_plan(**geometry, byte_budget=1299) == dict(
+        fixed_mapping_bytes=500, expert_limit_per_layer=3,
+        expert_mapping_bytes=600, max_mapping_bytes=1100)
+    for invalid in (dict(byte_budget=1099), dict(top_k=33), dict(layer_bytes=[]),
+                    dict(steps=0), dict(layer_bytes=[True])):
+        with pytest.raises(ValueError):
+            routed_mapping_plan(**{**geometry, **invalid})
+
+
+def test_group_pinning_and_mapping_counters():
+    from version.v8.scripts.performance_planner_v8 import (
+        routed_mapping_plan, verify_routed_mappings,
+    )
+
+    plan = routed_mapping_plan(layer_bytes=[20], experts=5, top_k=2, steps=3,
+                               fixed_bytes=100, byte_budget=160)
+    routes = [[[0, 1]], [[2, 3]], [[4, 1]]]
+    rows = [dict(new_mapping_bytes=n, expert_hits=h, expert_evictions=e,
+                 seconds=2, expert_seconds=1)
+            for n, h, e in [(140, 0, 0), (40, 0, 1), (20, 1, 1)]]
+
+    def check():
+        return verify_routed_mappings(plan, [20], routes, rows, experts=5, top_k=2)
+
+    assert check() == dict(peak_mapping_bytes=160, expert_hits=1,
+                           expert_evictions=2, expert_wall_fraction=.5)
+    for key in list(rows[-1]):
+        value = rows[-1][key]
+        rows[-1][key] = float("nan")
+        with pytest.raises(ValueError):
+            check()
+        rows[-1][key] = value
+    routes[-1][0] = [1, 1]
+    with pytest.raises(ValueError, match="invalid expert group"):
+        check()
+
+
 def test_direct_k_panel_accounts_for_local_width_and_tails():
     from version.v8.scripts.performance_planner_v8 import direct_k_panel
 

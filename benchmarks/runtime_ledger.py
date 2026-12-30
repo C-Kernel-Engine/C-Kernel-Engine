@@ -38,6 +38,13 @@ def host():
                 revision=revision.stdout.strip() if not revision.returncode else None)
 
 
+def require_trial_metadata(trial, **expected):
+    """Check the recorded benchmark cohort before comparing selected trials."""
+    for field, value in expected.items():
+        if field not in trial or trial[field] != value:
+            raise ValueError(f"incompatible trial metadata: {field}")
+
+
 def read_trial(db, key, phase, excluded):
     """Validate the shared ledger envelope without importing any calibration code."""
     row = db.execute("SELECT payload FROM runtime_trials_v1 WHERE id=?", (key,)).fetchone()

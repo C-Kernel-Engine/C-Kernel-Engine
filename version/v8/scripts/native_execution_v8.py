@@ -4,6 +4,7 @@ import ctypes
 import hashlib
 import json
 import mmap
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -57,6 +58,16 @@ def worker(folder, digest):
     print(json.dumps(dict(entry=entry["function"], isolated=True, failure_propagated=True)))
 
 
+def loader_dependencies():
+    """TLS providers may depend directly on the worker's existing ELF interpreter."""
+    probe = subprocess.run(["readelf", "--program-headers", "--wide", sys.executable], capture_output=True, text=True)
+    match = re.search(r"Requesting program interpreter: ([^\]]+)\]", probe.stdout)
+    if probe.returncode or not match:
+        return set()
+    path = Path(match.group(1))
+    return {path.name} if path.is_absolute() else set()
+
+
 def verify(folder, calls):
     from scripts.audit_model_runtime_dependencies import elf_dependencies
     from version.v8.scripts.checked_bundle_evidence_v8 import digest_json
@@ -76,7 +87,7 @@ def verify(folder, calls):
     if selected != current:
         raise ValueError("provider registry drift")
     elf = elf_dependencies(folder / "generated.so")
-    if elf.get("error") or set(elf["dt_needed"]) - SYSTEM:
+    if elf.get("error") or set(elf["dt_needed"]) - SYSTEM - loader_dependencies():
         raise ValueError(f"unverified native library dependencies {elf}")
     if not (folder / "arena.bin").is_file():
         return dict(status="blocked", reason="provide a valid bound arena.bin for isolated replay")
