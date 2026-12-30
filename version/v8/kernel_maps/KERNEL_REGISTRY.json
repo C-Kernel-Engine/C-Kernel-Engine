@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1442,
+      "total": 1447,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -580,7 +580,7 @@
         "wide_write_checked": 1,
         "widen_bf16_checked": 1,
         "window_qkv_split_bf16_checked": 1,
-        "workspace_size": 21,
+        "workspace_size": 26,
         "yarn_qkv_checked": 1,
         "yarn_rope_init": 3,
         "zero_gradients": 2
@@ -19620,6 +19620,101 @@
       },
       "name": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob",
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob.json"
+    },
+    {
+      "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes.v1",
+      "variant": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "workers",
+        "query_tile_size",
+        "concurrent_query_tiles"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+        "c_declaration": "size_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes(int num_heads, int num_kv_heads, int head_dim, int workers, int query_tile_size, int concurrent_query_tiles);",
+        "sources": [
+          "src/kernels/attention_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "workers",
+            "source": "dim:workers"
+          },
+          {
+            "name": "query_tile_size",
+            "source": "dim:query_tile_size"
+          },
+          {
+            "name": "concurrent_query_tiles",
+            "source": "dim:concurrent_query_tiles"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_workspace_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes]"
+      },
+      "name": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+      "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes.json"
     },
     {
       "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule",
@@ -45987,6 +46082,93 @@
       "_source_file": "audio_fastconformer_block_pytorch_bf16_storage_workspace.json"
     },
     {
+      "id": "audio_fastconformer_block_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.audio_fastconformer_block_workspace_bytes.v1",
+      "variant": "audio_fastconformer_block_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_fastconformer_block_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "frames",
+        "hidden_size",
+        "intermediate_size",
+        "heads"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_fastconformer_block_workspace_bytes",
+        "c_declaration": "size_t audio_fastconformer_block_workspace_bytes(int frames, int hidden_size, int intermediate_size, int heads);",
+        "sources": [
+          "src/kernels/audio_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "intermediate_size",
+            "source": "dim:intermediate_size"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_workspace_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[audio_fastconformer_block_workspace_bytes]"
+      },
+      "name": "audio_fastconformer_block_workspace_bytes",
+      "_source_file": "audio_fastconformer_block_workspace_bytes.json"
+    },
+    {
       "id": "audio_fastconformer_subsampling_f32",
       "op": "audio_fastconformer_subsampling",
       "operation_interface": "audio_fastconformer_subsampling.three_stride2.fp32.v1",
@@ -46902,6 +47084,101 @@
       "notes": "Consumes source-native BF16 matrices and biases. Convolution tensor scratch is caller-owned and bounds checked; depthwise convolution is direct and ungrouped convolution uses im2col plus the existing BF16 GEMM helper. This provider adds no external-library object-creation sites. The selected GEMM helper still constructs oneDNN 3.12 objects per call under a global mutex, so external-library allocation freedom is not claimed.",
       "name": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
       "_source_file": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace.json"
+    },
+    {
+      "id": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes.v1",
+      "variant": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "feature_frames",
+        "feature_channels",
+        "conv_channels",
+        "hidden_size",
+        "kernel_size",
+        "stride"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes",
+        "c_declaration": "size_t audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes(int feature_frames, int feature_channels, int conv_channels, int hidden_size, int kernel_size, int stride);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "feature_frames",
+            "source": "dim:feature_frames"
+          },
+          {
+            "name": "feature_channels",
+            "source": "dim:feature_channels"
+          },
+          {
+            "name": "conv_channels",
+            "source": "dim:conv_channels"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "stride",
+            "source": "dim:stride"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_workspace_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes]"
+      },
+      "name": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes",
+      "_source_file": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes.json"
     },
     {
       "id": "audio_fastconformer_subsampling_workspace_bytes",
@@ -177354,6 +177631,91 @@
       "_source_file": "mega_fused_attention_decode_q5_0.json"
     },
     {
+      "id": "mega_fused_attention_decode_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.mega_fused_attention_decode_scratch_size.v1",
+      "variant": "mega_fused_attention_decode_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mega_fused_attention_decode_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "AE",
+        "H",
+        "KV",
+        "AD"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mega_fused_attention_decode_scratch_size",
+        "c_declaration": "int mega_fused_attention_decode_scratch_size(int AE, int H, int KV, int AD);",
+        "sources": [
+          "src/kernels/fused/mega_fused_attention_decode_q5_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "AE",
+            "source": "dim:AE"
+          },
+          {
+            "name": "H",
+            "source": "dim:H"
+          },
+          {
+            "name": "KV",
+            "source": "dim:KV"
+          },
+          {
+            "name": "AD",
+            "source": "dim:AD"
+          }
+        ],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_workspace_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[mega_fused_attention_decode_scratch_size]"
+      },
+      "name": "mega_fused_attention_decode_scratch_size",
+      "_source_file": "mega_fused_attention_decode_scratch_size.json"
+    },
+    {
       "id": "mega_fused_attention_prefill",
       "op": "fused_attention_block",
       "variant": "q5_0_w_q8_0_v_fp32_out",
@@ -188586,6 +188948,96 @@
       },
       "name": "moe_swiglu_expert_forward_q4k_q8_0_workspace",
       "_source_file": "moe_swiglu_expert_forward_q4k_q8_0_workspace.json"
+    },
+    {
+      "id": "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes.v1",
+      "variant": "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "hidden_dim",
+        "intermediate_dim",
+        "n_experts",
+        "top_k"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes(int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "n_experts",
+            "source": "dim:n_experts"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:top_k"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_workspace_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes]"
+      },
+      "name": "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes",
+      "_source_file": "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes.json"
     },
     {
       "id": "moe_swiglu_expert_q4k_q5k_workspace_bytes",

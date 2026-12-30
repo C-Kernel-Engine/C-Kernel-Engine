@@ -1,20 +1,20 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>f12c7e2bb4d0657907dfdd5c2a7bf0f2f81989add6b49ab54ce8dc62295412f6</code>; provider maps: 1442.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>a270a8df97ab62abc8be86c8b1d88c96af50605705a218e578269c587abc0296</code>; provider maps: 1447.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>691</td><td>612</td><td>36</td><td>79</td><td>0</td><td>691</td></tr>
-<tr><td>bf16-tagged</td><td>308</td><td>276</td><td>7</td><td>32</td><td>0</td><td>308</td></tr>
-<tr><td>quantized</td><td>390</td><td>369</td><td>1</td><td>21</td><td>0</td><td>390</td></tr>
-<tr><td>unspecified</td><td>53</td><td>53</td><td>1</td><td>0</td><td>1</td><td>53</td></tr>
+<tr><td>bf16-tagged</td><td>309</td><td>277</td><td>7</td><td>32</td><td>0</td><td>309</td></tr>
+<tr><td>quantized</td><td>391</td><td>370</td><td>1</td><td>21</td><td>0</td><td>391</td></tr>
+<tr><td>unspecified</td><td>56</td><td>56</td><td>1</td><td>0</td><td>1</td><td>56</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>495</td><td>26</td><td>469</td></tr>
-<tr><td>bf16-tagged</td><td>230</td><td>12</td><td>218</td></tr>
+<tr><td>bf16-tagged</td><td>231</td><td>12</td><td>219</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
 <li><code>adaptive_residual_rows_f32_checked</code></li>
@@ -515,6 +515,7 @@
 <li><code>audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes</code></li>
 <li><code>audio_fastconformer_block_pytorch_bf16_storage_workspace</code></li>
 <li><code>audio_fastconformer_subsampling_pytorch_bf16_storage_workspace</code></li>
+<li><code>audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes</code></li>
 <li><code>audio_istft_complex_window_bf16_envelope_f32_checked</code></li>
 <li><code>audio_transformer_decoder_block_pytorch_bf16_storage_workspace</code></li>
 <li><code>audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace</code></li>
@@ -1017,7 +1018,7 @@
 <tr><td>bf16-tagged</td><td>wide_write_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>widen_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>window_qkv_split_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>workspace_size</td><td>3</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>workspace_size</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>yarn_rope_init</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>zero_gradients</td><td>1</td><td>zero_gradients_bf16</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>activation_train_f32_backward</td><td>1</td><td>activation_train_f32_backward</td><td>—</td></tr>
@@ -1470,7 +1471,7 @@
 <tr><td>quantized</td><td>shared_relu2_expert_mlp</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>shared_swiglu_expert_mlp</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>swiglu</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>quantized</td><td>workspace_size</td><td>7</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>workspace_size</td><td>8</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>attention</td><td>7</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>attention_sliding</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>audio_extent</td><td>3</td><td>—</td><td>—</td></tr>
@@ -1493,9 +1494,9 @@
 <tr><td>unspecified</td><td>speculative_acceptance_window</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>unspecified</td><td>workspace_size</td><td>11</td><td>—</td><td>—</td></tr>
+<tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1442 provider maps</summary>
+<details><summary>All 1447 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -1583,6 +1584,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_flash_auto_qtile64.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_flash_auto_qtile64.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_flash_auto_qtile64</td><td>attention</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4</td><td>attention</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob</td><td>attention</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes</td><td>workspace_size</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_single_range.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_single_range.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_single_range</td><td>attention</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4.json">version/v8/kernel_maps/attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4.json</a></td><td>attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4</td><td>attention_sliding</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
@@ -1690,8 +1692,10 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes.json">version/v8/kernel_maps/audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes.json</a></td><td>audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes</td><td>workspace_size</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_block_f32.json">version/v8/kernel_maps/audio_fastconformer_block_f32.json</a></td><td>audio_fastconformer_block_f32</td><td>audio_fastconformer_block</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_block_pytorch_bf16_storage_workspace.json">version/v8/kernel_maps/audio_fastconformer_block_pytorch_bf16_storage_workspace.json</a></td><td>audio_fastconformer_block_pytorch_bf16_storage_workspace</td><td>audio_fastconformer_block</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_block_workspace_bytes.json">version/v8/kernel_maps/audio_fastconformer_block_workspace_bytes.json</a></td><td>audio_fastconformer_block_workspace_bytes</td><td>workspace_size</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_subsampling_f32.json">version/v8/kernel_maps/audio_fastconformer_subsampling_f32.json</a></td><td>audio_fastconformer_subsampling_f32</td><td>audio_fastconformer_subsampling</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace.json">version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace.json</a></td><td>audio_fastconformer_subsampling_pytorch_bf16_storage_workspace</td><td>audio_fastconformer_subsampling</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes.json">version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes.json</a></td><td>audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes</td><td>workspace_size</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_subsampling_workspace_bytes.json">version/v8/kernel_maps/audio_fastconformer_subsampling_workspace_bytes.json</a></td><td>audio_fastconformer_subsampling_workspace_bytes</td><td>workspace_size</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_feature_normalize_per_feature_f32.json">version/v8/kernel_maps/audio_feature_normalize_per_feature_f32.json</a></td><td>audio_feature_normalize_per_feature_f32</td><td>audio_feature_normalize</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_glu_split_channel_major_f32.json">version/v8/kernel_maps/audio_glu_split_channel_major_f32.json</a></td><td>audio_glu_split_channel_major_f32</td><td>audio_glu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2442,6 +2446,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_decode.json">version/v8/kernel_maps/mega_fused_attention_decode.json</a></td><td>mega_fused_attention_decode</td><td>fused_attention_block</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_decode_native.json">version/v8/kernel_maps/mega_fused_attention_decode_native.json</a></td><td>mega_fused_attention_decode_native</td><td>fused_attention_decode</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_decode_q5_0.json">version/v8/kernel_maps/mega_fused_attention_decode_q5_0.json</a></td><td>mega_fused_attention_decode_q5_0</td><td>fused_attention_block</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_decode_scratch_size.json">version/v8/kernel_maps/mega_fused_attention_decode_scratch_size.json</a></td><td>mega_fused_attention_decode_scratch_size</td><td>workspace_size</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_prefill.json">version/v8/kernel_maps/mega_fused_attention_prefill.json</a></td><td>mega_fused_attention_prefill</td><td>fused_attention_block</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_prefill_q8_0_scratch_size.json">version/v8/kernel_maps/mega_fused_attention_prefill_q8_0_scratch_size.json</a></td><td>mega_fused_attention_prefill_q8_0_scratch_size</td><td>workspace_size</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/mega_fused_attention_prefill_scratch_size.json">version/v8/kernel_maps/mega_fused_attention_prefill_scratch_size.json</a></td><td>mega_fused_attention_prefill_scratch_size</td><td>workspace_size</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
@@ -2492,6 +2497,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_expert_forward_q4k_q8_0.json">version/v8/kernel_maps/moe_swiglu_expert_forward_q4k_q8_0.json</a></td><td>moe_swiglu_expert_forward_q4k_q8_0</td><td>moe_swiglu_expert_mlp</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_expert_forward_q4k_q8_0_reuse.json">version/v8/kernel_maps/moe_swiglu_expert_forward_q4k_q8_0_reuse.json</a></td><td>moe_swiglu_expert_forward_q4k_q8_0_reuse</td><td>moe_swiglu_expert_mlp</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_expert_forward_q4k_q8_0_workspace.json">version/v8/kernel_maps/moe_swiglu_expert_forward_q4k_q8_0_workspace.json</a></td><td>moe_swiglu_expert_forward_q4k_q8_0_workspace</td><td>moe_swiglu_expert_mlp</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes.json">version/v8/kernel_maps/moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes.json</a></td><td>moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes</td><td>workspace_size</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_expert_q4k_q5k_workspace_bytes.json">version/v8/kernel_maps/moe_swiglu_expert_q4k_q5k_workspace_bytes.json</a></td><td>moe_swiglu_expert_q4k_q5k_workspace_bytes</td><td>workspace_size</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_expert_q4k_q8_0_workspace_bytes.json">version/v8/kernel_maps/moe_swiglu_expert_q4k_q8_0_workspace_bytes.json</a></td><td>moe_swiglu_expert_q4k_q8_0_workspace_bytes</td><td>workspace_size</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/moe_swiglu_nvfp4_workspace_bytes.json">version/v8/kernel_maps/moe_swiglu_nvfp4_workspace_bytes.json</a></td><td>moe_swiglu_nvfp4_workspace_bytes</td><td>workspace_size</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
