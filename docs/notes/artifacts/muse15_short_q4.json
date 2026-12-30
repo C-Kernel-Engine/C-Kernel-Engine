@@ -1,0 +1,876 @@
+{
+  "model_sha256": "638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa",
+  "base": "f6ef18b1c981b9263df2e5b2ef62e2265623c368",
+  "engine_sha256": "eaab0a6b5ab56ec9a080de10ac5aea22e57189235c567c787ba9af0ba2210c82",
+  "profile": [
+    "#define CK_Q4_GEOMETRY_V1 1",
+    "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {",
+    "    if (m == 32 && n == 19968 && k == 6656 && workers == 16) return 1;",
+    "    if (m == 32 && n == 6656 && k == 19968 && workers == 16) return 1;",
+    "    (void)m; (void)n; (void)k; (void)workers;",
+    "    return 0;",
+    "}",
+    "#define CK_Q4_DECODE_PROBE_V1 1",
+    "static inline int ck_q4_decode_probe_v1(int n, int k, int workers) {",
+    "    if (n == 6656 && k == 19968 && workers == 16) return 1;",
+    "    if (n == 19968 && k == 6656 && workers == 16) return 1;",
+    "    (void)n; (void)k; (void)workers;",
+    "    return 0;",
+    "}"
+  ],
+  "method": "Ryzen 9 9950X3D CPUs 16-31, 16 workers on shared SMT cores. One process, warm each then alternate order over 12 pairs. Base and new use the same library. New uses --match-q4. No open-PR kernel stack. pp and tg in tokens/s, total in seconds. Timing ratios are diagnostic only.",
+  "prompt": "200000 followed by 951 through 981 inclusive, 8 greedy steps, context 512",
+  "reference": "Compare to archived 32+8 reference logits from muse15_planner_ryzen.json. llama.cpp FP32 KV and IK FP16 KV. Each uses its own greedy trajectory with identical IDs.",
+  "ids": [
+    368,
+    629,
+    220,
+    29,
+    26,
+    14588,
+    368,
+    954,
+    12048
+  ],
+  "summary": {
+    "base": {
+      "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd",
+      "relative_l2": {
+        "llama": [
+          0.01963163508021358,
+          0.026714182461624002,
+          0.026508312880841017,
+          0.03561621750484696,
+          0.027383709599089295,
+          0.03134275679195618,
+          0.032048144079721744,
+          0.037155947191328545,
+          0.023546899959902765
+        ],
+        "ik": [
+          0.019060350013534004,
+          0.023395394252162454,
+          0.02725170445317223,
+          0.03033172319909161,
+          0.025945953437147586,
+          0.03697801709945041,
+          0.03012337369296475,
+          0.03774499993925704,
+          0.025796370226419795
+        ]
+      },
+      "scheduler": {
+        "status": "clear",
+        "observed": 12,
+        "delayed": 0,
+        "median_wait_share": 0.008152968806889458,
+        "involuntary": 9138
+      },
+      "medians": {
+        "pp": 12.356150237601817,
+        "tg": 1.3013587729349203,
+        "total": 8.64038336602971
+      }
+    },
+    "new": {
+      "sha256": "2a0c46705c3b8630e791d336d24c8c4069166250a3d4a3620be8c84b5ce4a924",
+      "relative_l2": {
+        "llama": [
+          1.4732472022460184e-07,
+          5.979792929628879e-08,
+          5.935924878061295e-08,
+          6.024419538871377e-08,
+          5.9517997997375703e-08,
+          5.972755858712146e-08,
+          5.940687258566834e-08,
+          6.026657064337406e-08,
+          5.96995035939897e-08
+        ],
+        "ik": [
+          0.023644248600673497,
+          0.02880758531698887,
+          0.02446158502679031,
+          0.03698752187887536,
+          0.025240181502107713,
+          0.025918930207578218,
+          0.031855956571804095,
+          0.051509580045014415,
+          0.026675895617458954
+        ]
+      },
+      "scheduler": {
+        "status": "clear",
+        "observed": 12,
+        "delayed": 0,
+        "median_wait_share": 0.0071649114634389326,
+        "involuntary": 6542
+      },
+      "medians": {
+        "pp": 13.735718177810542,
+        "tg": 1.4445032677946528,
+        "total": 7.197867514565587
+      }
+    },
+    "prefill_timing_only": {
+      "status": "within_5pct",
+      "pairs": 12,
+      "ratios": {
+        "base": {
+          "calibration": 0.942956969168272,
+          "holdout": 0.863879838246101,
+          "overall": 0.8996447666039998,
+          "holdout_passes": 5
+        }
+      }
+    },
+    "decode_timing_only": {
+      "status": "within_5pct",
+      "pairs": 12,
+      "ratios": {
+        "base": {
+          "calibration": 0.8100870448292559,
+          "holdout": 0.7865407461164464,
+          "overall": 0.9012772634239683,
+          "holdout_passes": 5
+        }
+      }
+    },
+    "total_timing_only": {
+      "status": "within_5pct",
+      "pairs": 12,
+      "ratios": {
+        "base": {
+          "calibration": 0.877498579665237,
+          "holdout": 0.8509648580635046,
+          "overall": 0.8330495545908903,
+          "holdout_passes": 6
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "mode": "base",
+      "pair": 0,
+      "pp": 12.740338043016346,
+      "tg": 1.4137826217517553,
+      "total": 8.17028583213687,
+      "scheduler": {
+        "cpu_ns": 93284939840,
+        "wait_ns": 730517574,
+        "voluntary": 76817,
+        "involuntary": 572,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 0,
+      "pp": 12.349592936112757,
+      "tg": 1.4739946124029661,
+      "total": 8.018606774508953,
+      "scheduler": {
+        "cpu_ns": 89931212571,
+        "wait_ns": 1280302040,
+        "voluntary": 95930,
+        "involuntary": 719,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 1,
+      "pp": 23.853009527346366,
+      "tg": 1.3852328602820787,
+      "total": 7.116752092726529,
+      "scheduler": {
+        "cpu_ns": 81984666938,
+        "wait_ns": 582546748,
+        "voluntary": 99409,
+        "involuntary": 481,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 1,
+      "pp": 17.662956965258935,
+      "tg": 0.927018795234323,
+      "total": 10.441515421494842,
+      "scheduler": {
+        "cpu_ns": 103786784972,
+        "wait_ns": 5086689552,
+        "voluntary": 78142,
+        "involuntary": 1972,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 2,
+      "pp": 30.983372980825553,
+      "tg": 1.0681241679338747,
+      "total": 8.52257794700563,
+      "scheduler": {
+        "cpu_ns": 93119590267,
+        "wait_ns": 1394608507,
+        "voluntary": 80624,
+        "involuntary": 747,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 2,
+      "pp": 20.47434135884128,
+      "tg": 1.5499676565028502,
+      "total": 6.724329863674939,
+      "scheduler": {
+        "cpu_ns": 79951779385,
+        "wait_ns": 438927327,
+        "voluntary": 98083,
+        "involuntary": 386,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 3,
+      "pp": 12.474320753722496,
+      "tg": 1.718402921408035,
+      "total": 7.220755503512919,
+      "scheduler": {
+        "cpu_ns": 85329963205,
+        "wait_ns": 466813868,
+        "voluntary": 94061,
+        "involuntary": 415,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 3,
+      "pp": 12.315496681594617,
+      "tg": 1.3484857409197641,
+      "total": 8.530932714231312,
+      "scheduler": {
+        "cpu_ns": 97044689926,
+        "wait_ns": 620955042,
+        "voluntary": 78757,
+        "involuntary": 542,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 4,
+      "pp": 11.204975058809048,
+      "tg": 1.3166870682392444,
+      "total": 8.93172949552536,
+      "scheduler": {
+        "cpu_ns": 100805693823,
+        "wait_ns": 1002431084,
+        "voluntary": 76138,
+        "involuntary": 731,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 4,
+      "pp": 13.873893585810551,
+      "tg": 1.402466370898755,
+      "total": 8.010726827196777,
+      "scheduler": {
+        "cpu_ns": 89984450089,
+        "wait_ns": 1215695800,
+        "voluntary": 102167,
+        "involuntary": 598,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 5,
+      "pp": 26.110079284999305,
+      "tg": 1.4103432972510184,
+      "total": 6.89795813895762,
+      "scheduler": {
+        "cpu_ns": 79637779818,
+        "wait_ns": 954699718,
+        "voluntary": 95747,
+        "involuntary": 563,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 5,
+      "pp": 11.535631518870344,
+      "tg": 1.3387283401152228,
+      "total": 8.749834017828107,
+      "scheduler": {
+        "cpu_ns": 99389799727,
+        "wait_ns": 667233575,
+        "voluntary": 75709,
+        "involuntary": 593,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 6,
+      "pp": 11.472639123838215,
+      "tg": 1.299230001287031,
+      "total": 8.946738163940609,
+      "scheduler": {
+        "cpu_ns": 97638794079,
+        "wait_ns": 2040869823,
+        "voluntary": 80323,
+        "involuntary": 1061,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 6,
+      "pp": 13.429700877025398,
+      "tg": 1.7639280606652754,
+      "total": 6.91811066493392,
+      "scheduler": {
+        "cpu_ns": 82749513718,
+        "wait_ns": 606363859,
+        "voluntary": 98727,
+        "involuntary": 485,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 7,
+      "pp": 13.597542769810532,
+      "tg": 1.4129412120340563,
+      "total": 8.015314613468945,
+      "scheduler": {
+        "cpu_ns": 91243504693,
+        "wait_ns": 582997250,
+        "voluntary": 101532,
+        "involuntary": 464,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 7,
+      "pp": 46.364587762260754,
+      "tg": 1.0708513624594123,
+      "total": 8.160873255692422,
+      "scheduler": {
+        "cpu_ns": 89249001402,
+        "wait_ns": 1546762715,
+        "voluntary": 82500,
+        "involuntary": 764,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 8,
+      "pp": 29.300603141561766,
+      "tg": 1.2024027493345577,
+      "total": 7.745472422800958,
+      "scheduler": {
+        "cpu_ns": 90092194219,
+        "wait_ns": 460896434,
+        "voluntary": 76653,
+        "involuntary": 449,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 8,
+      "pp": 13.1372408693201,
+      "tg": 1.6880642781757678,
+      "total": 7.174979525618255,
+      "scheduler": {
+        "cpu_ns": 84763736112,
+        "wait_ns": 540016305,
+        "voluntary": 93787,
+        "involuntary": 384,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 9,
+      "pp": 11.77566792598284,
+      "tg": 1.6534386560706387,
+      "total": 7.555869390256703,
+      "scheduler": {
+        "cpu_ns": 86668413042,
+        "wait_ns": 1100639226,
+        "voluntary": 94634,
+        "involuntary": 714,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 9,
+      "pp": 11.87546301347666,
+      "tg": 1.3034875445828096,
+      "total": 8.832013014703989,
+      "scheduler": {
+        "cpu_ns": 99505163563,
+        "wait_ns": 779950863,
+        "voluntary": 76288,
+        "involuntary": 610,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 10,
+      "pp": 12.396803793609019,
+      "tg": 1.203945846535718,
+      "total": 9.226127658970654,
+      "scheduler": {
+        "cpu_ns": 102403545855,
+        "wait_ns": 880871824,
+        "voluntary": 76416,
+        "involuntary": 640,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 10,
+      "pp": 15.643541879629149,
+      "tg": 1.3625167635508773,
+      "total": 7.917059952393174,
+      "scheduler": {
+        "cpu_ns": 89898542467,
+        "wait_ns": 608675027,
+        "voluntary": 99238,
+        "involuntary": 623,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "new",
+      "pair": 11,
+      "pp": 25.0072257262271,
+      "tg": 1.4150119231863392,
+      "total": 6.933292757719755,
+      "scheduler": {
+        "cpu_ns": 78993706950,
+        "wait_ns": 1073845870,
+        "voluntary": 97436,
+        "involuntary": 710,
+        "threads": 16
+      }
+    },
+    {
+      "mode": "base",
+      "pair": 11,
+      "pp": 11.6768545357694,
+      "tg": 1.5127060332135702,
+      "total": 8.028999836184084,
+      "scheduler": {
+        "cpu_ns": 94484391631,
+        "wait_ns": 470776831,
+        "voluntary": 77418,
+        "involuntary": 457,
+        "threads": 16
+      }
+    }
+  ],
+  "llama_replay": {
+    "commit": "c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61",
+    "warmup_hash": "09088dd779be3b7474565f79c3ea506232138f7230460fc24cc65e126ec5563f",
+    "samples": [
+      {
+        "pp": 14.93517646,
+        "tg": 1.76383829,
+        "total": 6.678155874183194
+      },
+      {
+        "pp": 37.18976486,
+        "tg": 1.56851925,
+        "total": 5.960803609602852
+      },
+      {
+        "pp": 12.90736686,
+        "tg": 1.95219503,
+        "total": 6.577155562366114
+      },
+      {
+        "pp": 14.21052757,
+        "tg": 1.69583291,
+        "total": 6.969297548172667
+      },
+      {
+        "pp": 16.13008122,
+        "tg": 2.20462582,
+        "total": 5.612604673633376
+      },
+      {
+        "pp": 15.39853875,
+        "tg": 1.68470422,
+        "total": 6.826727300660227
+      },
+      {
+        "pp": 20.06663315,
+        "tg": 2.00681895,
+        "total": 5.581095489017014
+      },
+      {
+        "pp": 15.37253359,
+        "tg": 1.66550156,
+        "total": 6.884992596977679
+      },
+      {
+        "pp": 27.32739029,
+        "tg": 1.78023277,
+        "total": 5.664780683511513
+      },
+      {
+        "pp": 14.07633775,
+        "tg": 1.6653049,
+        "total": 7.077243664706602
+      },
+      {
+        "pp": 42.56671253,
+        "tg": 1.72126187,
+        "total": 5.399514120404039
+      },
+      {
+        "pp": 15.12574892,
+        "tg": 1.75615737,
+        "total": 6.6709981328387835
+      }
+    ],
+    "medians": {
+      "pp": 15.38553617,
+      "tg": 1.7387096199999998,
+      "total": 6.624076847602449
+    },
+    "method": "Immediately after CKE, same prompt, context, CPU set and thread count. Separate process. No scheduler qualification against this run."
+  },
+  "extra_prompts": [
+    {
+      "prompt": [
+        200000,
+        51015,
+        5959,
+        290,
+        21752,
+        14774,
+        10950,
+        436,
+        262,
+        5094,
+        3364,
+        26,
+        22609,
+        1472,
+        9759,
+        323,
+        1659,
+        4725,
+        5777,
+        1435,
+        20200,
+        2185,
+        290,
+        24024,
+        341,
+        11341,
+        1659,
+        48517,
+        2686,
+        8414,
+        26,
+        200000
+      ],
+      "ids": [
+        954,
+        21752,
+        14774,
+        10950,
+        436,
+        262,
+        5094,
+        3364,
+        2895
+      ],
+      "reference_ids": [
+        954,
+        21752,
+        14774,
+        10950,
+        436,
+        262,
+        5094,
+        3364,
+        2895
+      ],
+      "sha256": "b330bae8c34f964f9b235f5ad62665bbefbb7aad0dcd01f5523a505dfefc8ee5",
+      "reference_sha256": "067173adae0500e12ea220517afbf98751818d4c12b3d0f3681ef3f506bbf2cb",
+      "l2": [
+        2.0822854461477836e-07,
+        5.8937401381195365e-08,
+        6.251677385663147e-08,
+        6.318016211583629e-08,
+        6.072501355860602e-08,
+        6.186362529188064e-08,
+        6.321383722319349e-08,
+        6.214344515108818e-08,
+        5.977755551948234e-08
+      ]
+    },
+    {
+      "prompt": [
+        200000,
+        10064,
+        262,
+        3437,
+        13940,
+        1023,
+        511,
+        7790,
+        262,
+        1750,
+        323,
+        19153,
+        341,
+        7390,
+        290,
+        13467,
+        3027,
+        1416,
+        24,
+        537,
+        4748,
+        563,
+        1609,
+        373,
+        916,
+        2203,
+        1416,
+        26,
+        37442,
+        9144,
+        26,
+        200000
+      ],
+      "ids": [
+        1488,
+        14343,
+        198,
+        1251,
+        13467,
+        180847,
+        47723,
+        1960,
+        277
+      ],
+      "reference_ids": [
+        1488,
+        14343,
+        198,
+        1251,
+        13467,
+        180847,
+        47723,
+        1960,
+        277
+      ],
+      "sha256": "8d8bbda380109940121a374667000950ae8dcec00cf2f9093f5e745b5d9d2886",
+      "reference_sha256": "edcbd22a43988387058cc996ed5473ba161f9e7a1ebdb26745f013e54417bae5",
+      "l2": [
+        2.605125574260737e-07,
+        6.01129793073391e-08,
+        5.7869776072399886e-08,
+        5.832305364370345e-08,
+        6.368113054459002e-08,
+        5.729050207422514e-08,
+        5.741005924574858e-08,
+        6.304193443453382e-08,
+        5.917826265564341e-08
+      ]
+    }
+  ],
+  "layer_zero": {
+    "method": "Replay native operators on captured llama.cpp inputs for the same 32-token prompt. Embedding, all eight individual projections, production norms, RoPE, sigmoid and GGML SwiGLU matched exactly. Flash cases hold the query FP32 unless indicated.",
+    "relative_l2": {
+      "default_ring": 0.0002967992490143993,
+      "rounded_kv_fp32_query": 0.0,
+      "rounded_kv_rounded_query": 0.0002321195522381484
+    }
+  },
+  "fresh_plan": {
+    "header": [
+      "#define CK_Q4_GEOMETRY_V1 1",
+      "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {",
+      "    if (m == 32 && n == 4096 && k == 6656 && workers == 16) return 1;",
+      "    if (m == 32 && n == 256 && k == 6656 && workers == 16) return 1;",
+      "    if (m == 32 && n == 6656 && k == 4096 && workers == 16) return 1;",
+      "    if (m == 32 && n == 19968 && k == 6656 && workers == 16) return 1;",
+      "    if (m == 32 && n == 6656 && k == 19968 && workers == 16) return 1;",
+      "    (void)m; (void)n; (void)k; (void)workers;",
+      "    return 0;",
+      "}",
+      "#define CK_Q4_DECODE_PROBE_V1 1",
+      "static inline int ck_q4_decode_probe_v1(int n, int k, int workers) {",
+      "    if (n == 256 && k == 6656 && workers == 16) return 1;",
+      "    if (n == 4096 && k == 6656 && workers == 16) return 1;",
+      "    if (n == 6656 && k == 4096 && workers == 16) return 1;",
+      "    if (n == 6656 && k == 19968 && workers == 16) return 1;",
+      "    if (n == 19968 && k == 6656 && workers == 16) return 1;",
+      "    (void)n; (void)k; (void)workers;",
+      "    return 0;",
+      "}"
+    ],
+    "engine_sha256": "9390db73b6a8be02b210c78224b83811edcba7f716d3937926b8c0e09af93ddb",
+    "cke": {
+      "medians": {
+        "pp": 13.632275616856443,
+        "tg": 1.5185665351830104,
+        "request_seconds": 6.9395707114599645
+      },
+      "samples": [
+        {
+          "pp": 17.608150133122138,
+          "tg": 1.6001979092154537,
+          "wait_share": 0.006368817637363798
+        },
+        {
+          "pp": 12.852844999988601,
+          "tg": 1.8840442490817564,
+          "wait_share": 0.0037709656215831056
+        },
+        {
+          "pp": 29.75653602960595,
+          "tg": 1.3496492183358024,
+          "wait_share": 0.0055834480416202285
+        },
+        {
+          "pp": 12.984974224406931,
+          "tg": 1.8132800056696694,
+          "wait_share": 0.005974202091254587
+        },
+        {
+          "pp": 13.247755637965886,
+          "tg": 1.2886345067798861,
+          "wait_share": 0.010692305218686573
+        },
+        {
+          "pp": 45.49280696444993,
+          "tg": 1.4277166498852727,
+          "wait_share": 0.006479104105931834
+        },
+        {
+          "pp": 12.416303361966559,
+          "tg": 1.6306303722851927,
+          "wait_share": 0.005109252556663934
+        },
+        {
+          "pp": 23.452871173987393,
+          "tg": 1.3541610581993617,
+          "wait_share": 0.004750053145654923
+        },
+        {
+          "pp": 14.016795595746999,
+          "tg": 1.8532869726348942,
+          "wait_share": 0.006088176295288487
+        },
+        {
+          "pp": 12.613691518311892,
+          "tg": 1.3347549069244962,
+          "wait_share": 0.008608527080532818
+        },
+        {
+          "pp": 14.53097502552963,
+          "tg": 1.8968646297873621,
+          "wait_share": 0.006684282980074137
+        },
+        {
+          "pp": 12.423602010052292,
+          "tg": 1.4369351611505672,
+          "wait_share": 0.005220927206814126
+        }
+      ]
+    },
+    "default": {
+      "medians": {
+        "pp": 14.517655052128765,
+        "tg": 1.2997722934966298,
+        "request_seconds": 8.382666170131415
+      },
+      "samples": [
+        {
+          "pp": 49.16315259245001,
+          "tg": 1.0854515418587136,
+          "wait_share": 0.00700912291796041
+        },
+        {
+          "pp": 15.05576799623101,
+          "tg": 1.2002288279533382,
+          "wait_share": 0.014174795616505595
+        },
+        {
+          "pp": 14.711544881469978,
+          "tg": 1.1656996006365132,
+          "wait_share": 0.006700049870202674
+        },
+        {
+          "pp": 12.165324180761067,
+          "tg": 1.367386919864102,
+          "wait_share": 0.006638433038255084
+        },
+        {
+          "pp": 12.782931145588398,
+          "tg": 1.3493360466183941,
+          "wait_share": 0.0047400855026062255
+        },
+        {
+          "pp": 13.609608728168688,
+          "tg": 1.3866176026419748,
+          "wait_share": 0.007330962033921586
+        },
+        {
+          "pp": 12.932370297047934,
+          "tg": 1.3752896314173677,
+          "wait_share": 0.006600588435957461
+        },
+        {
+          "pp": 14.323765222787552,
+          "tg": 1.2502085403748655,
+          "wait_share": 0.006758282001856436
+        },
+        {
+          "pp": 11.935020382985174,
+          "tg": 1.5274688627386852,
+          "wait_share": 0.004939190144387
+        },
+        {
+          "pp": 30.74044381764238,
+          "tg": 1.0834709965927163,
+          "wait_share": 0.010322069905457757
+        },
+        {
+          "pp": 17.106287744578843,
+          "tg": 1.3911834895706048,
+          "wait_share": 0.007784397438107017
+        },
+        {
+          "pp": 38.363463256173176,
+          "tg": 1.0657353091128423,
+          "wait_share": 0.006112383571241435
+        }
+      ]
+    }
+  }
+}
