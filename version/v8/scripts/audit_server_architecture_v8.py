@@ -78,6 +78,11 @@ def check_transport(src, names):
             continue
         visited.add(path)
         source = path.read_text()
+        if path == (V8 / "src/ck_http_tool_templates_v8.h").resolve():
+            from server.native.protocol_codegen import generate
+            if source != generate():
+                raise ValueError("tool template header differs from the pinned compiler output")
+            continue
         check_source(path, source, names)
         for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', source, re.M):
             dependency = path.parent / name
