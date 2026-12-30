@@ -1,0 +1,228 @@
+{
+  "id": "moe_swiglu_expert_forward_bf16_native",
+  "op": "moe_swiglu_expert_mlp",
+  "operation_interface": "moe_swiglu_expert_mlp.expert_forward_bf16_native.v1",
+  "variant": "expert_forward_bf16_native",
+  "description": "Diagnostic expert replay. H is hidden width, I is intermediate width and R is the token count. E counts experts and K counts selected experts per row.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "moe_swiglu_expert_forward_bf16_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "int32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routing_weights",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "expert_gate",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "I",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "expert_up",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "I",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "expert_down",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "H",
+        "I"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "H",
+    "I",
+    "E",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "moe_swiglu_expert_forward_bf16",
+    "c_declaration": "void moe_swiglu_expert_forward_bf16(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "cast": "const float *",
+        "source": "activation:hidden",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "indices",
+        "cast": "const int *",
+        "source": "activation:indices",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "routing_weights",
+        "cast": "const float *",
+        "source": "activation:routing_weights",
+        "ports": [
+          "input:routing_weights"
+        ]
+      },
+      {
+        "name": "expert_gate",
+        "cast": "const uint16_t *",
+        "source": "weight:expert_gate",
+        "ports": [
+          "weight:expert_gate"
+        ]
+      },
+      {
+        "name": "expert_up",
+        "cast": "const uint16_t *",
+        "source": "weight:expert_up",
+        "ports": [
+          "weight:expert_up"
+        ]
+      },
+      {
+        "name": "expert_down",
+        "cast": "const uint16_t *",
+        "source": "weight:expert_down",
+        "ports": [
+          "weight:expert_down"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:R"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:H"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:I"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:E"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_expert_leaf_replay.py"
+    ],
+    "oracle": "Dense routed SwiGLU in tests/test_v8_expert_leaf_replay.py::test_expert_leaf[moe_swiglu_expert_forward_bf16_native]"
+  }
+}

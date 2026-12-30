@@ -325,7 +325,22 @@ def _validate_operation_interface_call_abi(
         f"{port['role']}:{port['name']}": port
         for port in interface["ports"]
     }
-    bindings: Dict[str, int] = {}
+    bindings: Dict[str, Optional[int]] = {}
+    if "scalar_result" in call_abi:
+        # The scalar_result ABI owns the single result port via the C return
+        # value. Reserve it before binding arguments so duplicates still fail.
+        scalar = call_abi["scalar_result"]
+        if __package__:
+            from .scalar_result_v8 import valid_scalar_result
+        else:
+            from scalar_result_v8 import valid_scalar_result
+        if not valid_scalar_result(doc):
+            raise hard_fault(
+                f"kernel {kernel_id!r} has an invalid scalar return binding",
+                f"source={path}, scalar_result={scalar!r}",
+                "declare a diagnostic provider with one matching output:result scalar.",
+            )
+        bindings["output:result"] = None
     param_ports: Dict[int, set[str]] = {}
     params = call_abi["params"]
     for index, param in enumerate(params):
@@ -408,6 +423,8 @@ def _validate_operation_interface_call_abi(
             )
 
     for port_id, index in bindings.items():
+        if index is None:  # A C value return cannot be a null pointer.
+            continue
         source = str(params[index].get("source", "") or "")
         if source == "null" and logical_ports[port_id]["consumption"] != "optional":
             raise hard_fault(

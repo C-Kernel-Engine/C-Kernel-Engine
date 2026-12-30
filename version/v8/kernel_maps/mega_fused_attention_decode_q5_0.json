@@ -75,6 +75,7 @@
   },
   "impl": {
     "function": "mega_fused_attention_decode_q5_0_parallel_simd",
+    "c_declaration": "void mega_fused_attention_decode_q5_0_parallel_simd(float *output, const float *input, const float *residual, const void *wq_q5_0, const void *wk_q5_0, const void *wv_q8_0, const void *wo_q5_0, const float *ln_gamma, const float *bq, const float *bk, const float *bv, const float *bo, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int pos, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int cache_capacity, float eps, void *scratch, int ith, int nth);",
     "header": "src/kernels/fused/mega_fused_attention_decode_q5_0.h",
     "sources": ["src/kernels/fused/mega_fused_attention_decode_q5_0.c"],
     "scratch_size_fn": "mega_fused_attention_decode_scratch_size(AE, H, KV, AD)",

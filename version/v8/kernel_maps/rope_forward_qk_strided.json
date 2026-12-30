@@ -1,0 +1,210 @@
+{
+  "id": "rope_forward_qk_strided",
+  "op": "rope_split",
+  "operation_interface": "rope_split.qk_full_strided.fp32.v1",
+  "variant": "qk_full_strided_fp32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "rope_forward_qk_strided",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "q_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "k_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cos_cache",
+      "dtype": "fp32",
+      "shape": [
+        "pos_offset + num_tokens",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "sin_cache",
+      "dtype": "fp32",
+      "shape": [
+        "pos_offset + num_tokens",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "q_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:q"
+    },
+    {
+      "name": "new_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "k_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:k"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "pos_offset",
+    "q_stride_tokens",
+    "k_stride_tokens"
+  ],
+  "params": [],
+  "impl": {
+    "function": "rope_forward_qk_strided",
+    "c_declaration": "void rope_forward_qk_strided(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int q_stride_tokens, int k_stride_tokens);",
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q",
+          "output:new_q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k",
+          "output:new_k"
+        ]
+      },
+      {
+        "name": "cos_cache",
+        "cast": "const float *",
+        "source": "activation:cos_cache",
+        "ports": [
+          "input:cos_cache"
+        ]
+      },
+      {
+        "name": "sin_cache",
+        "cast": "const float *",
+        "source": "activation:sin_cache",
+        "ports": [
+          "input:sin_cache"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "dim:pos_offset"
+      },
+      {
+        "name": "q_stride_tokens",
+        "source": "dim:q_stride_tokens"
+      },
+      {
+        "name": "k_stride_tokens",
+        "source": "dim:k_stride_tokens"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Complex plane rotation in tests/test_v8_provider_leaf_parity.py::test_generated_rotary_cache[rope_forward_qk_strided]"
+  }
+}

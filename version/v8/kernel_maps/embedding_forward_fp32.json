@@ -41,7 +41,7 @@
   },
   "impl": {
     "function": "embedding_forward",
-    "c_declaration": "void embedding_forward(const int32_t *token_ids, int token_count, int vocab_size, const void *token_embeddings, const float *pos_embeddings, float *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
+    "c_declaration": "void embedding_forward(const int32_t *token_ids, int token_count, int vocab_size, const float *token_embeddings, const float *pos_embeddings, float *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
     "sources": ["src/kernels/embedding_kernels.c"],
     "variants": [
       {"name": "default", "requires": [], "compile_flags": []}

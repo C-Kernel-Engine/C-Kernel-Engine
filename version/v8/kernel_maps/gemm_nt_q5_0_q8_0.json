@@ -76,6 +76,7 @@
   },
   "impl": {
     "function": "gemm_nt_q5_0_q8_0",
+    "c_declaration": "void gemm_nt_q5_0_q8_0(const void *A_q8, const void *B_q5, const float *bias, float *C, int M, int N, int K);",
     "sources": ["src/kernels/gemm_kernels_q5_0.c", "version/v8/src/ck_parallel_prefill_v8.c"],
     "variants": [
       {

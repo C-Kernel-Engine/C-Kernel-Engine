@@ -1,0 +1,245 @@
+{
+  "id": "ck_audio_conv1d_checked_execute",
+  "op": "conv1d_checked",
+  "operation_interface": "conv1d_checked.ck_audio_conv1d_checked_execute.v1",
+  "variant": "ck_audio_conv1d_checked_execute",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_audio_conv1d_checked_execute",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "input_channels",
+        "input_stride"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "output_channels",
+        "output_stride"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weight",
+      "dtype": "fp32",
+      "shape": [
+        "output_channels",
+        "input_channels",
+        "kernel_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "output_channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "output_channels",
+        "output_frames"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * output_channels * output_frames",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "input_elements",
+    "input_stride",
+    "weight_elements",
+    "bias_elements",
+    "output_elements",
+    "output_stride",
+    "scratch_elements",
+    "input_channels",
+    "output_channels",
+    "input_frames",
+    "kernel_size",
+    "stride",
+    "padding",
+    "dilation",
+    "output_frames"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_audio_conv1d_checked_execute",
+    "c_declaration": "int ck_audio_conv1d_checked_execute(const float *input, size_t input_elements, size_t input_stride, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t input_channels, size_t output_channels, size_t input_frames, size_t kernel_size, size_t stride, size_t padding, size_t dilation, size_t output_frames, ck_audio_conv1d_scan scan, ck_audio_conv1d_compute_fn compute, void *compute_context);",
+    "sources": [
+      "src/kernels/audio_conv1d_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "dim:input_elements"
+      },
+      {
+        "name": "input_stride",
+        "source": "dim:input_stride"
+      },
+      {
+        "name": "weight",
+        "cast": "const float *",
+        "source": "weight:weight",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "weight_elements",
+        "source": "dim:weight_elements"
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "bias_elements",
+        "source": "dim:bias_elements"
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "dim:output_elements"
+      },
+      {
+        "name": "output_stride",
+        "source": "dim:output_stride"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      },
+      {
+        "name": "scratch_elements",
+        "source": "dim:scratch_elements"
+      },
+      {
+        "name": "input_channels",
+        "source": "dim:input_channels"
+      },
+      {
+        "name": "output_channels",
+        "source": "dim:output_channels"
+      },
+      {
+        "name": "input_frames",
+        "source": "dim:input_frames"
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:kernel_size"
+      },
+      {
+        "name": "stride",
+        "source": "dim:stride"
+      },
+      {
+        "name": "padding",
+        "source": "dim:padding"
+      },
+      {
+        "name": "dilation",
+        "source": "dim:dilation"
+      },
+      {
+        "name": "output_frames",
+        "source": "dim:output_frames"
+      },
+      {
+        "name": "scan",
+        "source": "const:0"
+      },
+      {
+        "name": "compute",
+        "source": "runtime:compute"
+      },
+      {
+        "name": "compute_context",
+        "source": "const:NULL"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_hooks_leaf_replay.py"
+    ],
+    "oracle": "Independent callback reference in tests/test_v8_hooks_leaf_replay.py::test_hooks_leaf[ck_audio_conv1d_checked_execute]"
+  }
+}

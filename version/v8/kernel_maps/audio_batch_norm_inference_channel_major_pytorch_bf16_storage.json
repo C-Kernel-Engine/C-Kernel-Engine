@@ -1,0 +1,188 @@
+{
+  "id": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+  "op": "batch_norm",
+  "operation_interface": "batch_norm.audio_batch_norm_inference_channel_major_pytorch_bf16_storage.v1",
+  "variant": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "channels",
+        "frames"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "channels",
+        "frames"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "running_mean",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "running_variance",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "weight",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "channels",
+    "frames"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+    "c_declaration": "int audio_batch_norm_inference_channel_major_pytorch_bf16_storage(const float *input, const float *running_mean, const float *running_variance, const float *weight, const float *bias, float *output, int channels, int frames, float epsilon);",
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "running_mean",
+        "cast": "const float *",
+        "source": "weight:running_mean",
+        "ports": [
+          "weight:running_mean"
+        ]
+      },
+      {
+        "name": "running_variance",
+        "cast": "const float *",
+        "source": "weight:running_variance",
+        "ports": [
+          "weight:running_variance"
+        ]
+      },
+      {
+        "name": "weight",
+        "cast": "const float *",
+        "source": "weight:weight",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "channels",
+        "source": "dim:channels"
+      },
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      },
+      {
+        "name": "epsilon",
+        "source": "runtime:epsilon"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_batch_norm_inference_channel_major_pytorch_bf16_storage]"
+  }
+}

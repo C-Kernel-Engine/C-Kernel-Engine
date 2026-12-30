@@ -11,12 +11,16 @@ import json
 from pathlib import Path
 import re
 
+from diagnostic_records_v8 import CALLBACK_HEADERS, RECORD_HEADERS
+from scalar_result_v8 import valid_scalar_result
 from runtime_extent_contract_v8 import (
     RuntimeExtentContractError,
     normalize_runtime_extents,
 )
 
 
+# Replay only borrows read-only, single-level pointers to these packed C types.
+PACKED_BLOCK_POINTER = re.compile(r"const block_q(?:[45]_[01]|8_0|[34568]_K) *\*")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -142,9 +146,11 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError("entry param must be an object")
         name = _ident(param.get("name"), "entry parameter")
         c_type = param.get("c_type")
-        if not isinstance(c_type, str) or not re.fullmatch(
+        if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
-        ):
+        ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in CALLBACK_HEADERS or c_type in RECORD_HEADERS or c_type in (
+            "uint64_t *",
+            "double *", "bool *", "const char **", "float *const *", "const float *const *", "const void *const *")))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
         if name in parameter_types:
@@ -262,7 +268,28 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError(f"resolved function differs from {kernel_id} map")
         declaration = kernel.get("impl", {}).get("c_declaration", "")
         expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
+        if "scalar_result" in kernel["call_abi"]:
+            scalar = kernel["call_abi"]["scalar_result"]
+            result_type = "const char **" if scalar == "const char *" else f"{scalar} *"
+            if (not provider_replay or op["returns_status"] or len(ops) != 1
+                    or not valid_scalar_result(kernel)
+                    or parameter_types.get("result") != result_type
+                    or any(arg.get("expr") == "result" for arg in op.get("args", []))):
+                raise CheckedCallCodegenError(f"{kernel_id} requires a typed diagnostic scalar result")
+            if scalar == "bool":
+                lines.insert(0, "#include <stdbool.h>")
+            expected_type = scalar + " "
         attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
+        # Packed block types are declared by the shared quantization ABI.
+        if provider_replay:
+            for c_type, header in (RECORD_HEADERS | CALLBACK_HEADERS).items():
+                directive = f'#include "{header}"'
+                if c_type in declaration and directive not in lines:
+                    lines.insert(3, directive)
+        if provider_replay and "CKDataType " in declaration and '#include "ckernel_dtype.h"' not in lines:
+            lines.insert(3, '#include "ckernel_dtype.h"')
+        if re.search(r"\bblock_q\w+\b", declaration) and '#include "ckernel_quant.h"' not in lines:
+            lines.insert(3, '#include "ckernel_quant.h"')
         if attention_status and '#include "ckernel_engine.h"' not in lines:
             lines.insert(3, '#include "ckernel_engine.h"')
         if not declaration.startswith(expected_type) and not attention_status:
@@ -344,7 +371,10 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                         raise CheckedCallCodegenError("entry argument expression changed after lowering")
                 arg_exprs.append(expr)
             statement = f"{op['function']}({', '.join(arg_exprs)});"
-            if op.get("returns_status"):
+            if "scalar_result" in kernel["call_abi"]:
+                lines.append("    if (!result) return -1;")
+                lines.append(f"    *result = {statement}")
+            elif op.get("returns_status"):
                 lines.append(f"    status = {statement}")
                 lines.append("    if (status != 0) return status;")
             else:

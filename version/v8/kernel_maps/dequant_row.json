@@ -1,0 +1,100 @@
+{
+  "id": "dequant_row",
+  "op": "dequantize",
+  "operation_interface": "dequantize.dequant_row.v1",
+  "variant": "dequant_row",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dequant_row",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_0",
+    "activation": "int32",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "dst",
+      "dtype": "fp32",
+      "shape": [
+        "n_elements"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "src",
+      "dtype": "q4_0",
+      "shape": [
+        "n_elements"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n_elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "dequant_row",
+    "c_declaration": "void dequant_row(CKDataType dtype, const void *src, float *dst, size_t n_elements);",
+    "sources": [
+      "src/kernels/dequant_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dtype",
+        "source": "const:5"
+      },
+      {
+        "name": "src",
+        "cast": "const void *",
+        "source": "weight:src",
+        "ports": [
+          "weight:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "float *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "n_elements",
+        "source": "dim:n_elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_buffers_leaf_replay.py"
+    ],
+    "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[dequant_row]"
+  }
+}

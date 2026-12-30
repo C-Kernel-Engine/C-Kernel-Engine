@@ -1,0 +1,135 @@
+{
+  "id": "gradient_accumulate_multi_f32",
+  "op": "gradient_accumulate",
+  "operation_interface": "gradient_accumulate.gradient_accumulate_multi_f32.v1",
+  "variant": "gradient_accumulate_multi_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gradient_accumulate_multi_f32",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "dsts",
+      "dtype": "fp32",
+      "shape": [
+        "tensor_count"
+      ],
+      "layout": "pointer_array",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Pointer table with numels[i] FP32 elements at entry i"
+    },
+    {
+      "name": "srcs",
+      "dtype": "fp32",
+      "shape": [
+        "tensor_count"
+      ],
+      "layout": "pointer_array",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Pointer table with numels[i] FP32 elements at entry i"
+    },
+    {
+      "name": "numels",
+      "dtype": "size_t",
+      "shape": [
+        "tensor_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_dsts",
+      "dtype": "fp32",
+      "shape": [
+        "tensor_count"
+      ],
+      "layout": "pointer_array",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Pointer table with numels[i] FP32 elements at entry i",
+      "alias_of": "input:dsts"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tensor_count"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gradient_accumulate_multi_f32",
+    "c_declaration": "void gradient_accumulate_multi_f32(float *const *dsts, const float *const *srcs, const size_t *numels, int tensor_count);",
+    "sources": [
+      "src/kernels/optimizer_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dsts",
+        "cast": "float *const *",
+        "source": "activation:dsts",
+        "ports": [
+          "input:dsts",
+          "output:new_dsts"
+        ]
+      },
+      {
+        "name": "srcs",
+        "cast": "const float *const *",
+        "source": "activation:srcs",
+        "ports": [
+          "input:srcs"
+        ]
+      },
+      {
+        "name": "numels",
+        "cast": "const size_t *",
+        "source": "activation:numels",
+        "ports": [
+          "input:numels"
+        ]
+      },
+      {
+        "name": "tensor_count",
+        "source": "dim:tensor_count"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_buffers_leaf_replay.py"
+    ],
+    "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[gradient_accumulate_multi_f32]"
+  }
+}

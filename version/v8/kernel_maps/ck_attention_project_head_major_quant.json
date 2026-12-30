@@ -39,7 +39,9 @@
     "notes": "Supports mixed quant Wo via ck_attention_project_head_major_quant."
   },
   "impl": {
+    "linkage": "internal",
     "function": "ck_attention_project_head_major_quant",
+    "c_declaration": "void ck_attention_project_head_major_quant(const float *attn_out, const void *wo, const float *bo, float *out, float *scratch, int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim, CKDataType wo_dtype);",
     "sources": ["src/ckernel_orchestration.c"],
     "variants": [
       {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}

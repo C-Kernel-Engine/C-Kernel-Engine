@@ -838,9 +838,133 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_fusion_leaf_replay": TestSuite(
+        "Fusion kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_fusion_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_lifecycle_leaf_replay": TestSuite(
+        "Lifecycle kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_lifecycle_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_bfserve_leaf_replay": TestSuite(
+        "Bfserve kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_bfserve_leaf_replay.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_capacity_leaf_replay": TestSuite(
+        "Capacity kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_capacity_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_panel_leaf_replay": TestSuite(
+        "Panel kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_panel_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_spr_leaf_replay": TestSuite(
+        "Spr kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_spr_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_neon_leaf_replay": TestSuite(
+        "AArch64 NEON kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_neon_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_ggml_leaf_replay": TestSuite(
+        "GGML oracle replay", "kernels",
+        ROOT / "tests" / "test_v8_ggml_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_hooks_leaf_replay": TestSuite(
+        "Hooks kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_hooks_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_layers_leaf_replay": TestSuite(
+        "Layers kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_layers_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_records_leaf_replay": TestSuite(
+        "Records kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_records_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_window_leaf_replay": TestSuite(
+        "Window kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_window_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_tiles_leaf_replay": TestSuite(
+        "Tiles kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_tiles_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_buffers_leaf_replay": TestSuite(
+        "Buffers kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_buffers_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_delta_leaf_replay": TestSuite(
+        "Delta kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_delta_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_workspace_leaf_replay": TestSuite(
+        "Workspace kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_workspace_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_cache_leaf_replay": TestSuite(
+        "Cache kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_cache_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_discovery_leaf_replay": TestSuite(
+        "Provider discovery replay", "kernels",
+        ROOT / "tests" / "test_v8_discovery_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_lowbit_leaf_replay": TestSuite(
+        "Low bit projections replay", "kernels",
+        ROOT / "tests" / "test_v8_lowbit_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_audio_leaf_replay": TestSuite(
+        "Audio plans and transforms replay", "kernels",
+        ROOT / "tests" / "test_v8_audio_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_scalar_leaf_replay": TestSuite(
+        "Scalar results and workspace replay", "kernels",
+        ROOT / "tests" / "test_v8_scalar_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_packing_leaf_replay": TestSuite(
+        "Packing and projection kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_packing_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_feedforward_leaf_replay": TestSuite(
+        "Feedforward kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_feedforward_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_state_leaf_replay": TestSuite(
+        "State transition kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_state_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_sparse_leaf_replay": TestSuite(
+        "Sparse and latent attention kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_sparse_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_recurrent_leaf_replay": TestSuite(
+        "Recurrent kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_recurrent_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_attention_leaf_replay": TestSuite(
+        "Attention kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_attention_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_expert_leaf_replay": TestSuite(
+        "Routed and shared expert replay", "kernels",
+        ROOT / "tests" / "test_v8_expert_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_operator_leaf_replay": TestSuite(
+        "Normalization, routing, loss and vision replay", "kernels",
+        ROOT / "tests" / "test_v8_operator_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_dense_leaf_replay": TestSuite(
+        "Dense matrix, storage and input gradient replay", "kernels",
+        ROOT / "tests" / "test_v8_dense_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_quantized_leaf_replay": TestSuite(
+        "Quantized matrix, vector and input gradient replay", "kernels",
+        ROOT / "tests" / "test_v8_quantized_leaf_replay.py", timeout_sec=600, pytest=True,
+    ),
     "v8_provider_leaf_parity": TestSuite(
-        "RMS Reduction, Factored RoPE and Unit Guidance", "kernels",
-        ROOT / "tests" / "test_v8_provider_leaf_parity.py", pytest=True,
+        "Generated kernel projections, reductions, rotations and guidance", "kernels",
+        ROOT / "tests" / "test_v8_provider_leaf_parity.py", timeout_sec=420, pytest=True,
     ),
     "v8_decoder_reductions": TestSuite(
         "Tree64 Decoder and Routed Expert Reductions", "parity",

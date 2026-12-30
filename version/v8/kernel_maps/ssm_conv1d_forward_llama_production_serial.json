@@ -1,0 +1,137 @@
+{
+  "id": "ssm_conv1d_forward_llama_production_serial",
+  "op": "ssm_conv1d",
+  "operation_interface": "ssm_conv1d.ssm_conv1d_forward_llama_production_serial.v1",
+  "variant": "ssm_conv1d_forward_llama_production_serial",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ssm_conv1d_forward_llama_production_serial",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "num_channels",
+        "kernel_size - 1 + num_tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "num_tokens",
+        "num_channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "kernel",
+      "dtype": "fp32",
+      "shape": [
+        "num_channels",
+        "kernel_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "kernel_size",
+    "num_channels",
+    "num_tokens",
+    "num_seqs"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ssm_conv1d_forward_llama_production_serial",
+    "c_declaration": "void ssm_conv1d_forward_llama_production_serial(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
+    "sources": [
+      "src/kernels/ssm_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "conv_x",
+        "cast": "const float *",
+        "source": "activation:conv_x",
+        "ports": [
+          "input:conv_x"
+        ]
+      },
+      {
+        "name": "kernel",
+        "cast": "const float *",
+        "source": "weight:kernel",
+        "ports": [
+          "weight:kernel"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:kernel_size"
+      },
+      {
+        "name": "num_channels",
+        "source": "dim:num_channels"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_state_leaf_replay.py"
+    ],
+    "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_llama_production_serial]"
+  }
+}

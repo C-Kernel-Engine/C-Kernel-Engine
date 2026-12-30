@@ -101,6 +101,46 @@ credit. Unmatched public definitions remain in the debt comparison even if
 a registered kernel may call them. Complex macros and ISA-specific code need
 compiled provider and ABI checks. A source match alone cannot prove parity.
 
+#### Closing historical kernel coverage gaps
+
+The v8 `kernel_maps/KERNEL_SOURCES.json` file pins one C prototype and one
+compile target for legacy public definitions still missing a direct provider.
+The separate `version/v8/contracts/backend_queries.json` table pins expected
+portable labels for string-returning backend queries.
+The target is a build witness, not a minimum ISA claim. These records confer
+no execution eligibility. New unmatched public functions still fail the
+base comparison even if they include a prototype here. Existing entries
+can only be removed. Changing an outstanding ABI requires a direct map.
+
+Run `python3 scripts/check_kernel_source_abi.py` from a clean checkout on
+x86 Linux with GCC, Clang, binutils, Arm64 cross headers, the pinned llama.cpp
+submodule and MKL headers. Use `--mkl-headers /path/to/include` for a custom
+installation. CI installs only the headers from `mkl-include==2026.0.0`.
+
+The check reads HEAD and the corresponding checkout. It compares every map
+with its generated registry entry, resolves the defining source and emits a
+typed C call for each binding. The compiler checks the declarations and
+`nm` verifies linkage and detects unexpected exports. Only the portable
+backend queries run. Cross-target objects are never executed.
+
+The artifact `native-bindings.json` lists argument types, return type,
+target, linkage and provider ID for each checked call. A null provider ID
+means the symbol still needs numerical ownership. The PR summary reports
+C binding coverage separately from direct provider coverage. Neither number
+measures model parity.
+
+For every new map, including aliases, and every newly covered public definition, the
+PR gate requires at least one direct map with a C declaration, operation
+interface, call ABI, registered oracle cases and a generated consumer.
+The provider integration job executes the registered replays. A registration
+on its own cannot establish numerical parity.
+
+To close a gap, register the exact provider and its numerical comparison,
+exercise a generated consumer and remove the matching source ABI entry in
+the same change. For a private helper, first check headers, generated callers,
+FFI and downstream users before changing linkage. CI rejects stale entries.
+No source ABI test establishes parity or a correct call from a generated model.
+
 ### Generated C execution boundary
 
 Finish the current model before starting another in the same workstream.

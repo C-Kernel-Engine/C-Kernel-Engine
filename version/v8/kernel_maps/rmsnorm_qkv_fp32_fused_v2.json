@@ -1,0 +1,234 @@
+{
+  "id": "rmsnorm_qkv_fp32_fused_v2",
+  "op": "rmsnorm_qkv",
+  "operation_interface": "rmsnorm_qkv.rmsnorm_qkv_fp32_fused_v2.v1",
+  "variant": "rmsnorm_qkv_fp32_fused_v2",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "rmsnorm_qkv_fp32_fused_v2",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "q_out",
+      "dtype": "fp32",
+      "shape": [
+        "q_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_out",
+      "dtype": "fp32",
+      "shape": [
+        "kv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_out",
+      "dtype": "fp32",
+      "shape": [
+        "kv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "rms_weight",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wq",
+      "dtype": "fp32",
+      "shape": [
+        "q_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wk",
+      "dtype": "fp32",
+      "shape": [
+        "kv_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wv",
+      "dtype": "fp32",
+      "shape": [
+        "kv_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "embed_dim",
+    "q_dim",
+    "kv_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "rmsnorm_qkv_fp32_fused_v2",
+    "c_declaration": "void rmsnorm_qkv_fp32_fused_v2(const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps);",
+    "sources": [
+      "src/kernels/fused/rmsnorm_qkv.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "rms_weight",
+        "cast": "const float *",
+        "source": "weight:rms_weight",
+        "ports": [
+          "weight:rms_weight"
+        ]
+      },
+      {
+        "name": "wq",
+        "cast": "const float *",
+        "source": "weight:wq",
+        "ports": [
+          "weight:wq"
+        ]
+      },
+      {
+        "name": "wk",
+        "cast": "const float *",
+        "source": "weight:wk",
+        "ports": [
+          "weight:wk"
+        ]
+      },
+      {
+        "name": "wv",
+        "cast": "const float *",
+        "source": "weight:wv",
+        "ports": [
+          "weight:wv"
+        ]
+      },
+      {
+        "name": "q_out",
+        "cast": "float *",
+        "source": "output:q_out",
+        "ports": [
+          "output:q_out"
+        ]
+      },
+      {
+        "name": "k_out",
+        "cast": "float *",
+        "source": "output:k_out",
+        "ports": [
+          "output:k_out"
+        ]
+      },
+      {
+        "name": "v_out",
+        "cast": "float *",
+        "source": "output:v_out",
+        "ports": [
+          "output:v_out"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "kv_dim",
+        "source": "dim:kv_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[rmsnorm_qkv_fp32_fused_v2]"
+  }
+}

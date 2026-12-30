@@ -1,0 +1,109 @@
+{
+  "id": "kv_cache_repack_head_major_inplace",
+  "op": "cache_repack",
+  "operation_interface": "cache_repack.kv_cache_repack_head_major_inplace.v1",
+  "variant": "kv_cache_repack_head_major_inplace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "kv_cache_repack_head_major_inplace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "buf",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_buf",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:buf"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "tokens",
+    "cache_capacity",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "kv_cache_repack_head_major_inplace",
+    "c_declaration": "void kv_cache_repack_head_major_inplace(float *buf, int num_heads, int tokens, int cache_capacity, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/kv_cache_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "buf",
+        "cast": "float *",
+        "source": "activation:buf",
+        "ports": [
+          "input:buf",
+          "output:new_buf"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:cache_capacity"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[kv_cache_repack_head_major_inplace]"
+  }
+}

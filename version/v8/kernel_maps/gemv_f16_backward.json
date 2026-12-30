@@ -1,0 +1,124 @@
+{
+  "id": "gemv_f16_backward",
+  "op": "gemv_backward",
+  "operation_interface": "gemv_backward.fp16.fp32.fp32.nt.v1",
+  "variant": "gemv_f16_backward",
+  "description": "Diagnostic generated replay.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_f16_backward",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "fp16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "dY",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dX",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "fp16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_f16_backward",
+    "c_declaration": "void gemv_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_f16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dX",
+        "cast": "float *",
+        "source": "output:dX",
+        "ports": [
+          "output:dX"
+        ]
+      },
+      {
+        "name": "W",
+        "cast": "const uint16_t *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "dY",
+        "cast": "const float *",
+        "source": "activation:dY",
+        "ports": [
+          "input:dY"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_dense_leaf_replay.py"
+    ],
+    "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_f16_backward]"
+  }
+}

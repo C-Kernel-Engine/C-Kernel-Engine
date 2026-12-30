@@ -51,6 +51,18 @@ jobs:
         id: consumers
         run: |
           python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
+          if grep -q "^tests/test_v8_bfserve_leaf_replay.py::" /tmp/provider-consumers; then
+            echo "bfserve=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq "^tests/test_v8_(spr|panel|capacity|bfserve)_leaf_replay.py::" /tmp/provider-consumers; then
+            echo "spr_replay=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -q '^tests/test_v8_neon_leaf_replay.py::' /tmp/provider-consumers; then
+            echo "arm_replay=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -q '^tests/test_v8_ggml_leaf_replay.py::' /tmp/provider-consumers; then
+            echo "ggml=true" >> "$GITHUB_OUTPUT"
+          fi
           if grep -q '^tests/test_v8_hyper_training.py::' /tmp/provider-consumers; then
             echo "training=true" >> "$GITHUB_OUTPUT"
           fi
@@ -76,6 +88,22 @@ jobs:
       - name: Build native engine for generated training consumers
         if: steps.consumers.outputs.training == 'true'
         run: make -j2 PYTHON=python build/libckernel_engine.so
+      - uses: ./.github/actions/onednn-replay
+        if: steps.consumers.outputs.bfserve == 'true'
+      - name: Install Intel SDE for Sapphire Rapids replays
+        if: steps.consumers.outputs.spr_replay == 'true'
+        run: bash scripts/install_sde_replay.sh
+      - name: Install AArch64 cross compiler and CPU emulator for selected NEON consumers
+        if: steps.consumers.outputs.arm_replay == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
+      - name: Build pinned GGML CPU library for selected parity adapters
+        if: steps.consumers.outputs.ggml == 'true'
+        run: |
+          git submodule update --init --depth 1 -- third_party/oracles/llama.cpp
+          cd third_party/oracles/llama.cpp
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+          cmake --build build --target ggml-cpu -j2
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
 

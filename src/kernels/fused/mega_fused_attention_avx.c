@@ -459,7 +459,8 @@ void mega_fuse_flash_attention_avx(
 
     for (int h = 0; h < num_heads; h++) {
         const float *q_h = q + (size_t)h * (size_t)aligned_head_dim;
-        const int kv_idx = h % num_kv_heads;
+        /* Group adjacent query heads as in the shared GQA kernels. */
+        const int kv_idx = (int)((long long)h * num_kv_heads / num_heads);
         const float *k_cache = kv_cache_k + (size_t)kv_idx * head_stride;
         const float *v_cache = kv_cache_v + (size_t)kv_idx * head_stride;
 
