@@ -10,7 +10,7 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from tests.v8_provider_helpers import bf16_bits, engine, invoke, values
+from tests.v8_provider_helpers import bf16_bits, engine, invoke, pointwise_runtime, values
 
 
 size = ct.c_size_t
@@ -625,16 +625,8 @@ def test_native_mlp(engine, provider):
 
 
 @pytest.mark.parametrize("family", ["unary", "binary"])
-def test_storage_training(engine, tmp_path, family):
-    import subprocess
-
-    root = Path(__file__).resolve().parents[1]
-    lib = tmp_path / "pointwise.so"
-    subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-I" + str(root / "include"),
-                    str(root / "src/kernels/bf16_pointwise_train.c"),
-                    str(root / "src/kernels/bf16_checked_tensor_ops.c"),
-                    str(root / "build/libckernel_engine.so"), "-lm", "-o", str(lib)], check=True)
-    runtime = ct.CDLL(str(lib))
+def test_storage_training(pointwise_runtime, family):
+    runtime = pointwise_runtime
     prefix = f"ck_{family}_bf16_train_"
     binary = family == "binary"
     x, b = [values(3, 37, seed=i) + .003 for i in (1, 3)]

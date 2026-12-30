@@ -113,6 +113,7 @@ run_prepush_make() {
     local log_path="$1"
     shift
     timeout --signal=TERM --kill-after=30s "$PREPUSH_TIMEOUT_SECONDS" \
+        env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
         make "$@" >"$log_path" 2>&1
 }
 
@@ -233,6 +234,14 @@ _record_push_changed_file() {
 for idx in "${!PUSH_TARGETS[@]}"; do
     local_sha="${PUSH_TARGETS[$idx]}"
     remote_sha="${PUSH_REMOTE_SHAS[$idx]:-$ZERO_SHA}"
+    if git rev-parse --verify -q origin/main >/dev/null; then
+        python3 "$ROOT_DIR/version/v8/scripts/audit_dsl_policy_v8.py" --execution-base origin/main --head "$local_sha"
+    elif git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+        python3 "$ROOT_DIR/version/v8/scripts/audit_dsl_policy_v8.py" --execution-base "$remote_sha" --head "$local_sha"
+    else
+        echo "Missing execution audit base. Fetch origin/main." >&2
+        exit 1
+    fi
     if [ "$remote_sha" != "$ZERO_SHA" ] && git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
         while IFS= read -r path; do
             _record_push_changed_file "$path"

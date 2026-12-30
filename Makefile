@@ -4901,7 +4901,10 @@ endif
 test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
 	@echo "Running v8 zero-hardcoding DSL policy tests..."
 	@$(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --json-out build/v8/dsl_policy_report.json
-	@$(PYTHON) -m unittest tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality -v
+	@if git rev-parse --verify -q origin/main >/dev/null 2>&1; then \
+	    $(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --staged --execution-base origin/main; \
+	fi
+	@$(PYTHON) -m unittest tests.test_execution_boundary tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality -v
 	@$(PYTHON) -m unittest tests.test_v8_kernel_call_abi -v
 	@$(PYTHON) -m unittest tests.test_v8_codegen_capabilities -v
 	@$(PYTHON) -m unittest tests.test_v8_sequence_state_contract -v
@@ -4915,6 +4918,7 @@ test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
 test-v8-circuit-replay:
 	@$(PYTHON) -c 'import torch, safetensors.torch, numpy, jsonschema'
 	@OMP_NUM_THREADS=1 CK_NUM_THREADS=4 $(PYTHON) -m pytest -q -rs \
+		tests/test_v8_streamed_decoder.py::test_generated_request_composition \
 		tests/test_v8_cosmos_action_loop.py::test_generated_action_loop \
 		tests/test_v8_granite_docling_vision_stack.py::test_generated_stack_retains_taps_before_final_norm \
 		tests/test_v8_parakeet_generated_frontend.py \
@@ -5944,7 +5948,7 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
@@ -8443,6 +8447,10 @@ v7-visualizer-generated-e2e:
 	@$(PYTHON) version/v7/scripts/test_visualizer_generated_e2e_v7.py \
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
+
+.PHONY: test-v8-ir-browser
+test-v8-ir-browser:
+	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
 	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py

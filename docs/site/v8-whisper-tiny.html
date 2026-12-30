@@ -1216,6 +1216,33 @@ The capability response at <code>/health</code> links to this route.</p>
     token spans in <code>selected_tokens</code> through <code>run_cohere_transcribe_long_audio_v8.py</code>.
     Token spans require word grouping for word-by-word captions.</li>
 </ul>
+<h3 id="live-pauses">Recover a pause in a live recording</h3>
+<p>Microphone gain can raise the noise floor above a fixed silence threshold.
+If a live client cannot find a pause, it can call <code>live_pause_block</code>
+from <code>version/v8/scripts/whisper_live_v8.py</code> before retrying the whole recording.
+The helper compares 20 ms blocks against the power distribution of the current window.
+Batch decoding and timestamp scheduling are unchanged.</p>
+<p>For 16 kHz mono PCM16 with a 28 second buffer, each block contains
+320 samples. Python integers can safely hold the squared samples. Keep any
+incomplete block in the remainder.</p>
+<pre><code>import struct
+from whisper_live_v8 import live_pause_block
+
+block = struct.Struct("&lt;320h")
+complete = len(pcm) // block.size * block.size
+power = [sum(x * x for x in samples) / 320
+         for samples in block.iter_unpack(memoryview(pcm)[:complete])]
+cut = live_pause_block(power, at_limit=len(pcm) &gt;= 28 * 16000 * 2)
+if cut is not None:
+    split = cut * 320 * 2
+    candidate, remainder = pcm[:split], pcm[split:]</code></pre>
+<p>The earliest cut is 12 seconds into the buffer. The helper prefers 360 ms pauses
+and considers 240 ms and 120 ms pauses only at capacity. If there is no cut,
+wait for more audio or use timestamp-based transcription at capacity.
+Keep the original recording until the client accepts the transcript. A pause
+does not guarantee accurate recognition. Check for incomplete or unusually
+short output before advancing to the remainder.</p>
+<pre><code>python -m pytest -q tests/test_v8_whisper_live.py tests/test_v8_whisper_runner.py</code></pre>
 <h3 id="offline-word-alignment">Offline word alignment</h3>
 <p>The resident transcription endpoint reports its own feature flags under
 <code>/health</code>. If <code>word_alignment</code> is false, submit plain
