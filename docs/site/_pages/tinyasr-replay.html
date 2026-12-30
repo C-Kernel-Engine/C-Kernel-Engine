@@ -4,21 +4,23 @@
 <h1>TinyASR on CPU with a generated Zipformer circuit</h1>
 <p>This experiment recognizes one independent second of English speech at a time. The input is mono PCM16 at 16 kHz. Each invocation starts with empty context. Splitting a conversation into consecutive windows can lose words at the boundaries.</p>
 <h2>Replay a public speech sample</h2>
-<p>Use a Linux checkout with the CKE Python environment and a C11 compiler. Download the <a href="https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models">pinned Telegram archive</a> once. The loader checks the digest after decompression.</p>
+<p>Use a Linux checkout with the CKE Python environment and a C11 compiler and OpenSSL development files. Download the <a href="https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models">pinned Telegram archive</a> once. The loader checks the digest after decompression.</p>
 <pre><code>work=$(mktemp -d)
 curl -fL https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-es-it-pt.tzf.gz -o "$work/model.gz"
 gzip -dc "$work/model.gz" &gt; "$work/model.tzf"
 export CK_TZF3_ARCHIVE="$work/model.tzf"
 python -m pytest -q tests/test_audio_kaldi_fbank.py tests/test_sequence_tensors.py
 python -m version.v8.scripts.run_tensor_blocks_v8 \
-  version/v8/circuits/zipformer_1s.json "$CK_TZF3_ARCHIVE" \
+  version/v8/circuits/zipformer_1s.json "$work/request"
+"$work/request/audio-request" "$CK_TZF3_ARCHIVE" \
   version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav \
-  "$work/request" --offset 16000</code></pre>
-<p>The second window prints <samp>Wish to see it anymore.</samp> The output directory contains the expanded circuit, call IR, memory layout, generated C and output tensors. Audio features and tokens can reveal speech content.</p>
+  16000 "$work/window.f32"</code></pre>
+<p>The second window prints <samp>Wish to see it anymore.</samp> The output directory contains the expanded circuit, call IR, memory layout, generated C and a standalone executable. The optional final argument writes concatenated FP32 arrays in the circuit’s output order. Audio features and tokens can reveal speech content.</p>
 <h2>Execution boundary</h2>
-<p>The TZF reader checks the archive, binds packed INT4 codes and FP32 group scales, and expands the small convolution filters and INT8 weights into FP32. The circuit declares the Kaldi frontend, convolutional embedding, six encoder stacks and a 23-frame greedy transducer. The shared compiler expands each named block and unrolls the three symbol slots per frame. One generated C entry computes the token trace, including blank handling and feedback. Python reads the WAV and renders the selected token pieces.</p>
+<p>The C frontend verifies the SHA-256 digest of the uncompressed archive with OpenSSL, binds packed INT4 codes and FP32 group scales, and expands the small convolution filters and INT8 weights into FP32. The circuit declares the Kaldi frontend, convolutional embedding, six encoder stacks and a 23-frame greedy transducer. The shared compiler expands each named block and unrolls the three symbol slots per frame. One generated C entry computes the token trace, including blank handling and feedback. The build uses Python to resolve the circuit and link the checked object. It needs neither weights nor audio. At runtime C reads the files, binds each weight at its planned offset, calls the registered PCM16 window decoder and renders the selected token pieces. The WAV must contain a complete window at the specified sample offset. Both input files have a 128 MiB limit. The executable runs without Python.</p>
 <p>A tensor instruction declares its output, registered provider, logical shape, source names and scalar dimensions. Sources follow the input and weight order in the kernel map. The compiler derives buffer lengths, rejects duplicate or unresolved tensors, checks the weight storage type and lowers the expanded graph through the checked memory planner. Repeated blocks can carry one named result into the next invocation. The compiler policy allows zero model literals in this lowering stage.</p>
 <h2>What the tests establish</h2>
+<p>On a Ryzen 9 9950X3D, 12 single-threaded process launches after one warmup took a median 350 ms per one-second window. This includes loading, inference, text rendering and writing the diagnostic output. All nine arrays per window matched the in-memory replay byte for byte across six windows.</p>
 <p>Offline tests exercise the generated request with deterministic synthetic weights and compare intermediate values with NumPy. Setting <code>CK_TZF3_ARCHIVE</code> enables six independent windows checked against greedy IDs from the <a href="https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/src/model.rs">publisher implementation</a>. The checkpoint and measurements are recorded in <code>version/v8/reports/tinyasr-bringup-20261230.json</code>.</p>
 <p>FP32 activation comparisons use <code>TINYASR_INT8=0</code> upstream. Default activation quantization is checked at the token level only. Continuous streaming, language switching, VAD, timestamps, beam search and corpus word error rates remain open.</p>
 </div>

@@ -8,7 +8,15 @@
   "tensor_blocks_version": 1,
   "archive_sha256": "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3",
   "zero_weights": {"zeros16":16,"zeros32":32,"initial_state":72,"zero512":512},
-  "dense_weights": ["lang_embed.weight"],
+  "frontend": {
+    "archive": "tzf3",
+    "audio_kernel": "audio_wav_decode_memory_pcm16_mono_window_f32",
+    "sample_rate": 16000,
+    "pcm": "pcm",
+    "tokens": "tokens",
+    "vocabulary_size": 4128,
+    "blank": 0
+  },
   "entry": "encoder",
   "required_numerical_contracts": {
     "tensor_biasnorm": {

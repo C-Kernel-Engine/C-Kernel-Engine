@@ -1,6 +1,9 @@
 """Generated tensor blocks vs independent NumPy formulas, without model downloads."""
 
 import copy
+import hashlib
+import subprocess
+import wave
 import os
 from pathlib import Path
 import struct
@@ -9,13 +12,9 @@ import numpy as np
 import pytest
 
 from version.v8.dsl_compiler.tensor_blocks import expand
-from version.v8.scripts.run_tensor_blocks_v8 import (
-    compile_blocks,
-    read_weights,
-    read_pcm,
-)
+from version.v8.scripts.run_tensor_blocks_v8 import compile_audio
+from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.strict_json_v8 import load_unique_json
-from version.v8.scripts.tzf_weights_v8 import load_tzf
 
 V8 = Path(__file__).resolve().parents[1] / "version/v8"
 CIRCUIT = V8 / "circuits/zipformer_1s.json"
@@ -28,8 +27,17 @@ def close(actual, expected):
     )
 
 
-def test_generated_sequence(tmp_path):
-    doc = load_unique_json(CIRCUIT)
+def compile_blocks(folder, doc, weights, *, observe=()):
+    """In-memory replay for synthetic provider tests."""
+    graph, names, declarations = expand(doc)
+    bound = {ident: weights[key] for key, ident in names.items()}
+    keep = list(doc["inputs"]) + list(doc["outputs"]) + list(observe)
+    return compile_checked_weight_graph(
+        folder, graph, bound, declarations, preserve_activations=keep
+    )
+
+
+def synthetic(doc):
     rng = np.random.default_rng(42)
     w = {}
     for key, (storage, n) in doc["tensor_storage"].items():
@@ -43,9 +51,17 @@ def test_generated_sequence(tmp_path):
                 w[key] = np.abs(w[key]) * 0.1
     # Force repeated non-blank outputs to exercise all symbol slots.
     w["joiner.output_linear.bias"][7] = 100
+    return w
+
+
+def test_generated_sequence(tmp_path):
+    doc = load_unique_json(CIRCUIT)
+    w = synthetic(doc)
     observe = "conv0 s0 point hidden pre_norm norm pos0 z00q z00p z00probs z00a1in z00a1hidden z00c1in z00c1gate z00c1depth z00f2 z00mid skip1 pooled1 joint0 joiner0".split()
     fn, arena, v, _ = compile_blocks(tmp_path, doc, w, observe=observe)
-    v("pcm")[:] = read_pcm(WAV, 16000, 16000)
+    with wave.open(str(WAV)) as ref:
+        ref.setpos(16000)
+        v("pcm")[:] = np.frombuffer(ref.readframes(16000), "<i2") / 32768
     assert fn(arena, len(arena)) == 0
     assert np.all(v("tokens") == 7)
     close(v("joiner0"), np.tanh(v("joint0")))
@@ -158,26 +174,12 @@ def test_invalid_blocks():
         expand(doc)
 
 
-def test_bad_archive():
-    empty = b"TZF3" + bytes(16)
-    for bad in (
-        b"",
-        b"TZF7",
-        empty[:-1],
-        empty + b"x",
-        b"TZF3" + struct.pack("<I", 2**31),
-    ):
-        with pytest.raises(ValueError):
-            load_tzf(bad)
-
-
 def test_published_sequence(tmp_path):
     archive = os.getenv("CK_TZF3_ARCHIVE")
     if not archive:
         pytest.skip("CK_TZF3_ARCHIVE not configured")
     doc = load_unique_json(CIRCUIT)
-    weights, _ = read_weights(doc, Path(archive))
-    fn, arena, v, _ = compile_blocks(tmp_path, doc, weights)
+    exe = compile_audio(tmp_path, doc)
     # Upstream encode_full + greedy search on independent one-second windows.
     expected = [
         [],
@@ -188,7 +190,105 @@ def test_published_sequence(tmp_path):
         [197, 93, 61, 976, 127, 353],
     ]
     for i, ids in enumerate(expected):
-        v("pcm")[:] = read_pcm(WAV, 16000, i * 16000)
-        assert fn(arena, len(arena)) == 0
-        actual = v("tokens")
+        dump = tmp_path / "window.f32"
+        output = subprocess.check_output(
+            [exe, archive, WAV, str(i * 16000), dump], env={}, text=True
+        )
+        actual = np.fromfile(dump, np.float32)[-69:]
         assert actual[actual != 0].tolist() == ids
+        if i == 1:
+            assert output.strip() == "Wish to see it anymore."
+        if not ids:
+            assert not output.strip()
+
+
+def write_fixture(path, doc, weights):
+    """Independent TZF3 writer. Include padded INT8 rows and FP16 group scales."""
+    def string(value):
+        return struct.pack("<H", len(value)) + value
+
+    with path.open("wb") as f:
+        def align():
+            f.write(bytes(-f.tell() % 4))
+
+        keys = [k for k in weights if k not in doc["zero_weights"] and not k.endswith(":scale")]
+        f.write(b"TZF3" + struct.pack("<III", 0, 0, len(keys)))
+        for key in keys:
+            values = weights[key]
+            f.write(string(key.removesuffix(":codes").encode()))
+            if key.endswith(":codes"):
+                n = values.size * 2
+                f.write(struct.pack("<BBIIBIB", 1, 2, 1, n, 4, 64, 1))
+                align()
+                f.write(values.tobytes())
+                scale = weights[key.removesuffix(":codes") + ":scale"]
+                scale[:] = scale.astype("<f2")
+                align()
+                f.write(scale.astype("<f2").tobytes())
+            elif key == "joiner.output_linear.bias":
+                n = values.size
+                group = 127
+                f.write(struct.pack("<BBIIBIB", 1, 2, 1, n, 8, group, 0))
+                align()
+                values[:] = values.astype("i1")
+                f.write(values.astype("i1").tobytes() + bytes(-n % group))
+                align()
+                f.write(struct.pack("<f", 1) * ((n + group - 1) // group))
+            else:
+                f.write(struct.pack("<BBI", 0, 1, values.size))
+                align()
+                f.write(values.astype("<f4").tobytes())
+        vocab = doc["frontend"]["vocabulary_size"]
+        f.write(struct.pack("<I", vocab))
+        for i in range(vocab):
+            f.write(string("▁ok".encode() if i == 7 else b""))
+    doc["archive_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_native_audio_frontend(tmp_path):
+    doc = load_unique_json(CIRCUIT)
+    weights = synthetic(doc)
+    archive = tmp_path / "fixture.tzf"
+    write_fixture(archive, doc, weights)
+    exe = compile_audio(tmp_path, doc)
+    dump = tmp_path / "out.f32"
+    with wave.open(str(WAV)) as ref:
+        ref.setpos(16000)
+        pcm = np.frombuffer(ref.readframes(16000), "<i2") / 32768
+    text = subprocess.check_output([exe, archive, WAV, "16000", dump], env={}, text=True)
+    assert text.split() == ["ok"] * 69
+    replay = tmp_path / "reference"
+    replay.mkdir()
+    fn, arena, view, _ = compile_blocks(replay, doc, weights)
+    view("pcm")[:] = pcm
+    assert fn(arena, len(arena)) == 0
+    assert dump.read_bytes() == b"".join(view(k).tobytes() for k in doc["outputs"])
+
+    bad = tmp_path / "bad.wav"
+    for rate, channels, width in [(8000, 1, 2), (16000, 2, 2), (16000, 1, 1)]:
+        with wave.open(str(bad), "wb") as f:
+            f.setparams((channels, width, rate, 0, "NONE", ""))
+            f.writeframes(bytes(16000 * channels * width))
+        assert subprocess.run([exe, archive, bad], env={}).returncode != 0
+    bad.write_bytes(WAV.read_bytes()[:-1])
+    for wav, offset in [(bad, "0"), (WAV, "-1"), (WAV, "110000"), (WAV, "0x")]:
+        assert subprocess.run([exe, archive, wav, offset], env={}).returncode != 0
+    archive.write_bytes(b"TZF3")
+    assert subprocess.run([exe, archive, WAV], env={}).returncode != 0
+
+
+def test_frontend_provider_must_resolve(tmp_path):
+    doc = load_unique_json(CIRCUIT)
+    doc["frontend"]["audio_kernel"] = "unknown"
+    with pytest.raises(ValueError, match="registered"):
+        compile_audio(tmp_path, doc)
+
+
+def test_native_archive_bounds(tmp_path):
+    exe = tmp_path / "reader-test"
+    subprocess.run([
+        "cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+        "-I", V8.parents[1] / "include", "-I", V8 / "src",
+        V8 / "src/ck_tzf3.c", Path(__file__).with_name("tzf3_bounds.c"), "-o", exe,
+    ], check=True)
+    subprocess.run([exe], check=True)
