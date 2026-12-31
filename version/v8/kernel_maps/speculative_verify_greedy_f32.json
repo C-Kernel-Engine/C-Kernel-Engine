@@ -13,7 +13,11 @@
       "shape": [
         "vocab_size"
       ],
-      "desc": "Authoritative target/backbone logits for the candidate position."
+      "desc": "Authoritative target/backbone logits for the candidate position.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "draft_token",
@@ -21,7 +25,11 @@
       "shape": [
         1
       ],
-      "desc": "Candidate token proposed by the assistant/draft model."
+      "desc": "Candidate token proposed by the assistant/draft model.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -31,7 +39,11 @@
       "shape": [
         1
       ],
-      "desc": "1 when draft_token equals argmax(target_logits), otherwise 0."
+      "desc": "1 when draft_token equals argmax(target_logits), otherwise 0.",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "verified_token",
@@ -39,7 +51,11 @@
       "shape": [
         1
       ],
-      "desc": "The emitted token: draft_token when accepted, otherwise the target argmax."
+      "desc": "The emitted token: draft_token when accepted, otherwise the target argmax.",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -73,7 +89,10 @@
       {
         "name": "target_logits",
         "source": "activation:target_logits",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:target_logits"
+        ]
       },
       {
         "name": "vocab_size",
@@ -81,17 +100,26 @@
       },
       {
         "name": "draft_token",
-        "source": "activation:draft_token"
+        "source": "activation:draft_token",
+        "ports": [
+          "input:draft_token"
+        ]
       },
       {
         "name": "accepted",
         "source": "output:accepted",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "output:accepted"
+        ]
       },
       {
         "name": "verified_token",
         "source": "output:verified_token",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "output:verified_token"
+        ]
       }
     ]
   },
@@ -99,5 +127,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "speculative_verify_greedy.speculative_verify_greedy_f32.v1",
+  "weights": []
 }

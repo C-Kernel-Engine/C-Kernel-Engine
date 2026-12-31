@@ -17,6 +17,13 @@ from .circuits import _normalize_rope_layout_value
 # Ops whose provider must be declared by the circuit's kernel bindings.
 # The compiler keeps no default provider for these; resolution fails closed
 # when the binding is absent.
+EXACT_TEMPLATE_PROVIDER_OPS = (
+    "rope_q",
+    "mrope_qk",
+    "kv_cache_store_shared_q",
+    "assistant_layer_scale",
+)
+
 CIRCUIT_BOUND_PROVIDER_OPS = (
     "partial_rope_concat",
     "mla_kv_cache_store",
@@ -33,7 +40,8 @@ def _require_circuit_kernel_mapping(
     circuit_name: str = "",
 ) -> str:
     """Return an exact circuit-owned provider binding or fail closed."""
-    kernel_id = str(template_kernels.get(operation, "") or "").strip()
+    binding = template_kernels.get(operation)
+    kernel_id = binding.strip() if isinstance(binding, str) else ""
     if not kernel_id:
         circuit = str(circuit_name or "").strip() or "<unnamed>"
         raise RuntimeError(

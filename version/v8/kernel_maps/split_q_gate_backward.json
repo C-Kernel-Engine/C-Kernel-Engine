@@ -15,7 +15,11 @@
         "R",
         "Q"
       ],
-      "desc": "Gradient of split query rows"
+      "desc": "Gradient of split query rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_gate",
@@ -24,7 +28,11 @@
         "R",
         "G"
       ],
-      "desc": "Gradient of split gate rows"
+      "desc": "Gradient of split gate rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -37,7 +45,11 @@
         "R",
         "Q+G"
       ],
-      "desc": "Gradient of packed Q+gate rows"
+      "desc": "Gradient of packed Q+gate rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -113,17 +125,26 @@
       {
         "name": "d_q",
         "source": "activation:d_q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_q"
+        ]
       },
       {
         "name": "d_gate",
         "source": "activation:d_gate",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_gate"
+        ]
       },
       {
         "name": "d_packed_qg",
         "source": "output:d_packed_qg",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_packed_qg"
+        ]
       },
       {
         "name": "rows",
@@ -142,5 +163,6 @@
         "source": "dim:head_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "split_q_gate_backward.split_q_gate_backward_f32.v1"
 }

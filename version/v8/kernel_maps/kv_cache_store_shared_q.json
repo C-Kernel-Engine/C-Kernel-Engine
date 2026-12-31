@@ -14,7 +14,11 @@
         "num_heads",
         "head_dim"
       ],
-      "desc": "Post-RoPE Q tensor used as both K and V for the current decode token"
+      "desc": "Post-RoPE Q tensor used as both K and V for the current decode token",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -26,7 +30,11 @@
         "num_heads",
         "max_seq_len",
         "head_dim"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "kv_cache_v",
@@ -36,7 +44,11 @@
         "num_heads",
         "max_seq_len",
         "head_dim"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -71,17 +83,26 @@
       {
         "cast": "float*",
         "name": "kv_cache_k",
-        "source": "runtime:kv_cache_k_layer"
+        "source": "runtime:kv_cache_k_layer",
+        "ports": [
+          "output:kv_cache_k"
+        ]
       },
       {
         "cast": "float*",
         "name": "kv_cache_v",
-        "source": "runtime:kv_cache_v_layer"
+        "source": "runtime:kv_cache_v_layer",
+        "ports": [
+          "output:kv_cache_v"
+        ]
       },
       {
         "cast": "const float*",
         "name": "q",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "layer",
@@ -109,5 +130,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "kv_cache_store.kv_cache_store_shared_q.v1",
+  "weights": []
 }

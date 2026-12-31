@@ -946,6 +946,66 @@ TEST_SUITES = {
         "Attention kernel replay", "kernels",
         ROOT / "tests" / "test_v8_attention_leaf_replay.py", timeout_sec=420, pytest=True,
     ),
+    "v8_bf16_panel_projection": TestSuite(
+        "Bf16 panel projection", "kernels",
+        ROOT / "tests" / "test_v8_bf16_panel_projection.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_bison_generated_layer": TestSuite(
+        "Bison generated layer", "kernels",
+        ROOT / "tests" / "test_v8_bison_generated_layer.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_comparison_replay": TestSuite(
+        "Comparison replay", "kernels",
+        ROOT / "tests" / "test_v8_comparison_replay.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_dense_contracts": TestSuite(
+        "Dense contracts", "kernels",
+        ROOT / "tests" / "test_v8_dense_contracts.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_drama3_bf16_tower": TestSuite(
+        "Drama3 bf16 tower", "kernels",
+        ROOT / "tests" / "test_v8_drama3_bf16_tower.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_groundhog_moe": TestSuite(
+        "Groundhog moe", "kernels",
+        ROOT / "tests" / "test_v8_groundhog_moe.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_groundhog_score_providers": TestSuite(
+        "Groundhog score providers", "kernels",
+        ROOT / "tests" / "test_v8_groundhog_score_providers.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_muon_training": TestSuite(
+        "Muon training", "kernels",
+        ROOT / "tests" / "test_v8_muon_training.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_numerical_leaf_replay": TestSuite(
+        "Numerical leaf replay", "kernels",
+        ROOT / "tests" / "test_v8_numerical_leaf_replay.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_relative_position_terms": TestSuite(
+        "Relative position terms", "kernels",
+        ROOT / "tests" / "test_v8_relative_position_terms.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_sam_full_stack": TestSuite(
+        "Sam full stack", "kernels",
+        ROOT / "tests" / "test_v8_sam_full_stack.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_sigma_native_session": TestSuite(
+        "Sigma native session", "kernels",
+        ROOT / "tests" / "test_v8_sigma_native_session.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_unlimited_ocr_bridge": TestSuite(
+        "Unlimited ocr bridge", "kernels",
+        ROOT / "tests" / "test_v8_unlimited_ocr_bridge.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_unlimited_ocr_clip": TestSuite(
+        "Unlimited ocr clip", "kernels",
+        ROOT / "tests" / "test_v8_unlimited_ocr_clip.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_unlimited_ocr_routed_prefill": TestSuite(
+        "Unlimited ocr routed prefill", "kernels",
+        ROOT / "tests" / "test_v8_unlimited_ocr_routed_prefill.py", timeout_sec=1200, pytest=True,
+    ),
     "v8_expert_leaf_replay": TestSuite(
         "Routed and shared expert replay", "kernels",
         ROOT / "tests" / "test_v8_expert_leaf_replay.py", timeout_sec=420, pytest=True,
@@ -1465,7 +1525,7 @@ TEST_SUITES = {
     ),
     "indexed_scale_checked": TestSuite(
         "Checked Indexed Scale and Generated Router Composition", "kernels",
-        ROOT / "tests" / "test_v8_indexed_scale_checked.py",
+        ROOT / "tests" / "test_v8_indexed_scale_checked.py", pytest=True,
     ),
     "tts_indexed_sum_rows_checked": TestSuite(
         "Checked Indexed Row Sum", "kernels",
