@@ -1,5 +1,139 @@
 {
   "required_numerical_contracts": {
+    "audio_torch_cpu_randn": {
+      "op": "audio_torch_cpu_randn",
+      "template_ops": [
+        "audio_torch_cpu_randn"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_torch_cpu_randn_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_torch_cpu_randn_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_torch_cpu_randn.output",
+        "producer": "audio_torch_cpu_randn",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio.random.pytorch_cpu_mt19937_normal.fp32.v1"
+    },
+    "audio_dither": {
+      "op": "audio_dither",
+      "template_ops": [
+        "audio_dither"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_dither_pytorch_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_dither_pytorch_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_dither.output",
+        "producer": "audio_dither",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio.dither.separate_mul_add.fp32.v1"
+    },
+    "audio_preemphasis": {
+      "op": "audio_preemphasis",
+      "template_ops": [
+        "audio_preemphasis"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_preemphasis_pytorch_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_preemphasis_pytorch_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_preemphasis.output",
+        "producer": "audio_preemphasis",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_preemphasis.fp32.pytorch_separate_mul_sub.v1"
+    },
+    "audio_hann_window": {
+      "op": "audio_hann_window",
+      "template_ops": [
+        "audio_hann_window"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_hann_window_fp64_cosine_fp32_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_hann_window_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_hann_window.output",
+        "producer": "audio_hann_window",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_hann_window.fp64_cosine.fp32_storage.v1"
+    },
+    "audio_stft_tables": {
+      "op": "audio_stft_tables",
+      "template_ops": [
+        "audio_stft_tables"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_periodic_hann_tables_fp64_phase_fp32_store",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_precompute_tables_fp64_phase_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_stft_tables.output",
+        "producer": "audio_stft_tables",
+        "logical_layout": "frequency_sample",
+        "axis_names": [
+          "frequency",
+          "sample"
+        ]
+      },
+      "operation_interface": "audio.stft.tables.fp64_phase.fp32.v1"
+    },
+    "audio_mel_filters": {
+      "op": "audio_mel_filters",
+      "template_ops": [
+        "audio_mel_filters"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_mel_filters_slaney_round_triangle_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_mel_filters_slaney_round_triangle_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_mel_filters.output",
+        "producer": "audio_mel_filters",
+        "logical_layout": "mel_frequency",
+        "axis_names": [
+          "mel",
+          "frequency"
+        ]
+      },
+      "operation_interface": "audio.mel_filters.fp32.v1"
+    },
     "audio_transformer_decoder_block": {
       "op": "audio_transformer_decoder_block",
       "template_ops": [
