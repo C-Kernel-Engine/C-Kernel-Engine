@@ -1,0 +1,71 @@
+{
+  "embedding_lookup_token_major_checked": {
+    "op": "embedding_lookup_token_major_checked",
+    "template_ops": [
+      "embedding_lookup_token_major_checked"
+    ],
+    "operation_interface": "embedding.checked_token_major.fp32.v1",
+    "phases": {
+      "prefill": {
+        "contract_id": "embedding_exact_token_major_fp32",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/audio_text_embedding_token_major_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.embedding_lookup_token_major_checked",
+      "producer": "embedding_lookup_token_major_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "gelu": {
+    "op": "gelu",
+    "template_ops": [
+      "gelu"
+    ],
+    "operation_interface": "activation.gelu.tanh.rows.checked.fp32.v1",
+    "phases": {
+      "prefill": {
+        "contract_id": "gelu_tanh_legacy_scalar_fp32_checked",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/gelu_rows_tanh_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.gelu",
+      "producer": "gelu",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "add_rows_checked": {
+    "op": "add_rows_checked",
+    "template_ops": [
+      "add_rows_checked"
+    ],
+    "operation_interface": "add.rows.checked.fp32.v1",
+    "phases": {
+      "prefill": {
+        "contract_id": "add_rows_checked_f32_ordered_v1",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/add_rows_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.add_rows_checked",
+      "producer": "add_rows_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

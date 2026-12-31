@@ -505,6 +505,23 @@ def run_cli(args: List[str]) -> int:
         return 2
 
 
+def _pinned_native_chat(circuit, template_path):
+    """A cached manifest cannot supply a different formatter from its circuit."""
+    serving = circuit.get("serving") or {}
+    digest = serving.get("publisher_template_sha256")
+    if digest is None:
+        return None
+    text = serving.get("chat_template")
+    if not isinstance(text, str) or not text or hashlib.sha256(text.encode()).hexdigest() != digest:
+        raise ValueError("invalid circuit publisher Jinja digest")
+    if template_path.read_bytes() != text.encode():
+        raise ValueError("staged Jinja differs from the selected circuit")
+    declarations = circuit["contract"]
+    if digest not in declarations.get("chat_contract_by_template_sha256", {}):
+        raise ValueError("missing circuit native formatter for selected Jinja")
+    return resolve_declared_chat_contract(declarations, text)
+
+
 def main(args: List[str]) -> int:
     """Main entry point."""
     parser = argparse.ArgumentParser(
@@ -906,12 +923,13 @@ def main(args: List[str]) -> int:
         config = manifest.get("config", {})
         # Init emits the native single-turn formatter. Share the publisher
         # template selection with the chat client, without mutating the manifest.
-        declarations = (manifest.get("template") or {}).get("contract") or {}
-        contract = config.get("chat_contract")
+        circuit = manifest.get("template") or {}
+        declarations = circuit.get("contract") or {}
+        template = Path(manifest_path).parent / "chat_template.jinja"
+        contract = _pinned_native_chat(circuit, template) or config.get("chat_contract")
         if not isinstance(contract, dict):
             contract = declarations.get("chat_contract")
         if isinstance(contract, dict):
-            template = Path(manifest_path).parent / "chat_template.jinja"
             # Previously resolved manifests may carry a stale publisher protocol.
             # Rebind it only from the template actually staged for this build.
             pins = declarations.get("chat_contract_by_template_sha256") or {}

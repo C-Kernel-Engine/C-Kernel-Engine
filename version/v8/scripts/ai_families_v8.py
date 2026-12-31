@@ -22,10 +22,14 @@ def config_facts(raw):
     signals = declarations(doc)
     moe = text.get("moe", text)
     quant = doc.get("quantization_config", {})
+
+    def dimension(*keys):
+        return next((text[key] for key in keys if key in text), None)
+
     return {key: value for key, value in {
         "model_type": doc.get("model_type"),
-        "layers": text.get("num_hidden_layers", text.get("n_layers")),
-        "width": text.get("hidden_size", text.get("dim")),
+        "layers": dimension("num_hidden_layers", "n_layers", "n_layer", "num_layers"),
+        "width": dimension("hidden_size", "dim", "n_embd", "n_embed", "d_model"),
         "experts": moe.get("n_routed_experts", moe.get("num_local_experts", moe.get("num_experts"))),
         "top_k": moe.get("num_experts_per_tok"),
         "nextn_layers": text.get("num_nextn_predict_layers"),

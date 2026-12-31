@@ -17,6 +17,34 @@
     "next": "Expert memory budget and MXFP4 parity"
   },
   {
+    "repo": "EleutherAI/pythia-160m",
+    "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+    "file": "config.json",
+    "sha256": "76eb275107220e450d31258f792a2efcbee109d8b62ae0088260057dec06362f",
+    "facts": {
+      "model_type": "gpt_neox",
+      "layers": 12,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare partial rotary heads and parallel residual addition"
+  },
+  {
+    "repo": "HuggingFaceTB/SmolLM3-3B",
+    "revision": "fcdab600285a1a9288ed2b08a38e2499bb9cca79",
+    "file": "config.json",
+    "sha256": "c72b1031274ff4626e434d0019e88e95a767460135db9ee492eb80652b786af1",
+    "facts": {
+      "model_type": "smollm3",
+      "layers": 36,
+      "width": 2048,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare per-layer rotary selection against the publisher schedule"
+  },
+  {
     "repo": "LiquidAI/LFM2.5-1.2B-Instruct",
     "revision": "b9d816ab510f9a28dca37cb182e9da8b0226e13c",
     "file": "config.json",
@@ -29,6 +57,76 @@
       "vision_section": false
     },
     "next": "Extend checked LFM2.5 short-prompt replay to long contexts and tools"
+  },
+  {
+    "repo": "allenai/OLMo-1B-hf",
+    "revision": "aee7752d9c08ee4775e9b0091426d8410e8f6a89",
+    "file": "config.json",
+    "sha256": "6f7e503641d4064e95ab9f84a5ef39da92d232f4a364985f9df7dade8f3d3e65",
+    "facts": {
+      "model_type": "olmo",
+      "layers": 16,
+      "width": 2048,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Verify parameter-free LayerNorm and input-output weight sharing"
+  },
+  {
+    "repo": "answerdotai/ModernBERT-base",
+    "revision": "8949b909ec900327062f0ebf497f51aef5e6f0c8",
+    "file": "config.json",
+    "sha256": "1609d59e627c33eaed524b4f01e546d42e84190a079a5a5ded84b212c41c324f",
+    "facts": {
+      "model_type": "modernbert",
+      "layers": 22,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Test alternating local and global attention at the local window boundary"
+  },
+  {
+    "repo": "bigcode/starcoder2-3b",
+    "revision": "733247c55e3f73af49ce8e9c7949bf14af205928",
+    "file": "config.json",
+    "sha256": "636a8a48c05d5882e4467aacc1e2cc0dcff83be582f5658e3af172bda5e7d94e",
+    "facts": {
+      "model_type": "starcoder2",
+      "layers": 30,
+      "width": 3072,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare sliding-window boundary and projection bias"
+  },
+  {
+    "repo": "bigcode/tiny_starcoder_py",
+    "revision": "8547527bef0bc927268c1653cce6948c5c242dd1",
+    "file": "config.json",
+    "sha256": "5961dd4e9a1f649c509cee1a4936cda489b165dc38b33127d39623a8f13490a5",
+    "facts": {
+      "model_type": "gpt_bigcode",
+      "layers": 20,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Check multi-query packed projection and learned positions"
+  },
+  {
+    "repo": "bigscience/bloom-560m",
+    "revision": "ac2ae5fab2ce3f9f40dc79b5ca9f637430d24971",
+    "file": "config.json",
+    "sha256": "5a255f97efaea3c0dabef5e743d2dd969cf1f733a9c5fd6ef41a42c1aae822e9",
+    "facts": {
+      "model_type": "bloom",
+      "layers": 24,
+      "width": 1024,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Check ALiBi head ordering and embedding LayerNorm"
   },
   {
     "repo": "deepseek-ai/DeepSeek-R1",
@@ -111,6 +209,76 @@
     "next": "Compressed attention, Engram, vision and NextN"
   },
   {
+    "repo": "fla-hub/rwkv7-191M-world",
+    "revision": "9590f8aa4288a9bc19822957a5ae38ce5c5ec3b9",
+    "file": "config.json",
+    "sha256": "55c159fc8940e16557a42b04f0aed03744f176221cc12637694ab1f7e10c4c6f",
+    "facts": {
+      "model_type": "rwkv7",
+      "layers": 12,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare recurrent state handoff and full-sequence readout"
+  },
+  {
+    "repo": "gl198976/mpt-7b",
+    "revision": "88165d43440cd14d7a5e7d738691468beca0f56c",
+    "file": "config.json",
+    "sha256": "4f4a7f15b8f979b45bfddb165ce9fbbfea9ef7cb5ef05a6a085dc733f5600850",
+    "facts": {
+      "model_type": "mpt",
+      "layers": 32,
+      "width": 4096,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Verify causal ALiBi bias and fused projection layout"
+  },
+  {
+    "repo": "google-bert/bert-base-uncased",
+    "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "file": "config.json",
+    "sha256": "7160e1553ad2ca51d8c1cb066be533db31826e12d173824c1bb0cb1a4f187d20",
+    "facts": {
+      "model_type": "bert",
+      "layers": 12,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Check absolute position and segment IDs with right-padding isolation"
+  },
+  {
+    "repo": "google-t5/t5-small",
+    "revision": "df1b051c49625cf57a3d0d8d3863ed4d13564fe4",
+    "file": "config.json",
+    "sha256": "530e25060e3a8d5f7b0fcf53bfea9f3601165161f3b1914676e98d97cf07bcf1",
+    "facts": {
+      "model_type": "t5",
+      "layers": 6,
+      "width": 512,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Verify separate causal and bidirectional relative buckets and cross-attention"
+  },
+  {
+    "repo": "ibm-granite/granite-3.1-2b-instruct",
+    "revision": "bbc2aed595bd38bd770263dc3ab831db9794441d",
+    "file": "config.json",
+    "sha256": "5832d470c0ebb05cb0760fe05f80fa3e67ba42ba2d0a549bd36c6807f8d18672",
+    "facts": {
+      "model_type": "granite",
+      "layers": 40,
+      "width": 2048,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Check residual, attention, embedding and logits scaling"
+  },
+  {
     "repo": "meta-models/Muse-Glimmer-30B",
     "revision": "1b461a261934254dc8f8a1cdce71687c72498b50",
     "file": "config.json",
@@ -124,6 +292,20 @@
     },
     "next": "Vision bridge and DFlash verification",
     "circuit": "muse_glimmer_text"
+  },
+  {
+    "repo": "microsoft/Phi-3-mini-4k-instruct",
+    "revision": "f39ac1d28e925b323eae81227eaba4464caced4e",
+    "file": "config.json",
+    "sha256": "072d4df63228ef806a6b2b2f02a93f1d048ebd31584d0f61d1180aef36e5bcea",
+    "facts": {
+      "model_type": "phi3",
+      "layers": 32,
+      "width": 3072,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Validate packed QKV and gate-up splits with GQA"
   },
   {
     "repo": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
@@ -142,6 +324,34 @@
     },
     "next": "Full checkpoint router replay, image and MTP tool session",
     "circuit": "nemochonk_nano"
+  },
+  {
+    "repo": "nomic-ai/nomic-embed-text-v1.5",
+    "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+    "file": "config.json",
+    "sha256": "9ab00bd92cee80a569f708140b7b6c1661a65891ff3765b1519e181ba2f2c92b",
+    "facts": {
+      "model_type": "nomic_bert",
+      "layers": 12,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Verify rotary scaling, gated MLP and truncated normalized embeddings"
+  },
+  {
+    "repo": "openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "file": "config.json",
+    "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4",
+    "facts": {
+      "model_type": "gpt2",
+      "layers": 12,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Verify learned position embeddings, fused Conv1D QKV order and tanh GELU"
   },
   {
     "repo": "openai/gpt-oss-120b",
@@ -176,6 +386,76 @@
       "quant_method": "mxfp4"
     },
     "next": "Diagnose publisher logit drift and extend checked Harmony text replay"
+  },
+  {
+    "repo": "sentence-transformers/all-mpnet-base-v2",
+    "revision": "e8c3b32edf5434bc2275fc9bab85f82640a19130",
+    "file": "config.json",
+    "sha256": "d46a3e04ded82bba22528424480697d394eeda6a27484e08c5bb2bdf5906cfa0",
+    "facts": {
+      "model_type": "mpnet",
+      "layers": 12,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Check bidirectional relative-position buckets and padded positions"
+  },
+  {
+    "repo": "stabilityai/stablelm-2-1_6b",
+    "revision": "f499ead74c53749bd93cebc6ce8bc0d7bdf1eaef",
+    "file": "config.json",
+    "sha256": "e14f378901a37d07b275e5899d2733aeb4363abdb48748bd8b32714f25d9becb",
+    "facts": {
+      "model_type": "stablelm",
+      "layers": 24,
+      "width": 2048,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare partial RoPE, QK normalization and bias handling"
+  },
+  {
+    "repo": "state-spaces/mamba-130m-hf",
+    "revision": "1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+    "file": "config.json",
+    "sha256": "784825b6b6cdde47a1602278db0e66d6764169af4a8e662404701bc636a2686a",
+    "facts": {
+      "model_type": "mamba",
+      "layers": 24,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare convolution and selective state updates token by token"
+  },
+  {
+    "repo": "tiiuae/falcon-rw-1b",
+    "revision": "e4b9872bb803165eb22f0a867d4e6a64d34fce19",
+    "file": "config.json",
+    "sha256": "290abb8e65179fdde051605b65ab2256f090c6da5d558bc5c72eddb533ee438f",
+    "facts": {
+      "model_type": "falcon",
+      "layers": 24,
+      "width": 2048,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Validate ALiBi slopes and fused QKV ordering for the RW variant"
+  },
+  {
+    "repo": "vllm/mamba2-130m-hf",
+    "revision": "cf6f59471bcd28929be750c4e842f4ae0a6c9f3b",
+    "file": "config.json",
+    "sha256": "4259d0ffa0fc395a1ad2b8d00bd8ce367036af14ccdfd484caca0b0695e65e42",
+    "facts": {
+      "model_type": "mamba2",
+      "layers": 24,
+      "width": 768,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Compare grouped state and chunked scan against sequential updates"
   },
   {
     "repo": "zai-org/GLM-4.6V-Flash",
