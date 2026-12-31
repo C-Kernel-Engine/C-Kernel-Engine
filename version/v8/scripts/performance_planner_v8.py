@@ -438,6 +438,28 @@ def paired_route_evidence(baseline, candidate, *, exact, minimum_gain=1.05):
                 holdout_wins=wins, holdout_count=len(holdout))
 
 
+def verified_training_route(ir, baseline, candidate, oracle, timings, *, minimum_gain=1.05):
+    """A schedule change must preserve both traversals and improve measured step time."""
+    from version.v8.scripts.xray_numerical_parity_v8 import compare_training_stitch
+
+    reference = compare_training_stitch(ir, baseline, oracle)
+    proposed = compare_training_stitch(ir, candidate, oracle)
+    delta = compare_training_stitch(ir, candidate, baseline)
+    exact = (reference["passed"] and proposed["passed"]
+             and all(row["byte_exact"] for row in delta["checkpoints"]))
+    if set(timings) != {"forward", "backward", "step"}:
+        raise ValueError("paired forward, backward and full-step measurements required")
+    reports = {}
+    for phase in ("forward", "backward", "step"):
+        before, after = timings[phase]
+        if len(before) != len(timings["step"][0]):
+            raise ValueError("inconsistent training trial counts")
+        reports[phase] = paired_route_evidence(
+            before, after, exact=exact, minimum_gain=minimum_gain if phase == "step" else 1.0)
+    return dict(promote=all(report["promote"] for report in reports.values()), phases=reports,
+                baseline=reference, candidate=proposed, exact=exact)
+
+
 def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
     """Choose between two implementations of the pairwise split-min reduction."""
     return verified_tile_route(baseline, candidate, exact=exact, minimum_gain=minimum_gain, tile="x16_4m")

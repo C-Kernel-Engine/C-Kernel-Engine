@@ -14,7 +14,11 @@
         "tokens",
         "2*dim"
       ],
-      "desc": "Input tensor [tokens, 2*dim], split into [a, b] along last dim"
+      "desc": "Input tensor [tokens, 2*dim], split into [a, b] along last dim",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -25,7 +29,11 @@
         "tokens",
         "dim"
       ],
-      "desc": "Output tensor [tokens, dim], where out = GELU(a) * b"
+      "desc": "Output tensor [tokens, dim], where out = GELU(a) * b",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -94,12 +102,18 @@
       {
         "name": "x",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "out",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "tokens",
@@ -115,5 +129,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "geglu.geglu_forward_fp32.v1",
+  "weights": []
 }

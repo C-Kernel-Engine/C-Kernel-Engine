@@ -15,7 +15,11 @@
         "rows",
         "src_dim"
       ],
-      "desc": "Source rows"
+      "desc": "Source rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -28,7 +32,11 @@
         "rows",
         "dst_dim"
       ],
-      "desc": "Destination rows with copied feature slice"
+      "desc": "Destination rows with copied feature slice",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -62,12 +70,18 @@
       {
         "cast": "const float*",
         "name": "src",
-        "source": "activation:src"
+        "source": "activation:src",
+        "ports": [
+          "input:src"
+        ]
       },
       {
         "cast": "float*",
         "name": "dst",
-        "source": "output:dst"
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
       },
       {
         "name": "rows",
@@ -91,5 +105,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "feature_slice_copy.feature_slice_copy.v1"
 }

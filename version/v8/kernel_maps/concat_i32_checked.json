@@ -3,62 +3,202 @@
   "op": "concat_i32_checked",
   "operation_interface": "tensor.concat.two_spans.checked.i32.v1",
   "variant": "exact_ordered_copy",
-  "selection": {"status": "candidate", "priority": 100,
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
     "equivalence_group": "tensor.concat.two_spans.checked.i32.v1",
-    "phases": ["prefill", "decode"]},
-  "quant": {"weight": "none", "activation": "i32", "output": "i32"},
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "i32",
+    "output": "i32"
+  },
   "inputs": [
-    {"name": "left", "dtype": "i32", "shape": ["L"], "layout": "contiguous",
-     "placement": "local", "access": "read", "storage_class": "activation",
-     "consumption": "required"},
-    {"name": "right", "dtype": "i32", "shape": ["R"], "layout": "contiguous",
-     "placement": "local", "access": "read", "storage_class": "activation",
-     "consumption": "required"}
+    {
+      "name": "left",
+      "dtype": "i32",
+      "shape": [
+        "L"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "right",
+      "dtype": "i32",
+      "shape": [
+        "R"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [],
   "outputs": [
-    {"name": "output", "dtype": "i32", "shape": ["O"],
-     "layout": "contiguous", "placement": "local", "access": "write",
-     "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "output",
+      "dtype": "i32",
+      "shape": [
+        "O"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "scratch": [],
-  "dims": ["L", "R", "O"],
-  "impl": {"function": "ck_concat_i32_checked",
+  "dims": [
+    "L",
+    "R",
+    "O"
+  ],
+  "impl": {
+    "function": "ck_concat_i32_checked",
     "c_declaration": "int ck_concat_i32_checked(const int32_t *left, size_t left_elements, size_t left_count, const int32_t *right, size_t right_elements, size_t right_count, int32_t *output, size_t output_elements);",
-    "sources": ["src/kernels/concat_i32_checked.c"]},
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{"contract_id": "concat_two_spans_exact_i32",
-    "status": "validated", "phases": ["prefill", "decode"],
-    "function": "ck_concat_i32_checked", "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {
-      "runtime": "serial", "work_partition": ["serial"],
-      "dispatch": ["inline"], "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none",
-      "deterministic": true, "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "serial"}}],
-  "call_abi": {"version": 1, "params": [
-    {"name": "left", "source": "activation:left", "cast": "const int32_t*", "ports": ["input:left"]},
-    {"name": "left_elements", "source": "runtime:left_elements", "value_type": "size_t"},
-    {"name": "left_count", "source": "runtime:left_count", "value_type": "size_t"},
-    {"name": "right", "source": "activation:right", "cast": "const int32_t*", "ports": ["input:right"]},
-    {"name": "right_elements", "source": "runtime:right_elements", "value_type": "size_t"},
-    {"name": "right_count", "source": "runtime:right_count", "value_type": "size_t"},
-    {"name": "output", "source": "output:output", "cast": "int32_t*", "ports": ["output:output"]},
-    {"name": "output_elements", "source": "runtime:output_elements", "value_type": "size_t"}
-  ]},
-  "call_constant_contract": {
-    "shape_symbols": {"L": "left_count", "R": "right_count", "O": "output_elements"},
-    "buffer_spans": [
-      {"pointer": "left", "elements": "left_elements", "rows": 1,
-       "width": "left_count", "element_bytes": 4},
-      {"pointer": "right", "elements": "right_elements", "rows": 1,
-       "width": "right_count", "element_bytes": 4},
-      {"pointer": "output", "elements": "output_elements", "rows": 1,
-       "width": "output_elements", "element_bytes": 4}
+    "sources": [
+      "src/kernels/concat_i32_checked.c"
     ]
   },
-  "tests": {"unit": ["tests/test_v8_concat_i32_checked.py",
-                     "tests/test_v8_qwen3_tts_two_frame_waveform.py"],
-    "oracle": "Exact NumPy integer concatenate, with unchanged output on rejection"},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "concat_two_spans_exact_i32",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "ck_concat_i32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "left",
+        "source": "activation:left",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:left"
+        ]
+      },
+      {
+        "name": "left_elements",
+        "source": "runtime:left_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "left_count",
+        "source": "runtime:left_count",
+        "value_type": "size_t"
+      },
+      {
+        "name": "right",
+        "source": "activation:right",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:right"
+        ]
+      },
+      {
+        "name": "right_elements",
+        "source": "runtime:right_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "right_count",
+        "source": "runtime:right_count",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "int32_t*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "L": "left_count",
+      "R": "right_count",
+      "O": "output_elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "left",
+        "elements": "left_elements",
+        "rows": 1,
+        "width": "left_count",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "right",
+        "elements": "right_elements",
+        "rows": 1,
+        "width": "right_count",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_concat_i32_checked.py",
+      "tests/test_v8_qwen3_tts_two_frame_waveform.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
+    "oracle": "Exact NumPy integer concatenate, with unchanged output on rejection"
+  },
   "notes": "Nonempty disjoint output, exact left-then-right copy; larger output capacity preserves padding. Caller owns all storage."
 }

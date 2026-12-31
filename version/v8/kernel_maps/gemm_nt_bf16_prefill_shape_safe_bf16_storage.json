@@ -14,23 +14,12 @@
       "shape": [
         "M",
         "K"
-      ]
-    },
-    {
-      "name": "B",
-      "dtype": "bf16",
-      "shape": [
-        "N",
-        "K"
-      ]
-    },
-    {
-      "name": "bias",
-      "dtype": "fp32",
-      "shape": [
-        "N"
       ],
-      "optional": true
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "x"
     }
   ],
   "outputs": [
@@ -41,7 +30,12 @@
         "M",
         "N"
       ],
-      "desc": "BF16 RNE values represented in FP32 storage"
+      "desc": "BF16 RNE values represented in FP32 storage",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "y"
     }
   ],
   "scratch": [
@@ -129,20 +123,32 @@
       {
         "cast": "const float*",
         "name": "A",
-        "source": "activation:a"
+        "source": "activation:a",
+        "ports": [
+          "input:A"
+        ]
       },
       {
         "name": "B",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "cast": "float*",
         "name": "C",
-        "source": "output:c"
+        "source": "output:c",
+        "ports": [
+          "output:C"
+        ]
       },
       {
         "name": "M",
@@ -166,5 +172,32 @@
         "source": "scratch_size:activation_bf16"
       }
     ]
-  }
+  },
+  "operation_interface": "gemm.gemm_nt_bf16_prefill_shape_safe_bf16_storage.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
+  ]
 }

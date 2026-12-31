@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "Q+K+V"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -31,7 +35,11 @@
       "shape": [
         "R",
         "Q"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -39,7 +47,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -47,7 +59,11 @@
       "shape": [
         "R",
         "V"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -115,22 +131,34 @@
       {
         "name": "packed_qkv",
         "source": "activation:packed_qkv",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:packed_qkv"
+        ]
       },
       {
         "name": "q",
         "source": "output:q",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:q"
+        ]
       },
       {
         "name": "k",
         "source": "output:k",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:k"
+        ]
       },
       {
         "name": "v",
         "source": "output:v",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:v"
+        ]
       },
       {
         "name": "rows",
@@ -149,5 +177,6 @@
         "source": "dim:v_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_split_conv_qkv.recurrent_split_conv_qkv_forward.v1"
 }

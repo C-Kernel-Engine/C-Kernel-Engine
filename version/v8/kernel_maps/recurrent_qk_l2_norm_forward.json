@@ -8,53 +8,167 @@
     "training": true,
     "backward": false
   },
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["R", "Q"], "layout": "token_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Recurrent Q rows, normalized in-place"},
-    {"name": "k", "dtype": "fp32", "shape": ["R", "K"], "layout": "token_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Recurrent K rows, normalized in-place"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Recurrent Q rows, normalized in-place"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Recurrent K rows, normalized in-place"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["R", "Q"], "layout": "token_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:q", "desc": "Normalized recurrent Q rows"},
-    {"name": "k", "dtype": "fp32", "shape": ["R", "K"], "layout": "token_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:k", "desc": "Normalized recurrent K rows"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:q",
+      "desc": "Normalized recurrent Q rows"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:k",
+      "desc": "Normalized recurrent K rows"
+    }
   ],
   "scratch": [],
-  "dims": ["R", "Q", "K", "D"],
+  "dims": [
+    "R",
+    "Q",
+    "K",
+    "D"
+  ],
   "params": [
-    {"name": "rows", "dtype": "i32"},
-    {"name": "q_dim", "dtype": "i32"},
-    {"name": "k_dim", "dtype": "i32"},
-    {"name": "head_dim", "dtype": "i32"},
-    {"name": "eps", "dtype": "f32", "desc": "Minimum L2 denominator: 1 / max(sqrt(sum(x*x)), eps)"}
+    {
+      "name": "rows",
+      "dtype": "i32"
+    },
+    {
+      "name": "q_dim",
+      "dtype": "i32"
+    },
+    {
+      "name": "k_dim",
+      "dtype": "i32"
+    },
+    {
+      "name": "head_dim",
+      "dtype": "i32"
+    },
+    {
+      "name": "eps",
+      "dtype": "f32",
+      "desc": "Minimum L2 denominator: 1 / max(sqrt(sum(x*x)), eps)"
+    }
   ],
   "parallelization": {
-    "supported": ["head", "row"],
-    "preferred": {"prefill": "head", "decode": "row"},
+    "supported": [
+      "head",
+      "row"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "row"
+    },
     "strategies": [
-      {"name": "head", "partition_dim": "(Q+K)/D*R", "param_style": "range", "range": {"min_chunk": 8}},
-      {"name": "row", "partition_dim": "R", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "head",
+        "partition_dim": "(Q+K)/D*R",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 8
+        }
+      },
+      {
+        "name": "row",
+        "partition_dim": "R",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "recurrent_qk_l2_norm_forward",
     "c_declaration": "void recurrent_qk_l2_norm_forward(float *q, float *k, int rows, int q_dim, int k_dim, int head_dim, float eps);",
-    "sources": ["src/kernels/recurrent_qk_norm_kernels.c"],
-    "variants": [{"name": "ref", "requires": [], "compile_flags": []}]
+    "sources": [
+      "src/kernels/recurrent_qk_norm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "recurrent_qk_l2_llama_cpu_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "recurrent_qk_l2_norm_forward",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows", "independent_heads"],
-          "dispatch": ["inline", "ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows",
+            "independent_heads"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -70,20 +184,62 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "q", "source": "activation:q", "cast": "float*", "ports": ["input:q", "output:q"]},
-      {"name": "k", "source": "activation:k", "cast": "float*", "ports": ["input:k", "output:k"]},
-      {"name": "rows", "source": "runtime:seq_len"},
-      {"name": "q_dim", "source": "dim:q_dim"},
-      {"name": "k_dim", "source": "dim:k_dim"},
-      {"name": "head_dim", "source": "dim:recurrent_head_dim"},
-      {"name": "eps", "source": "dim:rms_eps"}
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "float*",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "float*",
+        "ports": [
+          "input:k",
+          "output:k"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "k_dim",
+        "source": "dim:k_dim"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:recurrent_head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_recurrent_qk_l2_norm.py"],
+    "unit": [
+      "unittest/test_recurrent_qk_l2_norm.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "parity": [
-      {"kind": "pytorch", "command": ".venv/bin/python unittest/test_recurrent_qk_l2_norm.py", "tolerance": "2e-6"},
-      {"kind": "llamacpp", "command": "make test-recurrent-qk-l2-llama-production", "tolerance": "0"}
+      {
+        "kind": "pytorch",
+        "command": ".venv/bin/python unittest/test_recurrent_qk_l2_norm.py",
+        "tolerance": "2e-6"
+      },
+      {
+        "kind": "llamacpp",
+        "command": "make test-recurrent-qk-l2-llama-production",
+        "tolerance": "0"
+      }
     ]
   }
 }

@@ -6,7 +6,9 @@ inside the same lowered graph. No model names or application categories occur he
 """
 
 from copy import deepcopy
-from math import prod
+from math import prod, isfinite
+import hashlib
+import json
 
 
 def audit_generated_composition(ir, boundaries, output, codegen_report):
@@ -145,8 +147,12 @@ def require_generated_e2e(
     status = report.get("generated_composition", {})
     # Status labels alone cannot certify a connected graph. Recompute structure
     # from compiler artifacts supplied by the certification caller.
+    training = status.get("mode") == "training"
+    structure = ir or {}
+    if training and "forward" in structure:
+        structure = dict(structure, ops=[dict(op, phase="forward") for op in structure["forward"]])
     audit = audit_generated_composition(
-        ir or {}, boundaries or [], output, codegen_report
+        structure, boundaries or [], output, codegen_report
     )
     if audit["structural"] != "PASS":
         raise ValueError(
@@ -166,4 +172,57 @@ def require_generated_e2e(
         missing.append("host_component_handoff")
     if missing:
         raise ValueError("generated E2E not certified: " + ", ".join(missing))
+    if training:
+        require_training_trace(ir, codegen_report, boundaries, output)
     return deepcopy(status)
+
+
+def training_inventory(ir):
+    """Return the ordered FP32 checkpoints owned by the forward and reverse IR."""
+    calls = {op["op_id"]: op for op in ir["forward"]}
+    edges = {}
+    for op in ir["backward"]:
+        for ref in op["dataflow"]["inputs"].values():
+            if "from_forward_output" in ref:
+                owner = calls[op["forward_ref"]]
+                tid = owner["dataflow"]["outputs"][ref["from_forward_output"]]["tensor"]
+                if edges.setdefault(tid, ref["tensor"]) != ref["tensor"]:
+                    raise ValueError(f"ambiguous reverse edge {tid}")
+    forward = [ref["tensor"] for op in ir["forward"]
+               for ref in op["dataflow"]["outputs"].values() if ref["tensor"] in edges]
+    seeds = [op["loss_value_tensor"] for op in ir["backward"] if op.get("role") == "loss_seed"]
+    weights = sorted(tid for tid, meta in ir["tensors"].items() if meta["kind"] == "grad_weight")
+    order = forward + seeds + [edges[tid] for tid in reversed(forward)] + weights
+    if not forward or len(seeds) != 1 or not weights or len(set(order)) != len(order):
+        raise ValueError("incomplete or duplicate training checkpoints")
+    return order
+
+
+def training_digest(ir):
+    return hashlib.sha256(json.dumps(
+        ir, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+def require_training_trace(ir, summary, boundaries, output):
+    """Bind a training completion claim to the same IR, binary and X-Ray inventory."""
+    if summary.get("training_ir_sha256") != training_digest(ir):
+        raise ValueError("missing or stale generated training IR")
+    trace = summary.get("last_training_xray", {})
+    retention = trace.get("retention", {})
+    if (not summary.get("runtime_contract_sha256")
+            or trace.get("runtime_contract_sha256") != summary["runtime_contract_sha256"]
+            or trace.get("passed") is not True or trace.get("first_divergence") is not None
+            or retention.get("passed") is not True or retention.get("errors") or retention.get("failures")
+            or any(retention.get("counts", {}).get(k, 0) <= 0 for k in ("forward", "gradients", "reads"))):
+        raise ValueError("missing native training X-Ray or saved operand evidence")
+    order = training_inventory(ir)
+    rows = trace.get("checkpoints", [])
+    gradients = sorted(t for t in order if ir["tensors"][t]["kind"] == "grad_activation")
+    if (not gradients or gradients != summary.get("gradient_edges")
+            or not {output, *(b["tensor"] for b in boundaries)}.issubset(order)
+            or [row["checkpoint_id"] for row in rows] != order):
+        raise ValueError("incomplete training boundary checkpoints")
+    for tid, row in zip(order, rows):
+        if (row.get("passed") is not True or row.get("elements") != ir["tensors"][tid]["numel"]
+                or not isfinite(row.get("max_abs", float("inf"))) or row["max_abs"] < 0):
+            raise ValueError(f"invalid training checkpoint {tid}")

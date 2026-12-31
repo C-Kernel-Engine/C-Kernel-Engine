@@ -2,7 +2,15 @@
   "id": "rope_forward_qk_split",
   "op": "rope",
   "operation_interface": "rope.split_cache.fp32.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "rope.split_cache.fp32.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "rope.split_cache.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "fp32_head_major",
   "quant": {
     "weight": "none",
@@ -10,27 +18,126 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Query tensor [heads, tokens, head_dim] to be rotated in-place"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Key tensor [kv_heads, tokens, head_dim] to be rotated in-place"},
-    {"name": "cos_cache", "dtype": "fp32", "shape": ["max_T", "D", 2], "layout": "row_major", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "RoPE cos cache [max_seq, head_dim/2]; read-only precomputed cos/sin cache"},
-    {"name": "sin_cache", "dtype": "fp32", "shape": ["max_T", "D", 2], "layout": "row_major", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "RoPE sin cache [max_seq, head_dim/2]; read-only precomputed cos/sin cache"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Query tensor [heads, tokens, head_dim] to be rotated in-place"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Key tensor [kv_heads, tokens, head_dim] to be rotated in-place"
+    },
+    {
+      "name": "cos_cache",
+      "dtype": "fp32",
+      "shape": [
+        "max_T",
+        "D",
+        2
+      ],
+      "layout": "row_major",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "RoPE cos cache [max_seq, head_dim/2]; read-only precomputed cos/sin cache"
+    },
+    {
+      "name": "sin_cache",
+      "dtype": "fp32",
+      "shape": [
+        "max_T",
+        "D",
+        2
+      ],
+      "layout": "row_major",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "RoPE sin cache [max_seq, head_dim/2]; read-only precomputed cos/sin cache"
+    }
   ],
   "weights": [],
   "activations": [],
   "runtime_buffers": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:q", "desc": "Query tensor after RoPE application (in-place)"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:k", "desc": "Key tensor after RoPE application (in-place)"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:q",
+      "desc": "Query tensor after RoPE application (in-place)"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:k",
+      "desc": "Key tensor after RoPE application (in-place)"
+    }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "D"
+  ],
   "params": [
-    {"name": "aligned_head_dim", "dtype": "int32", "desc": "Aligned head dimension for SIMD"},
-    {"name": "pos_offset", "dtype": "int32", "desc": "Position offset for cos/sin cache lookup"}
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32",
+      "desc": "Aligned head dimension for SIMD"
+    },
+    {
+      "name": "pos_offset",
+      "dtype": "int32",
+      "desc": "Position offset for cos/sin cache lookup"
+    }
   ],
   "parallelization": {
-    "supported": ["head", "token"],
-    "preferred": {"prefill": "head", "decode": "head"},
+    "supported": [
+      "head",
+      "token"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "head"
+    },
     "strategies": [
       {
         "name": "head",
@@ -47,34 +154,115 @@
     ]
   },
   "constraints": {
-    "alignment": {"D": 64, "T": 32},
+    "alignment": {
+      "D": 64,
+      "T": 32
+    },
     "notes": "D should be multiple of 64 for optimal SIMD. D is the unpadded dimension; AD is used for alignment."
   },
   "impl": {
     "function": "rope_forward_qk",
     "c_declaration": "void rope_forward_qk(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset);",
-    "sources": ["src/kernels/rope_kernels.c"],
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "q", "source": "scratch:q_scratch", "cast": "float*", "ports": ["input:q", "output:q"]},
-    {"name": "k", "source": "scratch:k_scratch", "cast": "float*", "ports": ["input:k", "output:k"]},
-    {"name": "cos_cache", "source": "runtime:rope_cos", "ports": ["input:cos_cache"]},
-    {"name": "sin_cache", "source": "runtime:rope_sin", "ports": ["input:sin_cache"]},
-    {"name": "num_heads", "source": "dim:num_heads"},
-    {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-    {"name": "num_tokens", "source": "dim:seq_len"},
-    {"name": "head_dim", "source": "dim:head_dim"},
-    {"name": "aligned_head_dim", "source": "dim:head_dim"},
-    {"name": "pos_offset", "source": "runtime:pos"}
-  ]},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:k",
+          "output:k"
+        ]
+      },
+      {
+        "name": "cos_cache",
+        "source": "runtime:rope_cos",
+        "ports": [
+          "input:cos_cache"
+        ]
+      },
+      {
+        "name": "sin_cache",
+        "source": "runtime:rope_sin",
+        "ports": [
+          "input:sin_cache"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos"
+      }
+    ]
+  },
   "tests": {
-    "unit": ["unittest/test_rope.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_rope.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -86,5 +274,10 @@
   },
   "notes": "Split-cache RoPE for queries and keys (head_dim/2 cache layout). Matches legacy precompute layout.",
   "name": "rope_forward_qk_split",
-  "_source_file": "rope_forward_qk_split.json"
+  "_source_file": "rope_forward_qk_split.json",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

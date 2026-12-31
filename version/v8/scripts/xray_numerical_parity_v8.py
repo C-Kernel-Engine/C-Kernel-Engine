@@ -347,6 +347,73 @@ def _metrics(
     }
 
 
+def training_inventory(ir):
+    if __package__:
+        from .generated_composition_contract_v8 import training_inventory as inventory
+    else:
+        from generated_composition_contract_v8 import training_inventory as inventory
+    try:
+        return inventory(ir)
+    except (KeyError, ValueError, TypeError) as exc:
+        raise XRayError(f"invalid reverse checkpoint inventory: {exc}") from exc
+
+
+def compare_training_stitch(ir, actual, oracle):
+    """Compare every named primal, loss, adjoint and parameter gradient independently."""
+    order = training_inventory(ir)
+    for tensors in (actual, oracle):
+        if set(tensors) != set(order):
+            raise XRayError(f"training checkpoint mismatch: {sorted(set(tensors) ^ set(order))}")
+    rows = []
+    for tid in order:
+        meta = ir["tensors"][tid]
+        a, b = actual[tid], oracle[tid]
+        shape = tuple(meta["shape"])
+        if (not shape or meta["dtype"] != "fp32" or any(
+                t.dtype != np.float32 or t.shape != shape or not t.size or t.size != meta["numel"]
+                for t in (a, b))):
+            raise XRayError(f"invalid FP32 checkpoint {tid}")
+        if not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise XRayError(f"nonfinite training checkpoint {tid}")
+        metrics = _metrics(b, a, [f"dim{i}" for i in range(len(shape))])
+        rows.append(dict(checkpoint_id=tid, max_abs=metrics["max_abs"],
+                         worst_coordinate=metrics["worst_coordinate"], byte_exact=metrics["byte_exact"],
+                         elements=a.size, passed=bool(np.allclose(a, b, atol=3e-5, rtol=3e-4))))
+    failure = next((row["checkpoint_id"] for row in rows if not row["passed"]), None)
+    return dict(passed=failure is None, first_divergence=failure, checkpoints=rows)
+
+
+def capture_training_stitch(ir, summary, activations, accumulation, loss):
+    """Reconstruct named gradients from the native runtime's two contiguous snapshot regions."""
+    if summary["skipped_ops"] or accumulation.size != summary["accum_snapshot_floats"]:
+        raise XRayError("incomplete native training snapshot")
+    slots = {row["name"]: row for row in summary["tensor_slots"]}
+    regions = summary["accum_snapshot_regions"]
+    if (len(slots) != len(summary["tensor_slots"])
+            or sum(regions[r][1] for r in ("grads", "grad_activations")) != accumulation.size):
+        raise XRayError("inconsistent native training layout")
+    values = {}
+    for tid in training_inventory(ir):
+        meta = ir["tensors"][tid]
+        if meta["kind"] == "activation":
+            value = activations[tid]
+        elif meta["kind"] == "aux":
+            value = np.array([loss], dtype=np.float32)
+        else:
+            slot = slots[tid]
+            region = "grads" if meta["kind"] == "grad_weight" else "grad_activations"
+            start, size = regions[region]
+            offset = slot["offset"] - start
+            n = slot["numel"]
+            if slot["section"] != ("grad_weights" if region == "grads" else region) or offset < 0 or offset + n > size:
+                raise XRayError(f"invalid native gradient slot {tid}")
+            if region == "grad_activations":
+                offset += regions["grads"][1]
+            value = accumulation[offset:offset+n]
+        values[tid] = value.reshape(meta["shape"]).copy()
+    return values
+
+
 def _metric_status(metrics: Dict[str, Any], threshold: Dict[str, Any]) -> tuple[str, list[str]]:
     failures = []
     if threshold["finite_required"] and not metrics["finite"]:
