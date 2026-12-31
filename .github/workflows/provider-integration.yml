@@ -69,6 +69,9 @@ jobs:
         id: consumers
         run: |
           python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
+          if grep -q '^tests/test_v8_bison_generated_layer\.py::' /tmp/provider-consumers; then
+            echo "gemma4=true" >> "$GITHUB_OUTPUT"
+          fi
           if grep -q "^tests/test_v8_bfserve_leaf_replay.py::" /tmp/provider-consumers; then
             echo "bfserve=true" >> "$GITHUB_OUTPUT"
           fi
@@ -99,6 +102,24 @@ jobs:
       - name: Install CPU oracle for selected replay tests
         if: runner.environment == 'github-hosted' && (steps.consumers.outputs.needs_torch == 'true' || steps.consumers.outputs.circuit_replay == 'true')
         run: python -m pip install -c .github/requirements-nightly-constraints.txt torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Prepare Gemma 4 oracle for Bison replays
+        if: steps.consumers.outputs.gemma4 == 'true'
+        shell: bash
+        env:
+          ORACLE_VERSION: '5.13.0'
+        run: |
+          if [[ "${{ runner.environment }}" == "github-hosted" ]]; then
+            python -m pip install "transformers==$ORACLE_VERSION"
+          fi
+          python - <<'PYTHON'
+          import os
+          import transformers
+          from transformers.models.gemma4 import configuration_gemma4, modeling_gemma4
+
+          expected = os.environ["ORACLE_VERSION"]
+          if transformers.__version__ != expected:
+              raise SystemExit(f"Bison replay requires transformers=={expected}, found {transformers.__version__}")
+          PYTHON
       - name: Replay bounded circuits and check numerical contracts
         if: steps.consumers.outputs.circuit_replay == 'true'
         run: |
