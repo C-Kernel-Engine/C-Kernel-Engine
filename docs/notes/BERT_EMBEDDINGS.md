@@ -1,6 +1,6 @@
-# Eight embedding checkpoints from one BERT circuit
+# Thirteen embedding checkpoints from one BERT circuit
 
-The Python builder declares a graph. The existing CKE DSL resolves its providers, validates the numerical contracts, plans the arena and emits C. A checkpoint profile supplies revision and file hashes, including the tokenizer, configuration, weights and publisher pooling metadata where available. Seven profiles use the publisher readout. Plain BERT uses mean pooling for this diagnostic.
+The Python builder declares a graph. The existing CKE DSL resolves its providers, validates the numerical contracts, plans the arena and emits C. A checkpoint profile supplies revision and file hashes, including the tokenizer, configuration, weights and publisher pooling metadata where available. Twelve profiles use the publisher readout. Plain BERT uses mean pooling for this diagnostic.
 
 ## Inspect the circuit without weights
 
@@ -51,6 +51,11 @@ For the plain bert-base profile set CK_BERT_POOLING=mean and omit the pooling fi
 | e5-base | mean | 1.00000000 | 0.99999785 | 0.0002510 |
 | gte-small | mean | 1.00000000 | 0.99999814 | 0.0003603 |
 | bert-base | mean | 1.00000000 | 0.99999129 | 0.0009977 |
+| bge-base | cls | 1.00000000 | 0.99999567 | 0.0003634 |
+| gte-base | mean | 1.00000000 | 0.99999777 | 0.0002653 |
+| bge-large | cls | 1.00000000 | 0.99999577 | 0.0003239 |
+| gte-large | mean | 1.00000000 | 0.99999887 | 0.0001755 |
+| e5-large | mean | 1.00000000 | 0.99999740 | 0.0002703 |
 
 [Machine-readable measurements](../../version/v8/reports/bert_embedding_batches.json) include each input length, arena bytes, circuit digest and precision. For each profile and storage selection, the test encoded four short strings in one batch and compared the normalized vectors to four separate unpadded Hugging Face calls. The test changed the padded token IDs and required bit-identical vectors. The minimum cosine and maximum absolute difference are across this batch. BF16 applies to projection matrices. The reference computes in FP32 using the original checkpoint weights. The BF16 comparison therefore includes storage rounding.
 
@@ -58,7 +63,7 @@ The host was an Intel Core i7-14700T with Torch 2.12.1+cpu and Transformers 5.13
 
 ## Pinned embedding variants
 
-The file `version/v8/regression/embedding_sources.json` records the eight source revisions, pooling selections and expected SHA-256 hashes. Provide the files listed for the desired profile in a local checkpoint directory. The generator reads dimensions directly from the verified configuration. A fresh build directory keeps the profile and generated artifacts together.
+The file `version/v8/regression/embedding_sources.json` records the thirteen source revisions, pooling selections and expected SHA-256 hashes. Provide the files listed for the desired profile in a local checkpoint directory. The generator reads dimensions directly from the verified configuration. A fresh build directory keeps the profile and generated artifacts together.
 
 ```python
 from pathlib import Path
