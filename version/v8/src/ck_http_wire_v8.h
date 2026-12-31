@@ -259,7 +259,7 @@ static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object
     size_t count = json_object_array_length(calls);
     int atem = wire == ATEM, array = wire == TOOL_ARRAY;
     if (array) fputs("<SPECIAL_11>Assistant\n<TOOLCALL>[", f);
-    else if (!atem) fputs("<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
+    else if (!atem) fputs(function_xml_assistant, f);
     for (size_t i = 0; i < count; ++i) {
         json_object *call = json_object_array_get_idx(calls, i);
         const char *name = string_field(call, "name");
@@ -287,7 +287,7 @@ static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object
         else fputs("</function>\n</tool_call>", f);
     }
     if (array) fputs("]</TOOLCALL>\n<SPECIAL_12>\n<SPECIAL_11>User\n<TOOL_RESPONSE>[", f);
-    else if (!atem) fputs("<|im_end|>\n<|im_start|>user", f);
+    else if (!atem) fputs(function_xml_result, f);
     for (size_t i = 0; i < count; ++i) {
         const char *text = json_object_get_string(json_object_array_get_idx(results, i));
         if (atem) {
@@ -328,12 +328,12 @@ static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
             wire_text(f, s, user);
             fputs(user ? "\n" : "\n<SPECIAL_12>\n", f);
         } else if (wire == FUNCTION_XML) {
-            fputs(user ? "<|im_start|>user\n" : "<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
+            fputs(user ? function_xml_user : function_xml_assistant, f);
             wire_text(f, s, 0);
             fputs("<|im_end|>\n", f);
         } else fprintf(f, "<|start|>%s<|message|>%s<|eot|>", user ? "user" : "assistant to=user", s);
     }
-    if (wire == FUNCTION_XML) fputs("<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
+    if (wire == FUNCTION_XML) fputs(function_xml_assistant, f);
     else if (wire == TOOL_ARRAY) fprintf(f, "<SPECIAL_11>Assistant\n<think>%s", thinking ? "\n" : "</think>");
     else fputs("<|start|>assistant", f);
     if (ferror(f)) ok = 0;
