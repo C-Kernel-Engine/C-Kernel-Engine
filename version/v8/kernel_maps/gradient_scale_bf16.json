@@ -1,0 +1,92 @@
+{
+  "id": "gradient_scale_bf16",
+  "op": "gradient_scale",
+  "operation_interface": "gradient_scale.vector.bf16.v1",
+  "variant": "gradient_scale_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gradient_scale_bf16",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "grad",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_grad",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:grad"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gradient_scale_bf16",
+    "c_declaration": "void gradient_scale_bf16(uint16_t *grad, size_t numel, float scale);",
+    "sources": [
+      "src/kernels/optimizer_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "cast": "uint16_t *",
+        "source": "activation:grad",
+        "ports": [
+          "input:grad",
+          "output:new_grad"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:elements"
+      },
+      {
+        "name": "scale",
+        "source": "runtime:scale"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[gradient_scale_bf16]"
+  }
+}

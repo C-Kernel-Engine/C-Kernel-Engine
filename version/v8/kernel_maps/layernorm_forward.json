@@ -103,15 +103,17 @@
   },
   "impl": {
     "function": "layernorm_forward_unrolled_slice",
-    "c_declaration": "void layernorm_forward_unrolled_slice(const float *input_slice_base, const float *gamma, const float *beta, float *output_slice_base, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps);",
+    "c_declaration": "void layernorm_forward_unrolled_slice(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps);",
     "sources": [
-      "src/kernels/layernorm_kernels.c"
+      "src/kernels/layernorm_kernels.c",
+      "src/ckernel_strict.c"
     ]
   },
   "tests": {
     "unit": [
       "unittest/test_layernorm.py",
-      "tests/test_v8_circuit_providers.py"
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_input_leaf_replay.py"
     ]
   },
   "notes": "LayerNorm. Computes: output = ((input - mean) / sqrt(var + eps)) * gamma + beta",

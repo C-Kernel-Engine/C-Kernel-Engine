@@ -1,0 +1,194 @@
+{
+  "id": "kv_cache_write_head_major",
+  "op": "cache_write",
+  "operation_interface": "cache_write.kv_cache_write_head_major.v1",
+  "variant": "kv_cache_write_head_major",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "kv_cache_write_head_major",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "k_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:k_cache"
+    },
+    {
+      "name": "new_v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:v_cache"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_kv_heads",
+    "token_index",
+    "cache_capacity",
+    "head_dim",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "kv_cache_write_head_major",
+    "c_declaration": "void kv_cache_write_head_major(const float *k_token, const float *v_token, float *k_cache, float *v_cache, int num_kv_heads, int token_index, int cache_capacity, int head_dim, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/kv_cache_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "k_token",
+        "cast": "const float *",
+        "source": "activation:k_token",
+        "ports": [
+          "input:k_token"
+        ]
+      },
+      {
+        "name": "v_token",
+        "cast": "const float *",
+        "source": "activation:v_token",
+        "ports": [
+          "input:v_token"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "cast": "float *",
+        "source": "activation:k_cache",
+        "ports": [
+          "input:k_cache",
+          "output:new_k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "cast": "float *",
+        "source": "activation:v_cache",
+        "ports": [
+          "input:v_cache",
+          "output:new_v_cache"
+        ]
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "token_index",
+        "source": "dim:token_index"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:cache_capacity"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[kv_cache_write_head_major]"
+  }
+}

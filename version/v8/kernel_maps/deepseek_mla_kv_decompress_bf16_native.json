@@ -1,0 +1,164 @@
+{
+  "id": "deepseek_mla_kv_decompress_bf16_native",
+  "op": "kv_decompress",
+  "operation_interface": "kv_decompress.deepseek_mla_kv_decompress_bf16_native.v1",
+  "variant": "deepseek_mla_kv_decompress_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "deepseek_mla_kv_decompress_bf16_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "compressed_kv",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "kv_lora_rank"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "k_nope",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "heads",
+        "qk_nope_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "value",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "heads",
+        "v_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "kv_b_proj",
+      "dtype": "bf16",
+      "shape": [
+        "heads",
+        "qk_nope_dim + v_dim",
+        "kv_lora_rank"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "heads",
+    "kv_lora_rank",
+    "qk_nope_dim",
+    "v_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "deepseek_mla_kv_decompress_bf16",
+    "c_declaration": "void deepseek_mla_kv_decompress_bf16(const float *compressed_kv, const uint16_t *kv_b_proj, float *k_nope, float *value, int tokens, int heads, int kv_lora_rank, int qk_nope_dim, int v_dim);",
+    "sources": [
+      "src/kernels/deepseek_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "compressed_kv",
+        "cast": "const float *",
+        "source": "activation:compressed_kv",
+        "ports": [
+          "input:compressed_kv"
+        ]
+      },
+      {
+        "name": "kv_b_proj",
+        "cast": "const uint16_t *",
+        "source": "weight:kv_b_proj",
+        "ports": [
+          "weight:kv_b_proj"
+        ]
+      },
+      {
+        "name": "k_nope",
+        "cast": "float *",
+        "source": "output:k_nope",
+        "ports": [
+          "output:k_nope"
+        ]
+      },
+      {
+        "name": "value",
+        "cast": "float *",
+        "source": "output:value",
+        "ports": [
+          "output:value"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "kv_lora_rank",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_sparse_leaf_replay.py"
+    ],
+    "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mla_kv_decompress_bf16_native]"
+  }
+}

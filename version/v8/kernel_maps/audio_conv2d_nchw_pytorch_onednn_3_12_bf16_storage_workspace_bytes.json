@@ -1,0 +1,128 @@
+{
+  "id": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes.v1",
+  "variant": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "input_channels",
+    "output_channels",
+    "input_height",
+    "input_width",
+    "kernel_height",
+    "kernel_width",
+    "stride_height",
+    "stride_width",
+    "padding_height",
+    "padding_width",
+    "groups",
+    "output_height",
+    "output_width"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+    "c_declaration": "size_t audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(int input_channels, int output_channels, int input_height, int input_width, int kernel_height, int kernel_width, int stride_height, int stride_width, int padding_height, int padding_width, int groups, int output_height, int output_width);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input_channels",
+        "source": "dim:input_channels"
+      },
+      {
+        "name": "output_channels",
+        "source": "dim:output_channels"
+      },
+      {
+        "name": "input_height",
+        "source": "dim:input_height"
+      },
+      {
+        "name": "input_width",
+        "source": "dim:input_width"
+      },
+      {
+        "name": "kernel_height",
+        "source": "dim:kernel_height"
+      },
+      {
+        "name": "kernel_width",
+        "source": "dim:kernel_width"
+      },
+      {
+        "name": "stride_height",
+        "source": "dim:stride_height"
+      },
+      {
+        "name": "stride_width",
+        "source": "dim:stride_width"
+      },
+      {
+        "name": "padding_height",
+        "source": "dim:padding_height"
+      },
+      {
+        "name": "padding_width",
+        "source": "dim:padding_width"
+      },
+      {
+        "name": "groups",
+        "source": "dim:groups"
+      },
+      {
+        "name": "output_height",
+        "source": "dim:output_height"
+      },
+      {
+        "name": "output_width",
+        "source": "dim:output_width"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes]"
+  }
+}

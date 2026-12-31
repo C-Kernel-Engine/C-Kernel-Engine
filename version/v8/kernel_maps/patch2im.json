@@ -1,0 +1,117 @@
+{
+  "id": "patch2im",
+  "op": "patch2im",
+  "operation_interface": "patch2im.patch2im.v1",
+  "variant": "patch2im",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "patch2im",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_patches",
+      "dtype": "fp32",
+      "shape": [
+        "H / P",
+        "W / P",
+        "C",
+        "P",
+        "P"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_image",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "C",
+    "H",
+    "W",
+    "P"
+  ],
+  "params": [],
+  "impl": {
+    "function": "patch2im",
+    "c_declaration": "void patch2im(const float *d_patches, float *d_image, int C, int H, int W, int P);",
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_patches",
+        "cast": "const float *",
+        "source": "activation:d_patches",
+        "ports": [
+          "input:d_patches"
+        ]
+      },
+      {
+        "name": "d_image",
+        "cast": "float *",
+        "source": "output:d_image",
+        "ports": [
+          "output:d_image"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "dim:C"
+      },
+      {
+        "name": "H",
+        "source": "dim:H"
+      },
+      {
+        "name": "W",
+        "source": "dim:W"
+      },
+      {
+        "name": "P",
+        "source": "dim:P"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[patch2im]"
+  }
+}

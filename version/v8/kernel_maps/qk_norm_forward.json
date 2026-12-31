@@ -8,61 +8,190 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "Query tensor [num_heads, num_tokens, head_dim] to be normalized in-place"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "desc": "Key tensor [num_kv_heads, num_tokens, head_dim] to be normalized in-place"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Query tensor [num_heads, num_tokens, head_dim] to be normalized in-place"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "desc": "Key tensor [num_kv_heads, num_tokens, head_dim] to be normalized in-place"
+    }
   ],
   "weights": [
-    {"name": "q_gamma", "dtype": "fp32", "shape": ["D"], "desc": "Q norm gamma weights [head_dim], shared across all heads"},
-    {"name": "k_gamma", "dtype": "fp32", "shape": ["D"], "desc": "K norm gamma weights [head_dim], shared across all heads"}
+    {
+      "name": "q_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ],
+      "desc": "Q norm gamma weights [head_dim], shared across all heads"
+    },
+    {
+      "name": "k_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ],
+      "desc": "K norm gamma weights [head_dim], shared across all heads"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "Query tensor after per-head RMSNorm (in-place)"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "desc": "Key tensor after per-head RMSNorm (in-place)"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Query tensor after per-head RMSNorm (in-place)"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "desc": "Key tensor after per-head RMSNorm (in-place)"
+    }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "D"
+  ],
   "params": [
-    {"name": "eps", "dtype": "float", "desc": "RMSNorm epsilon (e.g. 1e-6)"}
+    {
+      "name": "eps",
+      "dtype": "float",
+      "desc": "RMSNorm epsilon (e.g. 1e-6)"
+    }
   ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": null},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": null
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "T",
         "param_style": "range",
-        "range": {"min_chunk": 8},
+        "range": {
+          "min_chunk": 8
+        },
         "notes": "Flatten independent head/token rows and preserve each row's serial reduction order."
       }
     ]
   },
   "constraints": {
-    "alignment": {"D": 64},
+    "alignment": {
+      "D": 64
+    },
     "notes": "D (head_dim) should be multiple of 64 for optimal SIMD in underlying rmsnorm_forward."
   },
   "impl": {
     "function": "qk_norm_forward_parallel_dispatch",
     "c_declaration": "void qk_norm_forward_parallel_dispatch(float *q, float *k, const float *q_gamma, const float *k_gamma, int num_heads, int num_kv_heads, int num_tokens, int head_dim, float eps);",
-    "sources": ["src/kernels/qk_norm_kernels.c", "src/kernels/rmsnorm_kernels.c", "version/v8/src/ck_parallel_prefill_v8.c"],
+    "sources": [
+      "src/kernels/qk_norm_kernels.c",
+      "src/kernels/rmsnorm_kernels.c",
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "q", "source": "scratch:q_scratch", "cast": "float*", "ports": ["input:q", "output:q"]},
-    {"name": "k", "source": "scratch:k_scratch", "cast": "float*", "ports": ["input:k", "output:k"]},
-    {"name": "q_gamma", "source": "weight_f:q_norm", "cast": "const float*", "ports": ["weight:q_gamma"]},
-    {"name": "k_gamma", "source": "weight_f:k_norm", "cast": "const float*", "ports": ["weight:k_gamma"]},
-    {"name": "num_heads", "source": "dim:num_heads"},
-    {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-    {"name": "num_tokens", "source": "dim:seq_len"},
-    {"name": "head_dim", "source": "dim:head_dim"},
-    {"name": "eps", "source": "dim:rms_eps"}
-  ]},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:k",
+          "output:k"
+        ]
+      },
+      {
+        "name": "q_gamma",
+        "source": "weight_f:q_norm",
+        "cast": "const float*",
+        "ports": [
+          "weight:q_gamma"
+        ]
+      },
+      {
+        "name": "k_gamma",
+        "source": "weight_f:k_norm",
+        "cast": "const float*",
+        "ports": [
+          "weight:k_gamma"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  },
   "tests": {
-    "unit": ["unittest/test_qk_norm.py"],
+    "unit": [
+      "unittest/test_qk_norm.py",
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -72,5 +201,10 @@
       }
     ]
   },
-  "notes": "Per-head RMSNorm on Q and K (Qwen3-style). Wraps rmsnorm_forward twice: once for Q with num_heads*num_tokens rows, once for K with num_kv_heads*num_tokens rows. Each row is [head_dim] elements. Gamma is shared across all heads (one gamma vector per Q, one per K). Placed between QKV projection and RoPE to stabilize attention scores."
+  "notes": "Per-head RMSNorm on Q and K (Qwen3-style). Wraps rmsnorm_forward twice: once for Q with num_heads*num_tokens rows, once for K with num_kv_heads*num_tokens rows. Each row is [head_dim] elements. Gamma is shared across all heads (one gamma vector per Q, one per K). Placed between QKV projection and RoPE to stabilize attention scores.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

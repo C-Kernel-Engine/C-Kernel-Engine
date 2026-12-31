@@ -142,7 +142,9 @@
     "c_declaration": "void mrope_qk_vision_parallel_dispatch(float *q, float *k, const int32_t *positions, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int n_dims, int section_0, int section_1, int section_2, int section_3, int n_ctx_orig, float freq_base, float freq_scale, float ext_factor, float attn_factor, float beta_fast, float beta_slow);",
     "sources": [
       "src/kernels/rope_kernels.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "notes": "Vision multi-section RoPE for Q/K using four position streams and head-major activations. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
@@ -269,7 +271,13 @@
   "tests": {
     "unit": [
       "tests/test_v8_circuit_providers.py",
-      "tests/test_v8_encoder_row_parallel.py"
+      "tests/test_v8_encoder_row_parallel.py",
+      "tests/test_v8_provider_leaf_parity.py"
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

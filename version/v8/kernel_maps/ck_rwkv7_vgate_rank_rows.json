@@ -1,0 +1,133 @@
+{
+  "id": "ck_rwkv7_vgate_rank_rows",
+  "op": "low_rank_projection",
+  "operation_interface": "low_rank_projection.ck_rwkv7_vgate_rank_rows.v1",
+  "variant": "ck_rwkv7_vgate_rank_rows",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_rwkv7_vgate_rank_rows",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "xv",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "tmp",
+      "dtype": "fp32",
+      "shape": [
+        "rank_v"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "v1",
+      "dtype": "fp32",
+      "shape": [
+        "dim",
+        "rank_v"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "dim",
+    "rank_v",
+    "rank_begin",
+    "rank_end"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_rwkv7_vgate_rank_rows",
+    "c_declaration": "void ck_rwkv7_vgate_rank_rows(const float *xv, const float *v1, float *tmp, int dim, int rank_v, int rank_begin, int rank_end);",
+    "sources": [
+      "src/kernels/rwkv7_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "xv",
+        "cast": "const float *",
+        "source": "activation:xv",
+        "ports": [
+          "input:xv"
+        ]
+      },
+      {
+        "name": "v1",
+        "cast": "const float *",
+        "source": "weight:v1",
+        "ports": [
+          "weight:v1"
+        ]
+      },
+      {
+        "name": "tmp",
+        "cast": "float *",
+        "source": "output:tmp",
+        "ports": [
+          "output:tmp"
+        ]
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "rank_v",
+        "source": "dim:rank_v"
+      },
+      {
+        "name": "rank_begin",
+        "source": "dim:rank_begin"
+      },
+      {
+        "name": "rank_end",
+        "source": "dim:rank_end"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_recurrent_leaf_replay.py"
+    ],
+    "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_vgate_rank_rows]"
+  }
+}

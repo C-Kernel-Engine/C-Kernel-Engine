@@ -11,12 +11,16 @@ import json
 from pathlib import Path
 import re
 
+from diagnostic_records_v8 import CALLBACK_HEADERS, RECORD_HEADERS
+from scalar_result_v8 import valid_scalar_result
 from runtime_extent_contract_v8 import (
     RuntimeExtentContractError,
     normalize_runtime_extents,
 )
 
 
+# Replay only borrows read-only, single-level pointers to these packed C types.
+PACKED_BLOCK_POINTER = re.compile(r"const block_q(?:[45]_[01]|8_0|[34568]_K) *\*")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -30,12 +34,27 @@ def _ident(value: str, where: str) -> str:
     return value
 
 
-def _kernel_map(root: Path, kernel_id: str) -> dict:
+def _kernel_map(root: Path, kernel_id: str, *, replay=False) -> dict:
     _ident(kernel_id, "kernel id")
     path = root / "version" / "v8" / "kernel_maps" / f"{kernel_id}.json"
+    if replay and not path.is_file():
+        # Legacy filenames can differ from their unique registry IDs. Never
+        # trust a caller-supplied path to choose an implementation.
+        registry = json.loads((path.parent / "KERNEL_REGISTRY.json").read_text())
+        matches = [row["_source_file"] for row in registry["kernels"] if row["id"] == kernel_id]
+        if len(matches) == 1 and Path(matches[0]).name == matches[0]:
+            path = path.parent / matches[0]
     if not path.is_file():
         raise CheckedCallCodegenError(f"missing canonical map for {kernel_id}")
-    return json.loads(path.read_text(encoding="utf-8"))
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if replay:
+        if doc.get("id") != kernel_id:
+            raise CheckedCallCodegenError(f"wrong provider identity for {kernel_id}")
+        if not doc.get("impl") and doc.get("signature"):
+            from scripts.check_kernel_representation import implementation
+            doc["impl"] = implementation(doc)
+        doc["_source_file"] = path.name
+    return doc
 
 
 def resolve_entry_segments(entry: dict, ops: list) -> list:
@@ -121,7 +140,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
     selection or model-family behavior occurs here.
     """
     phase = call_ir.get("mode", "prefill")
-    if phase not in {"init", "prefill", "decode", "backward"}:
+    if phase not in {"init", "prefill", "decode", "backward"} and not (provider_replay and phase == "training"):
         raise CheckedCallCodegenError(f"unsupported checked execution phase: {phase!r}")
     entry = call_ir.get("entry")
     ops = call_ir.get("operations")
@@ -142,9 +161,11 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError("entry param must be an object")
         name = _ident(param.get("name"), "entry parameter")
         c_type = param.get("c_type")
-        if not isinstance(c_type, str) or not re.fullmatch(
+        if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
-        ):
+        ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in CALLBACK_HEADERS or c_type in RECORD_HEADERS or c_type in (
+            "CKDataType", "uint64_t *", "const CKTokenizer*", "const char*",
+            "double *", "bool *", "const char **", "float *const *", "const float *const *", "const void *const *")))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
         if name in parameter_types:
@@ -240,7 +261,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         if type(op.get("returns_status")) is not bool or (not provider_replay and not op["returns_status"]):
             raise CheckedCallCodegenError("bounded graph requires checked provider status")
         kernel_id = (op.get("call_abi") or {}).get("kernel_id")
-        kernel = _kernel_map(root, kernel_id)
+        kernel = _kernel_map(root, kernel_id, replay=provider_replay)
+        if provider_replay and op["call_abi"].get("source_file") != kernel["_source_file"]:
+            raise CheckedCallCodegenError(f"wrong replay map filename for {kernel_id}")
         # Older maps use a dictionary for implementation notes. Only the list
         # representation contains registered arithmetic capabilities.
         capabilities = kernel.get("numerical_capabilities")
@@ -251,8 +274,12 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         elif shared_ids and isinstance(capabilities, list) and any(
                 cap["contract_id"] in shared_ids for cap in capabilities):
             raise CheckedCallCodegenError(f"{kernel_id} numerical contract operation missing")
-        required_mode = "backward" if phase == "backward" else "inference"
-        if kernel.get("modes", {}).get(required_mode) is not True:
+        required_mode = phase if phase in ("backward", "training") else "inference"
+        private = kernel.get("impl", {}).get("linkage") == "internal"
+        if private:
+            if not provider_replay or kernel["impl"].get("replay_phase") != phase:
+                raise CheckedCallCodegenError(f"{kernel_id} is private to its implementation")
+        elif kernel.get("modes", {}).get(required_mode) is not True:
             raise CheckedCallCodegenError(f"{kernel_id} is not a {required_mode} provider")
         phases = kernel.get("selection", {}).get("phases")
         declared = kernel.get("provides", {}).get("execution.phase")
@@ -262,7 +289,34 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError(f"resolved function differs from {kernel_id} map")
         declaration = kernel.get("impl", {}).get("c_declaration", "")
         expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
+        if "scalar_result" in kernel["call_abi"] or "replay_return" in kernel["impl"]:
+            scalar = kernel["call_abi"].get("scalar_result", kernel["impl"].get("replay_return"))
+            if "replay_return" in kernel["impl"] and (
+                    "scalar_result" in kernel["call_abi"] or scalar not in ("int", "float")
+                    or "status_convention" in kernel["impl"]):
+                raise CheckedCallCodegenError(f"{kernel_id} invalid provider return contract")
+            result_type = "const char **" if scalar == "const char *" else f"{scalar} *"
+            if (not provider_replay or op["returns_status"] or len(ops) != 1
+                    or ("scalar_result" in kernel["call_abi"] and not valid_scalar_result(kernel))
+                    or parameter_types.get("result") != result_type
+                    or any(arg.get("expr") == "result" for arg in op.get("args", []))):
+                raise CheckedCallCodegenError(f"{kernel_id} requires a typed diagnostic scalar result")
+            if scalar == "bool":
+                lines.insert(0, "#include <stdbool.h>")
+            expected_type = scalar + " "
         attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
+        # Packed block types are declared by the shared quantization ABI.
+        if provider_replay:
+            for c_type, header in (RECORD_HEADERS | CALLBACK_HEADERS).items():
+                directive = f'#include "{header}"'
+                if c_type in declaration and directive not in lines:
+                    lines.insert(3, directive)
+        if provider_replay and "CKTokenizer" in declaration:
+            lines.insert(3, 'typedef struct CKTokenizer CKTokenizer;')
+        if provider_replay and "CKDataType " in declaration and '#include "ckernel_dtype.h"' not in lines:
+            lines.insert(3, '#include "ckernel_dtype.h"')
+        if re.search(r"\bblock_q\w+\b", declaration) and '#include "ckernel_quant.h"' not in lines:
+            lines.insert(3, '#include "ckernel_quant.h"')
         if attention_status and '#include "ckernel_engine.h"' not in lines:
             lines.insert(3, '#include "ckernel_engine.h"')
         if not declaration.startswith(expected_type) and not attention_status:
@@ -324,7 +378,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                         reduction.get("selector") == literal and reduction.get("explicit_selector") is True
                         for reduction in kernel.get("supported_reductions", {}).values()
                     )
-                    if expr != literal or not (re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or declared_selector):
+                    if expr != literal or not (re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or
+                            re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)f", literal)
+                            or declared_selector):
                         raise CheckedCallCodegenError(f"call {index} changes constant {source}")
                     arg_exprs.append(literal)
                     continue
@@ -344,9 +400,15 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                         raise CheckedCallCodegenError("entry argument expression changed after lowering")
                 arg_exprs.append(expr)
             statement = f"{op['function']}({', '.join(arg_exprs)});"
-            if op.get("returns_status"):
+            if "scalar_result" in kernel["call_abi"] or "replay_return" in kernel["impl"]:
+                lines.append("    if (!result) return -1;")
+                lines.append(f"    *result = {statement}")
+            elif op.get("returns_status"):
                 lines.append(f"    status = {statement}")
-                lines.append("    if (status != 0) return status;")
+                if kernel["impl"].get("status_convention") == "one_on_success":
+                    lines.append("    if (status != 1) return status ? status : -1;")
+                else:
+                    lines.append("    if (status != 0) return status;")
             else:
                 lines.append(f"    {statement}")
             for name, result in op.get("produces_runtime_lengths", {}).items():

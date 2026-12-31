@@ -7,31 +7,63 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "geglu_tanh_fp32_exact",
-    "phases": ["prefill", "decode"]
+    "phases": [
+      "prefill",
+      "decode"
+    ]
   },
   "quant": {
     "activation": "fp32",
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["tokens", "2*dim"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Input tensor [tokens, 2*dim], split into [gate, up] along last dim"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "2*dim"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Input tensor [tokens, 2*dim], split into [gate, up] along last dim"
+    }
   ],
   "weights": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["tokens", "dim"], "layout": "token_major_contiguous", "access": "write", "storage_class": "activation", "consumption": "required", "desc": "Exact compacted GeGLU output tensor [tokens, dim], where out = GELU_tanh(gate) * up"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Exact compacted GeGLU output tensor [tokens, dim], where out = GELU_tanh(gate) * up"
+    }
   ],
   "memory_contract": {
     "input_output_overlap": "allowed_with_ascending_serial_compaction",
     "disjoint_buffers": "parallel_independent_rows"
   },
-  "dims": ["tokens", "dim"],
+  "dims": [
+    "tokens",
+    "dim"
+  ],
   "params": [],
   "impl": {
     "function": "geglu_forward_exact_parallel_dispatch",
     "c_declaration": "void geglu_forward_exact_parallel_dispatch(const float *x, float *out, int tokens, int dim);",
     "sources": [
       "src/kernels/geglu_kernels.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -39,7 +71,9 @@
         "function": "geglu_forward_exact_parallel_dispatch",
         "priority": 200,
         "requires": [],
-        "shape_constraints": {"tokens_min": 2},
+        "shape_constraints": {
+          "tokens_min": 2
+        },
         "work_partition": "independent_rows",
         "alias_policy": "dispatch_parallel_only_for_disjoint_buffers"
       },
@@ -55,15 +89,43 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "x", "source": "activation:input", "cast": "const float*", "ports": ["input:x"]},
-      {"name": "out", "source": "output:output", "cast": "float*", "ports": ["output:out"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "dim", "source": "dim:intermediate_size"}
+      {
+        "name": "x",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_geglu.py"],
+    "unit": [
+      "unittest/test_geglu.py",
+      "tests/test_v8_input_leaf_replay.py"
+    ],
     "parity": []
   },
-  "notes": "Exact GeGLU forward: out = GELU_tanh(gate) * up using scalar tanhf semantics. The dispatcher parallelizes disjoint input/output buffers. In-place compaction overlaps unread [tokens, 2*dim] input rows, so it uses the ascending serial reference to prevent cross-row races."
+  "notes": "Exact GeGLU forward: out = GELU_tanh(gate) * up using scalar tanhf semantics. The dispatcher parallelizes disjoint input/output buffers. In-place compaction overlaps unread [tokens, 2*dim] input rows, so it uses the ascending serial reference to prevent cross-row races.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

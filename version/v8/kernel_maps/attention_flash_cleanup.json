@@ -1,0 +1,51 @@
+{
+  "id": "attention_flash_cleanup",
+  "op": "lifecycle",
+  "operation_interface": "lifecycle.attention_flash_cleanup.v1",
+  "variant": "attention_flash_cleanup",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_flash_cleanup",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "none"
+  },
+  "inputs": [],
+  "outputs": [],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "attention_flash_cleanup",
+    "c_declaration": "void attention_flash_cleanup(void);",
+    "sources": [
+      "src/kernels/attention_flash_true.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": []
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lifecycle_leaf_replay.py"
+    ],
+    "oracle": "Lifecycle behavior in tests/test_v8_lifecycle_leaf_replay.py::test_lifecycle_leaf[attention_flash_cleanup]"
+  },
+  "lifecycle": {
+    "action": "cleanup",
+    "companion": "attention_flash_decode"
+  }
+}
