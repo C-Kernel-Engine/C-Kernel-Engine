@@ -1,0 +1,157 @@
+{
+  "id": "ck_rwkv7_token_shift_lerp",
+  "op": "token_shift",
+  "operation_interface": "token_shift.ck_rwkv7_token_shift_lerp.v1",
+  "variant": "ck_rwkv7_token_shift_lerp",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_rwkv7_token_shift_lerp",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "shift_in",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "xm",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "shift_out",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "mu",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_rwkv7_token_shift_lerp",
+    "c_declaration": "int ck_rwkv7_token_shift_lerp(const float *x, const float *shift_in, const float *mu, float *xm, float *shift_out, int dim);",
+    "sources": [
+      "src/kernels/rwkv7_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "shift_in",
+        "cast": "const float *",
+        "source": "activation:shift_in",
+        "ports": [
+          "input:shift_in"
+        ]
+      },
+      {
+        "name": "mu",
+        "cast": "const float *",
+        "source": "weight:mu",
+        "ports": [
+          "weight:mu"
+        ]
+      },
+      {
+        "name": "xm",
+        "cast": "float *",
+        "source": "output:xm",
+        "ports": [
+          "output:xm"
+        ]
+      },
+      {
+        "name": "shift_out",
+        "cast": "float *",
+        "source": "output:shift_out",
+        "ports": [
+          "output:shift_out"
+        ]
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_recurrent_leaf_replay.py"
+    ],
+    "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_token_shift_lerp]"
+  }
+}

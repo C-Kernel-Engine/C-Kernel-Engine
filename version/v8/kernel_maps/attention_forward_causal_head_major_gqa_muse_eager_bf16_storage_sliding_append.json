@@ -267,7 +267,9 @@
     "sources": [
       "src/kernels/attention_kernels.c",
       "src/kernels/gemm_kernels_bf16.c",
-      "src/kernels/softmax_kernels.c"
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -282,11 +284,14 @@
           "-DUSE_ONEDNN"
         ]
       }
-    ]
+    ],
+    "replay_target": "sapphirerapids",
+    "cross_runtime": "onednn312"
   },
   "tests": {
     "unit": [
-      "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+      "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+      "tests/test_v8_bfserve_leaf_replay.py"
     ],
     "parity": [
       {
@@ -429,5 +434,10 @@
     ]
   },
   "operation_interface": "attention.muse_eager_bf16.prefill.append.attention_sliding.v1",
-  "prefill_history_scope": "prior_cache"
+  "prefill_history_scope": "prior_cache",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

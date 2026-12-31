@@ -18,7 +18,12 @@
       "dtype": "fp32",
       "shape": [
         "N"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [],
@@ -29,7 +34,12 @@
       "dtype": "fp32",
       "shape": [
         "N"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "scratch": [],
@@ -72,7 +82,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_relu2.py"
+      "unittest/test_relu2.py",
+      "tests/test_v8_provider_gradients.py"
     ],
     "parity": [
       {
@@ -81,5 +92,62 @@
         "tolerance": "1e-6"
       }
     ]
+  },
+  "operation_interface": "relu2_forward.v1",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:relu2_elems"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "output",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      }
+    ],
+    "differentiation": {
+      "schema": "cke.training.direct-vjp.v1",
+      "operation_interface": "relu2_forward.v1",
+      "gradient_rule": "relu2_backward_f32",
+      "saved_operands": {
+        "x": "input:x"
+      },
+      "constant_bindings": {}
+    },
+    "dimension_bindings": {
+      "relu2_elems": "n"
+    }
   }
 }

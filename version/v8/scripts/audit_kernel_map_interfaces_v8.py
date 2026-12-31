@@ -79,6 +79,29 @@ def _has_complete_interface_abi(doc: Dict[str, Any]) -> bool:
         if isinstance(param, dict)
         for port_id in param.get("ports", [])
     ]
+    if "scalar_result" in (doc.get("call_abi") or {}):
+        if __package__:
+            from .scalar_result_v8 import valid_scalar_result
+        else:
+            from scalar_result_v8 import valid_scalar_result
+        if not valid_scalar_result(doc):
+            return False
+        declared.append("output:result")
+    if doc.get("op") == "lifecycle":
+        effect = doc.get("lifecycle", {})
+        dims = doc.get("dims", [])
+        if (doc.get("selection", {}).get("status") != "diagnostic"
+                or not effect.get("companion") or effect["companion"] == doc.get("id")
+                or effect.get("action") not in ("init", "cleanup", "reset")
+                or any(doc.get(k) != [] for k in ("inputs", "outputs", "weights", "scratch"))
+                or bool(dims) != (effect["action"] == "init")):
+            return False
+        params = [{"name": d, "source": "dim:" + d} for d in dims]
+        impl = doc.get("impl", {})
+        args = ", ".join("int " + d for d in dims) or "void"
+        return (doc.get("call_abi") == {"version": 1, "params": params}
+                and bool(impl.get("function"))
+                and impl.get("c_declaration") == f"void {impl['function']}({args});")
     return bool(expected) and len(declared) == len(set(declared)) and set(declared) == expected
 
 

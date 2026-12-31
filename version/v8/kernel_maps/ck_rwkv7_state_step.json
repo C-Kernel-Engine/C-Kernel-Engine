@@ -1,0 +1,199 @@
+{
+  "id": "ck_rwkv7_state_step",
+  "op": "recurrent_state",
+  "operation_interface": "recurrent_state.ck_rwkv7_state_step.v1",
+  "variant": "ck_rwkv7_state_step",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_rwkv7_state_step",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "w_log",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "kk",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state_in",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "state_out",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_rwkv7_state_step",
+    "c_declaration": "int ck_rwkv7_state_step(const float *w_log, const float *k, const float *v, const float *kk, const float *a, const float *state_in, float *state_out, int head_dim);",
+    "sources": [
+      "src/kernels/rwkv7_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "w_log",
+        "cast": "const float *",
+        "source": "activation:w_log",
+        "ports": [
+          "input:w_log"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float *",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "kk",
+        "cast": "const float *",
+        "source": "activation:kk",
+        "ports": [
+          "input:kk"
+        ]
+      },
+      {
+        "name": "a",
+        "cast": "const float *",
+        "source": "weight:a",
+        "ports": [
+          "weight:a"
+        ]
+      },
+      {
+        "name": "state_in",
+        "cast": "const float *",
+        "source": "activation:state_in",
+        "ports": [
+          "input:state_in"
+        ]
+      },
+      {
+        "name": "state_out",
+        "cast": "float *",
+        "source": "output:state_out",
+        "ports": [
+          "output:state_out"
+        ]
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_recurrent_leaf_replay.py"
+    ],
+    "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_state_step]"
+  }
+}

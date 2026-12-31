@@ -1,28 +1,67 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ]
+  },
   "id": "v_norm",
   "op": "v_norm",
   "variant": "llama_cpu_production_fp32_no_gamma",
-  "quant": {"activation": "fp32", "output": "fp32"},
+  "quant": {
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["T", "D"], "desc": "Input [tokens, dim]"}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "desc": "Input [tokens, dim]"
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "D"], "desc": "RMS-normalized output without learned scale"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "desc": "RMS-normalized output without learned scale"
+    }
   ],
-  "dims": ["tokens", "num_kv_heads", "head_dim"],
+  "dims": [
+    "tokens",
+    "num_kv_heads",
+    "head_dim"
+  ],
   "params": [
-    {"name": "eps", "dtype": "float", "default": 1e-6}
+    {
+      "name": "eps",
+      "dtype": "float",
+      "default": 1e-06
+    }
   ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": null},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": null
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "tokens",
         "param_style": "range",
-        "range": {"min_chunk": 8},
+        "range": {
+          "min_chunk": 8
+        },
         "notes": "Normalize independent token/head rows on the shared pool."
       }
     ]
@@ -30,16 +69,58 @@
   "impl": {
     "function": "gemma4_v_norm_forward_parallel_dispatch",
     "c_declaration": "void gemma4_v_norm_forward_parallel_dispatch(const float *input, float *output, float *rstd_cache, int tokens, int num_kv_heads, int head_dim, float eps);",
-    "sources": ["src/kernels/rmsnorm_kernels.c", "version/v8/src/ck_parallel_prefill_v8.c"]
+    "sources": [
+      "src/kernels/rmsnorm_kernels.c",
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "rstd_cache", "source": "null"},
-    {"name": "tokens", "source": "dim:seq_len"},
-    {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-    {"name": "head_dim", "source": "dim:head_dim"},
-    {"name": "eps", "source": "dim:rms_eps"}
-  ]},
-  "notes": "Unweighted V RMSNorm uses llama.cpp CPU production square/reduction/sqrt order on each independent head row; the existing no-weight ABI and caller-owned scratch are unchanged."
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "source": "null"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  },
+  "notes": "Unweighted V RMSNorm uses llama.cpp CPU production square/reduction/sqrt order on each independent head row; the existing no-weight ABI and caller-owned scratch are unchanged.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

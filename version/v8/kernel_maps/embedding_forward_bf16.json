@@ -1,0 +1,165 @@
+{
+  "id": "embedding_forward_bf16",
+  "op": "embedding",
+  "operation_interface": "embedding.embedding_forward_bf16.v1",
+  "variant": "embedding_forward_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "embedding_forward_bf16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "int32",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "token_ids",
+      "dtype": "int32",
+      "shape": [
+        "token_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "bf16",
+      "shape": [
+        "context_window",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "token_embeddings",
+      "dtype": "bf16",
+      "shape": [
+        "vocab_size",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "pos_embeddings",
+      "dtype": "bf16",
+      "shape": [
+        "context_window",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "token_count",
+    "vocab_size",
+    "embed_dim",
+    "aligned_embed_dim",
+    "context_window",
+    "add_pos"
+  ],
+  "params": [],
+  "impl": {
+    "function": "embedding_forward_bf16",
+    "c_declaration": "void embedding_forward_bf16(const int32_t *token_ids, int token_count, int vocab_size, const uint16_t *token_embeddings, const uint16_t *pos_embeddings, uint16_t *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
+    "sources": [
+      "src/kernels/embedding_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token_ids",
+        "cast": "const int32_t *",
+        "source": "activation:token_ids",
+        "ports": [
+          "input:token_ids"
+        ]
+      },
+      {
+        "name": "token_count",
+        "source": "dim:token_count"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "token_embeddings",
+        "cast": "const uint16_t *",
+        "source": "weight:token_embeddings",
+        "ports": [
+          "weight:token_embeddings"
+        ]
+      },
+      {
+        "name": "pos_embeddings",
+        "cast": "const uint16_t *",
+        "source": "weight:pos_embeddings",
+        "ports": [
+          "weight:pos_embeddings"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "uint16_t *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "context_window",
+        "source": "dim:context_window"
+      },
+      {
+        "name": "add_pos",
+        "source": "dim:add_pos"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[embedding_forward_bf16]"
+  }
+}

@@ -2698,7 +2698,8 @@ def _emit_prefill_quant_rows(op: Dict, seq_idx: int, *, debug_inputs: list[str] 
         raise RuntimeError("prefill quant rows require a resolved activation quantization capability")
     args_list = op.get("args", [])
     x_expr = _find_arg_expr(args_list, arg_name="x") or _find_arg_expr(args_list, arg_name="input")
-    y_expr = _find_arg_expr(args_list, arg_name="y") or _find_arg_expr(args_list, arg_name="output")
+    y_expr = (_find_arg_expr(args_list, source_prefix="output:")
+              or _find_arg_expr(args_list, arg_name="y") or _find_arg_expr(args_list, arg_name="output"))
     k_expr = _find_arg_expr(args_list, arg_name="k")
     if not x_expr or not y_expr or not k_expr:
         raise RuntimeError(f"prefill quant rows missing x/y/k args for op={op.get('op')}")
@@ -2743,7 +2744,7 @@ def _emit_prefill_quant_debug_override(op: Dict, seq_idx: int, config: Dict, *, 
 
     args_list = op.get("args", [])
     x_expr = _find_arg_expr(args_list, arg_name="x") or _find_arg_expr(args_list, arg_name="x_q8")
-    y_expr = _find_arg_expr(args_list, arg_name="y")
+    y_expr = _find_arg_expr(args_list, source_prefix="output:") or _find_arg_expr(args_list, arg_name="y")
     k_expr = _find_arg_expr(args_list, arg_name="k")
     if not x_expr or not y_expr or not k_expr:
         raise RuntimeError("prefill quant override missing x/y/k args")

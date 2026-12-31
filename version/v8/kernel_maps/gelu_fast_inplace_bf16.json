@@ -1,0 +1,112 @@
+{
+  "id": "gelu_fast_inplace_bf16",
+  "op": "gelu",
+  "operation_interface": "gelu.gelu_fast_inplace_bf16.v1",
+  "variant": "gelu_fast_inplace_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gelu_fast_inplace_bf16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "data",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_data",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:data"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * n",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gelu_fast_inplace_bf16",
+    "c_declaration": "void gelu_fast_inplace_bf16(uint16_t *data, size_t n, float *scratch);",
+    "sources": [
+      "src/kernels/gelu_kernels_bf16.c",
+      "src/kernels/gelu_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "data",
+        "cast": "uint16_t *",
+        "source": "activation:data",
+        "ports": [
+          "input:data",
+          "output:new_data"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[gelu_fast_inplace_bf16]"
+  }
+}

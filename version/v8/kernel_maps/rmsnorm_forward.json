@@ -133,7 +133,9 @@
     "c_declaration": "void rmsnorm_forward_parallel_dispatch(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
     "sources": [
       "src/kernels/rmsnorm_kernels.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
     ],
     "variants": [
       {
@@ -225,7 +227,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_rmsnorm.py"
+      "unittest/test_rmsnorm.py",
+      "tests/test_v8_input_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"

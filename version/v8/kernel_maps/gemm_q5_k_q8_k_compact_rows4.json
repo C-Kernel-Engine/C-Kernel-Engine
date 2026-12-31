@@ -1,0 +1,138 @@
+{
+  "id": "gemm_q5_k_q8_k_compact_rows4",
+  "op": "gemm",
+  "operation_interface": "gemm.gemm_q5_k_q8_k_compact_rows4.v1",
+  "variant": "gemm_q5_k_q8_k_compact_rows4",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_q5_k_q8_k_compact_rows4",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_k",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input_rows",
+      "dtype": "q8_k",
+      "shape": [
+        "rows",
+        "input_dim"
+      ],
+      "layout": "pointer_array",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "output_stride"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "q5_k",
+      "shape": [
+        "output_dim",
+        "input_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "output_stride",
+    "rows",
+    "output_dim",
+    "input_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_q5_k_q8_k_compact_rows4",
+    "c_declaration": "void gemm_q5_k_q8_k_compact_rows4(float *output, int output_stride, const void *weights, const void *const *input_rows, int rows, int output_dim, int input_dim);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_k.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_stride",
+        "source": "dim:output_stride"
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "input_rows",
+        "cast": "const void *const *",
+        "source": "activation:input_rows",
+        "ports": [
+          "input:input_rows"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "output_dim",
+        "source": "dim:output_dim"
+      },
+      {
+        "name": "input_dim",
+        "source": "dim:input_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_tiles_leaf_replay.py"
+    ],
+    "oracle": "Independent tile reference in tests/test_v8_tiles_leaf_replay.py::test_tiles_leaf[gemm_q5_k_q8_k_compact_rows4]"
+  }
+}

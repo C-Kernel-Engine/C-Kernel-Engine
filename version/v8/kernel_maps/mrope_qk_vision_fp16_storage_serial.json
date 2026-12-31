@@ -1,0 +1,224 @@
+{
+  "id": "mrope_qk_vision_fp16_storage_serial",
+  "op": "mrope_vision",
+  "operation_interface": "mrope_vision.explicit_positions.fp32.v1",
+  "variant": "mrope_qk_vision_fp16_storage_serial",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mrope_qk_vision_fp16_storage_serial",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "positions",
+      "dtype": "int32",
+      "shape": [
+        "4",
+        "num_tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:q"
+    },
+    {
+      "name": "new_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:k"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "n_dims"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mrope_qk_vision_fp16_storage",
+    "c_declaration": "void mrope_qk_vision_fp16_storage(float *q, float *k, const int32_t *positions, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int n_dims, int section_0, int section_1, int section_2, int section_3, int n_ctx_orig, float freq_base, float freq_scale, float ext_factor, float attn_factor, float beta_fast, float beta_slow);",
+    "sources": [
+      "src/kernels/rope_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q",
+          "output:new_q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k",
+          "output:new_k"
+        ]
+      },
+      {
+        "name": "positions",
+        "cast": "const int32_t *",
+        "source": "activation:positions",
+        "ports": [
+          "input:positions"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "n_dims",
+        "source": "dim:n_dims"
+      },
+      {
+        "name": "section_0",
+        "source": "runtime:section_0"
+      },
+      {
+        "name": "section_1",
+        "source": "runtime:section_1"
+      },
+      {
+        "name": "section_2",
+        "source": "runtime:section_2"
+      },
+      {
+        "name": "section_3",
+        "source": "runtime:section_3"
+      },
+      {
+        "name": "n_ctx_orig",
+        "source": "runtime:n_ctx_orig"
+      },
+      {
+        "name": "freq_base",
+        "source": "runtime:freq_base"
+      },
+      {
+        "name": "freq_scale",
+        "source": "runtime:freq_scale"
+      },
+      {
+        "name": "ext_factor",
+        "source": "runtime:ext_factor"
+      },
+      {
+        "name": "attn_factor",
+        "source": "runtime:attn_factor"
+      },
+      {
+        "name": "beta_fast",
+        "source": "runtime:beta_fast"
+      },
+      {
+        "name": "beta_slow",
+        "source": "runtime:beta_slow"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent rotation reference in tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[mrope_qk_vision_fp16_storage_serial]"
+  }
+}

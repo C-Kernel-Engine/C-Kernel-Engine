@@ -1,0 +1,89 @@
+{
+  "id": "gelu_pytorch_erf_f32_inplace",
+  "op": "gelu_erf",
+  "operation_interface": "gelu_erf.vector.inplace.fp32.v1",
+  "variant": "gelu_pytorch_erf_f32_inplace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gelu_pytorch_erf_f32_inplace",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "data",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:data"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gelu_pytorch_erf_f32_inplace",
+    "c_declaration": "void gelu_pytorch_erf_f32_inplace(float *data, size_t n);",
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "data",
+        "cast": "float *",
+        "source": "activation:data",
+        "ports": [
+          "input:data",
+          "output:result"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[gelu_pytorch_erf_f32_inplace]"
+  }
+}
