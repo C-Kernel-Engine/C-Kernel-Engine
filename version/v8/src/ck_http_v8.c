@@ -1730,7 +1730,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
         return audio_status(host, c, 0);
     if (!strcmp(method, "GET") && (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
-        return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true}");
+        return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true,\"ready\":true}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
         return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\"}");
     if (host->session && !strncmp(path, "/v1/responses/", 14))

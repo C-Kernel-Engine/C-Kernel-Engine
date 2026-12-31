@@ -3,57 +3,223 @@
   "op": "embedding_lookup_token_major_checked",
   "operation_interface": "embedding.checked_token_major.fp32.v1",
   "variant": "checked_i32_ids_fp32_table_token_major",
-  "selection": {"status": "candidate", "priority": 100,
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
     "equivalence_group": "embedding.checked_token_major.fp32.v1",
-    "phases": ["prefill", "decode"]},
-  "quant": {"weight": "fp32", "activation": "i32", "output": "fp32"},
-  "inputs": [{"name": "ids", "dtype": "i32", "shape": ["T"],
-    "layout": "token_contiguous", "placement": "local", "access": "read",
-    "storage_class": "activation", "consumption": "required"}],
-  "weights": [{"name": "table", "dtype": "fp32", "shape": ["V", "C"],
-    "layout": "row_major_table_stride", "placement": "local", "access": "read",
-    "storage_class": "weight", "consumption": "required"}],
-  "outputs": [{"name": "output", "dtype": "fp32", "shape": ["T", "C"],
-    "layout": "token_major_output_stride", "placement": "local", "access": "write",
-    "storage_class": "activation", "consumption": "required"}],
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "i32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "ids",
+      "dtype": "i32",
+      "shape": [
+        "T"
+      ],
+      "layout": "token_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "table",
+      "dtype": "fp32",
+      "shape": [
+        "V",
+        "C"
+      ],
+      "layout": "row_major_table_stride",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "C"
+      ],
+      "layout": "token_major_output_stride",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "scratch": [],
-  "dims": ["T", "V", "C"],
-  "impl": {"function": "audio_text_embedding_token_major_f32",
+  "dims": [
+    "T",
+    "V",
+    "C"
+  ],
+  "impl": {
+    "function": "audio_text_embedding_token_major_f32",
     "c_declaration": "int audio_text_embedding_token_major_f32(const int32_t *ids, size_t id_elements, const float *table, size_t table_elements, size_t vocabulary, size_t channels, size_t table_stride, float *output, size_t output_elements, size_t tokens, size_t output_stride);",
-    "sources": ["src/kernels/audio_text_embedding.c"]},
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{"contract_id": "embedding_exact_token_major_fp32",
-    "status": "validated", "phases": ["prefill", "decode"],
-    "function": "audio_text_embedding_token_major_f32", "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial",
-      "work_partition": ["serial"], "dispatch": ["inline"],
-      "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none",
-      "deterministic": true, "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "independent_outputs"}}],
-  "call_abi": {"version": 1, "params": [
-    {"name": "ids", "source": "activation:ids", "cast": "const int32_t*", "ports": ["input:ids"]},
-    {"name": "id_elements", "source": "runtime:id_elements", "value_type": "size_t"},
-    {"name": "table", "source": "weight:table", "cast": "const float*", "ports": ["weight:table"]},
-    {"name": "table_elements", "source": "runtime:table_elements", "value_type": "size_t"},
-    {"name": "vocabulary", "source": "runtime:vocabulary", "value_type": "size_t"},
-    {"name": "channels", "source": "runtime:channels", "value_type": "size_t"},
-    {"name": "table_stride", "source": "runtime:table_stride", "value_type": "size_t"},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "output_elements", "source": "runtime:output_elements", "value_type": "size_t"},
-    {"name": "tokens", "source": "runtime:tokens", "value_type": "size_t"},
-    {"name": "output_stride", "source": "runtime:output_stride", "value_type": "size_t"}
-  ]},
-  "call_constant_contract": {"shape_symbols": {"T": "tokens", "V": "vocabulary", "C": "channels"},
+    "sources": [
+      "src/kernels/audio_text_embedding.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "embedding_exact_token_major_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "audio_text_embedding_token_major_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "ids",
+        "source": "activation:ids",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:ids"
+        ]
+      },
+      {
+        "name": "id_elements",
+        "source": "runtime:id_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "table",
+        "source": "weight:table",
+        "cast": "const float*",
+        "ports": [
+          "weight:table"
+        ]
+      },
+      {
+        "name": "table_elements",
+        "source": "runtime:table_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "vocabulary",
+        "source": "runtime:vocabulary",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "table_stride",
+        "source": "runtime:table_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:tokens",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_stride",
+        "source": "runtime:output_stride",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "T": "tokens",
+      "V": "vocabulary",
+      "C": "channels"
+    },
     "buffer_spans": [
-      {"pointer": "ids", "elements": "id_elements", "rows": 1,
-       "width": "tokens", "element_bytes": 4},
-      {"pointer": "table", "elements": "table_elements", "rows": "vocabulary",
-       "width": "channels", "stride": "table_stride", "element_bytes": 4},
-      {"pointer": "output", "elements": "output_elements", "rows": "tokens",
-       "width": "channels", "stride": "output_stride", "physical_row_stride": true,
-       "element_bytes": 4}]},
-  "tests": {"unit": ["tests/test_v8_qwen3_tts_predictor_feedback.py"],
-    "oracle": "Exact NumPy row gather and pinned predictor codec embedding"},
+      {
+        "pointer": "ids",
+        "elements": "id_elements",
+        "rows": 1,
+        "width": "tokens",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "table",
+        "elements": "table_elements",
+        "rows": "vocabulary",
+        "width": "channels",
+        "stride": "table_stride",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "tokens",
+        "width": "channels",
+        "stride": "output_stride",
+        "physical_row_stride": true,
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_qwen3_tts_predictor_feedback.py",
+      "tests/test_v8_nemotron_asr_predictor.py",
+      "tests/test_v8_deepseek_mtp.py"
+    ],
+    "oracle": "Exact NumPy row gather and pinned predictor codec embedding"
+  },
   "notes": "Checked exact token-major lookup. The output and padding remain unchanged on rejection; no hidden allocation or backward support."
 }

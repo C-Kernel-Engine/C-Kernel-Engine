@@ -1,7 +1,8 @@
 {
   "tests": {
     "unit": [
-      "tests/test_v8_circuit_providers.py"
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
     ]
   },
   "id": "rmsnorm_forward_strided_f32",
@@ -81,7 +82,8 @@
     "function": "rmsnorm_forward_strided_f32",
     "c_declaration": "void rmsnorm_forward_strided_f32(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int input_stride, int output_stride, float eps);",
     "sources": [
-      "src/kernels/rmsnorm_kernels.c"
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ckernel_strict.c"
     ]
   },
   "notes": "RMSNorm over D logical values with independent physical input and output row strides.",

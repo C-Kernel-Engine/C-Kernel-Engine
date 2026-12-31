@@ -3,56 +3,206 @@
   "op": "select_next_id_checked",
   "operation_interface": "tensor.argmax.last_row.stop_policy.checked.fp32.v1",
   "variant": "finite_first_index_min_frames_eos_budget",
-  "selection": {"status": "candidate", "priority": 100,
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
     "equivalence_group": "tensor.argmax.last_row.stop_policy.checked.fp32.v1",
-    "phases": ["prefill", "decode"]},
-  "quant": {"weight": "none", "activation": "fp32", "output": "i32"},
-  "inputs": [{"name": "values", "dtype": "fp32", "shape": ["R", "C"],
-    "layout": "row_major_strided", "placement": "local", "access": "read",
-    "storage_class": "activation", "consumption": "required"}],
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "i32"
+  },
+  "inputs": [
+    {
+      "name": "values",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "C"
+      ],
+      "layout": "row_major_strided",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "weights": [],
-  "outputs": [{"name": "index", "dtype": "i32", "shape": [1],
-    "layout": "scalar", "placement": "local", "access": "write",
-    "storage_class": "activation", "consumption": "required"}],
+  "outputs": [
+    {
+      "name": "index",
+      "dtype": "i32",
+      "shape": [
+        1
+      ],
+      "layout": "scalar",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "scratch": [],
-  "dims": ["R", "C"],
-  "impl": {"function": "ck_select_next_id_checked_f32",
+  "dims": [
+    "R",
+    "C"
+  ],
+  "impl": {
+    "function": "ck_select_next_id_checked_f32",
     "c_declaration": "int ck_select_next_id_checked_f32(const float *values, size_t values_elements, size_t rows, size_t channels, size_t row_stride, size_t emitted_frames, size_t min_frames, size_t max_frames, size_t stop_id, size_t suppressed_begin, size_t suppressed_end, int32_t *selected, size_t selected_elements);",
-    "sources": ["src/kernels/select_next_id_checked.c"]},
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{"contract_id": "select_next_id_first_index_stop_policy_fp32",
-    "status": "validated", "phases": ["prefill", "decode"],
-    "function": "ck_select_next_id_checked_f32", "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {
-      "runtime": "serial", "work_partition": ["serial"],
-      "dispatch": ["inline"], "reduction_order_effect": "contract_defined"}},
-    "arithmetic": {"partial_accumulator": "fp32", "merge_order": "first_index_on_tie",
-      "deterministic": true, "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "serial"}}],
-  "call_abi": {"version": 1, "params": [
-    {"name": "values", "source": "activation:values", "cast": "const float*", "ports": ["input:values"]},
-    {"name": "values_elements", "source": "runtime:values_elements", "value_type": "size_t"},
-    {"name": "rows", "source": "runtime:rows", "value_type": "size_t"},
-    {"name": "channels", "source": "runtime:channels", "value_type": "size_t"},
-    {"name": "row_stride", "source": "runtime:row_stride", "value_type": "size_t"},
-    {"name": "emitted_frames", "source": "runtime:emitted_frames", "value_type": "size_t"},
-    {"name": "min_frames", "source": "runtime:min_frames", "value_type": "size_t"},
-    {"name": "max_frames", "source": "runtime:max_frames", "value_type": "size_t"},
-    {"name": "stop_id", "source": "runtime:stop_id", "value_type": "size_t"},
-    {"name": "suppressed_begin", "source": "runtime:suppressed_begin", "value_type": "size_t"},
-    {"name": "suppressed_end", "source": "runtime:suppressed_end", "value_type": "size_t"},
-    {"name": "selected", "source": "output:index", "cast": "int32_t*", "ports": ["output:index"]},
-    {"name": "selected_elements", "source": "runtime:selected_elements", "value_type": "size_t"}
-  ]},
-  "call_constant_contract": {"shape_symbols": {"R": "rows", "C": "channels"},
+    "sources": [
+      "src/kernels/select_next_id_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "select_next_id_first_index_stop_policy_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "ck_select_next_id_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "first_index_on_tie",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "values",
+        "source": "activation:values",
+        "cast": "const float*",
+        "ports": [
+          "input:values"
+        ]
+      },
+      {
+        "name": "values_elements",
+        "source": "runtime:values_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "row_stride",
+        "source": "runtime:row_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "emitted_frames",
+        "source": "runtime:emitted_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "min_frames",
+        "source": "runtime:min_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "max_frames",
+        "source": "runtime:max_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "stop_id",
+        "source": "runtime:stop_id",
+        "value_type": "size_t"
+      },
+      {
+        "name": "suppressed_begin",
+        "source": "runtime:suppressed_begin",
+        "value_type": "size_t"
+      },
+      {
+        "name": "suppressed_end",
+        "source": "runtime:suppressed_end",
+        "value_type": "size_t"
+      },
+      {
+        "name": "selected",
+        "source": "output:index",
+        "cast": "int32_t*",
+        "ports": [
+          "output:index"
+        ]
+      },
+      {
+        "name": "selected_elements",
+        "source": "runtime:selected_elements",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows",
+      "C": "channels"
+    },
     "buffer_spans": [
-      {"pointer": "values", "elements": "values_elements", "rows": "rows",
-       "width": "channels", "stride": "row_stride", "physical_row_stride": true,
-       "element_bytes": 4},
-      {"pointer": "selected", "elements": "selected_elements", "rows": 1,
-       "width": 1, "element_bytes": 4}]},
-  "tests": {"unit": ["tests/test_v8_select_next_id_checked.py",
-                     "tests/test_v8_qwen3_tts_second_generated_frame.py"],
-    "oracle": "Independent first-maximum selection with minimum-frame EOS suppression and explicit budget verdict"},
+      {
+        "pointer": "values",
+        "elements": "values_elements",
+        "rows": "rows",
+        "width": "channels",
+        "stride": "row_stride",
+        "physical_row_stride": true,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "selected",
+        "elements": "selected_elements",
+        "rows": 1,
+        "width": 1,
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_select_next_id_checked.py",
+      "tests/test_v8_qwen3_tts_second_generated_frame.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
+    "oracle": "Independent first-maximum selection with minimum-frame EOS suppression and explicit budget verdict"
+  },
   "notes": "Return 0 for a non-stop ID, 1 for selected stop ID, 2 for frame-budget exhaustion, and negative for invalid input. A declared suppressed ID range excludes all IDs except the stop ID once min_frames is met. Generated checked calls propagate positive control status and skip dependents. Selection is unchanged on invalid input or budget exhaustion; EOS writes its ID."
 }

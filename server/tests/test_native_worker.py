@@ -1,11 +1,12 @@
 """Packaging tests run on the builder. The worker image has no test dependencies."""
+import json
 from pathlib import Path
 import platform
 import subprocess
 import tempfile
 import unittest
 
-from server.native.stage_worker import dependencies, stage
+from server.native.stage_worker import dependencies, stage, stage_release
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,6 +43,36 @@ class NativeWorkerTests(unittest.TestCase):
             self.assertFalse(list(out.rglob("unrelated")))
             with self.assertRaises(FileExistsError):
                 stage(host, out)
+
+    @unittest.skipUnless(platform.system() == "Linux", "Linux ELF release")
+    def test_model_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp)
+            host = bundle / "ck-host-v8"
+            adapter = bundle / "adapter"
+            subprocess.run(["cc", "-x", "c", "-", "-o", host],
+                           input=b"int main(void){return 0;}", check=True)
+            adapter.write_bytes(host.read_bytes())
+            (bundle / "weights.bump").write_bytes(b"private")
+            (bundle / "SHA256SUMS").write_text("fixture")
+            report = bundle / "ir_report.html"
+            report.write_text("model-specific report")
+            out = bundle / "deployment"
+            with self.assertRaises(ValueError):
+                stage_release(bundle / "weights.bump", adapter, bundle)
+            with self.assertRaises(FileNotFoundError):
+                stage_release(host, bundle / "missing", bundle)
+            self.assertFalse(out.exists())
+            stage_release(host, adapter, bundle)
+            manifest = json.loads((out / "manifest.json").read_text())
+            self.assertEqual((out / manifest["worker"]["report"]).read_bytes(), report.read_bytes())
+            self.assertTrue(manifest["control"]["read_only"])
+            self.assertEqual((out / manifest["control"]["executable"]).read_bytes(), adapter.read_bytes())
+            self.assertFalse(list((out / "control").rglob("ir_report.html")))
+            self.assertFalse(list(out.rglob("weights.bump")))
+            subprocess.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=out, check=True)
+            with self.assertRaises(FileExistsError):
+                stage_release(host, adapter, bundle)
 
     @unittest.skipUnless(platform.machine() == "aarch64", "requires native AArch64 compiler")
     def test_arm_host_build_features(self):

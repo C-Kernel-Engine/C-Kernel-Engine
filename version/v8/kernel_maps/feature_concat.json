@@ -15,7 +15,11 @@
         "rows",
         "main_dim"
       ],
-      "desc": "Main output rows"
+      "desc": "Main output rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "branch_input",
@@ -25,7 +29,11 @@
         "rows",
         "branch_slice_dim"
       ],
-      "desc": "Collected branch slices laid out as contiguous [slice][row][feature] blocks"
+      "desc": "Collected branch slices laid out as contiguous [slice][row][feature] blocks",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -38,7 +46,11 @@
         "rows",
         "main_dim + num_branch_slices * branch_slice_dim"
       ],
-      "desc": "Final stitched output"
+      "desc": "Final stitched output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -72,17 +84,26 @@
       {
         "cast": "const float*",
         "name": "main_input",
-        "source": "activation:main_input"
+        "source": "activation:main_input",
+        "ports": [
+          "input:main_input"
+        ]
       },
       {
         "cast": "const float*",
         "name": "branch_input",
-        "source": "activation:branch_input"
+        "source": "activation:branch_input",
+        "ports": [
+          "input:branch_input"
+        ]
       },
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:output"
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "rows",
@@ -106,5 +127,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "feature_concat.feature_concat.v1"
 }

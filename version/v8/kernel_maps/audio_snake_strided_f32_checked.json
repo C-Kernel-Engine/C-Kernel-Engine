@@ -7,57 +7,222 @@
     "status": "candidate",
     "priority": 100,
     "equivalence_group": "audio_snake_strided_f32_checked",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
-  "quant": {"weight": "fp32", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["C", "T"], "layout": "channel_major_strided", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T"
+      ],
+      "layout": "channel_major_strided",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [
-    {"name": "alpha", "dtype": "fp32", "shape": ["C"], "layout": "channel_contiguous", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "required"}
+    {
+      "name": "alpha",
+      "dtype": "fp32",
+      "shape": [
+        "C"
+      ],
+      "layout": "channel_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["C", "T"], "layout": "channel_major_strided", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T"
+      ],
+      "layout": "channel_major_strided",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "scratch": [],
-  "dims": ["input_elements", "input_stride", "alpha_elements", "output_elements", "output_stride", "channels", "frames"],
+  "dims": [
+    "input_elements",
+    "input_stride",
+    "alpha_elements",
+    "output_elements",
+    "output_stride",
+    "channels",
+    "frames"
+  ],
   "impl": {
     "function": "audio_snake_strided_f32_checked",
     "c_declaration": "int audio_snake_strided_f32_checked(const float *input, size_t input_elements, size_t input_stride, const float *alpha, size_t alpha_elements, float *output, size_t output_elements, size_t output_stride, size_t channels, size_t frames);",
-    "sources": ["src/kernels/audio_snake_checked.c"]
-  },
-  "modes": {"inference": true, "training": false, "backward": false},
-  "call_constant_contract": {
-    "shape_symbols": {"C": "snake_channels", "T": "snake_frames"},
-    "buffer_spans": [
-      {"pointer": "input", "elements": "snake_input_elements", "stride": "snake_input_stride", "physical_row_stride": true, "rows": "snake_channels", "width": "snake_frames", "element_bytes": 4},
-      {"pointer": "alpha", "elements": "snake_alpha_elements", "rows": "snake_channels", "width": 1, "element_bytes": 4},
-      {"pointer": "output", "elements": "snake_output_elements", "stride": "snake_output_stride", "physical_row_stride": true, "rows": "snake_channels", "width": "snake_frames", "element_bytes": 4}
+    "sources": [
+      "src/kernels/audio_snake_checked.c"
     ]
   },
-  "numerical_capabilities": [{
-    "contract_id": "audio_snake_scalar_libm_sinf_fp32_v1",
-    "status": "validated", "phases": ["prefill"],
-    "function": "audio_snake_strided_f32_checked", "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "serial"}
-  }],
-  "call_abi": {"version": 1, "params": [
-    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
-    {"name": "input_elements", "source": "runtime:snake_input_elements", "value_type": "size_t"},
-    {"name": "input_stride", "source": "runtime:snake_input_stride", "value_type": "size_t"},
-    {"name": "alpha", "source": "weight:alpha", "cast": "const float*", "ports": ["weight:alpha"]},
-    {"name": "alpha_elements", "source": "runtime:snake_alpha_elements", "value_type": "size_t"},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "output_elements", "source": "runtime:snake_output_elements", "value_type": "size_t"},
-    {"name": "output_stride", "source": "runtime:snake_output_stride", "value_type": "size_t"},
-    {"name": "channels", "source": "runtime:snake_channels", "value_type": "size_t"},
-    {"name": "frames", "source": "runtime:snake_frames", "value_type": "size_t"}
-  ]},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "C": "snake_channels",
+      "T": "snake_frames"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "snake_input_elements",
+        "stride": "snake_input_stride",
+        "physical_row_stride": true,
+        "rows": "snake_channels",
+        "width": "snake_frames",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "alpha",
+        "elements": "snake_alpha_elements",
+        "rows": "snake_channels",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "snake_output_elements",
+        "stride": "snake_output_stride",
+        "physical_row_stride": true,
+        "rows": "snake_channels",
+        "width": "snake_frames",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_snake_scalar_libm_sinf_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_snake_strided_f32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:snake_input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "input_stride",
+        "source": "runtime:snake_input_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "alpha",
+        "source": "weight:alpha",
+        "cast": "const float*",
+        "ports": [
+          "weight:alpha"
+        ]
+      },
+      {
+        "name": "alpha_elements",
+        "source": "runtime:snake_alpha_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:snake_output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_stride",
+        "source": "runtime:snake_output_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:snake_channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "frames",
+        "source": "runtime:snake_frames",
+        "value_type": "size_t"
+      }
+    ]
+  },
   "tests": {
-    "unit": ["tests/test_v8_audio_snake_checked_oracle.py", "tests/test_v8_audio_snake_generated.py", "tests/test_v8_kokoro_source_residual_prefix.py", "tests/test_v8_kokoro_source_residual_first_pair.py", "tests/test_v8_kokoro_source_residual_block0.py"],
+    "unit": [
+      "tests/test_v8_audio_snake_checked_oracle.py",
+      "tests/test_v8_audio_snake_generated.py",
+      "tests/test_v8_kokoro_source_residual_prefix.py",
+      "tests/test_v8_kokoro_source_residual_first_pair.py",
+      "tests/test_v8_kokoro_source_residual_block0.py",
+      "tests/test_v8_kokoro_generated_waveform.py"
+    ],
     "oracle": "Committed PyTorch 2.8 fixtures and optional live PyTorch for channelwise Snake; padded strides, tails, 256-channel geometry, rejection, and repeated execution"
   },
-  "constraints": {"notes": "Channels and valid frames positive. Alpha is finite, nonzero, and one value per channel. Input, alpha, and output are disjoint. All valid input and results are finite; complete preflight leaves output unchanged on rejection. No heap, scratch, or global state."},
+  "constraints": {
+    "notes": "Channels and valid frames positive. Alpha is finite, nonzero, and one value per channel. Input, alpha, and output are disjoint. All valid input and results are finite; complete preflight leaves output unchanged on rejection. No heap, scratch, or global state."
+  },
   "notes": "Inference-only scalar reference provider for x + sin(alpha*x)^2/alpha. Uses FP32 intermediate operations and system sinf; it does not promise bitwise agreement across libc or PyTorch backends. The valid frame count is distinct from physical row stride and capacity."
 }
