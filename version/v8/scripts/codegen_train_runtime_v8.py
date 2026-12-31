@@ -22,12 +22,20 @@ import json
 import math
 import re
 import struct
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REGISTRY_ROOT = SCRIPT_DIR.parent
+sys.path.insert(0, str(SCRIPT_DIR))
+try:
+    from generate_train_exec_plan_v8 import validate_plan
+    from generated_composition_contract_v8 import training_digest
+    from lower_ir2_backward_v8 import validate_circuit_stitch
+finally:
+    sys.path.pop(0)
 DEFAULT_REGISTRY = REGISTRY_ROOT / "kernel_maps" / "KERNEL_REGISTRY.json"
 DEFAULT_BINDINGS = REGISTRY_ROOT / "training" / "kernel_bindings.json"
 
@@ -170,18 +178,8 @@ def _load_train_layout_offsets(
 
 
 def _load_train_exec_plan(exec_plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    by_op: Dict[int, Dict[str, Any]] = {}
-    if isinstance(exec_plan, dict):
-        for row in (exec_plan.get("ops") or []):
-            if not isinstance(row, dict):
-                continue
-            op_id = row.get("op_id")
-            if not isinstance(op_id, int):
-                try:
-                    op_id = int(op_id)
-                except Exception:
-                    continue
-            by_op[int(op_id)] = row
+    # validate_plan has already matched every row against the live IR.
+    by_op = {row["op_id"]: row for row in exec_plan["ops"]} if exec_plan else {}
     return {
         "by_op_id": by_op,
         "runtime": (exec_plan.get("runtime") if isinstance(exec_plan, dict) else {}),
@@ -1479,6 +1477,13 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     if used_native_contexts != set(native_context_bindings):
         raise ValueError("native context declarations must match consumed entry arguments")
     op_by_id = {int(op["op_id"]): op for op in all_ops if isinstance(op, dict) and "op_id" in op}
+    if exec_plan is not None:
+        validate_plan(ir2, exec_plan)
+    gradient_edges = []
+    if ("training_integer_inputs" in cfg
+            or any(op.get("map_call") and op.get("role") == "loss_seed" for op in backward_ops)):
+        gradient_edges = validate_circuit_stitch(
+            forward_ops, backward_ops, ir2["tensors"], _kernel_registry_map(registry))
     exec_plan_info = _load_train_exec_plan(exec_plan)
     exec_plan_by_op = exec_plan_info["by_op_id"]
     # RoPE forward kernels expect precomputed cos/sin caches. If present in IR,
@@ -5487,6 +5492,12 @@ void ck_train_set_observer(CKTrainObserver fn) { g_observer = fn; }
         "activation_snapshot_floats": int(activation_snapshot_floats),
         "optimizer_state_snapshot_floats": int(optimizer_state_snapshot_floats),
         "accum_snapshot_floats": int(accum_snapshot_floats),
+        "training_ir_sha256": training_digest(ir2),
+        "gradient_edges": gradient_edges,
+        "accum_snapshot_regions": {
+            region: list(region_offsets[region]) for region in ("grads", "grad_activations")
+            if region in region_offsets
+        },
         "tensor_slots": [
             {
                 "index": int(i),
