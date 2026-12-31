@@ -56,6 +56,45 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(rows["packed_projection_forward"]["gradient_rules"], ["packed_projection_backward"])
         self.assertNotIn("gradient_rules", rows["latent_mxfp4_checked"])
 
+    def test_shared_backward_counts_sources_once_and_preserves_roles(self):
+        ledger = self.ledger.inventory()
+        groups = {g["backward"]: g for g in ledger["shared_adjoints"]}
+        for family, bindings in ledger["inference_bindings"].items():
+            sources = {r["forward"] for g in groups.values() for r in g["routes"]
+                       if r["family"] == family and r["inference"]}
+            self.assertEqual(sources, set(bindings["paired"]))
+        linear = groups["linear_rows_backward_train_f32"]
+        roles = {r["forward"]: r["weights"] for r in linear["routes"]}
+        self.assertEqual(roles["linear_rows_checked_f32"], ["weight", "bias?"])
+        for kid in ("linear_rows_checked_no_bias_f32", "linear_rows_checked_no_bias_lanes8_f32"):
+            self.assertEqual(roles[kid], ["weight"])
+        packed = groups["packed_projection_backward"]["routes"]
+        self.assertTrue(all(r["inputs"] == ["input"] and not r["weights"] for r in packed))
+
+    def test_shared_reduction_is_counted_once_across_source_families(self):
+        rows = self.ledger.inventory()["shared_adjoints"]
+        groups = [r for r in rows if r["backward"] == "indexed_rows_backward_train_f32"]
+        self.assertEqual(len(groups), 1)
+        sources = set(groups[0]["inference"])
+        self.assertTrue({"broadcast_add_rows_bf16_checked",
+                         "broadcast_add_rows_checked_f32"} <= sources)
+        for group in rows:
+            self.assertEqual(group["inference"], sorted(set(group["inference"])))
+            self.assertLessEqual(set(group["inference"]), set(group["forward"]))
+
+    def test_shared_backward_distinguishes_variants_and_composition(self):
+        groups = {g["backward"]: g for g in self.ledger.inventory()["shared_adjoints"]}
+        erf = "gelu_rows_erf_checked_f32"
+        self.assertIn(erf, groups["activation_train_bf16_backward"]["inference"])
+        self.assertIn(erf, groups["gelu_erf_backward_checked_f32"]["inference"])
+        self.assertNotIn(erf, groups["activation_train_f32_backward"]["inference"])
+        source = "broadcast_add_rows_bf16_checked"
+        self.assertIn(source, groups["binary_bf16_train_backward"]["inference"])
+        reduction = groups["indexed_rows_backward_train_f32"]
+        self.assertEqual(reduction["inference"].count(source), 1)
+        self.assertEqual({r["path"] for r in reduction["routes"] if r["forward"] == source},
+                         {"reduce shared input", "reduce shared parameter"})
+
     def test_inference_binding_partition_requires_explicit_rule_or_rewrite(self):
         ledger = self.ledger.inventory()
         for family, groups in ledger["inference_bindings"].items():
