@@ -457,8 +457,8 @@ request validation, tool choice, IDs, storage, SSE and cancellation. Python
 and Jinja provide offline reference behavior. The client executes tools.
 A legacy protocol string alone cannot enable tool requests. Regenerate old
 tool-enabled bundles before deploying this worker. Plain text can still run
-without an adapter. The standalone compatibility CLI retains its older
-template fallback. The native worker excludes that fallback.
+without an adapter. Both the native CLI and worker require a runtime descriptor.
+The CLI also uses the generated chat formatter for templated turns.
 
 | Circuit | Wire protocol | Scope |
 |---|---|---|
