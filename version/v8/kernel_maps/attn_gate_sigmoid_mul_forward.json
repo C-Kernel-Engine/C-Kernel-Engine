@@ -9,26 +9,75 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["R", "D"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Attention output rows"},
-    {"name": "gate", "dtype": "fp32", "shape": ["R", "D"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Gate rows to sigmoid"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Attention output rows"
+    },
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Gate rows to sigmoid"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["R", "D"], "layout": "token_major_contiguous", "access": "write", "storage_class": "activation", "consumption": "required", "may_alias": ["input:x"], "desc": "Attention output scaled by sigmoid(gate); may overwrite x elementwise"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "may_alias": [
+        "input:x"
+      ],
+      "desc": "Attention output scaled by sigmoid(gate); may overwrite x elementwise"
+    }
   ],
   "scratch": [],
-  "dims": ["R", "D"],
+  "dims": [
+    "R",
+    "D"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
     "strategies": [
       {
         "name": "row",
         "partition_dim": "R",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Each token row can be gated independently."
       }
     ]
@@ -39,24 +88,40 @@
   "impl": {
     "function": "attn_gate_sigmoid_mul_forward",
     "c_declaration": "void attn_gate_sigmoid_mul_forward(const float *x, const float *gate, float *out, int rows, int num_heads, int state_dim);",
-    "sources": ["src/kernels/hybrid_attention_kernels.c"],
+    "sources": [
+      "src/kernels/hybrid_attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "attention_gate_llama_sigmoid_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "attn_gate_sigmoid_mul_forward",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline", "ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -72,16 +137,49 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "x", "source": "activation:x", "cast": "const float*", "ports": ["input:x"]},
-      {"name": "gate", "source": "activation:gate", "cast": "const float*", "ports": ["input:gate"]},
-      {"name": "out", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "rows", "source": "runtime:seq_len"},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "state_dim", "source": "dim:head_dim"}
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:head_dim"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_attn_gate_sigmoid_mul.py"],
+    "unit": [
+      "unittest/test_attn_gate_sigmoid_mul.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -97,5 +195,10 @@
       }
     ]
   },
-  "notes": "Applies a llama.cpp-compatible FP32 sigmoid gate after attention and before the output projection. Large non-overlapping prefill calls schedule complete rows through the CK thread pool; small, decode, nested, and unsupported overlap cases remain serial."
+  "notes": "Applies a llama.cpp-compatible FP32 sigmoid gate after attention and before the output projection. Large non-overlapping prefill calls schedule complete rows through the CK thread pool; small, decode, nested, and unsupported overlap cases remain serial.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

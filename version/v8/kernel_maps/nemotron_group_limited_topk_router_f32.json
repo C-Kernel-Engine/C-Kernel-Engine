@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "E"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "correction_bias",
@@ -27,7 +31,11 @@
       "shape": [
         "E"
       ],
-      "optional": true
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -39,7 +47,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weights",
@@ -47,7 +59,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -126,22 +142,34 @@
       {
         "name": "scores",
         "source": "activation:scores",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:scores"
+        ]
       },
       {
         "name": "correction_bias",
         "source": "weight:moe_router_bias",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:correction_bias"
+        ]
       },
       {
         "name": "indices",
         "source": "output:indices",
-        "cast": "int*"
+        "cast": "int*",
+        "ports": [
+          "output:indices"
+        ]
       },
       {
         "name": "weights",
         "source": "output:weights",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:weights"
+        ]
       },
       {
         "name": "rows",
@@ -172,5 +200,6 @@
         "source": "dim:routed_scaling_factor"
       }
     ]
-  }
+  },
+  "operation_interface": "group_limited_topk_router.nemotron_group_limited_topk_router_f32.v1"
 }

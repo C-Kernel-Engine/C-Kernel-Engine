@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Accumulation destination (in-place)"
+      "desc": "Accumulation destination (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "src",
@@ -27,7 +31,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Source gradient to add"
+      "desc": "Source gradient to add",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -37,7 +45,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated destination gradient buffer"
+      "desc": "Updated destination gradient buffer",
+      "alias_of": "input:dst",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -101,17 +114,26 @@
       {
         "name": "dst",
         "source": "output:dst",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:dst",
+          "output:dst"
+        ]
       },
       {
         "name": "src",
         "source": "activation:src",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:src"
+        ]
       },
       {
         "name": "numel",
         "source": "dim:numel"
       }
     ]
-  }
+  },
+  "operation_interface": "optimizer.gradient_accumulate_f32.v1",
+  "weights": []
 }

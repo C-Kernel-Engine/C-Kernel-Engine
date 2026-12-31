@@ -61,7 +61,9 @@
     "c_declaration": "void geglu_forward_ggml_native(const float *x, float *out, int tokens, int dim);",
     "sources": [
       "src/kernels/geglu_kernels.c",
-      "src/kernels/gelu_kernels.c"
+      "src/kernels/gelu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "call_abi": {
@@ -95,8 +97,14 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_geglu_ggml_native.cpp"
+      "unittest/test_geglu_ggml_native.cpp",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
-  "notes": "Native C table generation; never loads llama.cpp. Ascending in-place compaction. Performance and full-model certification pending."
+  "notes": "Native C table generation; never loads llama.cpp. Ascending in-place compaction. Performance and full-model certification pending.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

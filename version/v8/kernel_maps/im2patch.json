@@ -16,16 +16,11 @@
         "H",
         "W"
       ],
-      "desc": "Input image tensor [C, H, W]"
-    },
-    {
-      "name": "patches",
-      "dtype": "fp32",
-      "shape": [
-        "N",
-        "K"
-      ],
-      "desc": "Flattened patches [num_patches, C*P*P]"
+      "desc": "Input image tensor [C, H, W]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -36,7 +31,11 @@
         "N",
         "K"
       ],
-      "desc": "Flattened patches [num_patches, C*P*P]"
+      "desc": "Flattened patches [num_patches, C*P*P]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -70,12 +69,18 @@
       {
         "cast": "const float*",
         "name": "image",
-        "source": "activation:image"
+        "source": "activation:image",
+        "ports": [
+          "input:image"
+        ]
       },
       {
         "cast": "float*",
         "name": "patches",
-        "source": "output:patches"
+        "source": "output:patches",
+        "ports": [
+          "output:patches"
+        ]
       },
       {
         "name": "C",
@@ -94,5 +99,7 @@
         "source": "dim:patch_size"
       }
     ]
-  }
+  },
+  "operation_interface": "vision_patchify.im2patch.v1",
+  "weights": []
 }
