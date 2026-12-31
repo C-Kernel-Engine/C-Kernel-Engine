@@ -126,7 +126,9 @@ class NativeHTTP(unittest.TestCase):
                 if health_key:
                     req.add_header("Authorization", "Bearer " + health_key)
                 with urlopen(req, timeout=1) as f:
-                    self.assertEqual(json.load(f)["status"], "ok")
+                    health = json.load(f)
+                    self.assertEqual(health["status"], "ok")
+                    self.assertIs(health["ready"], True)
                 return folder
             except URLError:
                 time.sleep(.03)
