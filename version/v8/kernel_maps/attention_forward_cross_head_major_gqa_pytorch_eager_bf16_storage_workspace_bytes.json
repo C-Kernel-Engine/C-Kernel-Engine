@@ -1,0 +1,79 @@
+{
+  "id": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes.v1",
+  "variant": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "q_tokens",
+    "kv_tokens",
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes",
+    "c_declaration": "size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim);",
+    "sources": [
+      "src/kernels/attention_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_tokens",
+        "source": "dim:q_tokens"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "dim:kv_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_capacity_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_capacity_leaf_replay.py::test_capacity_leaf[attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes]"
+  }
+}

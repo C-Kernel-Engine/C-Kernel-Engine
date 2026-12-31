@@ -1,0 +1,66 @@
+{
+  "id": "sigmoid_scalar",
+  "op": "sigmoid",
+  "operation_interface": "sigmoid.sigmoid_scalar.v1",
+  "variant": "sigmoid_scalar",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "sigmoid_scalar",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "sigmoid_scalar",
+    "c_declaration": "float sigmoid_scalar(float x);",
+    "sources": [
+      "src/kernels/sigmoid_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "runtime:x"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[sigmoid_scalar]"
+  }
+}

@@ -1,0 +1,189 @@
+{
+  "id": "mlp_fused_fp32_v2",
+  "op": "mlp",
+  "operation_interface": "mlp.mlp_fused_fp32_v2.v1",
+  "variant": "mlp_fused_fp32_v2",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mlp_fused_fp32_v2",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "hidden_in",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "hidden_out",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "rms_weight",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "w_gate",
+      "dtype": "fp32",
+      "shape": [
+        "intermediate_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "w_up",
+      "dtype": "fp32",
+      "shape": [
+        "intermediate_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "w_down",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "embed_dim",
+    "intermediate_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mlp_fused_fp32_v2",
+    "c_declaration": "void mlp_fused_fp32_v2(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);",
+    "sources": [
+      "src/kernels/fused/attention_mlp_fused.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden_in",
+        "cast": "const float *",
+        "source": "activation:hidden_in",
+        "ports": [
+          "input:hidden_in"
+        ]
+      },
+      {
+        "name": "rms_weight",
+        "cast": "const float *",
+        "source": "weight:rms_weight",
+        "ports": [
+          "weight:rms_weight"
+        ]
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "w_gate",
+        "cast": "const float *",
+        "source": "weight:w_gate",
+        "ports": [
+          "weight:w_gate"
+        ]
+      },
+      {
+        "name": "w_up",
+        "cast": "const float *",
+        "source": "weight:w_up",
+        "ports": [
+          "weight:w_up"
+        ]
+      },
+      {
+        "name": "w_down",
+        "cast": "const float *",
+        "source": "weight:w_down",
+        "ports": [
+          "weight:w_down"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_dim"
+      },
+      {
+        "name": "hidden_out",
+        "cast": "float *",
+        "source": "output:hidden_out",
+        "ports": [
+          "output:hidden_out"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_feedforward_leaf_replay.py"
+    ],
+    "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_fused_fp32_v2]"
+  }
+}

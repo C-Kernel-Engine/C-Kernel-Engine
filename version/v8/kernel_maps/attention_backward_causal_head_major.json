@@ -1,0 +1,277 @@
+{
+  "id": "attention_backward_causal_head_major",
+  "op": "attention",
+  "operation_interface": "attention.attention_backward_causal_head_major.v1",
+  "variant": "attention_backward_causal_head_major",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_backward_causal_head_major",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "attn_weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "aligned_context_window"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_backward_causal_head_major",
+    "c_declaration": "void attention_backward_causal_head_major(const float *d_output, const float *q, const float *k, const float *v, const float *attn_weights, float *d_q, float *d_k, float *d_v, float *d_scores, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "cast": "const float *",
+        "source": "activation:d_output",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float *",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "attn_weights",
+        "cast": "const float *",
+        "source": "activation:attn_weights",
+        "ports": [
+          "input:attn_weights"
+        ]
+      },
+      {
+        "name": "d_q",
+        "cast": "float *",
+        "source": "output:d_q",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "cast": "float *",
+        "source": "output:d_k",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "d_v",
+        "cast": "float *",
+        "source": "output:d_v",
+        "ports": [
+          "output:d_v"
+        ]
+      },
+      {
+        "name": "d_scores",
+        "cast": "float *",
+        "source": "output:d_scores",
+        "ports": [
+          "output:d_scores"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "dim:aligned_context_window"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_leaf_replay.py"
+    ],
+    "oracle": "Independent attention reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[attention_backward_causal_head_major]"
+  }
+}

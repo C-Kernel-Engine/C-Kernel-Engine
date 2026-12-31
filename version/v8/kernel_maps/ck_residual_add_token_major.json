@@ -2,7 +2,15 @@
   "id": "ck_residual_add_token_major",
   "op": "residual_add",
   "operation_interface": "residual_add.token_major.fp32.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "residual_add.token_major.fp32.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "residual_add.token_major.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "fp32",
   "quant": {
     "weight": "none",
@@ -10,52 +18,154 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "a", "dtype": "fp32", "shape": ["T", "AE"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Residual input A [tokens, aligned_embed_dim]"},
-    {"name": "b", "dtype": "fp32", "shape": ["T", "AE"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Residual input B [tokens, aligned_embed_dim]"}
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Residual input A [tokens, aligned_embed_dim]"
+    },
+    {
+      "name": "b",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Residual input B [tokens, aligned_embed_dim]"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["T", "AE"], "layout": "token_major_contiguous", "access": "write", "storage_class": "activation", "consumption": "required", "may_alias": ["input:a"], "desc": "Output [tokens, aligned_embed_dim]; may overwrite input a elementwise"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "may_alias": [
+        "input:a"
+      ],
+      "desc": "Output [tokens, aligned_embed_dim]; may overwrite input a elementwise"
+    }
   ],
   "scratch": [],
-  "dims": ["T", "E", "AE"],
+  "dims": [
+    "T",
+    "E",
+    "AE"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": "token"},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "token"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "T",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Split by tokens; each thread handles a range of rows."
       }
     ]
   },
   "constraints": {
-    "alignment": {"AE": 64},
+    "alignment": {
+      "AE": 64
+    },
     "notes": "Token-major residual add."
   },
   "impl": {
     "function": "ck_residual_add_token_major_parallel_dispatch",
     "c_declaration": "void ck_residual_add_token_major_parallel_dispatch(const float *a, const float *b, float *out, int tokens, int aligned_embed_dim);",
-    "sources": ["src/ckernel_orchestration.c", "version/v8/src/ck_parallel_prefill_v8.c"],
+    "sources": [
+      "src/ckernel_orchestration.c",
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      }
     ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "a", "source": "activation:a", "cast": "float*", "ports": ["input:a"]},
-    {"name": "b", "source": "activation:b", "cast": "float*", "ports": ["input:b"]},
-    {"name": "out", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-    {"name": "tokens", "source": "dim:seq_len"},
-    {"name": "aligned_embed_dim", "source": "dim:embed_dim"}
-  ]},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "activation:a",
+        "cast": "float*",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "b",
+        "source": "activation:b",
+        "cast": "float*",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      }
+    ]
+  },
   "tests": {
-    "unit": ["tests/test_v8_prefill_independent_row_parallel.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "tests/test_v8_prefill_independent_row_parallel.py",
+      "tests/test_v8_input_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -65,5 +175,10 @@
       }
     ]
   },
-  "notes": "Simple fp32 residual add for token-major activations."
+  "notes": "Simple fp32 residual add for token-major activations.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

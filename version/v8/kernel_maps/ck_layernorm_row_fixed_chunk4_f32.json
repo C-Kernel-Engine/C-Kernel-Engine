@@ -1,0 +1,183 @@
+{
+  "id": "ck_layernorm_row_fixed_chunk4_f32",
+  "op": "layernorm",
+  "operation_interface": "layernorm.ck_layernorm_row_fixed_chunk4_f32.v1",
+  "variant": "ck_layernorm_row_fixed_chunk4_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_layernorm_row_fixed_chunk4_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "1",
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "1",
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "mean",
+      "dtype": "fp32",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd",
+      "dtype": "fp32",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "channels"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_layernorm_row_fixed_chunk4_f32",
+    "c_declaration": "void ck_layernorm_row_fixed_chunk4_f32(const float *input, const float *gamma, const float *beta, float *output, float *mean, float *rstd, int channels, float epsilon);",
+    "sources": [
+      "src/kernels/layernorm_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "cast": "const float *",
+        "source": "weight:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "beta",
+        "cast": "const float *",
+        "source": "weight:beta",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "mean",
+        "cast": "float *",
+        "source": "output:mean",
+        "ports": [
+          "output:mean"
+        ]
+      },
+      {
+        "name": "rstd",
+        "cast": "float *",
+        "source": "output:rstd",
+        "ports": [
+          "output:rstd"
+        ]
+      },
+      {
+        "name": "channels",
+        "source": "dim:channels"
+      },
+      {
+        "name": "epsilon",
+        "source": "runtime:epsilon"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[ck_layernorm_row_fixed_chunk4_f32]"
+  }
+}

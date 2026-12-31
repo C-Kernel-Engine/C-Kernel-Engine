@@ -1,0 +1,225 @@
+{
+  "id": "fused_mlp_swiglu_decode_v2",
+  "op": "mlp",
+  "operation_interface": "mlp.fused_mlp_swiglu_decode_v2.v1",
+  "variant": "fused_mlp_swiglu_decode_v2",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fused_mlp_swiglu_decode_v2",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W_gate",
+      "dtype": "fp32",
+      "shape": [
+        "Hff",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "W_up",
+      "dtype": "fp32",
+      "shape": [
+        "Hff",
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "W_down",
+      "dtype": "fp32",
+      "shape": [
+        "D",
+        "Hff"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "b_gate",
+      "dtype": "fp32",
+      "shape": [
+        "Hff"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "b_up",
+      "dtype": "fp32",
+      "shape": [
+        "Hff"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "b_down",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "D",
+    "Hff"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fused_mlp_swiglu_decode_v2",
+    "c_declaration": "void fused_mlp_swiglu_decode_v2(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);",
+    "sources": [
+      "src/kernels/mlp_fused_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "W_gate",
+        "cast": "const float *",
+        "source": "weight:W_gate",
+        "ports": [
+          "weight:W_gate"
+        ]
+      },
+      {
+        "name": "W_up",
+        "cast": "const float *",
+        "source": "weight:W_up",
+        "ports": [
+          "weight:W_up"
+        ]
+      },
+      {
+        "name": "W_down",
+        "cast": "const float *",
+        "source": "weight:W_down",
+        "ports": [
+          "weight:W_down"
+        ]
+      },
+      {
+        "name": "b_gate",
+        "cast": "const float *",
+        "source": "weight:b_gate",
+        "ports": [
+          "weight:b_gate"
+        ]
+      },
+      {
+        "name": "b_up",
+        "cast": "const float *",
+        "source": "weight:b_up",
+        "ports": [
+          "weight:b_up"
+        ]
+      },
+      {
+        "name": "b_down",
+        "cast": "const float *",
+        "source": "weight:b_down",
+        "ports": [
+          "weight:b_down"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "D",
+        "source": "dim:D"
+      },
+      {
+        "name": "Hff",
+        "source": "dim:Hff"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_feedforward_leaf_replay.py"
+    ],
+    "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_decode_v2]"
+  }
+}

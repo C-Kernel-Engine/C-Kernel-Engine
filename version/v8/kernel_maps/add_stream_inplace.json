@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "add_stream_inplace",
   "op": "add_stream",
   "variant": "fp32_flat_inplace",
@@ -12,13 +17,17 @@
     {
       "name": "a",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "Primary stream (updated in-place)"
     },
     {
       "name": "b",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "Secondary stream to add"
     }
   ],
@@ -26,15 +35,45 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "Updated primary stream"
     }
   ],
-  "dims": ["stream_elems"],
+  "dims": [
+    "stream_elems"
+  ],
   "impl": {
     "function": "add_stream_inplace",
     "c_declaration": "void add_stream_inplace(float *a, const float *b, size_t n);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
-  "notes": "In-place stream combine for dual patch projections before header bias/position application."
+  "notes": "In-place stream combine for dual patch projections before header bias/position application.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "b",
+        "source": "activation:b",
+        "cast": "const float*"
+      },
+      {
+        "name": "n",
+        "source": "dim:stream_elems"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }
