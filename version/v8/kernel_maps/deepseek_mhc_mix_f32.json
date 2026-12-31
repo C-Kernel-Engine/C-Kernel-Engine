@@ -1,0 +1,132 @@
+{
+  "id": "deepseek_mhc_mix_f32",
+  "op": "stream_mix",
+  "operation_interface": "stream_mix.deepseek_mhc_mix_f32.v1",
+  "variant": "deepseek_mhc_mix_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "deepseek_mhc_mix_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "streams",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "n_streams",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "mix",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "n_streams",
+        "n_streams"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "n_streams",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "n_streams",
+    "dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "deepseek_mhc_mix_f32",
+    "c_declaration": "void deepseek_mhc_mix_f32(const float *streams, const float *mix, float *out, int tokens, int n_streams, int dim);",
+    "sources": [
+      "src/kernels/deepseek_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "streams",
+        "cast": "const float *",
+        "source": "activation:streams",
+        "ports": [
+          "input:streams"
+        ]
+      },
+      {
+        "name": "mix",
+        "cast": "const float *",
+        "source": "activation:mix",
+        "ports": [
+          "input:mix"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "n_streams",
+        "source": "dim:n_streams"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_sparse_leaf_replay.py"
+    ],
+    "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_mhc_mix_f32]"
+  }
+}

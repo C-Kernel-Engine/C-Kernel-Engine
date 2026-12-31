@@ -10,13 +10,24 @@
     "weights": "none",
     "output": "bf16_values_in_fp32"
   },
-  "dims": ["H", "KV", "Q", "S", "D", "A"],
+  "dims": [
+    "H",
+    "KV",
+    "Q",
+    "S",
+    "D",
+    "A"
+  ],
   "inputs": [
     {
       "name": "q",
       "dtype": "fp32",
       "layout": "head_major_contiguous",
-      "shape": ["H", "Q", "A"],
+      "shape": [
+        "H",
+        "Q",
+        "A"
+      ],
       "access": "read",
       "storage_class": "scratch",
       "consumption": "required"
@@ -25,7 +36,11 @@
       "name": "k",
       "dtype": "fp32",
       "layout": "head_major_strided",
-      "shape": ["KV", "S", "A"],
+      "shape": [
+        "KV",
+        "S",
+        "A"
+      ],
       "access": "read",
       "storage_class": "state",
       "consumption": "required"
@@ -34,7 +49,11 @@
       "name": "v",
       "dtype": "fp32",
       "layout": "head_major_strided",
-      "shape": ["KV", "S", "A"],
+      "shape": [
+        "KV",
+        "S",
+        "A"
+      ],
       "access": "read",
       "storage_class": "state",
       "consumption": "required"
@@ -46,7 +65,11 @@
       "name": "output",
       "dtype": "fp32",
       "layout": "head_major_contiguous",
-      "shape": ["H", "Q", "A"],
+      "shape": [
+        "H",
+        "Q",
+        "A"
+      ],
       "access": "write",
       "storage_class": "activation",
       "consumption": "required"
@@ -71,7 +94,9 @@
     "notes": "H must be divisible by KV; A >= D; the K/V stride must cover S. The C provider performs no explicit heap allocation, but oneDNN primitive construction may allocate internally per call."
   },
   "parallelization": {
-    "supported": ["serial_heads_with_onednn_internal_threads"],
+    "supported": [
+      "serial_heads_with_onednn_internal_threads"
+    ],
     "preferred": {
       "prefill": "serial_heads_with_onednn_internal_threads",
       "decode": "serial_heads_with_onednn_internal_threads"
@@ -83,30 +108,53 @@
     "sources": [
       "src/kernels/attention_kernels.c",
       "src/kernels/gemm_kernels_bf16.c",
-      "src/kernels/softmax_kernels.c"
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
         "name": "avx512_bf16_onednn_3_12_sleef",
-        "requires": ["avx512f", "avx512_bf16"],
-        "compile_flags": ["-DUSE_ONEDNN"]
+        "requires": [
+          "avx512f",
+          "avx512_bf16"
+        ],
+        "compile_flags": [
+          "-DUSE_ONEDNN"
+        ]
       }
-    ]
+    ],
+    "replay_target": "sapphirerapids",
+    "cross_runtime": "onednn312",
+    "status_convention": "one_on_success"
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "attention_cross_pytorch_eager_bf16_storage_onednn_3_12",
       "status": "observed",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "openmp",
-          "work_partition": ["serial", "output_tiles"],
-          "dispatch": ["inline", "internal_threaded"],
+          "work_partition": [
+            "serial",
+            "output_tiles"
+          ],
+          "dispatch": [
+            "inline",
+            "internal_threaded"
+          ],
           "reduction_order_effect": "contract_defined"
         }
       },
@@ -122,24 +170,83 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "q", "cast": "const float*", "source": "activation:q", "ports": ["input:q"]},
-      {"name": "k", "cast": "const float*", "source": "activation:k", "ports": ["input:k"]},
-      {"name": "v", "cast": "const float*", "source": "activation:v", "ports": ["input:v"]},
-      {"name": "output", "cast": "float*", "source": "output:output", "ports": ["output:output"]},
-      {"name": "num_heads", "source": "dim:H"},
-      {"name": "num_kv_heads", "source": "dim:KV"},
-      {"name": "q_tokens", "source": "dim:Q"},
-      {"name": "kv_tokens", "source": "dim:S"},
-      {"name": "head_dim", "source": "dim:D"},
-      {"name": "aligned_head_dim", "source": "dim:A"},
-      {"name": "kv_stride_tokens", "source": "dim:kv_stride_tokens"},
-      {"name": "workspace", "cast": "void*", "source": "scratch:workspace"},
-      {"name": "workspace_bytes", "source": "scratch_size:workspace"}
+      {
+        "name": "q",
+        "cast": "const float*",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float*",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float*",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float*",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:H"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:KV"
+      },
+      {
+        "name": "q_tokens",
+        "source": "dim:Q"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "dim:S"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:D"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:A"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:kv_stride_tokens"
+      },
+      {
+        "name": "workspace",
+        "cast": "void*",
+        "source": "scratch:workspace"
+      },
+      {
+        "name": "workspace_bytes",
+        "source": "scratch_size:workspace"
+      }
     ]
   },
   "notes": "Selected by Cohere ASR v2 X-Ray and E2E composition. Caller-owned tensor scratch does not establish allocation-free external-library execution. Nano multilingual trajectories are token-exact; 2B retains documented near-boundary and Chinese numerical mismatches.",
   "tests": {
-    "unit": ["tests/test_v8_cohere_asr_v2_attention.py"],
+    "unit": [
+      "tests/test_v8_cohere_asr_v2_attention.py",
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ],
     "evidence": [
       "version/v8/reports/cohere_asr_v2_nano_multilingual_bf16_20261210.json",
       "version/v8/reports/cohere_asr_v2_2b_multilingual_bf16_20261210.json"

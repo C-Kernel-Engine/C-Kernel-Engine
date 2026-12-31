@@ -152,7 +152,6 @@ void gemv_q4_k_q8_k_parallel_simd(float *y,
     const block_q4_K *blocks = (const block_q4_K *)W;
     const block_q8_K *bx = (const block_q8_K *)x_q8;
     const int nb = K / QK_K;
-    const size_t bytes_per_row = (size_t)nb * sizeof(block_q4_K);
 
     const __m128i mask_low = _mm_set1_epi8(0x0F);
     const __m128i ones = _mm_set1_epi16(1);

@@ -1,0 +1,73 @@
+{
+  "id": "ck_rwkv7_channelmix_scratch_elems",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.ck_rwkv7_channelmix_scratch_elems.v1",
+  "variant": "ck_rwkv7_channelmix_scratch_elems",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_rwkv7_channelmix_scratch_elems",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "dim",
+    "hidden_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_rwkv7_channelmix_scratch_elems",
+    "c_declaration": "size_t ck_rwkv7_channelmix_scratch_elems(int dim, int hidden_dim);",
+    "sources": [
+      "src/kernels/rwkv7_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:hidden_dim"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_rwkv7_channelmix_scratch_elems]"
+  }
+}

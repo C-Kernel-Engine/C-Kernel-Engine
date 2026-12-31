@@ -141,7 +141,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -154,6 +155,76 @@
       {
         "kind": "pytorch",
         "command": "make test-mamba2-reference-perf"
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "state_in",
+        "source": "activation:state_in",
+        "cast": "const float *"
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float *"
+      },
+      {
+        "name": "dt",
+        "source": "activation:dt",
+        "cast": "const float *"
+      },
+      {
+        "name": "a",
+        "source": "weight:A",
+        "cast": "const float *"
+      },
+      {
+        "name": "b",
+        "source": "activation:B",
+        "cast": "const float *"
+      },
+      {
+        "name": "c",
+        "source": "activation:C",
+        "cast": "const float *"
+      },
+      {
+        "name": "d",
+        "source": "weight:D",
+        "cast": "const float *"
+      },
+      {
+        "name": "state_out",
+        "source": "output:state_out",
+        "cast": "float *"
+      },
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float *"
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:state_dim"
+      },
+      {
+        "name": "num_groups",
+        "source": "dim:num_groups"
       }
     ]
   }

@@ -97,7 +97,9 @@
     "c_declaration": "void mamba2_conv1d_f32_parallel_dispatch(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size);",
     "sources": [
       "src/kernels/mamba2_kernels.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -162,7 +164,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_state_leaf_replay.py"
     ],
     "parity": [
       {

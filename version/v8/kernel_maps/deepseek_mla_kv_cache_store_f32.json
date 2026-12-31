@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "deepseek_mla_kv_cache_store_f32",
   "op": "mla_kv_cache_store",
   "variant": "decode_cache_store_f32",
@@ -91,5 +96,59 @@
     ]
   },
   "notes": "MLA decode cache store with separate K and V logical dimensions inside a shared cache stride.",
-  "name": "deepseek_mla_kv_cache_store_f32"
+  "name": "deepseek_mla_kv_cache_store_f32",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "k_cache",
+        "source": "runtime:kv_cache_k_layer",
+        "cast": "float*"
+      },
+      {
+        "name": "v_cache",
+        "source": "runtime:kv_cache_v_layer",
+        "cast": "float*"
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "const float*"
+      },
+      {
+        "name": "v",
+        "source": "scratch:v_scratch",
+        "cast": "const float*"
+      },
+      {
+        "name": "pos",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "qk_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "v_head_dim",
+        "source": "dim:v_head_dim"
+      },
+      {
+        "name": "max_seq_len",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "cache_stride",
+        "source": "dim:kv_cache_head_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

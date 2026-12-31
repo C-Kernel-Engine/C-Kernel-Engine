@@ -57,6 +57,15 @@ def validate(graph_slots, operation_interface):
 
 
 class CircuitInterfaceValidationTests(unittest.TestCase):
+    def test_physical_port_accepts_one_circuit_name(self):
+        spec = interface(dict(port("input", "A"), circuit_port="x"),
+                         dict(port("output", "C"), circuit_port="y"))
+        slots = {"inputs": {"x": "main"}, "outputs": {"y": "next"}}
+        self.assertEqual(validate(slots, spec)["status"], "validated")
+        slots["outputs"]["C"] = "other"
+        with self.assertRaisesRegex(validator.CircuitInterfaceError, "same output port twice"):
+            validate(slots, spec)
+
     def test_complete_explicit_join_is_validated(self) -> None:
         result = validate(
             {"inputs": {"x": "main"}, "outputs": {"y": "next"}},

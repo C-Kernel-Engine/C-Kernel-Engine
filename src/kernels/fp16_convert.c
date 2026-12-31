@@ -33,89 +33,8 @@
 #include <immintrin.h>
 #endif
 
-/* ============================================================================
- * Scalar FP16 <-> FP32 Conversion
- * ============================================================================
- * These use F16C instructions when available, with software fallback.
- */
-
-#if defined(__F16C__) || (defined(__AVX__) && !defined(__clang__))
-/* Hardware F16C support */
-
-/**
- * @brief Convert single FP32 to FP16 (hardware)
- * @param f FP32 value
- * @return FP16 value as uint16_t
- */
-static inline uint16_t ck_fp32_to_fp16_scalar(float f) {
-    return _cvtss_sh(f, _MM_FROUND_TO_NEAREST_INT);
-}
-
-/**
- * @brief Convert single FP16 to FP32 (hardware)
- * @param h FP16 value as uint16_t
- * @return FP32 value
- */
-static inline float ck_fp16_to_fp32_scalar(uint16_t h) {
-    return _cvtsh_ss(h);
-}
-
-#else
-/* Software fallback for systems without F16C */
-
-static inline uint16_t ck_fp32_to_fp16_scalar(float f) {
-    union { float f; uint32_t u; } u = { f };
-    uint32_t x = u.u;
-
-    /* Extract sign, exponent, mantissa */
-    uint32_t sign = (x >> 16) & 0x8000;
-    int exp = ((x >> 23) & 0xFF) - 127 + 15;
-    uint32_t mant = (x >> 13) & 0x3FF;
-
-    if (exp <= 0) {
-        /* Underflow to zero or denormal */
-        if (exp < -10) return (uint16_t)sign;
-        mant = (mant | 0x400) >> (1 - exp);
-        return (uint16_t)(sign | mant);
-    } else if (exp >= 31) {
-        /* Overflow to infinity or NaN */
-        if (exp == 128 && (x & 0x7FFFFF)) {
-            return (uint16_t)(sign | 0x7E00 | mant);  /* NaN */
-        }
-        return (uint16_t)(sign | 0x7C00);  /* Infinity */
-    }
-
-    return (uint16_t)(sign | ((uint32_t)exp << 10) | mant);
-}
-
-static inline float ck_fp16_to_fp32_scalar(uint16_t h) {
-    uint32_t sign = ((uint32_t)h & 0x8000) << 16;
-    int exp = (h >> 10) & 0x1F;
-    uint32_t mant = h & 0x3FF;
-
-    if (exp == 0) {
-        if (mant == 0) {
-            /* Zero */
-            union { uint32_t u; float f; } u = { sign };
-            return u.f;
-        }
-        /* Denormalized number */
-        while (!(mant & 0x400)) {
-            mant <<= 1;
-            exp--;
-        }
-        exp++;
-        mant &= 0x3FF;
-    } else if (exp == 31) {
-        /* Infinity or NaN */
-        union { uint32_t u; float f; } u = { sign | 0x7F800000 | (mant << 13) };
-        return u.f;
-    }
-
-    union { uint32_t u; float f; } u = { sign | ((uint32_t)(exp + 112) << 23) | (mant << 13) };
-    return u.f;
-}
-#endif
+/* Use the shared F16C dispatch and round-to-nearest-even software path. */
+#include "ckernel_quant.h"
 
 /* ============================================================================
  * Vectorized FP32 -> FP16 Conversion
@@ -140,7 +59,7 @@ void ck_fp32_to_fp16_avx512(const float *src, uint16_t *dst, int n) {
 
     /* Handle remaining elements */
     for (; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(src[i]);
+        dst[i] = ck_fp32_to_fp16(src[i]);
     }
 }
 
@@ -162,7 +81,7 @@ void ck_fp16_to_fp32_avx512(const uint16_t *src, float *dst, int n) {
 
     /* Handle remaining elements */
     for (; i < n; i++) {
-        dst[i] = ck_fp16_to_fp32_scalar(src[i]);
+        dst[i] = ck_fp16_to_fp32(src[i]);
     }
 }
 #endif /* __AVX512F__ */
@@ -188,7 +107,7 @@ void ck_fp32_to_fp16_avx(const float *src, uint16_t *dst, int n) {
 
     /* Handle remaining elements */
     for (; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(src[i]);
+        dst[i] = ck_fp32_to_fp16(src[i]);
     }
 }
 
@@ -212,7 +131,7 @@ void ck_fp16_to_fp32_avx(const uint16_t *src, float *dst, int n) {
 
     /* Handle remaining elements */
     for (; i < n; i++) {
-        dst[i] = ck_fp16_to_fp32_scalar(src[i]);
+        dst[i] = ck_fp16_to_fp32(src[i]);
     }
 }
 #endif /* __AVX__ */
@@ -236,7 +155,7 @@ void ck_fp32_to_fp16_row(const float *src, uint16_t *dst, int n) {
     ck_fp32_to_fp16_avx(src, dst, n);
 #else
     for (int i = 0; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(src[i]);
+        dst[i] = ck_fp32_to_fp16(src[i]);
     }
 #endif
 }
@@ -256,7 +175,7 @@ void ck_fp16_to_fp32_row(const uint16_t *src, float *dst, int n) {
     ck_fp16_to_fp32_avx(src, dst, n);
 #else
     for (int i = 0; i < n; i++) {
-        dst[i] = ck_fp16_to_fp32_scalar(src[i]);
+        dst[i] = ck_fp16_to_fp32(src[i]);
     }
 #endif
 }
@@ -362,7 +281,7 @@ void ck_fma_f32_to_f16(const float *a, const float *b, const float *c,
         _mm256_storeu_si256((__m256i*)(dst + i), vh);
     }
     for (; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(a[i] * b[i] + c[i]);
+        dst[i] = ck_fp32_to_fp16(a[i] * b[i] + c[i]);
     }
 #elif defined(__AVX__) && defined(__F16C__)
     int i = 0;
@@ -379,11 +298,11 @@ void ck_fma_f32_to_f16(const float *a, const float *b, const float *c,
         _mm_storeu_si128((__m128i*)(dst + i), vh);
     }
     for (; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(a[i] * b[i] + c[i]);
+        dst[i] = ck_fp32_to_fp16(a[i] * b[i] + c[i]);
     }
 #else
     for (int i = 0; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(a[i] * b[i] + c[i]);
+        dst[i] = ck_fp32_to_fp16(a[i] * b[i] + c[i]);
     }
 #endif
 }
@@ -408,7 +327,7 @@ void ck_scale_f32_to_f16(const float *src, float scale, uint16_t *dst, int n) {
         _mm256_storeu_si256((__m256i*)(dst + i), vh);
     }
     for (; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(src[i] * scale);
+        dst[i] = ck_fp32_to_fp16(src[i] * scale);
     }
 #elif defined(__AVX__) && defined(__F16C__)
     __m256 vs = _mm256_set1_ps(scale);
@@ -420,11 +339,11 @@ void ck_scale_f32_to_f16(const float *src, float scale, uint16_t *dst, int n) {
         _mm_storeu_si128((__m128i*)(dst + i), vh);
     }
     for (; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(src[i] * scale);
+        dst[i] = ck_fp32_to_fp16(src[i] * scale);
     }
 #else
     for (int i = 0; i < n; i++) {
-        dst[i] = ck_fp32_to_fp16_scalar(src[i] * scale);
+        dst[i] = ck_fp32_to_fp16(src[i] * scale);
     }
 #endif
 }

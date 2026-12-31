@@ -1,6 +1,11 @@
 {
   "numerical_contract": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_expert_leaf_replay.py"
+    ]
+  },
   "id": "moe_swiglu_expert_forward_bf16",
   "op": "moe_swiglu_expert_mlp",
   "variant": "bf16_weight_fp32_activation",
@@ -15,46 +20,164 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "hidden", "dtype": "fp32", "shape": ["R", "H"]},
-    {"name": "indices", "dtype": "i32", "shape": ["R", "K"]},
-    {"name": "routing_weights", "dtype": "fp32", "shape": ["R", "K"]}
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ]
+    },
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "K"
+      ]
+    },
+    {
+      "name": "routing_weights",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ]
+    }
   ],
   "weights": [
-    {"name": "expert_gate", "dtype": "bf16", "shape": ["E", "I", "H"]},
-    {"name": "expert_up", "dtype": "bf16", "shape": ["E", "I", "H"]},
-    {"name": "expert_down", "dtype": "bf16", "shape": ["E", "H", "I"]}
+    {
+      "name": "expert_gate",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "I",
+        "H"
+      ]
+    },
+    {
+      "name": "expert_up",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "I",
+        "H"
+      ]
+    },
+    {
+      "name": "expert_down",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "H",
+        "I"
+      ]
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["R", "H"]}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ]
+    }
   ],
-  "dims": ["R", "H", "I", "E", "K"],
+  "dims": [
+    "R",
+    "H",
+    "I",
+    "E",
+    "K"
+  ],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "serial"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "serial"
+    },
     "strategies": [
-      {"name": "row", "partition_dim": "R", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "row",
+        "partition_dim": "R",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "moe_swiglu_expert_forward_bf16_parallel_dispatch",
     "c_declaration": "void moe_swiglu_expert_forward_bf16_parallel_dispatch(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
-    "sources": ["src/kernels/axpy_kernels.c", "version/v8/src/ck_parallel_prefill_v8.c"]
+    "sources": [
+      "src/kernels/axpy_kernels.c",
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "hidden", "source": "activation:hidden", "cast": "const float*"},
-      {"name": "indices", "source": "activation:indices", "cast": "const int*"},
-      {"name": "routing_weights", "source": "activation:routing_weights", "cast": "const float*"},
-      {"name": "expert_gate", "source": "weight:moe_expert_gate", "cast": "const uint16_t*"},
-      {"name": "expert_up", "source": "weight:moe_expert_up", "cast": "const uint16_t*"},
-      {"name": "expert_down", "source": "weight:moe_expert_down", "cast": "const uint16_t*"},
-      {"name": "output", "source": "output:output", "cast": "float*"},
-      {"name": "rows", "source": "dim:_m"},
-      {"name": "hidden_dim", "source": "dim:embed_dim"},
-      {"name": "intermediate_dim", "source": "dim:moe_intermediate_size"},
-      {"name": "n_experts", "source": "dim:n_routed_experts"},
-      {"name": "top_k", "source": "dim:num_experts_per_tok"}
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "const float*"
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int*"
+      },
+      {
+        "name": "routing_weights",
+        "source": "activation:routing_weights",
+        "cast": "const float*"
+      },
+      {
+        "name": "expert_gate",
+        "source": "weight:moe_expert_gate",
+        "cast": "const uint16_t*"
+      },
+      {
+        "name": "expert_up",
+        "source": "weight:moe_expert_up",
+        "cast": "const uint16_t*"
+      },
+      {
+        "name": "expert_down",
+        "source": "weight:moe_expert_down",
+        "cast": "const uint16_t*"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:moe_intermediate_size"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:n_routed_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:num_experts_per_tok"
+      }
     ]
   },
   "notes": "Reference routed SwiGLU MoE provider with BF16 weight storage and FP32 activation/accumulation."

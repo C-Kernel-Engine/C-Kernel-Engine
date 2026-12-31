@@ -63,13 +63,6 @@
       "message": "unused variable 'level_mask'",
       "max_count": 1,
       "reason": "The mask is consumed by the vector branch and unused in the portable provider build."
-    },
-    {
-      "source": "src/kernels/deltanet_kernels.c",
-      "option": "-Wunused-function",
-      "message": "'gated_deltanet_llama_avx2_grouped_forward_impl' defined but not used",
-      "max_count": 1,
-      "reason": "This ISA-specific helper is unreachable in the portable fixture build."
     }
   ]
 }

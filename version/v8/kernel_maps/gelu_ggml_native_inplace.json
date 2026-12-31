@@ -1,0 +1,90 @@
+{
+  "id": "gelu_ggml_native_inplace",
+  "op": "gelu",
+  "operation_interface": "gelu.gelu_ggml_native_inplace.v1",
+  "variant": "gelu_ggml_native_inplace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gelu_ggml_native_inplace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "data",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_data",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:data"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gelu_ggml_native_inplace",
+    "c_declaration": "void gelu_ggml_native_inplace(float *data, size_t n);",
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "data",
+        "cast": "float *",
+        "source": "activation:data",
+        "ports": [
+          "input:data",
+          "output:new_data"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[gelu_ggml_native_inplace]"
+  }
+}

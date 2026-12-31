@@ -1,0 +1,96 @@
+{
+  "id": "audio_wav_parse_memory",
+  "op": "wav_parse",
+  "operation_interface": "wav_parse.audio_wav_parse_memory.v1",
+  "variant": "audio_wav_parse_memory",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_wav_parse_memory",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "u8",
+    "output": "CKAudioWavInfo"
+  },
+  "inputs": [
+    {
+      "name": "bytes",
+      "dtype": "u8",
+      "shape": [
+        "byte_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "info",
+      "dtype": "CKAudioWavInfo",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "byte_count"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_wav_parse_memory",
+    "c_declaration": "int audio_wav_parse_memory(const uint8_t *bytes, size_t byte_count, CKAudioWavInfo *info);",
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "bytes",
+        "cast": "const uint8_t *",
+        "source": "activation:bytes",
+        "ports": [
+          "input:bytes"
+        ]
+      },
+      {
+        "name": "byte_count",
+        "source": "dim:byte_count"
+      },
+      {
+        "name": "info",
+        "cast": "CKAudioWavInfo *",
+        "source": "output:info",
+        "ports": [
+          "output:info"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_records_leaf_replay.py"
+    ],
+    "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[audio_wav_parse_memory]"
+  }
+}

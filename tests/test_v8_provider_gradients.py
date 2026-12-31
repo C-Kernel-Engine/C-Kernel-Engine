@@ -156,7 +156,11 @@ def test_activation_gradient(engine, op):
     dy = values(3, 17, seed=2)
     dx = torch.full_like(x, torch.nan)
     if op == "relu2":
-        x.relu().square().backward(dy)
+        y = x.relu().square()
+        actual = torch.full_like(x, torch.nan)
+        invoke(engine, "relu2_forward", x, actual, size(x.numel()))
+        check(actual, y)
+        y.backward(dy)
         invoke(engine, "relu2_backward", x, dy, dx, size(x.numel()))
     else:
         a, b = x.chunk(2, 1)
@@ -200,7 +204,12 @@ def test_expert_gradient(engine, op):
             act = h.relu().square() if op == "relu2" else F.silu(gate[expert] @ x[r]) * h
             z = z + scale * (down[expert] @ act)
         out.append(z)
-    torch.stack(out).backward(dy)
+    expected = torch.stack(out)
+    actual = torch.full_like(x, torch.nan)
+    invoke(engine, f"moe_{op}_expert_forward_f32", x, ids, route, *weights, actual,
+           3, 8, 11, 4, 2)
+    check(actual, expected)
+    expected.backward(dy)
     inputs = (x, route, *weights)
     grads = [torch.zeros_like(t) for t in inputs]
     invoke(engine, f"moe_{op}_expert_backward_f32", dy, x, ids, route, *weights, *grads,
@@ -217,6 +226,9 @@ def test_shared_gradient(engine):
     down = (values(8, 11, seed=5) / 8).requires_grad_()
     dy = values(3, 8, seed=6)
     branch = (F.silu(x @ gate.T) * (x @ up.T)) @ down.T
+    actual = torch.full_like(x, torch.nan)
+    invoke(engine, "moe_swiglu_shared_forward_f32", x, routed, gate, up, down, actual, 3, 8, 11)
+    check(actual, routed + branch)
     (routed + branch).backward(dy)
     inputs = (x, routed, gate, up, down)
     grads = [torch.zeros_like(t) for t in inputs]
