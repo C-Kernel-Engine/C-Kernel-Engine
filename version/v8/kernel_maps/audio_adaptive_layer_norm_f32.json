@@ -269,7 +269,10 @@
   "tests": {
     "unit": [
       "tests/test_v8_kokoro_generated_duration.py",
-      "tests/test_v8_audio_adaptive_layer_norm_oracle.py"
+      "tests/test_v8_audio_adaptive_layer_norm_oracle.py",
+      "tests/test_v8_kokoro_generated_waveform.py",
+      "tests/test_v8_kokoro_generated_decoder_encode.py",
+      "tests/test_v8_kokoro_generated_text_embedding.py"
     ],
     "oracle": "Independent torch.nn.functional.linear and layer_norm FP32 CPU; separately registered native-versus-fixture, native-versus-live at small and 24x512x128 shapes, and historical fixture-versus-live PyTorch 2.8.0 and 2.12.1 comparisons; all use existing nightly reporting."
   },

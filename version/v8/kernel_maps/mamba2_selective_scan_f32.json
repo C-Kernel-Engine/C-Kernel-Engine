@@ -21,7 +21,11 @@
         "H",
         "D",
         "S"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -31,7 +35,11 @@
         "T",
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "dt",
@@ -40,7 +48,11 @@
         "B",
         "T",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "B",
@@ -50,7 +62,11 @@
         "T",
         "G",
         "S"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "C",
@@ -60,7 +76,11 @@
         "T",
         "G",
         "S"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -69,14 +89,22 @@
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "D",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -89,7 +117,11 @@
         "H",
         "D",
         "S"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "y",
@@ -99,7 +131,11 @@
         "T",
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -160,47 +196,74 @@
       {
         "name": "state_init",
         "source": "activation:state_init",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_init"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "dt",
         "source": "activation:dt",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:dt"
+        ]
       },
       {
         "name": "a",
         "source": "weight:mamba_a",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:A"
+        ]
       },
       {
         "name": "b",
         "source": "activation:B",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:B"
+        ]
       },
       {
         "name": "c",
         "source": "activation:C",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:C"
+        ]
       },
       {
         "name": "d",
         "source": "weight:mamba_d",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:D"
+        ]
       },
       {
         "name": "state_out",
         "source": "output:state_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:state_out"
+        ]
       },
       {
         "name": "y",
         "source": "output:y",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
       },
       {
         "name": "batch",
@@ -246,5 +309,6 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "operation_interface": "mamba_selective_scan.mamba2_selective_scan_f32.v1"
 }

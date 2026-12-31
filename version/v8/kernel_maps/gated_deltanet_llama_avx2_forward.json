@@ -19,7 +19,11 @@
       "shape": [
         "G",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -27,7 +31,11 @@
       "shape": [
         "G",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -35,21 +43,33 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "g",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "beta",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "state_in",
@@ -88,7 +108,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -176,42 +200,66 @@
       {
         "name": "q",
         "source": "activation:q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
         "source": "activation:k",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
       },
       {
         "name": "v",
         "source": "activation:v",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
       },
       {
         "name": "g",
         "source": "activation:g",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:g"
+        ]
       },
       {
         "name": "beta",
         "source": "activation:beta",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:beta"
+        ]
       },
       {
         "name": "state_in",
         "source": "activation:state_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_in"
+        ]
       },
       {
         "name": "state_out",
         "source": "output:state_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:state_out"
+        ]
       },
       {
         "name": "out",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "num_heads",
@@ -230,5 +278,6 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "operation_interface": "gated_deltanet.gated_deltanet_llama_avx2_forward.v1"
 }

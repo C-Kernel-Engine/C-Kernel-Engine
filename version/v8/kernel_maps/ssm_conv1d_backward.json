@@ -16,7 +16,11 @@
         "T",
         "C"
       ],
-      "desc": "Gradient of the SSM conv output [num_seqs, num_tokens, num_channels]"
+      "desc": "Gradient of the SSM conv output [num_seqs, num_tokens, num_channels]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "conv_x",
@@ -26,7 +30,11 @@
         "C",
         "K-1+T"
       ],
-      "desc": "Forward input history + current tokens"
+      "desc": "Forward input history + current tokens",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "kernel",
@@ -35,7 +43,11 @@
         "C",
         "K"
       ],
-      "desc": "Forward convolution kernel"
+      "desc": "Forward convolution kernel",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -49,7 +61,11 @@
         "C",
         "K-1+T"
       ],
-      "desc": "Input gradient matching conv_x layout"
+      "desc": "Input gradient matching conv_x layout",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_kernel",
@@ -58,7 +74,11 @@
         "C",
         "K"
       ],
-      "desc": "Kernel gradient matching kernel layout"
+      "desc": "Kernel gradient matching kernel layout",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -133,27 +153,42 @@
       {
         "name": "d_out",
         "source": "activation:d_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
       },
       {
         "name": "conv_x",
         "source": "activation:conv_x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:conv_x"
+        ]
       },
       {
         "name": "kernel",
         "source": "weight:ssm_conv1d",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:kernel"
+        ]
       },
       {
         "name": "d_conv_x",
         "source": "output:d_conv_x",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_conv_x"
+        ]
       },
       {
         "name": "d_kernel",
         "source": "output:d_kernel",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_kernel"
+        ]
       },
       {
         "name": "kernel_size",
@@ -172,5 +207,6 @@
         "source": "dim:num_seqs"
       }
     ]
-  }
+  },
+  "operation_interface": "ssm_conv1d_backward.ssm_conv1d_backward.v1"
 }

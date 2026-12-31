@@ -15,7 +15,11 @@
         "R",
         "D"
       ],
-      "desc": "Gradient of gated attention output"
+      "desc": "Gradient of gated attention output",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -24,7 +28,11 @@
         "R",
         "D"
       ],
-      "desc": "Attention output rows"
+      "desc": "Attention output rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "gate",
@@ -33,7 +41,11 @@
         "R",
         "D"
       ],
-      "desc": "Gate rows"
+      "desc": "Gate rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -46,7 +58,11 @@
         "R",
         "D"
       ],
-      "desc": "Gradient wrt attention output"
+      "desc": "Gradient wrt attention output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_gate",
@@ -55,7 +71,11 @@
         "R",
         "D"
       ],
-      "desc": "Gradient wrt gate rows"
+      "desc": "Gradient wrt gate rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -129,27 +149,42 @@
       {
         "name": "d_out",
         "source": "activation:d_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "gate",
         "source": "activation:gate",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
       },
       {
         "name": "d_x",
         "source": "output:d_x",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_x"
+        ]
       },
       {
         "name": "d_gate",
         "source": "output:d_gate",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_gate"
+        ]
       },
       {
         "name": "rows",
@@ -164,5 +199,6 @@
         "source": "dim:head_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "attn_gate_sigmoid_mul_backward.attn_gate_sigmoid_mul_backward_f32.v1"
 }

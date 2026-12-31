@@ -6,18 +6,30 @@
     "status": "production",
     "priority": 240,
     "equivalence_group": "attention.f16_online_single_range.causal_strided.v1",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "physical_contract_version": 1,
   "variant": "causal_flash_fp32_f16kv",
   "mode": "prefill",
   "contract_schema_version": 1,
   "provides": {
-    "execution.phase": ["prefill"],
-    "tensor.q.dtype": ["fp32"],
-    "tensor.kv.dtype": ["fp32"],
-    "tensor.layout": ["head_major"],
-    "numerics.attention_reduction": ["f16_online_single_range"]
+    "execution.phase": [
+      "prefill"
+    ],
+    "tensor.q.dtype": [
+      "fp32"
+    ],
+    "tensor.kv.dtype": [
+      "fp32"
+    ],
+    "tensor.layout": [
+      "head_major"
+    ],
+    "numerics.attention_reduction": [
+      "f16_online_single_range"
+    ]
   },
   "supported_reductions": {
     "f16_online_single_range": {
@@ -31,8 +43,13 @@
     "isa_dispatch": "compile_time",
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_heads"],
-      "dispatch": ["inline", "ck_threadpool_dispatch_n"],
+      "work_partition": [
+        "independent_heads"
+      ],
+      "dispatch": [
+        "inline",
+        "ck_threadpool_dispatch_n"
+      ],
       "reduction_order_effect": "none"
     }
   },
@@ -42,28 +59,119 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "placement": "local", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Query tensor [heads, tokens, head_dim]"},
-    {"name": "k_cache", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "placement": "local", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Packed prefill key tensor [kv_heads, tokens, head_dim], rounded through FP16 during arithmetic"},
-    {"name": "v_cache", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "placement": "local", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Packed prefill value tensor [kv_heads, tokens, head_dim], rounded through FP16 during arithmetic"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Query tensor [heads, tokens, head_dim]"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Packed prefill key tensor [kv_heads, tokens, head_dim], rounded through FP16 during arithmetic"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Packed prefill value tensor [kv_heads, tokens, head_dim], rounded through FP16 during arithmetic"
+    }
   ],
   "weights": [],
   "activations": [],
   "runtime_buffers": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required", "desc": "Attention output [heads, tokens, head_dim]"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Attention output [heads, tokens, head_dim]"
+    }
   ],
   "scratch": [
-    {"name": "rounded_kv", "dtype": "fp32", "shape": [2, "KV", "T", "D"], "size_resolution": "required", "lifetime": "kernel_call", "desc": "K/V values rounded through FP16 once and retained as FP32 for reuse by all causal queries"}
+    {
+      "name": "rounded_kv",
+      "dtype": "fp32",
+      "shape": [
+        2,
+        "KV",
+        "T",
+        "D"
+      ],
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "desc": "K/V values rounded through FP16 once and retained as FP32 for reuse by all causal queries"
+    }
   ],
-  "dims": ["H", "KV", "T", "S", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "S",
+    "D"
+  ],
   "params": [
-    {"name": "kv_stride_tokens", "dtype": "int32", "desc": "Stride in tokens for KV cache layout"},
-    {"name": "head_dim", "dtype": "int32", "desc": "Head dimension (unpadded)"},
-    {"name": "aligned_head_dim", "dtype": "int32", "desc": "Aligned head dimension for SIMD"}
+    {
+      "name": "kv_stride_tokens",
+      "dtype": "int32",
+      "desc": "Stride in tokens for KV cache layout"
+    },
+    {
+      "name": "head_dim",
+      "dtype": "int32",
+      "desc": "Head dimension (unpadded)"
+    },
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32",
+      "desc": "Aligned head dimension for SIMD"
+    }
   ],
   "parallelization": {
-    "supported": ["head"],
-    "preferred": {"prefill": "head", "decode": "head"},
+    "supported": [
+      "head"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "head"
+    },
     "strategies": [
       {
         "name": "head",
@@ -74,15 +182,27 @@
     ]
   },
   "constraints": {
-    "alignment": {"D": 64, "T": 32},
+    "alignment": {
+      "D": 64,
+      "T": 32
+    },
     "notes": "Flash attention variant that rounds Q/K/V through FP16 to match llama.cpp flash-attn input handling. Production reuses one rounded K/V materialization across all queries without changing online-softmax or FP16 accumulator order."
   },
   "impl": {
     "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace",
     "c_declaration": "void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float *rounded_kv, size_t rounded_kv_bytes);",
-    "sources": ["src/kernels/attention_kernels.c", "src/kernels/softmax_kernels.c"],
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "production": {
@@ -92,7 +212,9 @@
       "requirement": "byte_exact",
       "absolute_tolerance": 0.0,
       "relative_tolerance": 0.0,
-      "tests": ["unittest/test_attention_f16kv_parallel.py"]
+      "tests": [
+        "unittest/test_attention_f16kv_parallel.py"
+      ]
     }
   },
   "reference": {
@@ -100,11 +222,17 @@
     "kind": "serial_same_arithmetic",
     "validation": {
       "status": "validated",
-      "tests": ["unittest/test_attention_f16kv_parallel.py"]
+      "tests": [
+        "unittest/test_attention_f16kv_parallel.py"
+      ]
     }
   },
   "tests": {
-    "unit": ["unittest/test_attention.py", "tests/test_v8_circuit_providers.py"],
+    "unit": [
+      "unittest/test_attention.py",
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
     "parity": [
       {
         "kind": "llamacpp",
@@ -114,8 +242,7 @@
       }
     ]
   },
-  "notes": "Causal multi-head attention with GQA support. Uses FP16-rounded Q/K/V inputs to emulate llama.cpp flash-attn numerics for Llama-family models; the production provider prepares shared K/V once per call."
-,
+  "notes": "Causal multi-head attention with GQA support. Uses FP16-rounded Q/K/V inputs to emulate llama.cpp flash-attn numerics for Llama-family models; the production provider prepares shared K/V once per call.",
   "call_abi": {
     "version": 1,
     "params": [
@@ -123,25 +250,33 @@
         "name": "q",
         "source": "scratch:q_scratch",
         "cast": "float*",
-        "ports": ["input:q"]
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
         "source": "scratch:k_scratch",
         "cast": "float*",
-        "ports": ["input:k_cache"]
+        "ports": [
+          "input:k_cache"
+        ]
       },
       {
         "name": "v",
         "source": "scratch:v_scratch",
         "cast": "float*",
-        "ports": ["input:v_cache"]
+        "ports": [
+          "input:v_cache"
+        ]
       },
       {
         "name": "output",
         "source": "output:out",
         "cast": "float*",
-        "ports": ["output:out"]
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "num_heads",
@@ -177,5 +312,10 @@
         "source": "scratch_size:rounded_kv"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

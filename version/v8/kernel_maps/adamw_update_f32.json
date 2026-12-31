@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Gradient tensor"
+      "desc": "Gradient tensor",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weight",
@@ -27,7 +31,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Weights (updated in-place)"
+      "desc": "Weights (updated in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "m",
@@ -35,7 +43,11 @@
       "shape": [
         "N"
       ],
-      "desc": "First moment buffer (in-place)"
+      "desc": "First moment buffer (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -43,7 +55,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Second moment buffer (in-place)"
+      "desc": "Second moment buffer (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -53,7 +69,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated weights"
+      "desc": "Updated weights",
+      "alias_of": "input:weight",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "m",
@@ -61,7 +82,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated first moment"
+      "desc": "Updated first moment",
+      "alias_of": "input:m",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -69,7 +95,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated second moment"
+      "desc": "Updated second moment",
+      "alias_of": "input:v",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -165,22 +196,37 @@
       {
         "name": "grad",
         "source": "activation:grad",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:grad"
+        ]
       },
       {
         "name": "weight",
         "source": "output:weight",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:weight",
+          "output:weight"
+        ]
       },
       {
         "name": "m",
         "source": "output:m",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:m",
+          "output:m"
+        ]
       },
       {
         "name": "v",
         "source": "output:v",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:v",
+          "output:v"
+        ]
       },
       {
         "name": "numel",
@@ -211,5 +257,7 @@
         "source": "runtime:optimizer_step"
       }
     ]
-  }
+  },
+  "operation_interface": "optimizer.adamw_update_f32.v1",
+  "weights": []
 }

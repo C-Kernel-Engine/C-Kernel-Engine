@@ -296,3 +296,22 @@ def test_new_circuit_providers_require_independent_comparisons():
                for group in ("declared_circuit_providers", "composite_circuit_providers")
                for name, row in report[group].items() if row["unreviewed"]}
     assert not missing, f"Register independent cases in kernel_oracles.json for {missing}"
+
+
+@pytest.mark.parametrize("changes", [
+    {"oracle": " "}, {"cases": []}, {"cases": [""]}, {"cases": ["case", "case"]},
+    {"cases": None}, {"make": "also-routed"},
+])
+def test_comparison_requires_a_concrete_route_and_cases(changes):
+    contract = dict(python="some_suite", oracle="numpy", cases=["case"])
+    with pytest.raises(ValueError):
+        audit.validate_registration("sample", {**contract, **changes})
+
+
+def test_whole_target_is_explicit_and_native_only():
+    route = dict(make="native", oracle="numpy")
+    with pytest.raises(ValueError):
+        audit.validate_registration("sample", route)
+    audit.validate_registration("sample", dict(route, whole_target=True))
+    with pytest.raises(ValueError):
+        audit.validate_registration("sample", dict(route, whole_target=True, cases=["x"]))

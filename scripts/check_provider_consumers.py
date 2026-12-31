@@ -146,11 +146,16 @@ def main():
         if relevant:
             hits[test] = relevant
 
-    gaps = affected.difference(*hits.values())
+    # Registration covers the entire inventory, even on unrelated diffs.
+    # Fresh execution remains scoped to touched providers and compiler changes.
+    inventory = {path.name for path in (ROOT / MAPS).glob("*.json")
+                 if path.name not in {"KERNEL_REGISTRY.json", "KERNEL_SOURCES.json",
+                                      "kernel_bindings.json", "kernel_bindings.overlay.json"}}
+    gaps = inventory.difference(*index.values()) | affected.difference(*hits.values())
     for name in sorted(gaps):
         print(f"No registered generated consumer: {MAPS / name}")
     if gaps:
-        parser.exit(1, "All affected provider maps require a passing generated consumer. Record it with --record.\n")
+        parser.exit(1, "All provider maps require a passing generated consumer. Record it with --record.\n")
     if not hits:
         if not affected:
             print("No affected provider maps or registered tests.")

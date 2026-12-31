@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "qk_norm_muse_unweighted_scaled_pytorch_bf16_storage",
   "op": "qk_norm_no_weight_scaled",
   "variant": "muse_pow_q_scale_pytorch_bf16_storage",
@@ -149,5 +154,10 @@
     ]
   },
   "notes": "Muse unweighted per-head Q/K normalization followed by the separately rounded query scale. PyTorch dispatches the source torch.pow(x, -0.5) operation to its reciprocal-square-root kernel; the provider mirrors that dispatched arithmetic.",
-  "operation_interface": "qk_norm.muse_unweighted_scaled_bf16.v1"
+  "operation_interface": "qk_norm.muse_unweighted_scaled_bf16.v1",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }
