@@ -566,7 +566,7 @@ def test_native_cli_has_no_fixed_32k_context_clamp_and_traces_logits() -> None:
     assert "first_logits_fnv1a64" in source
     assert "n > ctx - existing_tokens - max_tokens" in source
     assert "opt->reject_prompt_token_truncation" in source
-    for flag in ("--prompt-token-file", "--prompt-tokens"):
+    for flag in ("--prompt-file", "--prompt-token-file", "--prompt-tokens"):
         block = source.split(f'!strcmp(arg, "{flag}")', 1)[1].split("} else", 1)[0]
         assert "opt->reject_prompt_token_truncation = true;" in block
     assert '"--prompt-token-file"' in source
