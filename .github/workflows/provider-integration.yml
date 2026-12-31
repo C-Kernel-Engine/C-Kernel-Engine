@@ -24,16 +24,34 @@ jobs:
 
   generated-consumers:
     name: Generated provider consumers
-    runs-on: ubuntu-latest
+    # The administrator opts in an exact PR/base/head tuple. Reruns fall back to hosted capacity.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' && github.run_attempt == '1' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login == 'antshiv' && github.actor == 'antshiv' &&
+          contains(fromJSON(vars.CKE_RYZEN_REVISIONS || '[]'),
+                   format('{0}:{1}:{2}', github.event.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha)) &&
+          format('cke-ryzen-{0}', github.run_id) ||
+          'ubuntu-latest' }}
     steps:
       # The default checkout is the proposed merge, including for stacked PRs.
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           fetch-depth: 2
+      - name: Verify preinstalled Ryzen toolchain
+        if: runner.environment == 'self-hosted'
+        env:
+          CKE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash .github/scripts/verify-ryzen-tools.sh
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.11'
       - name: Install contract test dependencies
+        if: runner.environment == 'github-hosted'
         run: python -m pip install numpy pytest safetensors ml_dtypes 'jsonschema>=4.18'
       - name: Verify test discovery and nightly verdicts
         run: make PYTHON=python test-gate-contracts COVERAGE_BASE=HEAD^1
@@ -64,31 +82,51 @@ jobs:
           fi
         shell: bash
       - name: Install CPU oracle for selected replay tests
-        if: steps.consumers.outputs.needs_torch == 'true' || steps.consumers.outputs.circuit_replay == 'true'
+        if: runner.environment == 'github-hosted' && (steps.consumers.outputs.needs_torch == 'true' || steps.consumers.outputs.circuit_replay == 'true')
         run: python -m pip install -c .github/requirements-nightly-constraints.txt torch --index-url https://download.pytorch.org/whl/cpu
       - name: Replay bounded circuits and check numerical contracts
         if: steps.consumers.outputs.circuit_replay == 'true'
         run: |
           make PYTHON=python test-v8-circuit-replay
-          make -j2 PYTHON=python test-v8-artifact-compile-matrix
+          make -j${CKE_BUILD_JOBS:-2} PYTHON=python test-v8-artifact-compile-matrix
       - name: Check native arithmetic and packed input gradients
-        run: make -j2 PYTHON=python test-provider-matrix
+        run: make -j${CKE_BUILD_JOBS:-2} PYTHON=python test-provider-matrix
       - name: Build native engine for generated training consumers
         if: steps.consumers.outputs.training == 'true'
-        run: make -j2 PYTHON=python build/libckernel_engine.so
+        run: make -j${CKE_BUILD_JOBS:-2} PYTHON=python build/libckernel_engine.so
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
 
   provider-integration:
     name: Provider inventory contracts
-    runs-on: ubuntu-latest
+    # The administrator opts in an exact PR/base/head tuple. Reruns fall back to hosted capacity.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' && github.run_attempt == '1' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login == 'antshiv' && github.actor == 'antshiv' &&
+          contains(fromJSON(vars.CKE_RYZEN_REVISIONS || '[]'),
+                   format('{0}:{1}:{2}', github.event.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha)) &&
+          format('cke-ryzen-{0}', github.run_id) ||
+          'ubuntu-latest' }}
     steps:
       # The default checkout is the proposed merge, including for stacked PRs.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify preinstalled Ryzen toolchain
+        if: runner.environment == 'self-hosted'
+        env:
+          CKE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash .github/scripts/verify-ryzen-tools.sh
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.11'
       - name: Install contract test dependencies
+        if: runner.environment == 'github-hosted'
         run: python -m pip install numpy pytest safetensors ml_dtypes 'jsonschema>=4.18'
       - name: Verify generated registry, dispatch policy, training ledger and serving coverage
         run: make PYTHON=python v8-provider-generated
