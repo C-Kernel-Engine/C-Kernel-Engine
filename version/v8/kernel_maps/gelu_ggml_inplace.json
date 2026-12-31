@@ -12,7 +12,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -25,7 +27,9 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -34,26 +38,42 @@
       "desc": "GGML-compatible GELU output (same buffer as input)"
     }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "gelu_ggml_inplace",
     "c_declaration": "void gelu_ggml_inplace(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c", "src/ck_threadpool.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "gelu_fp32_input_fp16_table_fp32_output",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gelu_ggml_inplace",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["output_tiles"],
-          "dispatch": ["ck_threadpool_dispatch_n"],
+          "work_partition": [
+            "output_tiles"
+          ],
+          "dispatch": [
+            "ck_threadpool_dispatch_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -67,7 +87,12 @@
     }
   ],
   "tests": {
-    "unit": ["tests/test_v8_gate_providers.py", "unittest/test_gelu.py::GGML Qwen3-VL boundary", "tests/test_v8_gelu_ggml_parallel.py"]
+    "unit": [
+      "tests/test_v8_gate_providers.py",
+      "unittest/test_gelu.py::GGML Qwen3-VL boundary",
+      "tests/test_v8_gelu_ggml_parallel.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
   },
   "call_abi": {
     "version": 1,
@@ -76,7 +101,10 @@
         "cast": "float*",
         "name": "data",
         "source": "output:out",
-        "ports": ["input:x", "output:out"]
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
       },
       {
         "name": "n",

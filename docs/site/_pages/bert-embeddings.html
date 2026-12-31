@@ -1,0 +1,149 @@
+<!-- TITLE: Thirteen embedding checkpoints from one BERT circuit -->
+<h1>Thirteen embedding checkpoints from one BERT circuit</h1>
+<p>The Python builder declares a graph. The existing CKE DSL resolves its providers, validates the numerical contracts, plans the arena and emits C. A checkpoint profile supplies revision and file hashes, including the tokenizer, configuration, weights and publisher pooling metadata where available. Twelve profiles use the publisher readout. Plain BERT uses mean pooling for this diagnostic.</p>
+<h2>Inspect the circuit without weights</h2>
+<pre><code class="language-sh">python version/v8/scripts/export_diagnostic_circuit_v8.py --name bert_encoder
+python -m pytest -q tests/test_v8_bert_encoder.py tests/test_v8_embedding_batch.py
+</code></pre>
+<p>The pinned export uses MiniLM-L6 geometry, a four-sequence batch, capacity ten, BF16 matrix storage and mean pooling. The generated request follows this path.</p>
+<pre><code class="language-text">right-padding mask ─► prefix_mask_ranges_i32 ─► key ranges and pooling spans
+word, type and position embeddings ─► LayerNorm
+    ┌── repeat for the configured encoder depth
+    │   Q/K/V projections ─► range attention ─► output projection
+    │   residual ─► LayerNorm ─► expansion ─► GELU ─► contraction
+    └── residual ─► LayerNorm
+span mean (one token for CLS) ─► l2_normalize_rows_f32 ─► FP32 vectors
+</code></pre>
+<p>The two new operations serve different purposes. The first validates all masks before publishing ranges. Each query can see only its own sequence's valid prefix. The second uses an FP64 sum of squares and divides by the larger of the norm and 1e-12. The existing attention and pooling operations consume the ranges and spans. The loader repeats the learned position prefix for each example. It shares the other weights across the batch.</p>
+<h2>Reproduce one profile</h2>
+<p>Use a local directory containing the files pinned in <a href="../../version/v8/regression/embedding_sources.json">embedding_sources.json</a>. For example, with the Hugging Face CLI installed, run from the repository root.</p>
+<pre><code class="language-sh">export CK_EMBEDDING_PROFILE=minilm-l6
+export CK_BERT_CHECKPOINT=&quot;$PWD/build/checkpoints/$CK_EMBEDDING_PROFILE&quot;
+hf download sentence-transformers/all-MiniLM-L6-v2 \
+  config.json tokenizer.json model.safetensors 1_Pooling/config.json \
+  --revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --local-dir &quot;$CK_BERT_CHECKPOINT&quot;
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 CK_NUM_THREADS=2 python -m pytest -qs \
+  tests/test_v8_bert_checkpoint.py::test_embedding_batch
+</code></pre>
+<p>For the plain bert-base profile set CK_BERT_POOLING=mean and omit the pooling file. Checkpoint conversion uses the existing SafeTensors and Torch importer. The live tests also use Transformers and Tokenizers. The synthetic tests need no downloaded weights.</p>
+<h2>Results</h2>
+<table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Readout</th>
+<th style="text-align:right">FP32 min cosine</th>
+<th style="text-align:right">BF16 min cosine</th>
+<th style="text-align:right">BF16 max absolute error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>minilm-l6</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999456</td>
+<td style="text-align:right">0.0005079</td>
+</tr>
+<tr>
+<td>minilm-l12</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999337</td>
+<td style="text-align:right">0.0005864</td>
+</tr>
+<tr>
+<td>minilm-multilingual</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999708</td>
+<td style="text-align:right">0.0004449</td>
+</tr>
+<tr>
+<td>bge-small</td>
+<td>cls</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999528</td>
+<td style="text-align:right">0.0005650</td>
+</tr>
+<tr>
+<td>e5-small</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999752</td>
+<td style="text-align:right">0.0003662</td>
+</tr>
+<tr>
+<td>e5-base</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999785</td>
+<td style="text-align:right">0.0002510</td>
+</tr>
+<tr>
+<td>gte-small</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999814</td>
+<td style="text-align:right">0.0003603</td>
+</tr>
+<tr>
+<td>bert-base</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999129</td>
+<td style="text-align:right">0.0009977</td>
+</tr>
+<tr>
+<td>bge-base</td>
+<td>cls</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999567</td>
+<td style="text-align:right">0.0003634</td>
+</tr>
+<tr>
+<td>gte-base</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999777</td>
+<td style="text-align:right">0.0002653</td>
+</tr>
+<tr>
+<td>bge-large</td>
+<td>cls</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999577</td>
+<td style="text-align:right">0.0003239</td>
+</tr>
+<tr>
+<td>gte-large</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999887</td>
+<td style="text-align:right">0.0001755</td>
+</tr>
+<tr>
+<td>e5-large</td>
+<td>mean</td>
+<td style="text-align:right">1.00000000</td>
+<td style="text-align:right">0.99999740</td>
+<td style="text-align:right">0.0002703</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../../version/v8/reports/bert_embedding_batches.json">Machine-readable measurements</a> include each input length, arena bytes, circuit digest and precision. For each profile and storage selection, the test encoded four short strings in one batch and compared the normalized vectors to four separate unpadded Hugging Face calls. The test changed the padded token IDs and required bit-identical vectors. The minimum cosine and maximum absolute difference are across this batch. BF16 applies to projection matrices. The reference computes in FP32 using the original checkpoint weights. The BF16 comparison therefore includes storage rounding.</p>
+<p>The host was an Intel Core i7-14700T with Torch 2.12.1+cpu and Transformers 5.13.0. These are numerical checks on short inputs. They do not measure retrieval ranking, throughput or long-context accuracy. Raw text handling, task prefixes, tokenization, request batching and serving remain host responsibilities. The generated entry is forward-only.</p>
+<h2>Pinned embedding variants</h2>
+<p>The file <code>version/v8/regression/embedding_sources.json</code> records the thirteen source revisions, pooling selections and expected SHA-256 hashes. Provide the files listed for the desired profile in a local checkpoint directory. The generator reads dimensions directly from the verified configuration. A fresh build directory keeps the profile and generated artifacts together.</p>
+<pre><code class="language-python">from pathlib import Path
+from version.v8.scripts.embedding_profiles_v8 import compile_profile
+
+run, arena, view, library = compile_profile(
+    &quot;minilm-l6&quot;, Path(&quot;build/minilm-l6&quot;), Path(&quot;checkpoint&quot;),
+    tokens=32, batch=4, projection_dtype=&quot;BF16&quot;)
+</code></pre>
+<p>Each profile.json records the checkpoint identity, batch and capacity, projection storage and circuit digest. Two checkpoints with identical graphs can share a circuit digest. Keep the profile with the graph to identify the weights. The generated library requires the initialized model arena.</p>
+<pre><code class="language-sh">CK_EMBEDDING_PROFILE=minilm-l6 CK_BERT_CHECKPOINT=/path/to/checkpoint \
+  python -m pytest -qs tests/test_v8_bert_checkpoint.py::test_embedding_batch
+</code></pre>
+<p>For plain BERT set CK_BERT_POOLING=mean for the independent diagnostic reference. For a compatible new checkpoint, first validate it with compile_checkpoint and record its tested inputs in the catalog.</p>

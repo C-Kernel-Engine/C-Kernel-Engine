@@ -1,6 +1,6 @@
 # What ran on the shared circuits
 
-The five new BERT profiles are in [#2032](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2032), stacked on [#2031](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2031). The remaining work in this document is a local follow-up to #2032. Use [the encoder guide](BERT_EMBEDDINGS.md) for the thirteen BERT profiles and the twenty pinned configuration records added to [family_targets.json](../../version/v8/regression/family_targets.json) for architecture screening.
+The five new BERT profiles are in [#2032](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2032), stacked on [#2031](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2031). The remaining work in this document is a local follow-up to #2032. Use [the encoder guide](../site/bert-embeddings.html) for the thirteen BERT profiles and the twenty pinned configuration records added to [family_targets.json](../../version/v8/regression/family_targets.json) for architecture screening.
 
 ## Earlier mixed GGUF comparisons
 

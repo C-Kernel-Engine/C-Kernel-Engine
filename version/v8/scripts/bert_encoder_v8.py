@@ -6,6 +6,21 @@ from jsonschema import Draft202012Validator
 from version.v8.scripts.checked_circuit_authoring_v8 import Graph
 
 
+class EncoderGraph(Graph):
+    def project_bf16_weight(self, name, source, k, n, key):
+        """BF16 matrix, FP32 bias and activations, with explicit provider scratch."""
+        t = self.rows
+        stage = (k + t) * n
+        self.weights[key + ".weight"] = ([n, k], "BF16")
+        self.op(name, "linear_rows_checked", "linear_rows_bf16_weight_checked_f32",
+                {"input": source}, n,
+                dict(linear_rows=t, linear_input_channels=k, linear_output_channels=n,
+                     linear_input_elements=t*k, linear_weight_elements=k*n,
+                     linear_bias_elements=n, linear_output_elements=t*n, stage_elements=stage),
+                refs={"weight": key + ".weight", "bias": self.weight(key + ".bias", n)},
+                M=t, K=k, N=n, X=stage)
+
+
 ENCODER_CONFIG = Draft202012Validator({
     "type": "object",
     "required": ["model_type", "hidden_act"],
@@ -45,7 +60,7 @@ def _postnorm(config, tokens, projection_dtype, batch, pooling, *, relative=Fals
         p = t  # Import the valid position prefix once per sequence.
 
     name = "relative_encoder" if relative else "bert_encoder"
-    g = Graph(name, t, c, h, i)
+    g = EncoderGraph(name, t, c, h, i)
     g.buffers.clear()
     ids = ("word_ids", "type_ids")
     for key in ids:
