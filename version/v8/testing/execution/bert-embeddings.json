@@ -1,0 +1,8 @@
+{
+  "circuit": "bert_encoder",
+  "model": "BERT, MiniLM, BGE, E5 and GTE encoder profiles",
+  "capability": "Right-padded batches of token and segment IDs through post-norm BERT, mean or CLS pooling and normalized FP32 vectors with FP32 or BF16 projection matrices",
+  "stages": ["circuit-declaration", "provider-selection", "generated-c", "memory", "activation-comparison", "embedding-batch"],
+  "status": "partial",
+  "remaining": "Host checkpoint loading, tokenization, prompt prefixes and batch preparation remain outside the generated entry. No native HTTP request, long-context quality, retrieval benchmark or backward claim."
+}

@@ -866,6 +866,21 @@ def pack_weight_rows(a, dtype):
     return out
 
 
+def dense_checkpoint_reader(folder: Path):
+    """Read named dense parameters through the converter's storage policies."""
+    headers = _load_safetensors_headers(folder)
+
+    def read(name: str, storage: str):
+        policy, dtype = {"BF16": ("bf16", np.uint16), "F32": ("fp32", np.float32)}[storage]
+        value = _load_tensor(folder, headers, name)
+        if not value.is_floating_point():
+            raise ValueError(f"expected floating point tensor {name}")
+        payload, _, shape = _torch_to_bytes(value, policy)
+        return np.frombuffer(payload, dtype=dtype).reshape(shape)
+
+    return headers.keys(), read
+
+
 def bf16_row_reader(folder: Path, *, fp32_suffixes: tuple[str, ...] = (), expand_e4m3=None):
     """Stream BF16 rows with optional FP32 exceptions and block-scaled E4M3 expansion."""
     headers = _load_safetensors_headers(folder)

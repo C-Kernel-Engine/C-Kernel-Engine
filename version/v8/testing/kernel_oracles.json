@@ -6015,6 +6015,15 @@
     "oracle": "numpy",
     "python": "v8_cache_leaf_replay"
   },
+  "l2_normalize_rows_f32": {
+    "cases": [
+      "tests/test_v8_embedding_batch.py::test_batch[cls]",
+      "tests/test_v8_embedding_batch.py::test_batch[mean]",
+      "tests/test_v8_embedding_batch.py::test_normalization_extremes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_embedding_batch"
+  },
   "latent_mxfp4_checked": {
     "cases": [
       "tests/test_v8_wide_decoder.py::test_native_step[False]",
@@ -7207,6 +7216,14 @@
     ],
     "oracle": "pytorch",
     "python": "training_prefix_loss_composition"
+  },
+  "prefix_mask_ranges_i32": {
+    "cases": [
+      "tests/test_v8_embedding_batch.py::test_batch[cls]",
+      "tests/test_v8_embedding_batch.py::test_batch[mean]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_embedding_batch"
   },
   "prepend_weight_flat_f32_checked": {
     "cases": [

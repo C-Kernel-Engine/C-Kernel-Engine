@@ -29,6 +29,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "scale_shift_rows_f32_checked": "scale_shift_rows_f32_checked",
     "rotary_pairs_f32_checked": "rotary_pairs_f32_checked",
     "mean_rows_f32_checked": "mean_rows_f32_checked",
+    "prefix_mask_ranges_i32": "prefix_mask_ranges_i32",
+    "l2_normalize_rows_f32": "l2_normalize_rows_f32",
     "gelu_tanh_mul_f32_checked": "gelu_tanh_mul_f32_checked",
     "frame_group_norm_f32_checked": "frame_group_norm_f32_checked",
     "euler_update_f32_checked": "euler_update_f32_checked",
