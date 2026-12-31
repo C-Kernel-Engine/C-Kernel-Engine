@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "kv_cache_store_batch_f32",
   "op": "kv_cache_store_batch_f32",
   "operation_interface": "kv_cache_store_batch.fp32.head_major.v1",
@@ -7,7 +12,9 @@
     "status": "production",
     "priority": 100,
     "equivalence_group": "kv_cache_store_batch.fp32.head_major.v1",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "variant": "head_major_batch_fp32_cache",
   "contract_schema_version": 1,
@@ -15,8 +22,12 @@
     "isa_dispatch": "scalar",
     "threading": {
       "runtime": "serial",
-      "work_partition": ["serial"],
-      "dispatch": ["inline"],
+      "work_partition": [
+        "serial"
+      ],
+      "dispatch": [
+        "inline"
+      ],
       "reduction_order_effect": "none"
     }
   },
@@ -28,7 +39,11 @@
     {
       "name": "k_src",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -38,7 +53,11 @@
     {
       "name": "v_src",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -51,7 +70,11 @@
     {
       "name": "kv_cache_k",
       "dtype": "fp32",
-      "shape": ["KV", "S_max", "D"],
+      "shape": [
+        "KV",
+        "S_max",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "read_write",
       "storage_class": "state",
@@ -61,7 +84,11 @@
     {
       "name": "kv_cache_v",
       "dtype": "fp32",
-      "shape": ["KV", "S_max", "D"],
+      "shape": [
+        "KV",
+        "S_max",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "read_write",
       "storage_class": "state",
@@ -69,28 +96,87 @@
       "desc": "FP32 V cache for the owning attention layer"
     }
   ],
-  "dims": ["num_tokens", "num_kv_heads", "head_dim", "max_seq_len", "KV", "T", "S_max", "D"],
+  "dims": [
+    "num_tokens",
+    "num_kv_heads",
+    "head_dim",
+    "max_seq_len",
+    "KV",
+    "T",
+    "S_max",
+    "D"
+  ],
   "constraints": {
     "notes": "The append interval [start_pos, start_pos + num_tokens) must fit within S_max."
   },
   "impl": {
     "function": "kv_cache_store_batch_f32",
     "c_declaration": "void kv_cache_store_batch_f32(float *kv_cache_k, float *kv_cache_v, const float *k, const float *v, int start_pos, int num_tokens, int num_kv_heads, int head_dim, int max_seq_len);",
-    "sources": ["src/kernels/kv_cache_kernels.c"]
+    "sources": [
+      "src/kernels/kv_cache_kernels.c"
+    ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "kv_cache_k", "source": "runtime:kv_cache_k_layer", "cast": "float*", "ports": ["output:kv_cache_k"]},
-      {"name": "kv_cache_v", "source": "runtime:kv_cache_v_layer", "cast": "float*", "ports": ["output:kv_cache_v"]},
-      {"name": "k", "source": "activation:k_src", "cast": "const float*", "ports": ["input:k_src"]},
-      {"name": "v", "source": "activation:v_src", "cast": "const float*", "ports": ["input:v_src"]},
-      {"name": "start_pos", "source": "runtime:prefill_start_pos"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "head_dim", "source": "dim:head_dim"},
-      {"name": "max_seq_len", "source": "dim:max_seq_len"}
+      {
+        "name": "kv_cache_k",
+        "source": "runtime:kv_cache_k_layer",
+        "cast": "float*",
+        "ports": [
+          "output:kv_cache_k"
+        ]
+      },
+      {
+        "name": "kv_cache_v",
+        "source": "runtime:kv_cache_v_layer",
+        "cast": "float*",
+        "ports": [
+          "output:kv_cache_v"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "activation:k_src",
+        "cast": "const float*",
+        "ports": [
+          "input:k_src"
+        ]
+      },
+      {
+        "name": "v",
+        "source": "activation:v_src",
+        "cast": "const float*",
+        "ports": [
+          "input:v_src"
+        ]
+      },
+      {
+        "name": "start_pos",
+        "source": "runtime:prefill_start_pos"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "max_seq_len",
+        "source": "dim:max_seq_len"
+      }
     ]
   },
-  "notes": "Store a compact head-major prefill token block into the resolved physical FP32 KV cache."
+  "notes": "Store a compact head-major prefill token block into the resolved physical FP32 KV cache.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

@@ -2,7 +2,15 @@
   "id": "embedding_forward_q5_0",
   "op": "embedding",
   "operation_interface": "embedding.q5_0_weight_fp32_output.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "embedding.q5_0_weight_fp32_output.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "embedding.q5_0_weight_fp32_output.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "q5_0",
   "quant": {
     "weight": "q5_0",
@@ -91,7 +99,8 @@
     "function": "embedding_forward_q5_0",
     "c_declaration": "void embedding_forward_q5_0(const int32_t *token_ids, int token_count, int vocab_size, const void *token_embeddings, const float *pos_embeddings, float *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
     "sources": [
-      "src/kernels/embedding_kernels.c"
+      "src/kernels/embedding_kernels.c",
+      "src/kernels/dequant_kernels.c"
     ],
     "variants": [
       {
@@ -101,17 +110,66 @@
       }
     ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "token_ids", "source": "activation:tokens", "cast": "int32_t*", "ports": ["input:tokens"]},
-    {"name": "token_count", "source": "dim:seq_len"}, {"name": "vocab_size", "source": "dim:vocab_size"},
-    {"name": "token_embeddings", "source": "weight:token_emb", "ports": ["weight:weight"]}, {"name": "pos_embeddings", "source": "null"},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "embed_dim", "source": "dim:embed_dim"}, {"name": "aligned_embed_dim", "source": "dim:embed_dim"},
-    {"name": "context_window", "source": "dim:seq_len"}, {"name": "add_pos", "source": "const:0"}
-  ]},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token_ids",
+        "source": "activation:tokens",
+        "cast": "int32_t*",
+        "ports": [
+          "input:tokens"
+        ]
+      },
+      {
+        "name": "token_count",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "token_embeddings",
+        "source": "weight:token_emb",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "pos_embeddings",
+        "source": "null"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "context_window",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "add_pos",
+        "source": "const:0"
+      }
+    ]
+  },
   "tests": {
     "unit": [
-      "unittest/test_embedding.py"
+      "unittest/test_embedding.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -125,5 +183,10 @@
       }
     ]
   },
-  "notes": "Token embedding lookup with Q5_0 quantized weights. Output is FP32 for downstream computation."
+  "notes": "Token embedding lookup with Q5_0 quantized weights. Output is FP32 for downstream computation.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

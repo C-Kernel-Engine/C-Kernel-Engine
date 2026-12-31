@@ -164,7 +164,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
         ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in CALLBACK_HEADERS or c_type in RECORD_HEADERS or c_type in (
-            "CKDataType", "uint64_t *", "const CKTokenizer*", "const char*",
+            "uint64_t", "const char *", "const int64_t *", "const int16_t *", "CKDataType", "ck_attention_reduction_t", "uint64_t *", "const CKTokenizer*", "const char*",
             "double *", "bool *", "const char **", "float *const *", "const float *const *", "const void *const *")))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")

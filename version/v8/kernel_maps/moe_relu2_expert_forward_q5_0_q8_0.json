@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "indices",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "routing_weights",
@@ -35,7 +43,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -46,7 +58,11 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "expert_down",
@@ -55,7 +71,11 @@
         "E",
         "H",
         "I"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "outputs": [
@@ -65,7 +85,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -102,32 +126,50 @@
       {
         "name": "hidden",
         "source": "activation:hidden",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:hidden"
+        ]
       },
       {
         "name": "indices",
         "source": "activation:indices",
-        "cast": "const int*"
+        "cast": "const int*",
+        "ports": [
+          "input:indices"
+        ]
       },
       {
         "name": "routing_weights",
         "source": "activation:routing_weights",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:routing_weights"
+        ]
       },
       {
         "name": "expert_up",
         "source": "weight:moe_expert_up",
-        "cast": "const void*"
+        "cast": "const void*",
+        "ports": [
+          "weight:expert_up"
+        ]
       },
       {
         "name": "expert_down",
         "source": "weight:moe_expert_down",
-        "cast": "const void*"
+        "cast": "const void*",
+        "ports": [
+          "weight:expert_down"
+        ]
       },
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "rows",
@@ -150,5 +192,6 @@
         "source": "dim:num_experts_per_tok"
       }
     ]
-  }
+  },
+  "operation_interface": "moe_relu2_expert_mlp.moe_relu2_expert_forward_q5_0_q8_0.v1"
 }

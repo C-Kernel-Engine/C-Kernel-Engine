@@ -2,32 +2,121 @@
   "id": "audio_pcm_s16_to_mono_f32",
   "op": "audio_pcm_decode",
   "variant": "signed_16_interleaved_channel_mean_fp32",
-  "quant": {"weight": "none", "activation": "int16", "output": "fp32"},
-  "inputs": [{"name": "interleaved", "dtype": "int16", "shape": ["N_frames", "N_channels"]}],
+  "quant": {
+    "weight": "none",
+    "activation": "int16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "interleaved",
+      "dtype": "int16",
+      "shape": [
+        "N_frames",
+        "N_channels"
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
+  ],
   "weights": [],
-  "outputs": [{"name": "mono", "dtype": "fp32", "shape": ["N_frames"]}],
+  "outputs": [
+    {
+      "name": "mono",
+      "dtype": "fp32",
+      "shape": [
+        "N_frames"
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
+  ],
   "scratch": [],
-  "dims": ["n_frames", "n_channels"],
+  "dims": [
+    "n_frames",
+    "n_channels"
+  ],
   "impl": {
     "function": "audio_pcm_s16_to_mono_f32",
     "c_declaration": "int audio_pcm_s16_to_mono_f32(const int16_t *interleaved, int n_frames, int n_channels, float *mono);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{
-    "contract_id": "audio_pcm_s16_mono_fp32",
-    "status": "validated",
-    "phases": ["prefill"],
-    "function": "audio_pcm_s16_to_mono_f32",
-    "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "contract_defined"}},
-    "arithmetic": {"partial_accumulator": "fp32", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
-  }],
-  "call_abi": {"version": 1, "params": [
-    {"name": "interleaved", "source": "activation:interleaved", "cast": "const int16_t*"},
-    {"name": "n_frames", "source": "dim:n_frames"},
-    {"name": "n_channels", "source": "dim:n_channels"},
-    {"name": "mono", "source": "output:mono", "cast": "float*"}
-  ]},
-  "tests": {"unit": ["unittest/test_audio_encoder.py"]}
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_pcm_s16_mono_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_pcm_s16_to_mono_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "interleaved",
+        "source": "activation:interleaved",
+        "cast": "const int16_t*",
+        "ports": [
+          "input:interleaved"
+        ]
+      },
+      {
+        "name": "n_frames",
+        "source": "dim:n_frames"
+      },
+      {
+        "name": "n_channels",
+        "source": "dim:n_channels"
+      },
+      {
+        "name": "mono",
+        "source": "output:mono",
+        "cast": "float*",
+        "ports": [
+          "output:mono"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "unittest/test_audio_encoder.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
+  "operation_interface": "audio_pcm_decode.audio_pcm_s16_to_mono_f32.v1"
 }

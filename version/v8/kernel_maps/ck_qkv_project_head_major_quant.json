@@ -15,7 +15,11 @@
         "T",
         "AE"
       ],
-      "desc": "Input activations [tokens, aligned_embed_dim]"
+      "desc": "Input activations [tokens, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "wq",
@@ -25,7 +29,11 @@
         "AD",
         "AE"
       ],
-      "desc": "Q weights [heads, aligned_head_dim, aligned_embed_dim]"
+      "desc": "Q weights [heads, aligned_head_dim, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bq",
@@ -35,7 +43,11 @@
         "AD"
       ],
       "optional": true,
-      "desc": "Q bias [heads, aligned_head_dim] (or NULL)"
+      "desc": "Q bias [heads, aligned_head_dim] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "wk",
@@ -45,7 +57,11 @@
         "AD",
         "AE"
       ],
-      "desc": "K weights [kv_heads, aligned_head_dim, aligned_embed_dim]"
+      "desc": "K weights [kv_heads, aligned_head_dim, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bk",
@@ -55,7 +71,11 @@
         "AD"
       ],
       "optional": true,
-      "desc": "K bias [kv_heads, aligned_head_dim] (or NULL)"
+      "desc": "K bias [kv_heads, aligned_head_dim] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "wv",
@@ -65,7 +85,11 @@
         "AD",
         "AE"
       ],
-      "desc": "V weights [kv_heads, aligned_head_dim, aligned_embed_dim]"
+      "desc": "V weights [kv_heads, aligned_head_dim, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bv",
@@ -75,7 +99,11 @@
         "AD"
       ],
       "optional": true,
-      "desc": "V bias [kv_heads, aligned_head_dim] (or NULL)"
+      "desc": "V bias [kv_heads, aligned_head_dim] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -87,7 +115,11 @@
         "T",
         "AD"
       ],
-      "desc": "Query output [heads, tokens, aligned_head_dim]"
+      "desc": "Query output [heads, tokens, aligned_head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -97,7 +129,11 @@
         "T",
         "AD"
       ],
-      "desc": "Key output [kv_heads, tokens, aligned_head_dim]"
+      "desc": "Key output [kv_heads, tokens, aligned_head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -107,7 +143,11 @@
         "T",
         "AD"
       ],
-      "desc": "Value output [kv_heads, tokens, aligned_head_dim]"
+      "desc": "Value output [kv_heads, tokens, aligned_head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -226,16 +266,25 @@
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "wq",
-        "source": "weight:wq"
+        "source": "weight:wq",
+        "ports": [
+          "input:wq"
+        ]
       },
       {
         "name": "bq",
         "source": "weight_f:bq",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:bq"
+        ]
       },
       {
         "name": "wq_dtype",
@@ -243,12 +292,18 @@
       },
       {
         "name": "wk",
-        "source": "weight:wk"
+        "source": "weight:wk",
+        "ports": [
+          "input:wk"
+        ]
       },
       {
         "name": "bk",
         "source": "weight_f:bk",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:bk"
+        ]
       },
       {
         "name": "wk_dtype",
@@ -256,12 +311,18 @@
       },
       {
         "name": "wv",
-        "source": "weight:wv"
+        "source": "weight:wv",
+        "ports": [
+          "input:wv"
+        ]
       },
       {
         "name": "bv",
         "source": "weight_f:bv",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:bv"
+        ]
       },
       {
         "name": "wv_dtype",
@@ -270,17 +331,26 @@
       {
         "name": "q",
         "source": "output:q",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:q"
+        ]
       },
       {
         "name": "k",
         "source": "output:k",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:k"
+        ]
       },
       {
         "name": "v",
         "source": "output:v",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:v"
+        ]
       },
       {
         "name": "tokens",
@@ -307,5 +377,8 @@
         "source": "dim:head_dim"
       }
     ]
-  }
+  },
+  "execution_mode": "replay_only",
+  "operation_interface": "qkv_projection.ck_qkv_project_head_major_quant.v1",
+  "weights": []
 }
