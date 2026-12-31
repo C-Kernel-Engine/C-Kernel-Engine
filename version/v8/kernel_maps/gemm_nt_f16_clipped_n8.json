@@ -135,7 +135,9 @@
     "function": "gemm_nt_f16_clipped_n8",
     "c_declaration": "void gemm_nt_f16_clipped_n8(const float *A, const void *B, const float *bias, const float *input_min, const float *input_max, const float *output_min, const float *output_max, float *C, int M, int N, int K);",
     "sources": [
-      "src/kernels/gemm_kernels_f16.c"
+      "src/kernels/gemm_kernels_f16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "call_abi": {
@@ -260,7 +262,8 @@
   "tests": {
     "unit": [
       "tests/test_v8_gemm_f16_clipped_n8.py",
-      "tests/test_v8_circuit_providers.py"
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
     ]
   },
   "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace.",

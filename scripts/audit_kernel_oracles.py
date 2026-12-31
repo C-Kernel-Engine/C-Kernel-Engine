@@ -234,6 +234,25 @@ def platform_evidence(reports, commit, contracts):
     return sources
 
 
+def validate_registration(name, contract):
+    """An oracle label alone cannot establish a runnable comparison."""
+    if not isinstance(contract, dict):
+        raise ValueError(f"{name}: expected a numerical comparison record")
+    keys = {"python", "make"}.intersection(contract)
+    if len(keys) != 1 or not isinstance(contract.get("oracle"), str) or not contract["oracle"].strip():
+        raise ValueError(f"{name}: one numerical comparison route and label required")
+    cases = contract.get("cases")
+    if "whole_target" in contract and ("make" not in keys or "cases" in contract or contract["whole_target"] is not True):
+        raise ValueError(f"{name}: invalid whole-target declaration")
+    if "cases" not in contract and contract.get("make") and contract.get("whole_target") is True:
+        # Some native comparisons report a single verdict for the whole target.
+        return
+    if (not isinstance(cases, list) or not cases
+            or any(not isinstance(case, str) or not case.strip() for case in cases)
+            or len(set(cases)) != len(cases)):
+        raise ValueError(f"{name}: named, unique numerical cases required")
+
+
 def audit(report, platform_reports=()):
     kernels = json.loads(REGISTRY.read_text())["kernels"]
     contracts = json.loads(CONTRACTS.read_text())
@@ -288,7 +307,8 @@ def audit(report, platform_reports=()):
             suites.update(direct.get((ROOT / path).resolve(), ()))
             make.update(via_make.get(path, ()))
         contract = contracts.get(name)
-        if contract:
+        if name in contracts:
+            validate_registration(name, contract)
             if "requires" in contract and (
                 contract.get("python") != "v8_platform_oracles" or not contract["requires"]
                 or len(contract.get("cases", [])) != 1

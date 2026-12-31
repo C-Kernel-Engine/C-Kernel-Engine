@@ -22,7 +22,11 @@
         "T",
         "D"
       ],
-      "desc": "Query tensor [heads, tokens, head_dim] to be rotated in-place"
+      "desc": "Query tensor [heads, tokens, head_dim] to be rotated in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -32,7 +36,11 @@
       "shape": [
         "rotary_dim/2"
       ],
-      "desc": "Gemma4 full-attention proportional RoPE frequency factors; ignored for sliding layers"
+      "desc": "Gemma4 full-attention proportional RoPE frequency factors; ignored for sliding layers",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -44,7 +52,12 @@
         "T",
         "D"
       ],
-      "desc": "Query tensor after RoPE application (in-place)"
+      "desc": "Query tensor after RoPE application (in-place)",
+      "alias_of": "input:q",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -94,12 +107,19 @@
       {
         "cast": "float*",
         "name": "q",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
       },
       {
         "cast": "const float*",
         "name": "freq_factors",
-        "source": "weight_f:rope_freqs"
+        "source": "weight_f:rope_freqs",
+        "ports": [
+          "weight:rope_freqs"
+        ]
       },
       {
         "name": "use_freq_factors",
@@ -139,5 +159,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "rope.rope_forward_q_gemma4.v1"
 }
