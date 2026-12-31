@@ -235,7 +235,8 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_bison_generated_layer.py"
+      "tests/test_v8_bison_generated_layer.py",
+      "tests/test_v8_groundhog_moe.py"
     ]
   },
   "notes": "Explicit FP64 BLAS reduction. Load LP64 dgemm_ from CK_BLAS_LIBRARY or the process; missing symbol returns -4. BF16 operands expand exactly to FP64 scratch, with a FP32 intermediate before the BF16 output store. BLAS controls reduction order. Writes become visible only on success."

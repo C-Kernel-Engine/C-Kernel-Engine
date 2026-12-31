@@ -16,7 +16,11 @@
         "num_rows",
         "K"
       ],
-      "desc": "Input matrix [num_rows, K] (FP32)"
+      "desc": "Input matrix [num_rows, K] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -27,7 +31,11 @@
         "num_rows",
         "K"
       ],
-      "desc": "Quantized output [num_rows, K] (Q8_K row-major)"
+      "desc": "Quantized output [num_rows, K] (Q8_K row-major)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "scratch": [],
@@ -102,12 +110,18 @@
       {
         "name": "x",
         "source": "activation:input",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "vy",
         "source": "output:output",
-        "cast": "void *"
+        "cast": "void *",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "num_rows",
@@ -123,5 +137,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "quantize_batch.quantize_batch_q8_k.v1",
+  "weights": []
 }

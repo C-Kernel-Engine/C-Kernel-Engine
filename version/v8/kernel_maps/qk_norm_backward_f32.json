@@ -21,7 +21,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient of normalized Q output"
+      "desc": "Gradient of normalized Q output",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k_out",
@@ -31,7 +35,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient of normalized K output"
+      "desc": "Gradient of normalized K output",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "q_in",
@@ -41,7 +49,11 @@
         "T",
         "D"
       ],
-      "desc": "Saved pre-norm Q input"
+      "desc": "Saved pre-norm Q input",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_in",
@@ -51,7 +63,11 @@
         "T",
         "D"
       ],
-      "desc": "Saved pre-norm K input"
+      "desc": "Saved pre-norm K input",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "q_gamma",
@@ -59,7 +75,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Q norm gamma weights"
+      "desc": "Q norm gamma weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_gamma",
@@ -67,7 +87,11 @@
       "shape": [
         "D"
       ],
-      "desc": "K norm gamma weights"
+      "desc": "K norm gamma weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -79,7 +103,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient w.r.t. pre-norm Q input"
+      "desc": "Gradient w.r.t. pre-norm Q input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k_in",
@@ -89,7 +117,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient w.r.t. pre-norm K input"
+      "desc": "Gradient w.r.t. pre-norm K input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_q_gamma",
@@ -97,7 +129,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Gradient w.r.t. q_gamma"
+      "desc": "Gradient w.r.t. q_gamma",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k_gamma",
@@ -105,7 +141,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Gradient w.r.t. k_gamma"
+      "desc": "Gradient w.r.t. k_gamma",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -181,52 +221,82 @@
       {
         "name": "d_q_out",
         "source": "activation:d_q_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_q_out"
+        ]
       },
       {
         "name": "d_k_out",
         "source": "activation:d_k_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_k_out"
+        ]
       },
       {
         "name": "q_in",
         "source": "activation:q_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q_in"
+        ]
       },
       {
         "name": "k_in",
         "source": "activation:k_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k_in"
+        ]
       },
       {
         "name": "q_gamma",
         "source": "weight_f:q_gamma",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q_gamma"
+        ]
       },
       {
         "name": "k_gamma",
         "source": "weight_f:k_gamma",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k_gamma"
+        ]
       },
       {
         "name": "d_q_in",
         "source": "output:d_q_in",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_q_in"
+        ]
       },
       {
         "name": "d_k_in",
         "source": "output:d_k_in",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_k_in"
+        ]
       },
       {
         "name": "d_q_gamma",
         "source": "output:d_q_gamma",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_q_gamma"
+        ]
       },
       {
         "name": "d_k_gamma",
         "source": "output:d_k_gamma",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_k_gamma"
+        ]
       },
       {
         "name": "num_heads",
@@ -249,5 +319,7 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "operation_interface": "qk_norm_backward.qk_norm_backward_f32.v1",
+  "weights": []
 }

@@ -16,7 +16,11 @@
         "1",
         "AE"
       ],
-      "desc": "Input activation [1, aligned_embed_dim]"
+      "desc": "Input activation [1, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "residual",
@@ -25,7 +29,11 @@
         "1",
         "AE"
       ],
-      "desc": "Residual input for final add [1, aligned_embed_dim]"
+      "desc": "Residual input for final add [1, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -37,7 +45,11 @@
         "AD",
         "AE"
       ],
-      "desc": "Q projection weights [num_heads, head_dim, embed_dim]"
+      "desc": "Q projection weights [num_heads, head_dim, embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "wk",
@@ -47,7 +59,11 @@
         "AD",
         "AE"
       ],
-      "desc": "K projection weights [num_kv_heads, head_dim, embed_dim]"
+      "desc": "K projection weights [num_kv_heads, head_dim, embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "wv",
@@ -57,7 +73,11 @@
         "AD",
         "AE"
       ],
-      "desc": "V projection weights [num_kv_heads, head_dim, embed_dim]"
+      "desc": "V projection weights [num_kv_heads, head_dim, embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "wo",
@@ -67,7 +87,11 @@
         "AE",
         "AD"
       ],
-      "desc": "Output projection weights [num_heads, embed_dim, head_dim]"
+      "desc": "Output projection weights [num_heads, embed_dim, head_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "ln_gamma",
@@ -75,7 +99,11 @@
       "shape": [
         "E"
       ],
-      "desc": "RMSNorm gamma weight [embed_dim]"
+      "desc": "RMSNorm gamma weight [embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "biases": [
@@ -171,7 +199,11 @@
         "1",
         "AE"
       ],
-      "desc": "Output [1, aligned_embed_dim] (before residual add)"
+      "desc": "Output [1, aligned_embed_dim] (before residual add)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -330,42 +362,66 @@
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "residual",
         "source": "activation:residual",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:residual"
+        ]
       },
       {
         "name": "wq_q5_0",
         "source": "weight:wq",
-        "cast": "const void *"
+        "cast": "const void *",
+        "ports": [
+          "weight:wq"
+        ]
       },
       {
         "name": "wk_q5_0",
         "source": "weight:wk",
-        "cast": "const void *"
+        "cast": "const void *",
+        "ports": [
+          "weight:wk"
+        ]
       },
       {
         "name": "wv_q8_0",
         "source": "weight:wv",
-        "cast": "const void *"
+        "cast": "const void *",
+        "ports": [
+          "weight:wv"
+        ]
       },
       {
         "name": "wo_q5_0",
         "source": "weight:wo",
-        "cast": "const void *"
+        "cast": "const void *",
+        "ports": [
+          "weight:wo"
+        ]
       },
       {
         "name": "ln_gamma",
         "source": "weight:ln_gamma",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "weight:ln_gamma"
+        ]
       },
       {
         "name": "bq",
@@ -462,5 +518,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "fused_attention_block.mega_fused_attention_decode_q5_0.v1"
 }

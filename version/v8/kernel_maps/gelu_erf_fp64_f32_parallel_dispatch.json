@@ -12,7 +12,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -25,7 +27,9 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -34,25 +38,38 @@
       "desc": "PyTorch approximate=none GELU output"
     }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "gelu_erf_fp64_f32_parallel_dispatch",
     "c_declaration": "void gelu_erf_fp64_f32_parallel_dispatch(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c", "src/ck_threadpool.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "gelu_erf_fp64_parallel_fp32_storage",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "gelu_erf_fp64_f32_parallel_dispatch",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["output_tiles"],
-          "dispatch": ["ck_threadpool_dispatch_n"],
+          "work_partition": [
+            "output_tiles"
+          ],
+          "dispatch": [
+            "ck_threadpool_dispatch_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -68,12 +85,31 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "float*", "name": "data", "source": "output:out", "ports": ["input:x", "output:out"]},
-      {"name": "n", "source": "dim:gelu_elems"}
+      {
+        "cast": "float*",
+        "name": "data",
+        "source": "output:out",
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:gelu_elems"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_audio_encoder.py"]
+    "unit": [
+      "unittest/test_audio_encoder.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
   },
-  "notes": "Threadpool-dispatched FP32 ERF GELU. Each element preserves the scalar FP64 formula and one FP32 output rounding. Static disjoint ranges do not alter arithmetic order. Small or nested calls retain the serial provider."
+  "notes": "Threadpool-dispatched FP32 ERF GELU. Each element preserves the scalar FP64 formula and one FP32 output rounding. Static disjoint ranges do not alter arithmetic order. Small or nested calls retain the serial provider.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

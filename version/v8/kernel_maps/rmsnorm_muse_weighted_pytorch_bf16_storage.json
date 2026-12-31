@@ -1,10 +1,19 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "rmsnorm_muse_weighted_pytorch_bf16_storage",
   "op": "rmsnorm",
   "operation_interface": "rmsnorm.fp32_bf16_values.v1",
   "variant": "muse_pow_weighted_pytorch_bf16_storage",
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "quant": {
     "weight": "fp32",
     "activation": "fp32",

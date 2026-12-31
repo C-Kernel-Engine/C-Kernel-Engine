@@ -72,12 +72,18 @@
       {
         "name": "src",
         "source": "activation:src",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:src"
+        ]
       },
       {
         "name": "dst",
         "source": "output:dst",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:dst"
+        ]
       },
       {
         "name": "tokens",
@@ -97,5 +103,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "layout_convert.layout_convert_token_to_head_f32.v1",
+  "weights": []
 }
