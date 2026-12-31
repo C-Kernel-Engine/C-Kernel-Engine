@@ -10,13 +10,17 @@
     {
       "name": "target_logits",
       "dtype": "fp32",
-      "shape": ["vocab_size"],
+      "shape": [
+        "vocab_size"
+      ],
       "desc": "Authoritative target/backbone logits for the candidate position."
     },
     {
       "name": "draft_token",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Candidate token proposed by the assistant/draft model."
     }
   ],
@@ -24,23 +28,31 @@
     {
       "name": "accepted",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "1 when draft_token equals argmax(target_logits), otherwise 0."
     },
     {
       "name": "verified_token",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "The emitted token: draft_token when accepted, otherwise the target argmax."
     }
   ],
   "scratch": [],
-  "dims": ["vocab_size"],
+  "dims": [
+    "vocab_size"
+  ],
   "params": [],
   "impl": {
     "function": "speculative_verify_greedy_f32",
     "c_declaration": "void speculative_verify_greedy_f32(const float *target_logits, int vocab_size, int draft_token, int *accepted, int *verified_token);",
-    "sources": ["src/kernels/topk_kernels.c"]
+    "sources": [
+      "src/kernels/topk_kernels.c"
+    ]
   },
   "tests": {
     "parity": [
@@ -49,7 +61,43 @@
         "command": ".venv/bin/python unittest/test_topk.py",
         "tolerance": "0"
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "First-stage speculative decode verifier. It is intentionally greedy-only and one-token-only so the target model remains authoritative while the Gemma4 assistant bridge is hardened."
+  "notes": "First-stage speculative decode verifier. It is intentionally greedy-only and one-token-only so the target model remains authoritative while the Gemma4 assistant bridge is hardened.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "target_logits",
+        "source": "activation:target_logits",
+        "cast": "const float *"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "draft_token",
+        "source": "activation:draft_token"
+      },
+      {
+        "name": "accepted",
+        "source": "output:accepted",
+        "cast": "int *"
+      },
+      {
+        "name": "verified_token",
+        "source": "output:verified_token",
+        "cast": "int *"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

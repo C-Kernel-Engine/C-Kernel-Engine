@@ -1,0 +1,96 @@
+{
+  "id": "quantize_row_q8_k_ref",
+  "op": "quantize",
+  "operation_interface": "quantize.quantize_row_q8_k_ref.v1",
+  "variant": "quantize_row_q8_k_ref",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "quantize_row_q8_k_ref",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "q8_k"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "vy",
+      "dtype": "q8_k",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "quantize_row_q8_k_ref",
+    "c_declaration": "void quantize_row_q8_k_ref(const float *x, void *vy, int k);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "vy",
+        "cast": "void *",
+        "source": "output:vy",
+        "ports": [
+          "output:vy"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_packing_leaf_replay.py"
+    ],
+    "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[quantize_row_q8_k_ref]"
+  }
+}

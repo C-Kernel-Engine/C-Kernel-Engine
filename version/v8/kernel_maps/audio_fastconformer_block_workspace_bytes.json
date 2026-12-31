@@ -1,0 +1,85 @@
+{
+  "id": "audio_fastconformer_block_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.audio_fastconformer_block_workspace_bytes.v1",
+  "variant": "audio_fastconformer_block_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_fastconformer_block_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "frames",
+    "hidden_size",
+    "intermediate_size",
+    "heads"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_fastconformer_block_workspace_bytes",
+    "c_declaration": "size_t audio_fastconformer_block_workspace_bytes(int frames, int hidden_size, int intermediate_size, int heads);",
+    "sources": [
+      "src/kernels/audio_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      },
+      {
+        "name": "hidden_size",
+        "source": "dim:hidden_size"
+      },
+      {
+        "name": "intermediate_size",
+        "source": "dim:intermediate_size"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_workspace_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[audio_fastconformer_block_workspace_bytes]"
+  }
+}

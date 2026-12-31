@@ -1,0 +1,110 @@
+{
+  "id": "dot_q5_0",
+  "op": "dot",
+  "operation_interface": "dot.dot_q5_0.v1",
+  "variant": "dot_q5_0",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dot_q5_0",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "w_q5_0",
+      "dtype": "q5_0",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "dot_q5_0",
+    "c_declaration": "float dot_q5_0(const void *w_q5_0, const float *x, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_0.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "w_q5_0",
+        "cast": "const void *",
+        "source": "weight:w_q5_0",
+        "ports": [
+          "weight:w_q5_0"
+        ]
+      },
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q5_0]"
+  }
+}

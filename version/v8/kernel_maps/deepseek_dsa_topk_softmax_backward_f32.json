@@ -1,0 +1,160 @@
+{
+  "id": "deepseek_dsa_topk_softmax_backward_f32",
+  "op": "topk_softmax",
+  "operation_interface": "topk_softmax.deepseek_dsa_topk_softmax_backward_f32.v1",
+  "variant": "deepseek_dsa_topk_softmax_backward_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "deepseek_dsa_topk_softmax_backward_f32",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "indices",
+      "dtype": "int32",
+      "shape": [
+        "tokens",
+        "heads",
+        "top_k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "weights",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "heads",
+        "top_k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_weights",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "heads",
+        "top_k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_scores",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "heads",
+        "key_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "heads",
+    "key_count",
+    "top_k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "deepseek_dsa_topk_softmax_backward_f32",
+    "c_declaration": "void deepseek_dsa_topk_softmax_backward_f32(const int *indices, const float *weights, const float *d_weights, float *d_scores, int tokens, int heads, int key_count, int top_k);",
+    "sources": [
+      "src/kernels/deepseek_kernels.c",
+      "src/kernels/topk_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "indices",
+        "cast": "const int *",
+        "source": "activation:indices",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const float *",
+        "source": "activation:weights",
+        "ports": [
+          "input:weights"
+        ]
+      },
+      {
+        "name": "d_weights",
+        "cast": "const float *",
+        "source": "activation:d_weights",
+        "ports": [
+          "input:d_weights"
+        ]
+      },
+      {
+        "name": "d_scores",
+        "cast": "float *",
+        "source": "output:d_scores",
+        "ports": [
+          "output:d_scores"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "key_count",
+        "source": "dim:key_count"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:top_k"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_sparse_leaf_replay.py"
+    ],
+    "oracle": "Independent sparse reference in tests/test_v8_sparse_leaf_replay.py::test_sparse_leaf[deepseek_dsa_topk_softmax_backward_f32]"
+  }
+}

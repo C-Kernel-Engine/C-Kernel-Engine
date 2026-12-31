@@ -1,0 +1,95 @@
+{
+  "id": "ck_fp16_to_fp32_row",
+  "op": "cast",
+  "operation_interface": "cast.vector.fp16.fp32.v1",
+  "variant": "ck_fp16_to_fp32_row",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_fp16_to_fp32_row",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "src",
+      "dtype": "fp16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_fp16_to_fp32_row",
+    "c_declaration": "void ck_fp16_to_fp32_row(const uint16_t *src, float *dst, int n);",
+    "sources": [
+      "src/kernels/fp16_convert.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "cast": "const uint16_t *",
+        "source": "activation:src",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "float *",
+        "source": "output:result",
+        "ports": [
+          "output:result"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fp16_to_fp32_row]"
+  }
+}

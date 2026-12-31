@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ]
+  },
   "id": "gemma4_per_layer_embed_forward",
   "op": "gemma4_per_layer_embed",
   "operation_interface": "per_layer_input.apply.fp32.v1",
@@ -17,7 +22,10 @@
     "status": "production",
     "priority": 100,
     "equivalence_group": "per_layer_input.apply.fp32.v1",
-    "phases": ["prefill", "decode"]
+    "phases": [
+      "prefill",
+      "decode"
+    ]
   },
   "variant": "gemma4_token_row_parallel_exact",
   "modes": {
@@ -26,7 +34,10 @@
     "backward": false
   },
   "parallelization": {
-    "preferred": {"prefill": "token_row", "decode": "serial"},
+    "preferred": {
+      "prefill": "token_row",
+      "decode": "serial"
+    },
     "strategies": [
       {
         "name": "token_row",
@@ -158,27 +169,95 @@
     "sources": [
       "src/kernels/gemma4_per_layer_embed.c",
       "src/kernels/gemm_kernels.c",
-      "src/kernels/rmsnorm_kernels.c"
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "hidden", "source": "activation:hidden", "cast": "float*", "ports": ["input:hidden", "output:hidden"]},
-      {"name": "per_layer_input", "source": "activation:per_layer_input", "cast": "const float*", "ports": ["input:per_layer_input"]},
-      {"name": "inp_gate", "source": "weight_f:per_layer_inp_gate", "ports": ["weight:inp_gate"]},
-      {"name": "proj", "source": "weight_f:per_layer_proj", "ports": ["weight:proj"]},
-      {"name": "post_norm", "source": "weight_f:per_layer_post_norm", "ports": ["weight:post_norm"]},
-      {"name": "out_scale", "source": "weight_f:layer_output_scale", "ports": ["weight:out_scale"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "layer", "source": "runtime:layer"},
-      {"name": "num_layers", "source": "dim:num_layers"},
-      {"name": "embed_dim", "source": "dim:embed_dim"},
-      {"name": "per_layer_dim", "source": "dim:per_layer_dim"},
-      {"name": "eps", "source": "dim:rms_eps"},
-      {"name": "segment_lengths", "source": "runtime:multimodal_segment_lengths"},
-      {"name": "num_segments", "source": "runtime:multimodal_num_segments"},
-      {"name": "singleton_tail", "source": "runtime:multimodal_singleton_tail"}
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "float*",
+        "ports": [
+          "input:hidden",
+          "output:hidden"
+        ]
+      },
+      {
+        "name": "per_layer_input",
+        "source": "activation:per_layer_input",
+        "cast": "const float*",
+        "ports": [
+          "input:per_layer_input"
+        ]
+      },
+      {
+        "name": "inp_gate",
+        "source": "weight_f:per_layer_inp_gate",
+        "ports": [
+          "weight:inp_gate"
+        ]
+      },
+      {
+        "name": "proj",
+        "source": "weight_f:per_layer_proj",
+        "ports": [
+          "weight:proj"
+        ]
+      },
+      {
+        "name": "post_norm",
+        "source": "weight_f:per_layer_post_norm",
+        "ports": [
+          "weight:post_norm"
+        ]
+      },
+      {
+        "name": "out_scale",
+        "source": "weight_f:layer_output_scale",
+        "ports": [
+          "weight:out_scale"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "layer",
+        "source": "runtime:layer"
+      },
+      {
+        "name": "num_layers",
+        "source": "dim:num_layers"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "per_layer_dim",
+        "source": "dim:per_layer_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      },
+      {
+        "name": "segment_lengths",
+        "source": "runtime:multimodal_segment_lengths"
+      },
+      {
+        "name": "num_segments",
+        "source": "runtime:multimodal_num_segments"
+      },
+      {
+        "name": "singleton_tail",
+        "source": "runtime:multimodal_singleton_tail"
+      }
     ]
   },
   "notes": "Per-layer embedding with caller-declared multimodal row groups. Gate and branch projections reuse the selected FP32 llama-production reduction; trailing singleton rows use the one-row reduction. GELU uses FP16-rounded input and output at the selected oracle contract."

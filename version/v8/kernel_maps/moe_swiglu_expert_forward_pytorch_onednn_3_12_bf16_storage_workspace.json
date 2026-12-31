@@ -1,0 +1,251 @@
+{
+  "id": "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace",
+  "op": "moe",
+  "operation_interface": "moe.moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace.v1",
+  "variant": "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "hidden_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "int32",
+      "shape": [
+        "rows",
+        "top_k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routing_weights",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "top_k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "hidden_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "expert_gate",
+      "dtype": "bf16",
+      "shape": [
+        "n_experts",
+        "intermediate_dim",
+        "hidden_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "expert_up",
+      "dtype": "bf16",
+      "shape": [
+        "n_experts",
+        "intermediate_dim",
+        "hidden_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "expert_down",
+      "dtype": "bf16",
+      "shape": [
+        "n_experts",
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "workspace",
+      "dtype": "u8",
+      "alignment": 64,
+      "lifetime": "kernel_call",
+      "size_resolution": "required",
+      "size_bytes": "workspace_bytes"
+    }
+  ],
+  "dims": [
+    "rows",
+    "hidden_dim",
+    "intermediate_dim",
+    "n_experts",
+    "top_k"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace",
+    "c_declaration": "int moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);",
+    "sources": [
+      "src/kernels/axpy_kernels.c",
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/kernels/swiglu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
+    "cross_runtime": "onednn312"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "cast": "const float *",
+        "source": "activation:hidden",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "indices",
+        "cast": "const int *",
+        "source": "activation:indices",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "routing_weights",
+        "cast": "const float *",
+        "source": "activation:routing_weights",
+        "ports": [
+          "input:routing_weights"
+        ]
+      },
+      {
+        "name": "expert_gate",
+        "cast": "const uint16_t *",
+        "source": "weight:expert_gate",
+        "ports": [
+          "weight:expert_gate"
+        ]
+      },
+      {
+        "name": "expert_up",
+        "cast": "const uint16_t *",
+        "source": "weight:expert_up",
+        "ports": [
+          "weight:expert_up"
+        ]
+      },
+      {
+        "name": "expert_down",
+        "cast": "const uint16_t *",
+        "source": "weight:expert_down",
+        "ports": [
+          "weight:expert_down"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:hidden_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_dim"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:n_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:top_k"
+      },
+      {
+        "name": "workspace",
+        "cast": "void *",
+        "source": "scratch:workspace"
+      },
+      {
+        "name": "workspace_bytes",
+        "source": "scratch_size:workspace"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_bfserve_leaf_replay.py::test_bfserve_leaf[moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace]"
+  }
+}

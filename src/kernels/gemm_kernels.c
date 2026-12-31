@@ -109,23 +109,6 @@ static void gemm_nt_matvec_parallel(const float *A,          // [K]
     }
 }
 
-static void gemm_naive_serial_double(const float *A,
-                                     const float *B,
-                                     const float *bias,
-                                     float *C,
-                                     int M, int N, int K)
-{
-    for (int i = 0; i < M; i++) {
-        for (int j = 0; j < N; j++) {
-            double sum = bias ? (double)bias[j] : 0.0;
-            for (int k = 0; k < K; k++) {
-                sum += (double)A[i * K + k] * (double)B[j * K + k];
-            }
-            C[i * N + j] = (float)sum;
-        }
-    }
-}
-
 static void gemm_naive_serial_float(const float *A,
                                     const float *B,
                                     const float *bias,
@@ -969,6 +952,9 @@ static inline void ck_gemm_nt_f32_llama_production_output(
         const float *A, const float *B, const float *bias, float *C,
         int M, int N, int K, int index)
 {
+#if !defined(__AVX__)
+    (void)M;
+#endif
     const int row = index / N;
     const int col = index - row * N;
     const float *a = A + (size_t)row * (size_t)K;

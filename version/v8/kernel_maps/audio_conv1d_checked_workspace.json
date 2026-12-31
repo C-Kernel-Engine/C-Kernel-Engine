@@ -1,0 +1,90 @@
+{
+  "id": "audio_conv1d_checked_workspace",
+  "op": "audio_extent",
+  "operation_interface": "audio_extent.audio_conv1d_checked_workspace.v1",
+  "variant": "audio_conv1d_checked_workspace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_conv1d_checked_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "scratch_elements",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "input_channels",
+    "output_channels",
+    "input_frames",
+    "output_frames"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_conv1d_checked_workspace",
+    "c_declaration": "int audio_conv1d_checked_workspace(size_t input_channels, size_t output_channels, size_t input_frames, size_t output_frames, size_t *scratch_elements);",
+    "sources": [
+      "src/kernels/audio_conv1d_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input_channels",
+        "source": "dim:input_channels"
+      },
+      {
+        "name": "output_channels",
+        "source": "dim:output_channels"
+      },
+      {
+        "name": "input_frames",
+        "source": "dim:input_frames"
+      },
+      {
+        "name": "output_frames",
+        "source": "dim:output_frames"
+      },
+      {
+        "name": "scratch_elements",
+        "cast": "size_t *",
+        "source": "output:scratch_elements",
+        "ports": [
+          "output:scratch_elements"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv1d_checked_workspace]"
+  }
+}

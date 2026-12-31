@@ -1,0 +1,133 @@
+{
+  "id": "ck_rwkv7_channelmix_out_rows_bf16",
+  "op": "channel_mix",
+  "operation_interface": "channel_mix.ck_rwkv7_channelmix_out_rows_bf16.v1",
+  "variant": "ck_rwkv7_channelmix_out_rows_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_rwkv7_channelmix_out_rows_bf16",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "hidden_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "Wv",
+      "dtype": "bf16",
+      "shape": [
+        "dim",
+        "hidden_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "dim",
+    "hidden_dim",
+    "row_begin",
+    "row_end"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_rwkv7_channelmix_out_rows_bf16",
+    "c_declaration": "void ck_rwkv7_channelmix_out_rows_bf16(const float *hidden, const uint16_t *Wv, float *out, int dim, int hidden_dim, int row_begin, int row_end);",
+    "sources": [
+      "src/kernels/rwkv7_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "cast": "const float *",
+        "source": "activation:hidden",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "Wv",
+        "cast": "const uint16_t *",
+        "source": "weight:Wv",
+        "ports": [
+          "weight:Wv"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:hidden_dim"
+      },
+      {
+        "name": "row_begin",
+        "source": "dim:row_begin"
+      },
+      {
+        "name": "row_end",
+        "source": "dim:row_end"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_recurrent_leaf_replay.py"
+    ],
+    "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_channelmix_out_rows_bf16]"
+  }
+}

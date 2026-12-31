@@ -1783,7 +1783,7 @@ static inline void accum_q4_k_packed_meta_x16_q8_k_block_mreuse_chunk4(float acc
             const int lanes = (lane0 + 4 <= active) ? 4 : (active - lane0);
             __m256i q4_lo[4];
             __m256i q4_hi[4];
-            float wd[4], wdmin[4], sc_lo[4], sc_hi[4], min_lo[4], min_hi[4];
+            float wd[4], wdmin[4], min_lo[4], min_hi[4];
 
             for (int l = 0; l < lanes; ++l) {
                 const int lane = lane0 + l;
@@ -1798,8 +1798,6 @@ static inline void accum_q4_k_packed_meta_x16_q8_k_block_mreuse_chunk4(float acc
 #endif
                 wd[l] = CK_FP16_TO_FP32(w->d[lane]);
                 wdmin[l] = CK_FP16_TO_FP32(w->dmin[lane]);
-                sc_lo[l] = (float)w->sc[lane][is];
-                sc_hi[l] = (float)w->sc[lane][is + 1];
                 min_lo[l] = (float)w->m[lane][is];
                 min_hi[l] = (float)w->m[lane][is + 1];
             }
@@ -1830,9 +1828,9 @@ static inline void accum_q4_k_packed_meta_x16_q8_k_block_mreuse_chunk4(float acc
                     acc[mt][lane] -= dmin * min_lo[l] * (float)bsum_lo;
                     acc[mt][lane] -= dmin * min_hi[l] * (float)bsum_hi;
 #else
-                    acc[mt][lane] += d * sc_lo[l] * (float)sum_lo;
+                    acc[mt][lane] += d * (float)w->sc[lane][is] * (float)sum_lo;
                     acc[mt][lane] -= dmin * min_lo[l] * (float)bsum_lo;
-                    acc[mt][lane] += d * sc_hi[l] * (float)sum_hi;
+                    acc[mt][lane] += d * (float)w->sc[lane][is + 1] * (float)sum_hi;
                     acc[mt][lane] -= dmin * min_hi[l] * (float)bsum_hi;
 #endif
                 }
@@ -4115,9 +4113,9 @@ typedef struct {
     int blocks_per_row;
 } gemm_q4_gateup_swiglu_work_t;
 
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
 static void gemm_q4_gateup_swiglu_thread_fn(int ith, int nth, void *args)
 {
-#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
     gemm_q4_gateup_swiglu_work_t *a = (gemm_q4_gateup_swiglu_work_t *)args;
     if (!a || ith < 0 || nth <= 0 || ith >= nth) return;
 
@@ -4142,12 +4140,8 @@ static void gemm_q4_gateup_swiglu_thread_fn(int ith, int nth, void *args)
             a->C[(size_t)m * (size_t)a->D + (size_t)d] = ck_q4k_silu_f32(gate) * up;
         }
     }
-#else
-    (void)ith;
-    (void)nth;
-    (void)args;
-#endif
 }
+#endif
 
 void gemm_nt_q4_k_q8_k_gateup_swiglu_fused_vnni(const void *A_q8,
                                                  const void *B_gate_up,
@@ -4204,25 +4198,23 @@ void gemv_q4_k_q8_k_parallel_vnni(float *y,
                                   int M, int K,
                                   int ith, int nth)
 {
-#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
-    if (!y || !W || !x_q8 || M <= 0 || K <= 0) {
+    if (!y || !W || !x_q8 || M <= 0 || K <= 0 || K % QK_K != 0) {
         return;
     }
     if (ith < 0 || nth <= 0 || ith >= nth) {
         return;
     }
 
-    const int dr = (M + nth - 1) / nth;
-    const int r0 = dr * ith;
-    const int r1 = (r0 + dr < M) ? (r0 + dr) : M;
-    if (r0 >= M) {
+    const size_t dr = 1 + (size_t)(M - 1) / nth;
+    if ((size_t)ith > (size_t)(M - 1) / dr) {
         return;
     }
-
+    const int r0 = (int)(dr * ith);
+    const int r1 = r0 + (int)(dr < (size_t)(M - r0) ? dr : (size_t)(M - r0));
     const block_q4_K *blocks = (const block_q4_K *)W;
-    const block_q8_K *x = (const block_q8_K *)x_q8;
     const int blocks_per_row = K / QK_K;
-
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
+    const block_q8_K *x = (const block_q8_K *)x_q8;
     for (int row = r0; row < r1; ++row) {
         const block_q4_K *w_row = blocks + (size_t)row * (size_t)blocks_per_row;
         float sum = 0.0f;
@@ -4232,12 +4224,6 @@ void gemv_q4_k_q8_k_parallel_vnni(float *y,
         y[row] = sum;
     }
 #else
-    (void)y;
-    (void)W;
-    (void)x_q8;
-    (void)M;
-    (void)K;
-    (void)ith;
-    (void)nth;
+    gemv_q4_k_q8_k_ref(y + r0, blocks + (size_t)r0 * blocks_per_row, x_q8, r1 - r0, K);
 #endif
 }
