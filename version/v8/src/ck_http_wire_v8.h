@@ -1,15 +1,15 @@
 /* Native wire adapters selected only by a generated protocol declaration. */
 #include "ck_http_tool_templates_v8.h"
 
-typedef enum { WIRE_NONE, CHATML_JSON, QWEN_XML, NEMOTRON_ARRAY, MUSE_ATEM } ToolWire;
+typedef enum { WIRE_NONE, CHATML_JSON, FUNCTION_XML, TOOL_ARRAY, ATEM } ToolWire;
 
 static ToolWire tool_wire(CKSessionV8 *session) {
     const char *id = ck_session_v8_tool_protocol(session);
     if (!id) return WIRE_NONE;
     if (!strcmp(id, "chatml_json_v1")) return CHATML_JSON;
-    if (!strcmp(id, qwen_xml_id)) return QWEN_XML;
-    if (!strcmp(id, nemotron_toolcall_v1_id)) return NEMOTRON_ARRAY;
-    if (!strcmp(id, muse_atem_v1_id)) return MUSE_ATEM;
+    if (!strcmp(id, function_xml_id)) return FUNCTION_XML;
+    if (!strcmp(id, tool_array_id)) return TOOL_ARRAY;
+    if (!strcmp(id, atem_id)) return ATEM;
     return WIRE_NONE;
 }
 
@@ -66,7 +66,7 @@ static int parameter(json_object *fn, json_object *args, const char *key,
 static json_object *tagged_call(ToolWire wire, json_object *defs, const char **cursor) {
     const char *p = *cursor;
     char name[65], recipient[65], key[65];
-    int atem = wire == MUSE_ATEM;
+    int atem = wire == ATEM;
     if (atem) {
         consume(&p, "<|start|>assistant");
         p = tool_space(p);
@@ -188,8 +188,8 @@ static void wire_text(FILE *f, const char *s, int strip_markers) {
 }
 
 static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *chat, const char *system) {
-    if (wire == QWEN_XML) {
-        fputs(qwen_xml_before, f);
+    if (wire == FUNCTION_XML) {
+        fputs(function_xml_before, f);
         size_t i = 0;
         json_object_object_foreach(defs, name, fn) {
             if (i) fputc('\n', f);
@@ -197,21 +197,21 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
             else wire_schema(f, name, fn, 0);
             ++i;
         }
-        fputs(qwen_xml_after, f);
+        fputs(function_xml_after, f);
         if (system && *tool_space(system)) { fputs("\n\n", f); wire_text(f, system, 0); }
         fputs("<|im_end|>\n", f);
-    } else if (wire == NEMOTRON_ARRAY) {
+    } else if (wire == TOOL_ARRAY) {
         fputs("<SPECIAL_10>System\n", f);
         long start = ftell(f);
         if (system) wire_text(f, system, 1);
         if (ftell(f) > start) fputs("\n\n", f);
-        fputs(nemotron_toolcall_v1_before, f);
+        fputs(tool_array_before, f);
         int i = 0;
         json_object_object_foreach(defs, name, fn) {
             if (i++) fputs(", ", f);
             wire_schema(f, name, fn, 0);
         }
-        fputs(nemotron_toolcall_v1_after, f);
+        fputs(tool_array_after, f);
     } else {
         fputs("<|begin_of_text|><|start|>system<|message|>", f);
         if (system) {
@@ -226,7 +226,7 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
         }
         if (!system || !strcasestr(system, "reasoning strength"))
             fputs("\n\nReasoning strength: high.", f);
-        fprintf(f, "\n\n%s// Tool metadata\n", muse_atem_v1_before);
+        fprintf(f, "\n\n%s// Tool metadata\n", atem_before);
         json_object *names = json_object_new_object();
         json_object_object_foreach(defs, key, value) {
             (void)value;
@@ -244,7 +244,7 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
             fputc('\n', f);
             wire_schema(f, name, fn, 1);
         }
-        fprintf(f, "%s# Valid recipients: \"self\", ", muse_atem_v1_after);
+        fprintf(f, "%s# Valid recipients: \"self\", ", atem_after);
         json_object_object_foreach(names, recipient, ignored) {
             (void)ignored;
             fprintf(f, "\"%s.*\", ", recipient);
@@ -257,9 +257,9 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
 
 static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object *results) {
     size_t count = json_object_array_length(calls);
-    int atem = wire == MUSE_ATEM, array = wire == NEMOTRON_ARRAY;
+    int atem = wire == ATEM, array = wire == TOOL_ARRAY;
     if (array) fputs("<SPECIAL_11>Assistant\n<TOOLCALL>[", f);
-    else if (!atem) fputs("<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
+    else if (!atem) fputs(function_xml_assistant, f);
     for (size_t i = 0; i < count; ++i) {
         json_object *call = json_object_array_get_idx(calls, i);
         const char *name = string_field(call, "name");
@@ -287,7 +287,7 @@ static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object
         else fputs("</function>\n</tool_call>", f);
     }
     if (array) fputs("]</TOOLCALL>\n<SPECIAL_12>\n<SPECIAL_11>User\n<TOOL_RESPONSE>[", f);
-    else if (!atem) fputs("<|im_end|>\n<|im_start|>user", f);
+    else if (!atem) fputs(function_xml_result, f);
     for (size_t i = 0; i < count; ++i) {
         const char *text = json_object_get_string(json_object_array_get_idx(results, i));
         if (atem) {
@@ -320,21 +320,21 @@ static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
         }
         const char *s = json_object_get_string(v);
         int user = !(i & 1);
-        if (wire == NEMOTRON_ARRAY) {
+        if (wire == TOOL_ARRAY) {
             if (user && strstr(s, "/think")) thinking = 1;
             else if (user && strstr(s, "/no_think")) thinking = 0;
             if (!user && strstr(s, "</think>")) s = strstr(s, "</think>") + 8;
             fputs(user ? "<SPECIAL_11>User\n" : "<SPECIAL_11>Assistant\n", f);
             wire_text(f, s, user);
             fputs(user ? "\n" : "\n<SPECIAL_12>\n", f);
-        } else if (wire == QWEN_XML) {
-            fputs(user ? "<|im_start|>user\n" : "<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
+        } else if (wire == FUNCTION_XML) {
+            fputs(user ? function_xml_user : function_xml_assistant, f);
             wire_text(f, s, 0);
             fputs("<|im_end|>\n", f);
         } else fprintf(f, "<|start|>%s<|message|>%s<|eot|>", user ? "user" : "assistant to=user", s);
     }
-    if (wire == QWEN_XML) fputs("<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
-    else if (wire == NEMOTRON_ARRAY) fprintf(f, "<SPECIAL_11>Assistant\n<think>%s", thinking ? "\n" : "</think>");
+    if (wire == FUNCTION_XML) fputs(function_xml_assistant, f);
+    else if (wire == TOOL_ARRAY) fprintf(f, "<SPECIAL_11>Assistant\n<think>%s", thinking ? "\n" : "</think>");
     else fputs("<|start|>assistant", f);
     if (ferror(f)) ok = 0;
     if (fclose(f) || !ok || size > 4*1024*1024) { free(buf); return NULL; }
@@ -343,7 +343,7 @@ static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
 
 /* The model can emit internal recipient channels. Only expose a user
  * channel as ordinary text. Never reparse its contents as a tool call. */
-static void muse_visible_text(Output *out) {
+static void atem_visible_text(Output *out) {
     const char *p = tool_space(out->text);
     if (strncmp(p, "to=", 3) && strncmp(p, "<|start|>", 9)) return;
     size_t n = 0;
