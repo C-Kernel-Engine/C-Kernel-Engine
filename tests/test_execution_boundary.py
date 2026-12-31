@@ -363,6 +363,18 @@ class ExecutionTest(unittest.TestCase):
 
 
 class ExecutionOwnershipTests(unittest.TestCase):
+    def test_native_dispatch_is_scoped_to_arguments_and_physical_lines(self):
+        source = (
+            "#define NAME \\\n  value\n"
+            'if (!strcmp(flag, "--model")) { opt->model_name = arg; }\n'
+            'if (str\\\ncmp(normalize(p->family), "other")) run();\n'
+            'if (strcmp(first(), (cfg->model_name))) run();\n'
+        )
+        issues = audit.execution_findings(source, path="host.c")
+        self.assertEqual([(x["kind"], x["line"]) for x in issues],
+                         [("model_dispatch", 4), ("model_dispatch", 6)])
+
+
     def test_staged_main_merge_checks_topic_and_resolution(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

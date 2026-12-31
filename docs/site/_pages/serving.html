@@ -17,6 +17,25 @@ two-slot batch decode does and does not do, and what true continuous batching st
 
 <section id="native-server-v2">
 <h2>Server v2 and the native REPL</h2>
+<h3 id="native-cli-chat">Prompt and stop contracts in the native CLI</h3>
+<p>The command line and REPL use the loaded model’s generated formatter. A descriptor-bearing model without a formatter requires an explicit <code>--no-chat-template</code> for raw text. Changing its filename cannot switch its prompt format. The generated stop predicate takes precedence over legacy vocabulary probes. Use <code>--eos</code> to override the stop IDs or <code>--ignore-eos</code> to disable stopping.</p>
+<p>Every native v8 model library must export <code>ck_model_get_abi_version</code>, <code>ck_model_get_capabilities</code> and <code>ck_model_get_runtime_descriptor</code>. The loader verifies these before calling model initialization. <code>--require-generated-abi</code> remains accepted for scripts. Raw mode still requires a valid ABI. An encoder or other non-chat model does not need to advertise chat.</p>
+<p>If an older shared object fails this check, keep the source checkpoint and regenerate the bundle with the current compiler and the original conversion settings in a new directory. Verify it before switching consumers. Moving the library or adding a vocabulary file cannot supply the missing contract.</p>
+<h3 id="native-text-repl">Moving interactive text sessions to C</h3>
+<pre><code>make ck-cli-v8
+build/ck-cli-v8 --bundle MODEL_DIR --memory --multiline-input
+# To compile first and hand off to the same native REPL
+python version/v8/scripts/ck_run_v8.py run MODEL_SOURCE --native-repl --memory</code></pre>
+<p>Enter a single line per turn by default. In multiline mode submit with <code>/send</code> or <code>/</code> on a line of its own. Use <code>/stats</code> or <code>/timing</code>, <code>/temp</code>, <code>/top-p</code>, <code>/verbose</code> and <code>/help</code>. Exit with <code>/exit</code>, <code>/quit</code>, <code>exit</code> or <code>quit</code>.</p>
+<p>Memory is opt-in. The REPL retains complete user and assistant pairs in process, then replays them through the generated multi-turn formatter. This repeats prefill. An unsupported formatter, interrupted generation or excess context cannot silently drop earlier turns. Use <code>/reset</code> to clear conversation and KV state. The system instruction survives reset. <code>/system TEXT</code> replaces it for the next replay and <code>/clear</code> removes the override. Readline command history, when compiled in, is separate.</p>
+<p>Interactive text mode in <code>scripts/ck_chat.py</code> and <code>scripts/ck_chat_validated.py</code> is decommissioned. Both exit with status 2 before loading a model and print migration instructions on stderr. The v8 text runner now starts C by default. The explicit <code>--native-repl</code> flag still works. Build <code>make ck-cli-v8</code> first. Python single-prompt execution stays available via <code>--prompt</code>. The experimental Sigma and Zaya resident console is separate. The native handoff uses temperature and top-p sampling and rejects incompatible options. Use one-shot Python for diagnostics, speculative modes and additional sampler controls. The old interactive validation command is unavailable. The C REPL runs after compilation without Python.</p>
+<h3 id="native-host-gate">One shared inference host</h3>
+<p>The CLI, REPL, HTTP worker and session library share the opaque <code>CKSessionV8</code> interface in <code>include/ck_session_v8.h</code>. Checkpoints, cancellation tickets and two-slot batch execution live in <code>version/v8/src/ck_session_state_v8.c</code>. This module links independently of the CLI and HTTP transport. Only native session implementation files should include <code>ck_session_internal_v8.h</code>. The model supplies state operations through generated callbacks. The host owns locking and buffer lifetimes. The HTTP scheduler owns request queues.</p>
+<p>Use the repository build targets when embedding the session library. Custom builds that previously linked only <code>ck_cli_v8.c</code> for the session API must also compile <code>ck_session_state_v8.c</code>. The public ABI is unchanged. Two-slot execution and additional resident slots still require separate sessions.</p>
+<p>Put model behavior in circuit declarations and generated code. The CLI, REPL and HTTP transport consume the runtime ABI. New operations belong in registered providers. Reuse the existing HTTP entry point. A model package needs no private listener.</p>
+<pre><code>python -m version.v8.scripts.audit_native_host_v8
+make test-cli-chat-v8</code></pre>
+<p>The source audit checks common native listener APIs across the repository, including new files. Existing listener owners have a fixed call budget. Shared host files and their local quoted includes are checked for model-name dispatch and hardcoded stop IDs. The native session and HTTP regression targets also exercise missing and partial descriptors. Review indirect calls, dynamic symbol loading and new transport APIs separately. Source checks cannot establish arbitrary C behavior.</p>
 <p><strong>Proposed deployment contract.</strong> Build a model once with the v8 compiler. Copy a verified bundle to a compatible CPU host. Run a terminal, an HTTP service or an embedded application without installing Python on that host. Python remains useful for compilation, reference tests, training and inspection. Each release should say which interfaces were tested for each bundle.</p>
 
 <h3>What ships today</h3>
@@ -342,7 +361,7 @@ It distinguishes a working HTTP connection from a completed tool task.</p>
             <tr><td>Generated model runtime (<code>libmodel.so</code>)</td><td>Actual model execution: prefill, decode steps, KV/state storage inside its arena</td></tr>
             <tr><td>Kernel execution</td><td>Arithmetic over supplied pointers; one process-global threadpool</td></tr>
             <tr><td>Serving layer (<code>server/live.py</code>, <code>batch_http.py</code>)</td><td>HTTP, admission, request lifecycle, streaming, cancellation, slot policy</td></tr>
-            <tr><td>Session bridge (<code>session_v8.py</code> / <code>ck_cli_v8.c</code>)</td><td>ctypes/native boundary, session state, batch2 slot ownership</td></tr>
+            <tr><td>Session bridge (<code>session_v8.py</code> / <code>ck_session_v8.h</code>)</td><td>ctypes/native boundary, session state, batch2 slot ownership</td></tr>
         </tbody>
     </table>
     <p>The serving layer never computes logits, and the generated runtime never sees HTTP. The
@@ -628,8 +647,8 @@ batch-N ABI, memory pool and paged KV do not exist yet.</p>
         <li>Serving layer: <code>server/live.py</code> · <code>server/batch_http.py</code> ·
         <code>server/batch_decode.py</code> · <code>server/session_v8.py</code> ·
         <code>server/README.md</code></li>
-        <li>Native bridge: <code>version/v8/src/ck_cli_v8.c</code> (session, batch2 step, KV
-        arenas, cancel) · <code>include/ck_model_abi_v8.h</code> · <code>include/ck_session_v8.h</code></li>
+        <li>Native bridge: <code>version/v8/src/ck_cli_v8.c</code> (session lifecycle and generation) ·
+        <code>version/v8/src/ck_session_state_v8.c</code> (checkpoints, two-slot execution and cancellation) · <code>include/ck_model_abi_v8.h</code> · <code>include/ck_session_v8.h</code></li>
         <li>Codegen: <code>version/v8/scripts/batch_decode_codegen_v8.py</code> (shared M=2 GEMM
         stages vs per-row local stages)</li>
         <li>Tests: <code>server/tests/test_batch_http.py</code> ·

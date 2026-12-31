@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-C-Kernel-Engine Chat Interface
+C-Kernel-Engine one-shot chat diagnostics. For interactive v8 text use ck-cli-v8.
 
 Uses the embedded C tokenizer when available, otherwise CK true_bpe/HF/GGUF tokenizer
 fallbacks and calls the compiled C model library.
@@ -2794,6 +2794,17 @@ def chat_loop(model: CKModel, temperature: float = 0.7, max_tokens: int = 100,
             conversation.append(("assistant", response))
 
 
+def warn_legacy_repl() -> None:
+    """Keep imports, one-shot prompts and machine-readable stdout unchanged."""
+    print(
+        "Warning: the Python text REPL is decommissioned. "
+        "For a compiled v8 chat bundle, run make ck-cli-v8 then "
+        "build/ck-cli-v8 --bundle MODEL_DIR (optional --memory and --multiline-input). "
+        "Pass --prompt for Python one-shot validation and sampling options.",
+        file=sys.stderr,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="C-Kernel-Engine Chat Interface")
     parser.add_argument("--model-dir", required=True, help="Path to model directory")
@@ -2864,6 +2875,9 @@ def main():
     parser.add_argument("--token-trace-json", type=Path,
                         help="Save prompt and generated IDs and speculation counts for a single prompt")
     args = parser.parse_args()
+    if not args.prompt:
+        warn_legacy_repl()
+        raise SystemExit(2)
     if args.min_new_tokens is not None and not 0 <= args.min_new_tokens <= args.max_tokens:
         parser.error("--min-new-tokens must be between zero and --max-tokens")
     if args.token_trace_json and not args.prompt:
@@ -2958,83 +2972,44 @@ def main():
     if args.stop_at_eos:
         stop_markers.append("<eos>")
 
-    tty_stdin = None
     try:
-        if args.prompt:
-            # Single prompt mode
-            print(f"\nPrompt: {args.prompt}")
-            print("Response: ", end='', flush=True)
+        # Single prompt mode
+        print(f"\nPrompt: {args.prompt}")
+        print("Response: ", end='', flush=True)
 
-            # Apply chat template in single-prompt mode when enabled.
-            formatted_prompt = model.format_chat_prompt(args.prompt)
-            if args.verbose and formatted_prompt != args.prompt:
-                print(
-                    f"\n[chat-template] applied mode={model.chat_template_mode}",
-                    file=sys.stderr,
-                )
+        # Apply chat template in single-prompt mode when enabled.
+        formatted_prompt = model.format_chat_prompt(args.prompt)
+        if args.verbose and formatted_prompt != args.prompt:
+            print(
+                f"\n[chat-template] applied mode={model.chat_template_mode}",
+                file=sys.stderr,
+            )
 
-            trace = {} if args.token_trace_json else None
-            response = generate(model, formatted_prompt, max_tokens=args.max_tokens, trace=trace,
-                    temperature=args.temperature, verbose=args.verbose,
-                    show_stats=args.stats, validator=validator,
-                    check_every_n=args.check_every,
-                    no_prefill=args.no_prefill,
-                    safe_display=not args.unsafe_display,
-                    ascii_display=args.ascii_display,
-                    escape_newlines=args.escape_newlines,
-                    show_token_ids=args.show_token_ids,
-                    show_token_pieces=args.show_token_pieces,
-                    top_k=args.top_k,
-                    top_p=args.top_p,
-                    min_p=args.min_p,
-                    repeat_penalty=args.repeat_penalty,
-                    repeat_last_n=args.repeat_last_n,
-                    no_repeat_ngram_size=args.no_repeat_ngram_size,
-                    min_new_tokens=model.default_min_new_tokens() if model.use_chat_template else 0,
-                    stop_on_text=stop_markers,
-                    speculative=speculative)
-            if trace is not None:
-                with args.token_trace_json.open("x", encoding="utf-8") as output:
-                    json.dump(dict(trace, text=response), output, ensure_ascii=False)
-            print()
-        else:
-            # Interactive chat mode
-            tty_stdin = _ensure_interactive_stdin()
-            try:
-                stdin_ok = sys.stdin is not None and not sys.stdin.closed and sys.stdin.isatty()
-            except Exception:
-                stdin_ok = False
-            if not stdin_ok:
-                print(
-                    "Error: interactive chat requires a TTY on stdin. "
-                    "This invocation would exit immediately on EOF. "
-                    "Run from a terminal or pass --prompt for one-shot generation."
-                )
-                sys.exit(2)
-            chat_loop(model, temperature=args.temperature, max_tokens=args.max_tokens,
-                     show_stats=args.stats, validator=validator,
-                     no_prefill=args.no_prefill,
-                     safe_display=not args.unsafe_display,
-                     ascii_display=args.ascii_display,
-                     escape_newlines=args.escape_newlines,
-                     show_token_ids=args.show_token_ids,
-                     show_token_pieces=args.show_token_pieces,
-                     top_k=args.top_k,
-                     top_p=args.top_p,
-                     min_p=args.min_p,
-                     repeat_penalty=args.repeat_penalty,
-                     repeat_last_n=args.repeat_last_n,
-                     no_repeat_ngram_size=args.no_repeat_ngram_size,
-                     memory_enabled=args.memory,
-                     multiline_input=args.multiline_input,
-                     stop_on_text=stop_markers,
-                     speculative=speculative)
+        trace = {} if args.token_trace_json else None
+        response = generate(model, formatted_prompt, max_tokens=args.max_tokens, trace=trace,
+                temperature=args.temperature, verbose=args.verbose,
+                show_stats=args.stats, validator=validator,
+                check_every_n=args.check_every,
+                no_prefill=args.no_prefill,
+                safe_display=not args.unsafe_display,
+                ascii_display=args.ascii_display,
+                escape_newlines=args.escape_newlines,
+                show_token_ids=args.show_token_ids,
+                show_token_pieces=args.show_token_pieces,
+                top_k=args.top_k,
+                top_p=args.top_p,
+                min_p=args.min_p,
+                repeat_penalty=args.repeat_penalty,
+                repeat_last_n=args.repeat_last_n,
+                no_repeat_ngram_size=args.no_repeat_ngram_size,
+                min_new_tokens=model.default_min_new_tokens() if model.use_chat_template else 0,
+                stop_on_text=stop_markers,
+                speculative=speculative)
+        if trace is not None:
+            with args.token_trace_json.open("x", encoding="utf-8") as output:
+                json.dump(dict(trace, text=response), output, ensure_ascii=False)
+        print()
     finally:
-        if tty_stdin is not None:
-            try:
-                tty_stdin.close()
-            except Exception:
-                pass
         if draft_model is not None:
             draft_model.free()
         model.free()
