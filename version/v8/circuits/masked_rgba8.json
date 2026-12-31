@@ -1,0 +1,146 @@
+{
+  "version": 3,
+  "name": "masked_rgba8",
+  "family": "bounded_graph",
+  "checked_native_entry": true,
+  "contract": {
+    "runtime_invariants": {
+      "inference_only": true,
+      "tokens": 1,
+      "width": 4,
+      "heads": 1,
+      "inner": 4,
+      "mult": 1
+    }
+  },
+  "activation_buffers": {
+    "original": {
+      "shape": [
+        65536,
+        4
+      ]
+    },
+    "candidate": {
+      "shape": [
+        65536,
+        4
+      ]
+    },
+    "mask": {
+      "shape": [
+        65536
+      ]
+    },
+    "output": {
+      "shape": [
+        65536,
+        4
+      ]
+    }
+  },
+  "sequence": [
+    "block"
+  ],
+  "block_types": {
+    "block": {
+      "sequence": [
+        "header",
+        "body",
+        "footer"
+      ],
+      "header": [],
+      "footer": [],
+      "body": {
+        "type": "dense",
+        "ops": [
+          {
+            "id": "compose",
+            "op": "image_masked_replace_rgba8_checked",
+            "kernel": "image_masked_replace_rgba8_checked",
+            "returns_status": true,
+            "graph_slots": {
+              "inputs": {
+                "original": "external:original",
+                "candidate": "external:candidate",
+                "mask": "external:mask"
+              },
+              "outputs": {
+                "output": "output"
+              }
+            },
+            "params": {
+              "N": 65536,
+              "call_constants": {
+                "original_elements": 262144,
+                "candidate_elements": 262144,
+                "mask_elements": 65536,
+                "output_elements": 262144,
+                "pixels": 65536
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "native_entry": {
+    "function": "ck_masked_rgba8",
+    "params": [
+      {
+        "c_type": "uint8_t *",
+        "name": "arena"
+      },
+      {
+        "c_type": "size_t",
+        "name": "arena_bytes"
+      }
+    ],
+    "arena": {
+      "pointer": "arena",
+      "bytes": "arena_bytes"
+    }
+  },
+  "config": {
+    "model": "masked_rgba8",
+    "arch": "masked_rgba8",
+    "num_layers": 1,
+    "embed_dim": 4,
+    "num_heads": 1,
+    "num_kv_heads": 1,
+    "head_dim": 4,
+    "intermediate_size": 4,
+    "context_length": 1,
+    "max_seq_len": 1,
+    "vocab_size": 1,
+    "activation_buffer_dtypes": {
+      "original": "u8",
+      "candidate": "u8",
+      "mask": "u8",
+      "output": "u8"
+    }
+  },
+  "required_numerical_contracts": {
+    "vision.masked_replace": {
+      "op": "image_masked_replace_rgba8_checked",
+      "template_ops": [
+        "image_masked_replace_rgba8_checked"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rgba8_masked_replace_premultiplied_int32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_masked_rgba.py::test_generated_masked_rgba checks every alpha pair and coverage byte against NumPy"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.masked_replace.output",
+        "producer": "image_masked_replace_rgba8_checked",
+        "logical_layout": "pixel_major_rgba",
+        "axis_names": [
+          "pixel",
+          "channel"
+        ]
+      }
+    }
+  }
+}
