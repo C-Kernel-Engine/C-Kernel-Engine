@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_instella_mla_bf16_phases.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_instella_mla_bf16_phases.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ]
+  },
   "id": "deepseek_mla_attention_bf16_phases",
   "op": "mla_attention",
   "variant": "prefill_bf16_phases",
@@ -112,7 +117,9 @@
     "function": "deepseek_mla_attention_bf16_phases_parallel_dispatch",
     "c_declaration": "void deepseek_mla_attention_bf16_phases_parallel_dispatch(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int qk_head_dim, int v_head_dim, float scale, float *scores, size_t scores_bytes);",
     "sources": [
-      "src/kernels/deepseek_kernels.c"
+      "src/kernels/deepseek_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "numerical_contract": "mla_attention_eager_bf16_phases_fp32_carrier_v1",
@@ -219,5 +226,10 @@
   },
   "notes": "Publisher eager BF16 causal MLA prefill over the current token sequence. Q/K/V operands, QK output, scaled score, softmax probability and PV output are BF16-rounded at their storage boundaries; softmax reduction remains FP32. Workers claim complete token rows with private score scratch. This provider does not read persistent KV history, so appended prefill rows require history-aware execution or decode replay.",
   "operation_interface": "mla.attention.prefill.bf16_phases.fp32_carrier.v1",
-  "weights": []
+  "weights": [],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

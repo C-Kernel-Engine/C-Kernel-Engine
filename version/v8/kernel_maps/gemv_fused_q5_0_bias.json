@@ -20,7 +20,11 @@
       "shape": [
         "K"
       ],
-      "desc": "Input vector [K] (FP32, quantized internally)"
+      "desc": "Input vector [K] (FP32, quantized internally)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "W",
@@ -29,7 +33,11 @@
         "M",
         "K"
       ],
-      "desc": "Weight matrix [M, K] in Q5_0 format"
+      "desc": "Weight matrix [M, K] in Q5_0 format",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "bias",
@@ -38,7 +46,11 @@
         "M"
       ],
       "optional": true,
-      "desc": "Bias vector [M] (FP32), can be NULL"
+      "desc": "Bias vector [M] (FP32), can be NULL",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -48,7 +60,11 @@
       "shape": [
         "M"
       ],
-      "desc": "Output vector [M] (FP32)"
+      "desc": "Output vector [M] (FP32)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -89,20 +105,32 @@
       {
         "name": "y",
         "source": "output:y",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
       },
       {
         "name": "W",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "input:W"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "input:bias"
+        ]
       },
       {
         "name": "M",
@@ -118,5 +146,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "fused_linear_bias.gemv_fused_q5_0_bias.v1",
+  "weights": []
 }

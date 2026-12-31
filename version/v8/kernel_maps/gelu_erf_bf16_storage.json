@@ -12,7 +12,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -25,7 +27,9 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -34,29 +38,42 @@
       "desc": "BF16-rounded output in the input buffer"
     }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "gelu_erf_bf16_storage",
     "c_declaration": "void gelu_erf_bf16_storage(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/bf16/test_gelu_erf_storage_bf16.py"]
+    "unit": [
+      "unittest/bf16/test_gelu_erf_storage_bf16.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ]
   },
   "notes": "Portable exact-form GELU over BF16 storage using FP64 libm erf and BF16 RNE output. This provider has no PyTorch/SLEEF dependency.",
   "numerical_capabilities": [
     {
       "contract_id": "gelu_erf_bf16_storage",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gelu_erf_bf16_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -72,8 +89,24 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "float*", "name": "data", "source": "output:out", "ports": ["input:x", "output:out"]},
-      {"name": "n", "source": "dim:gelu_elems"}
+      {
+        "cast": "float*",
+        "name": "data",
+        "source": "output:out",
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:gelu_elems"
+      }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

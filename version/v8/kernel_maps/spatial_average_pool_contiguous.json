@@ -21,7 +21,11 @@
         "T",
         "E"
       ],
-      "desc": "Token-major activation stream arranged as a dense HxW patch grid"
+      "desc": "Token-major activation stream arranged as a dense HxW patch grid",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -32,7 +36,11 @@
         "T/(M*M)",
         "E"
       ],
-      "desc": "Pooled stream formed by averaging each merge_size x merge_size patch tile"
+      "desc": "Pooled stream formed by averaging each merge_size x merge_size patch tile",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -56,12 +64,18 @@
       {
         "cast": "const float*",
         "name": "input",
-        "source": "activation:input"
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:output"
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "grid_h",
@@ -85,5 +99,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "spatial_merge.spatial_average_pool_contiguous.v1",
+  "weights": []
 }

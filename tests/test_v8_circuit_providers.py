@@ -1,14 +1,12 @@
 """Standalone comparisons for providers in the v8 circuit resolver snapshot."""
 
 import ctypes as ct
-import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
-from tests.v8_provider_helpers import bf16_bits, engine, invoke, values
+from tests.v8_provider_helpers import bf16_bits, engine, invoke, values, last_logits_runtime, tokenizer_runtime
 
 
 def exact(actual, expected):
@@ -283,13 +281,14 @@ def test_muse_norm(engine, mode):
 
 
 @pytest.mark.parametrize("mode", ["strided_f32", "fp64_sum", "kv_lora"])
-def test_rms(engine, mode):
+def test_rms(engine, mode, *, compact=False):
     stride = mode == "strided_f32"
     x = values(5, 41 if stride else 32)
     w = values(32, seed=4)
-    y = torch.full((5, 37 if stride else 32), torch.nan)
+    output_stride = 37 if stride and not compact else 32
+    y = torch.full((5, output_stride), torch.nan)
     inv = torch.full((5,), torch.nan)
-    shape = (41, 37) if stride else (32,)
+    shape = (41, output_stride) if stride else (32,)
     invoke(engine, "rmsnorm_forward_" + mode, x, w, y, inv, 5, 32, *shape, 1e-6)
     expected = (x[:, :32].double().square().mean(-1) + 1e-6).rsqrt()
     torch.testing.assert_close(inv, expected.float(), rtol=2e-6, atol=1e-7)
@@ -435,10 +434,11 @@ def test_shared_sliding(engine, decode):
 
 
 @pytest.mark.parametrize("variant", ["regular", "flash", "token", "block", "append"])
-def test_gqa_layout(engine, variant):
+def test_gqa_layout(engine, variant, *, compact=False):
     q = values(4, 3, 16)
-    k = values(2, 6, 16, seed=2)
-    v = values(2, 6, 16, seed=3)
+    capacity = 3 if compact else 6
+    k = values(2, capacity, 16, seed=2)
+    v = values(2, capacity, 16, seed=3)
     out = torch.full_like(q, torch.nan)
     if variant in ("regular", "flash"):
         q = q[:, -1:].contiguous()
@@ -448,7 +448,7 @@ def test_gqa_layout(engine, variant):
     elif variant == "token":
         out = torch.full((3, 4, 16), torch.nan)
         invoke(engine, "attention_forward_causal_head_major_gqa_flash_strided_token_output",
-               q, k, v, out, 4, 2, 3, 16, 16, 6)
+               q, k, v, out, 4, 2, 3, 16, 16, capacity)
         out = out.transpose(0, 1)
     else:
         kb, vb = [x.bfloat16().view(torch.int16).numpy() for x in (k, v)]
@@ -649,23 +649,8 @@ def test_split_rope(engine, mode):
             torch.testing.assert_close(y, ref, atol=3e-6, rtol=1e-6)
 
 
-def test_generated_last_logits(tmp_path, monkeypatch):
-    root = Path(__file__).resolve().parents[1]
-    monkeypatch.syspath_prepend(str(root / "version/v8/scripts"))
-    from codegen_prefill_v8 import emit_prefill_op
-
-    code = emit_prefill_op({"op": "copy_last_logits", "function": "memmove"},
-                           0, {"vocab_size": 37})
-    src = tmp_path / "copy.c"
-    src.write_text("""
-#include <string.h>
-#define A_LOGITS 16
-void run(unsigned char *base, int num_tokens) {
-    struct Model { unsigned char *bump; } m = {base}, *model = &m;
-""" + code + "\n}\n")
-    lib = tmp_path / "copy.so"
-    subprocess.run(["cc", "-shared", "-fPIC", "-O2", str(src), "-o", str(lib)], check=True)
-    compiled = ct.CDLL(str(lib))
+def test_generated_last_logits(last_logits_runtime):
+    compiled = last_logits_runtime
     for n in (1, 2, 5):
         buf = np.arange(4 + n * 37 + 7, dtype="f4")
         expected = buf.copy()
@@ -689,17 +674,9 @@ def test_layer_embedding(engine):
     torch.testing.assert_close(x, ref, atol=3e-6, rtol=3e-6)
 
 
-def test_tokenizer_trie():
+def test_tokenizer_trie(tokenizer_runtime):
     # The trie provider uses longest matches. This fixture has no merge table.
-    root = Path(__file__).resolve().parents[1]
-    lib = ct.CDLL(str(root / "build/libckernel_tokenizer.so"))
-    ptr, integer = ct.c_void_p, ct.c_int
-    lib.ck_tokenizer_create.argtypes = [integer]
-    lib.ck_tokenizer_create.restype = ptr
-    lib.ck_tokenizer_free.argtypes = [ptr]
-    lib.ck_tokenizer_free.restype = None
-    lib.ck_tokenizer_load_binary.argtypes = [ptr, integer, ptr, ct.c_char_p, integer, ptr]
-    lib.ck_tokenizer_encode.argtypes = [ptr, ct.c_char_p, integer, ptr, integer]
+    lib = tokenizer_runtime
     handle = lib.ck_tokenizer_create(0)
     assert handle
     try:
@@ -804,14 +781,15 @@ def test_fp16_projection(engine, biased):
     torch.testing.assert_close(out, ref.float(), rtol=2e-6, atol=3e-6)
 
 
-def test_f16kv_prefill_workspace(engine):
+def test_f16kv_prefill_workspace(engine, *, compact=False):
+    capacity = 3 if compact else 5
     q = values(4, 3, 16)
-    k = values(2, 5, 16, seed=2) + 0.0031
-    v = values(2, 5, 16, seed=3) - 0.0067
+    k = values(2, capacity, 16, seed=2) + 0.0031
+    v = values(2, capacity, 16, seed=3) - 0.0067
     scratch = torch.full((2, *k.shape), torch.nan)
     out = torch.full_like(q, torch.nan)
     invoke(engine, "attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace",
-           q, k, v, out, 4, 2, 3, 16, 16, 5, scratch, ct.c_size_t(scratch.nbytes))
+           q, k, v, out, 4, 2, 3, 16, 16, capacity, scratch, ct.c_size_t(scratch.nbytes))
     rounded = torch.stack([k, v]).half().float()
     torch.testing.assert_close(scratch, rounded, atol=0, rtol=0)
     keys, vals = rounded.repeat_interleave(2, dim=1)

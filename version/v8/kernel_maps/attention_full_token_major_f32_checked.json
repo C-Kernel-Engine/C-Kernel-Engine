@@ -3,57 +3,282 @@
   "op": "attention_full_token_major_checked",
   "operation_interface": "attention.full_unmasked.token_major.fp32.checked.v1",
   "variant": "scalar_fp64_dot_fp32_scores_fp64_softmax",
-  "selection": {"status": "candidate", "priority": 100, "equivalence_group": "attention_full_unmasked_token_major_fp32", "phases": ["prefill"]},
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "attention_full_unmasked_token_major_fp32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "query", "dtype": "fp32", "shape": ["T", "H*D"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"},
-    {"name": "key", "dtype": "fp32", "shape": ["T", "H*D"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"},
-    {"name": "value", "dtype": "fp32", "shape": ["T", "H*D"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "query",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "H*D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "key",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "H*D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "value",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "H*D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "H*D"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "H*D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
-  "scratch": [{"name": "scores", "dtype": "fp32", "shape": ["T"], "size_bytes": "4 * T", "size_resolution": "required", "lifetime": "kernel_call", "alignment": 64, "layout": "contiguous", "access": "read_write", "storage_class": "scratch", "consumption": "required"}],
-  "dims": ["query_elements", "key_elements", "value_elements", "output_elements", "scratch_bytes", "tokens", "heads", "head_dim"],
-  "constraints": {"notes": "Softmax maximum is computed from stored FP32 scores; exponent differences are nonpositive and at least one weight is exactly one. Full bidirectional, unmasked attention. Batch one, token-major contiguous FP32 Q/K/V and output. All tokens are valid. Caller-owned nonaliasing buffers and scratch. Checked spans, nonfinite and FP32-score-overflow rejection before output writes; no internal allocation."},
+  "scratch": [
+    {
+      "name": "scores",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "size_bytes": "4 * T",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64,
+      "layout": "contiguous",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "query_elements",
+    "key_elements",
+    "value_elements",
+    "output_elements",
+    "scratch_bytes",
+    "tokens",
+    "heads",
+    "head_dim"
+  ],
+  "constraints": {
+    "notes": "Softmax maximum is computed from stored FP32 scores; exponent differences are nonpositive and at least one weight is exactly one. Full bidirectional, unmasked attention. Batch one, token-major contiguous FP32 Q/K/V and output. All tokens are valid. Caller-owned nonaliasing buffers and scratch. Checked spans, nonfinite and FP32-score-overflow rejection before output writes; no internal allocation."
+  },
   "impl": {
     "function": "attention_full_token_major_f32_checked",
     "c_declaration": "int attention_full_token_major_f32_checked(const float *query, size_t query_elements, const float *key, size_t key_elements, const float *value, size_t value_elements, float *output, size_t output_elements, float *scratch, size_t scratch_bytes, size_t tokens, size_t heads, size_t head_dim);",
-    "sources": ["src/kernels/attention_full_token_major.c"]
-  },
-  "modes": {"inference": true, "training": false, "backward": false},
-  "call_constant_contract": {
-    "shape_symbols": {"T": "attention_tokens", "H": "attention_heads", "D": "attention_head_dim"},
-    "buffer_spans": [
-      {"pointer": "query", "elements": "attention_query_elements", "rows": "attention_tokens", "width": 1, "element_bytes": 4},
-      {"pointer": "key", "elements": "attention_key_elements", "rows": "attention_tokens", "width": 1, "element_bytes": 4},
-      {"pointer": "value", "elements": "attention_value_elements", "rows": "attention_tokens", "width": 1, "element_bytes": 4},
-      {"pointer": "output", "elements": "attention_output_elements", "rows": "attention_tokens", "width": 1, "element_bytes": 4}
+    "sources": [
+      "src/kernels/attention_full_token_major.c"
     ]
   },
-  "numerical_capabilities": [{
-    "contract_id": "attention_full_token_major_scalar_fp64_dot_fp32_scores_fp64_softmax",
-    "status": "validated", "phases": ["prefill"],
-    "function": "attention_full_token_major_f32_checked", "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "fp64", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "serial"}
-  }],
-  "call_abi": {"version": 1, "params": [
-    {"name": "query", "source": "activation:query", "cast": "const float*", "ports": ["input:query"]},
-    {"name": "query_elements", "source": "runtime:attention_query_elements", "value_type": "size_t"},
-    {"name": "key", "source": "activation:key", "cast": "const float*", "ports": ["input:key"]},
-    {"name": "key_elements", "source": "runtime:attention_key_elements", "value_type": "size_t"},
-    {"name": "value", "source": "activation:value", "cast": "const float*", "ports": ["input:value"]},
-    {"name": "value_elements", "source": "runtime:attention_value_elements", "value_type": "size_t"},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "output_elements", "source": "runtime:attention_output_elements", "value_type": "size_t"},
-    {"name": "scratch", "source": "scratch:scores", "cast": "float*"},
-    {"name": "scratch_bytes", "source": "scratch_size:scores"},
-    {"name": "tokens", "source": "runtime:attention_tokens", "value_type": "size_t"},
-    {"name": "heads", "source": "runtime:attention_heads", "value_type": "size_t"},
-    {"name": "head_dim", "source": "runtime:attention_head_dim", "value_type": "size_t"}
-  ]},
-  "tests": {"unit": ["tests/test_v8_attention_full_token_major_oracle.py", "tests/test_v8_attention_full_token_major_generated.py", "tests/test_v8_kokoro_generated_attention_context.py", "tests/test_v8_kokoro_generated_encoder.py", "tests/test_v8_kokoro_generated_prosody_complete.py", "tests/test_v8_kokoro_runtime_albert_layer.py", "tests/test_v8_kokoro_runtime_encoder.py"], "oracle": "Independent PyTorch matmul/softmax/matmul on small and pinned first Kokoro ALBERT eager attention-context shapes; model-neutral generated-C graph; direct full-model SDPA checkpoint comparison is a separate diagnostic"},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "T": "attention_tokens",
+      "H": "attention_heads",
+      "D": "attention_head_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "query",
+        "elements": "attention_query_elements",
+        "rows": "attention_tokens",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "key",
+        "elements": "attention_key_elements",
+        "rows": "attention_tokens",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "value",
+        "elements": "attention_value_elements",
+        "rows": "attention_tokens",
+        "width": 1,
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "attention_output_elements",
+        "rows": "attention_tokens",
+        "width": 1,
+        "element_bytes": 4
+      }
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "attention_full_token_major_scalar_fp64_dot_fp32_scores_fp64_softmax",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "attention_full_token_major_f32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "query",
+        "source": "activation:query",
+        "cast": "const float*",
+        "ports": [
+          "input:query"
+        ]
+      },
+      {
+        "name": "query_elements",
+        "source": "runtime:attention_query_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "key",
+        "source": "activation:key",
+        "cast": "const float*",
+        "ports": [
+          "input:key"
+        ]
+      },
+      {
+        "name": "key_elements",
+        "source": "runtime:attention_key_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "value",
+        "source": "activation:value",
+        "cast": "const float*",
+        "ports": [
+          "input:value"
+        ]
+      },
+      {
+        "name": "value_elements",
+        "source": "runtime:attention_value_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:attention_output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scratch",
+        "source": "scratch:scores",
+        "cast": "float*"
+      },
+      {
+        "name": "scratch_bytes",
+        "source": "scratch_size:scores"
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:attention_tokens",
+        "value_type": "size_t"
+      },
+      {
+        "name": "heads",
+        "source": "runtime:attention_heads",
+        "value_type": "size_t"
+      },
+      {
+        "name": "head_dim",
+        "source": "runtime:attention_head_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_full_token_major_oracle.py",
+      "tests/test_v8_attention_full_token_major_generated.py",
+      "tests/test_v8_kokoro_generated_attention_context.py",
+      "tests/test_v8_kokoro_generated_encoder.py",
+      "tests/test_v8_kokoro_generated_prosody_complete.py",
+      "tests/test_v8_kokoro_runtime_albert_layer.py",
+      "tests/test_v8_kokoro_runtime_encoder.py",
+      "tests/test_v8_kokoro_generated_waveform.py",
+      "tests/test_v8_kokoro_generated_decoder_encode.py",
+      "tests/test_v8_kokoro_generated_text_embedding.py",
+      "tests/test_v8_unlimited_ocr_clip.py"
+    ],
+    "oracle": "Independent PyTorch matmul/softmax/matmul on small and pinned first Kokoro ALBERT eager attention-context shapes; model-neutral generated-C graph; direct full-model SDPA checkpoint comparison is a separate diagnostic"
+  },
   "notes": "Inference-only full attention for token-major FP32 inputs. The pinned standalone Kokoro encoder fixture forces PyTorch eager attention; the pinned full KModel defaults to SDPA and has a separate numerical reference. At 36 tokens their final encoder features differ by 1.49e-5 maximum on the pinned PyTorch 2.8 CPU capture. This provider does not claim SDPA reduction-order parity; an alternative must have its own provider and numerical contract. No causal mask, key padding, dropout, output projection, or residual/LayerNorm. Kokoro's fixed 36-token fixture has no padding; other mask semantics require a separate contract."
 }
