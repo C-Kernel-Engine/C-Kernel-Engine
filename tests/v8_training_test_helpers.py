@@ -24,7 +24,7 @@ def order_fixture_providers(registry, names):
     registry["kernels"] = [*maps.values(), *selected]
 
 
-def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False, replay_adamw=False, match_step_inputs=False):
+def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False, replay_adamw=False, match_step_inputs=False, stitch_oracle=None):
     try:
         import numpy as np
         import torch
@@ -46,7 +46,14 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
     count = len(ids)
     manifest = {'config': ir['config']}
     layout = planner.build_layout(ir, manifest, 64, strict=True)
-    source, summary = codegen.generate_c(ir, registry, manifest=manifest, layout=layout)
+    plan = None
+    if stitch_oracle is not None:
+        from version.v8.scripts.generate_train_exec_plan_v8 import _build_plan
+        from version.v8.scripts.xray_numerical_parity_v8 import capture_training_stitch, compare_training_stitch
+        from version.v8.scripts.xray_train_activations_v8 import ActivationTrace, Observer
+        from types import SimpleNamespace
+        plan = _build_plan(ir, threads=1, mode="deterministic")
+    source, summary = codegen.generate_c(ir, registry, manifest=manifest, layout=layout, exec_plan=plan)
     self.assertEqual(summary['skipped_ops'], [])
     with tempfile.TemporaryDirectory(prefix='cke-selective-training-') as tmp:
         path = Path(tmp)
@@ -54,6 +61,8 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
         library = path / 'train.so'
         checked_flags = (['-DCK_TRAIN_XRAY=1', '-DCK_RUNTIME_CANARY_CHECKS=1', '-DCK_RUNTIME_BOUNDS_ASSERT=1',
                           '-Werror=incompatible-pointer-types'] if checked_runtime else [])
+        if stitch_oracle is not None:
+            checked_flags.append("-DCK_TRAIN_XRAY=1")
         build_digest = None
         if verify_build:
             builder = workflow._load_module('cke_test_train_builder', ROOT / 'version/v8/scripts/train_runtime_v8.py')
@@ -72,6 +81,10 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                             str(engine), '-Wl,-rpath,' + str(engine.parent),
                             '-lm', '-o', str(library)], check=True)
         lib = ctypes.CDLL(str(library))
+        if stitch_oracle is not None:
+            lib.ck_train_set_observer.argtypes = [Observer]
+            lib.ck_train_set_observer.restype = None
+            self.assertTrue(workflow.CERT._contract_check(lib, summary['runtime_contract_sha256'])['passed'])
         if build_digest is not None:
             self.assertTrue(workflow.CERT._build_identity_check(lib, build_digest)['passed'])
             self.assertTrue(workflow.CERT._contract_check(lib, summary['runtime_contract_sha256'])['passed'])
@@ -189,11 +202,32 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                     lib.ck_train_set_observer.restype = None
                     lib.ck_train_set_observer(observer)
                 native_loss = ctypes.c_float()
+                if stitch_oracle is not None:
+                    observer = ActivationTrace(ir, layout)
+                    lib.ck_train_set_observer(observer.callback)
                 self.assertGreater(native_step(ids.ctypes.data_as(ip), targets.ctypes.data_as(ip),
                                                        count, ctypes.byref(native_loss), learning_rate), 0)
                 if checked_runtime and step == 0:
                     lib.ck_train_set_observer(Observer())
                 self.assertAlmostEqual(native_loss.value, loss.item(), delta=3e-5, msg=str(step))
+                if stitch_oracle is not None:
+                    lib.ck_train_set_observer(Observer())
+                    observed = capture_training_stitch(
+                        ir, summary, workflow.CERT._activation_snapshot(lib, summary),
+                        snapshot("accum", summary["accum_snapshot_floats"]), native_loss.value)
+                    oracle = stitch_oracle(params, loss)
+                    trace = compare_training_stitch(ir, observed, oracle)
+                    self.assertTrue(trace["passed"], (step, trace["first_divergence"], trace["checkpoints"]))
+                    # Observe each producer and every saved read inside native execution.
+                    reference = {"forward": {k: v for k, v in oracle.items() if k.startswith("act.")},
+                                 "gradients": {k[9:]: v for k, v in oracle.items() if k.startswith("grad.act.")}}
+                    retention = observer.report(reference, workflow.CERT._compare_tensor,
+                        SimpleNamespace(logits_abs_tol=3e-5, logits_rel_tol=3e-4,
+                                        gradient_abs_tol=3e-5, gradient_rel_tol=3e-4))
+                    self.assertTrue(retention["passed"], retention)
+                    summary["last_training_xray"] = dict(
+                        trace, retention=retention, step=step,
+                        runtime_contract_sha256=summary["runtime_contract_sha256"])
                 actual = snapshot('weight', summary['weight_snapshot_floats'])
                 for n in frozen:
                     offset = offsets[n]
