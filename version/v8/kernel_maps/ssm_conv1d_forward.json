@@ -172,5 +172,36 @@
     "training": false,
     "backward": false
   },
-  "operation_interface": "ssm_conv1d.ssm_conv1d_forward.v1"
+  "operation_interface": "ssm_conv1d.ssm_conv1d_forward.v1",
+  "numerical_capabilities": [
+    {
+      "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ssm_conv1d_forward",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

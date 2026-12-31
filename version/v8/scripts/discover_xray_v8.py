@@ -14,6 +14,7 @@ REDUCTION_POLICY = POLICY["steps"]
 
 # Stable identifiers and search terms. Read descriptions and arguments from source.
 TOPICS = {
+    "kernel_ledger": "sqlite planner kernel map reduction order oracle backend threads ISA",
     "text_precision": "qwen gemma nemotron residual sensitivity precision replay",
     "precision_sensitivity": "vision deit quantization activation sensitivity layernorm fp32 qdq",
     "decoder_pytorch": "pytorch transformers generic decoder text activations first divergence",
@@ -32,6 +33,7 @@ TOPICS = {
     "ck_persistent_replay": "decode cache",
 }
 EXAMPLES = {
+    "kernel_ledger": "--provider ssm_conv1d_backward_ref",
     "text_precision": "MODEL_DIR --out text-probe.json",
     "precision_sensitivity": "--dataset pilot.npz --weights model.safetensors --out report",
     "decoder_pytorch": "--checkpoint CHECKPOINT --runtime RUNTIME --call-ir CALL.json "

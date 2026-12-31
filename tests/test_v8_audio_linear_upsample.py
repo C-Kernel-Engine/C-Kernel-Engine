@@ -26,10 +26,11 @@ class LinearUpsampleTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.libs=[]; cls.functions=[]
-        for opt in ('-O0','-O3'):
+        for opt, flags in (('-O0', ['-ffp-contract=off']), ('-O3', ['-ffp-contract=off']),
+                           ('-O3-native', ['-march=native', '-ffp-contract=fast'])):
             path=Path(cls.tmp.name)/(opt+'.so')
-            subprocess.run(['cc','-std=c11',opt,'-Wall','-Wextra','-Werror','-pedantic',
-                '-ffp-contract=off','-shared','-fPIC',str(ROOT/'src/kernels/audio_upsample_linear_checked.c'),
+            subprocess.run(['cc','-std=c11',opt[:3],'-Wall','-Wextra','-Werror','-pedantic',
+                *flags,'-shared','-fPIC',str(ROOT/'src/kernels/audio_upsample_linear_checked.c'),
                 '-lm','-o',str(path)],check=True,capture_output=True)
             lib=ctypes.CDLL(str(path)); cls.libs.append(lib)
             fn=lib.audio_upsample_linear_frames_f32_checked

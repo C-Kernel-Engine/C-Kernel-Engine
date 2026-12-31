@@ -317,7 +317,7 @@
     },
     "audio_spectrum_cartesian_fp32": {
       "operator_family": "audio_spectral_head_mag_phase",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -356,7 +356,7 @@
     },
     "audio_istft_complex_window_fp64_fold": {
       "operator_family": "audio_istft_mag_phase",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -587,7 +587,7 @@
     },
     "audio_linear_half_pixel_fp32": {
       "operator_family": "audio_upsample_linear",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -9458,6 +9458,82 @@
       },
       "position_transform": null,
       "description": "Independent rows. Round each centered square to FP32, merge (0+1)+(2+3) in FP32 per group of four, then add groups and remaining squares in FP64. Round variance after dividing by channel count. Affine output may contract."
+    },
+    "ssm_conv1d_checked_tap_ordered_fp32": {
+      "operator_family": "ssm_conv1d",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_kernel_rounded_multiply_then_add"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked serial build with contraction disabled. Accumulate each depthwise dot in ascending tap order. Round each product and update to FP32."
+    },
+    "ssm_conv1d_checked_overlap_grad_ordered_fp32": {
+      "operator_family": "ssm_conv1d",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_sequence_token_channel_tap_fp32_product_then_fp32_add_to_kernel_and_input_gradients"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked serial build with contraction disabled. Accumulate input gradients in ascending token order and kernel gradients in ascending sequence then token order. Zero both destinations first."
     }
   }
 }

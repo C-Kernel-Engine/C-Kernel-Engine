@@ -53328,7 +53328,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_istft_complex_window_fp64_fold",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -58897,7 +58897,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_spectrum_cartesian_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -63447,7 +63447,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_linear_half_pixel_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -302958,6 +302958,37 @@
         ],
         "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_backward_ref]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_overlap_grad_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "backward"
+          ],
+          "function": "ssm_conv1d_backward_ref",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_backward_ref",
       "_source_file": "ssm_conv1d_backward_ref.json"
     },
@@ -303136,6 +303167,37 @@
         "backward": false
       },
       "operation_interface": "ssm_conv1d.ssm_conv1d_forward.v1",
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ssm_conv1d_forward",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_forward",
       "_source_file": "ssm_conv1d_forward.json"
     },
@@ -303705,6 +303767,37 @@
         ],
         "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_llama_production_serial]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ssm_conv1d_forward_llama_production_serial",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_forward_llama_production_serial",
       "_source_file": "ssm_conv1d_forward_llama_production_serial.json"
     },
@@ -304034,6 +304127,37 @@
         ],
         "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_ref]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ssm_conv1d_forward_ref",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_forward_ref",
       "_source_file": "ssm_conv1d_forward_ref.json"
     },

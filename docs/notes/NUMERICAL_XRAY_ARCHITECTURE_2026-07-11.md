@@ -135,3 +135,42 @@ The X-ray architecture is operational. Qwen3-VL BF16 still needs the actual nume
 5. Continue until mixed-prefill and teacher-forced ranking gates pass.
 
 Do not relax the parity profile to hide a storage or reduction contract mismatch.
+
+## Kernel map inventory and planner evidence
+
+Run the following from a checkout to inspect one provider or omit the provider
+filter to list every map. The X-Ray command reads the same SQLite path as the
+performance planner. It does not create a database during inspection.
+
+```sh
+python3 version/v8/scripts/xray_kernel_ledger_v8.py --provider ssm_conv1d_backward_ref
+```
+
+Each map lists its numerical and attention contracts, including alternative
+schedules, their validation status, and any logical-only sites. An empty history
+means the database has no matching observations. An observed schedule and a
+registered test alone do not establish parity.
+
+Run the focused probes on each machine. Use a supported compiler target such
+as portable, avx2_fma or avx512_vnni. The tests normally use temporary databases.
+Set CK_XRAY_TEST_LEDGER explicitly to keep the rows.
+
+```sh
+export CK_PERFORMANCE_LEDGER="$PWD/build/host.sqlite3"
+CK_XRAY_TEST_LEDGER="$CK_PERFORMANCE_LEDGER" CK_XRAY_TEST_ISA=avx2_fma \
+  python3 -m pytest -q tests/test_v8_xray_kernel_ledger.py
+python3 version/v8/scripts/xray_kernel_ledger_v8.py --provider ssm_conv1d_backward_ref \
+  --ledger build/p3.sqlite3 --ledger build/ryzen.sqlite3
+```
+
+The last command assumes both host databases have been copied to the indicated
+paths. Compare rows by revision, provider, contract, phase, output, operand
+hashes and shape. Check compiler flags, CPU, oracle version and tolerance
+before attributing differences to a kernel. A compiler target describes the
+allowed instructions. It provides no proof that a vector instruction ran.
+
+The kernel_oracles_v1 table currently accepts single-provider, serial checked
+builds with a registered NumPy or CPU PyTorch oracle. Its thread count comes
+from the serial implementation contract. Threaded dispatch requires separate
+runtime instrumentation. Results are historical diagnostics and cannot
+authorize planner dispatch or certify a model.

@@ -176,5 +176,36 @@
       "tests/test_v8_state_leaf_replay.py"
     ],
     "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_backward_ref]"
-  }
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "ssm_conv1d_checked_overlap_grad_ordered_fp32",
+      "status": "validated",
+      "phases": [
+        "backward"
+      ],
+      "function": "ssm_conv1d_backward_ref",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }
