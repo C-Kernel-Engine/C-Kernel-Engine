@@ -1,0 +1,34 @@
+{
+  "scope": "Bounded generated C execution on CPU. Inputs use fixed IDs. Python supplies test data, calls the generated entry and runs independent Transformers references. No HTTP, quantized decoder, training or long-context qualification.",
+  "replay": "Set the checkpoint variables to local SafeTensors directories. Run python -m pytest -qs on the listed tests. Run the GPT-2 cases twice, once per checkpoint. Export any graph with python version/v8/scripts/export_diagnostic_circuit_v8.py --name CIRCUIT.",
+  "tests": [
+    "tests/test_v8_gpt2_forward.py",
+    "tests/test_v8_gpt_neox.py",
+    "tests/test_v8_cached_continuation.py",
+    "tests/test_v8_bloom_forward.py",
+    "tests/test_v8_mamba2_decoder.py",
+    "tests/test_v8_modernbert_encoder.py"
+  ],
+  "checkpoints": {
+    "CK_GPT2_CHECKPOINT": ["openai-community/gpt2", "distilbert/distilgpt2"],
+    "CK_PYTHIA_70M_CHECKPOINT": "EleutherAI/pythia-70m",
+    "CK_PYTHIA_160M_CHECKPOINT": "EleutherAI/pythia-160m",
+    "CK_BLOOM_CHECKPOINT": "bigscience/bloom-560m",
+    "CK_BLOOMZ_CHECKPOINT": "bigscience/bloomz-560m",
+    "CK_BLOOM_1B1_CHECKPOINT": "bigscience/bloom-1b1",
+    "CK_MAMBA2_130M_CHECKPOINT": "vllm/mamba2-130m-hf",
+    "CK_MODERNBERT_BASE": "answerdotai/ModernBERT-base",
+    "CK_MODERNBERT_EMBED": "nomic-ai/modernbert-embed-base"
+  },
+  "gpt2_weight_sha256": {
+    "openai-community/gpt2": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+    "distilbert/distilgpt2": "e1ff18884359fe8beb795a5f414feb85a6ce3d929ad019c0d958c039d2b94a1b"
+  },
+  "observations": {
+    "gpt2_decode": "Across the 7-token and 3-token cache reuse probes all top IDs matched. On the longer backup continuation, slot 30 had raw error 0.000931 vs FP32. Max probability error was 0.0000071 vs FP32 and 0.0000014 vs a separate FP64 comparison. Test raw and centered logits independently. DistilGPT2 repeated newlines.",
+    "gpt_neox_decode": "Pythia 70M and 160M matched the top ID at all 12 and 8 fixed positions respectively. Cache replay uses a full-sequence FP32 oracle.",
+    "bloom_forward": "Three checkpoints, 24 of 24 top IDs matched, maximum absolute error 0.000245 or lower across 6021120 logits. Fixed unpadded prefill only.",
+    "mamba2_decode": "44 of 44 choices matched. Maximum absolute error below 0.000313 on logits and 0.000138 on the final recurrent state. Readable continuation with repetition.",
+    "modernbert_encoder": "Both checkpoints compared with FP32 and rounded BF16 projection references. Pooled cosine vs FP32 exceeded 0.99997 on the 90-token Nomic test. Mean vectors are unnormalized. No padded batches or retrieval scoring."
+  }
+}
