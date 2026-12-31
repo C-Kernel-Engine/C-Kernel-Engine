@@ -1,5 +1,8 @@
 """Exercise real native bindings in CI and relocated speech releases when provisioned."""
 import json
+import http.client
+import sys
+from tests import native_speech_trace
 import hashlib
 from contextlib import contextmanager
 import io
@@ -29,8 +32,13 @@ class WorkerTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.worker = self.root / "worker"
 
+    def command(self, *args):
+        if os.environ.get("CK_TRACE_SPEECH") == "1":
+            return native_speech_trace.command(self, *args)
+        return [self.worker, *args]
+
     def invoke(self, *args, lines="", expected=0):
-        proc = subprocess.run([self.worker, *args], cwd=self.root.parent, env=ENV, input=lines,
+        proc = subprocess.run(self.command(*args), cwd=self.root.parent, env=ENV, input=lines,
                               text=True, capture_output=True, timeout=120)
         self.assertEqual(proc.returncode, expected, proc.stderr)
         return proc.stdout
@@ -224,6 +232,8 @@ int main(int argc, char **argv) {
         self.assertTrue(info["reports"])
         for path in info["reports"]:
             self.assertGreater((moved / path).stat().st_size, 0)
+        self.release_identity = (info["circuit"], info["http"].get("frontend", {}).get("adapter", ""))
+        self.assertEqual(self.release_identity[1], input_adapter)
         return info["http"]["post"]
 
     @contextmanager
@@ -237,7 +247,7 @@ int main(int argc, char **argv) {
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
-        worker = subprocess.Popen([self.worker, "--server", "--port", str(port)],
+        worker = subprocess.Popen(self.command("--server", "--port", str(port)),
                                   env=env, cwd=self.root)
         try:
             for _ in range(300):
@@ -260,8 +270,27 @@ int main(int argc, char **argv) {
             worker.terminate()
             worker.wait(timeout=15)
 
+    def check_headers(self, url, route, media):
+        for key, value in [("Content-Type", media), ("X-CKE-Request-ID", "ambiguous"),
+                           ("X-CKE-Service-Instance-ID", "stale")]:
+            conn = http.client.HTTPConnection(url.split("//")[1], timeout=5)
+            try:
+                conn.putrequest("POST", route)
+                if key != "Content-Type":
+                    conn.putheader("Content-Type", media)
+                conn.putheader(key, value)
+                conn.putheader(key.lower(), value)
+                conn.putheader("Content-Length", "0")
+                conn.endheaders()
+                with conn.getresponse() as res:
+                    self.assertEqual(res.status, 400)
+                    self.assertIn(b"duplicate speech header", res.read())
+            finally:
+                conn.close()
+
     def request(self, route, data, media):
         with self.service() as (url, _):
+            self.check_headers(url, route, media)
             req = Request(url + route, data, {"Content-Type": media, "X-CKE-Request-ID": "probe"})
             with urlopen(req, timeout=90) as response:
                 self.assertEqual(response.headers["X-CKE-Request-ID"], "probe")
@@ -453,3 +482,52 @@ int main(int argc, char **argv) {
         self.invoke("--verify", expected=1)
         identity.unlink()
         self.invoke("--server", expected=1)
+
+def required_speech_releases():
+    releases = set()
+    for profile in json.loads((V8 / "contracts/worker_profiles.json").read_text()):
+        name = profile["circuit"]
+        circuit = json.loads((V8 / "circuits" / (name + ".json")).read_text())
+        service = circuit["contract"]["serving"]
+        if service["media"].startswith("audio/") or "output_rate" in service:
+            for adapter in ["", *profile.get("input_adapters", [])]:
+                releases.add((name, adapter))
+    return releases
+
+
+class RetirementTests(unittest.TestCase):
+    def test_legacy_warning_before_imports(self):
+        for name in ("asr", "whisper", "kokoro"):
+            proc = subprocess.run([sys.executable, "-S", "-m", f"server.{name}_http", "--help"],
+                                  cwd=ROOT, env=ENV, capture_output=True, timeout=10)
+            self.assertTrue(proc.stderr.startswith(b"DEPRECATED Python speech server"))
+            self.assertIn(b"./worker --server", proc.stderr)
+
+    def test_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, content in [("hidden.pyc", b""), ("frontend", b"#!/usr/bin/python")]:
+                path = root / name
+                path.write_bytes(content)
+                with self.assertRaises(ValueError):
+                    compiler.check_native_payload(root)
+                path.unlink()
+            subprocess.run(["cc", "-shared", "-Wl,-soname,libpython-test.so", "-o",
+                            root / "hidden.so", "-x", "c", "-"], input=b"int x;", check=True)
+            with self.assertRaisesRegex(ValueError, "Python dependency"):
+                compiler.check_native_payload(root)
+
+    def test_trace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            worker = root / "worker"
+            worker.write_bytes(b"\x7fELF")
+            trace = root / "process.1"
+            for extra in ["", 'execve("/bin/sh", [], []) = 0', 'openat(0, "libpython3.so", 0) = 3',
+                          'open("hidden.py", 0) = 4', 'execveat(3, "", [], [], 0) = 0']:
+                trace.write_text(f'execve("{worker}", [], []) = 0\n{extra}\n+++ exited with 0 +++\n')
+                if extra:
+                    with self.assertRaises(AssertionError):
+                        native_speech_trace.verify(root, worker)
+                else:
+                    native_speech_trace.verify(root, worker)

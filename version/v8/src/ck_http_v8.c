@@ -911,6 +911,26 @@ static int wire_valid(const char *p, size_t n) {
 
 typedef struct { const char *model, *hint; int invalid; } ASRQuery;
 
+/* Never let header order decide which request or worker a client meant. */
+static enum MHD_Result speech_headers(void *ctx, enum MHD_ValueKind kind,
+                                      const char *key, const char *value) {
+    (void)kind;
+    (void)value;
+    unsigned *seen = ctx;
+    static const char *const singleton[] = {
+        "X-CKE-Request-ID", "X-CKE-Service-Instance-ID", "Content-Type"
+    };
+    for (size_t i = 0; key && i < sizeof singleton / sizeof singleton[0]; ++i) {
+        if (strcasecmp(key, singleton[i])) continue;
+        if (*seen & (1u << i)) {
+            *seen = ~0u;
+            return MHD_NO;
+        }
+        *seen |= 1u << i;
+    }
+    return MHD_YES;
+}
+
 static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char *key,
                                   size_t k, const char *value, size_t n) {
     (void)kind;
@@ -1574,6 +1594,12 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (keys && !strncmp(path, "/v1/cke/", 8))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     Host *host = cls;
+    if (!*state && (host->transcribe || host->synthesize)) {
+        unsigned seen = 0;
+        MHD_get_connection_values(c, MHD_HEADER_KIND, speech_headers, &seen);
+        if (seen == ~0u)
+            return reply(c, 400, "{\"error\":\"duplicate speech header\"}");
+    }
     const char *expected_instance = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Service-Instance-ID");
     if (host->instance[0] && expected_instance && strcmp(expected_instance, host->instance))
         return reply(c, 409, "{\"error\":\"service instance changed\"}");

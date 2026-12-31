@@ -5915,6 +5915,10 @@ test-server-architecture-v8:
 generate-service-defaults-v8:
 	$(PYTHON) -c 'from version.v8.scripts.audit_server_architecture_v8 import write_defaults; write_defaults()'
 
+.PHONY: certify-native-speech-v8
+certify-native-speech-v8: test-server-architecture-v8 ck-host-v8
+	$(PYTHON) -m tests.certify_native_speech
+
 .PHONY: test-native-responses-v8
 test-native-responses-v8: test-server-architecture-v8 ck-host-v8
 	@test -x build/ck-host-v8

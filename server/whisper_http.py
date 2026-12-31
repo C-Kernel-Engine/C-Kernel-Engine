@@ -6,6 +6,12 @@ decoder workers each retain one native model across independent recordings.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    import sys
+    print("DEPRECATED Python speech server. For generated speech packages use "
+          "./worker --server --port PORT. See docs/site/serving.html#speech-retirement.",
+          file=sys.stderr)
+
 import argparse
 import asyncio
 from concurrent.futures import Future
