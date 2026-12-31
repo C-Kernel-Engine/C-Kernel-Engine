@@ -8,7 +8,7 @@
  *   - Capability-driven text, audio, and multimodal bridge execution
  *   - Temperature/top-p sampling
  *   - Streaming output
- *   - Legacy artifact compatibility without new model-family routing
+ *   - Versioned generated runtime descriptor required before initialization
  *
  * Usage:
  *   ck-cli-v8 --model <name>                    # Auto-discover from cache
@@ -38,11 +38,6 @@
 #include <sys/random.h>
 #include <pthread.h>
 
-#ifdef HAVE_READLINE
-#include <readline/readline.h>
-#include <readline/history.h>
-#endif
-
 #include "tokenizer/true_bpe.h"
 #include "ck_features.h"
 #include "ck_model_abi_v8.h"
@@ -53,7 +48,8 @@
 #include "ck_http_v8.h"
 #include "tokenizer/utf8.h"
 #endif
-#include "ck_session_batch_ticket_v8.h"
+#include "ck_session_internal_v8.h"
+#include "ck_repl_v8.h"
 #include "ckernel_audio.h"
 #include "ck_threadpool.h"
 
@@ -65,7 +61,7 @@
 #define CK_CLI_DEFAULT_MAX_TOKENS  256
 #define CK_CLI_EOS_MAX             8
 #define CK_CLI_OUTPUT_BUF_SIZE     4096
-#define CK_CLI_HISTORY_FILE        ".ck_cli_history"
+
 
 static volatile sig_atomic_t g_exit_requested = 0;
 static volatile sig_atomic_t g_generation_active = 0;
@@ -114,155 +110,11 @@ static const char *artifact_role_name(uint32_t role) {
 }
 
 /* ============================================================================
- * Model API Types
+ * Runtime capabilities
  * ============================================================================ */
 
-typedef int (*init_t)(const char *weights_path);
-typedef int (*init_with_manifest_t)(const char *weights_path, const char *manifest_path);
-typedef int (*embed_t)(const int32_t *tokens, int num_tokens);
-typedef int (*forward_t)(float *logits_out);
-typedef int (*kv_enable_t)(int capacity);
-typedef void (*kv_reset_t)(void);
-typedef int (*decode_t)(int32_t token, float *logits_out);
-typedef void (*prefill_t)(const int32_t *tokens, int num_tokens);
-typedef int (*write_embeddings_t)(const float *embeddings, int num_tokens, int start_pos);
-typedef int (*embed_tokens_at_t)(const int32_t *tokens, int num_tokens, int start_pos);
-typedef int (*forward_from_embeddings_t)(int embedded_tokens, int total_tokens, float *logits_out);
-typedef int (*forward_mixed_t)(const float *prefix_embeddings, int prefix_tokens, const int32_t *tokens, int num_tokens, float *logits_out);
-typedef int (*forward_mixed_ex_t)(const float *prefix_embeddings, int prefix_tokens, int prefix_embed_dim, const int32_t *tokens, int num_tokens, float *logits_out);
-typedef int (*forward_mixed_grid_ex_t)(const float *prefix_embeddings, int prefix_tokens, int prefix_embed_dim, int prefix_grid_x, int prefix_grid_y, int prefix_text_pos, const int32_t *tokens, int num_tokens, float *logits_out);
-typedef int (*forward_segments_grid_ex_t)(const int32_t *tokens_before, int tokens_before_count, const float *prefix_embeddings, int prefix_tokens, int prefix_embed_dim, int prefix_grid_x, int prefix_grid_y, int prefix_text_pos, const int32_t *tokens_after, int tokens_after_count, float *logits_out);
-typedef float *(*get_logits_t)(void);
-typedef int (*get_int_t)(void);
-typedef void (*free_t)(void);
-typedef uintptr_t (*get_base_ptr_t)(void);
-typedef intptr_t (*get_named_activation_i_t)(const char *name);
-typedef uintptr_t (*get_named_activation_ptr_t)(const char *name);
-
-/* Tokenizer API - uses model's built-in tokenizer (one source of truth) */
-typedef int (*encode_text_t)(const char *text, int text_len);
-typedef int (*encode_prompt_ids_t)(const char *text, int text_len, int32_t *output, int capacity);
-typedef int (*decode_tokens_t)(const int32_t *ids, int num_ids, char *text, int max_len);
-typedef int (*has_tokenizer_t)(void);
-typedef int (*can_encode_text_t)(void);
-typedef int32_t (*lookup_token_t)(const char *text);
-typedef const char *(*id_to_token_t)(int32_t id);
-typedef const int32_t *(*get_token_buffer_t)(void);
-typedef int (*get_vocab_strings_size_t)(void);
-typedef const int32_t *(*get_vocab_offsets_t)(void);
-typedef const uint8_t *(*get_vocab_strings_t)(void);
-typedef int (*format_turns_t)(const char *, const char *const *, int, char *, int);
-typedef int (*format_chat_t)(const char *system_text, const char *user_text, char *output, int output_capacity);
-typedef int (*is_stop_token_t)(int32_t token_id);
-typedef const int32_t *(*get_stop_tokens_t)(void);
-typedef uint32_t (*get_abi_version_t)(void);
-typedef uint64_t (*get_capabilities_t)(void);
-typedef int (*get_runtime_descriptor_t)(CKModelRuntimeDescriptorV8 *, size_t);
-typedef int (*run_audio_wav_t)(const uint8_t *, size_t, CKAudioWavInfo *);
-typedef int (*get_image_tensor_shape_t)(int *, int *, int *);
-typedef int (*run_image_tensor_f32_t)(const float *, int, int, int);
-typedef int (*get_encoder_output_t)(const float **, int *, int *);
-typedef int (*set_encoder_memory_t)(const float *, int, int);
-typedef int (*build_generation_prefix_t)(const char *, const char *, uint32_t, int32_t *, int);
-typedef int (*apply_generation_policy_t)(float *, int, const int32_t *, int, int, uint32_t);
-typedef int (*set_gemm_schedule_t)(int);
-typedef void (*set_cancel_flag_t)(const atomic_int *);
-typedef void (*model_progress_callback_t)(void *, int32_t, int32_t, int32_t, int32_t);
-typedef void (*set_progress_callback_t)(model_progress_callback_t, void *);
-
-typedef struct {
-    void *handle;
-    init_t init;
-    init_with_manifest_t init_with_manifest;
-    embed_t embed;
-    forward_t forward;
-    kv_enable_t kv_enable;
-    kv_reset_t kv_reset;
-    decode_t decode;
-    ck_model_decode_prefill_phase_v8_fn decode_prefill_phase;
-    ck_model_prefill_append_row_group_v8_fn prefill_append_row_group;
-    get_int_t prefill_append_min_prefix;
-    get_int_t prefill_append_alignment;
-    int (*rewind_kv_prefix)(int expected, int keep);
-    get_int_t resident_append_alignment;
-    embed_t embed_resident_suffix;
-    prefill_t prefill;  /* ck_prefill for batched prefill (optional) */
-    write_embeddings_t write_embeddings;
-    embed_tokens_at_t embed_tokens_at;
-    forward_from_embeddings_t forward_from_embeddings;
-    forward_mixed_t forward_mixed;
-    forward_mixed_ex_t forward_mixed_ex;
-    forward_mixed_grid_ex_t forward_mixed_grid_ex;
-    forward_segments_grid_ex_t forward_segments_grid_ex;
-    get_int_t get_visual_prefix_width;
-    ck_model_get_visual_position_policy_v8_fn get_visual_position_policy;
-    get_logits_t get_logits;
-    get_int_t get_logits_stride;
-    get_int_t get_context;
-    get_int_t get_vocab_size;
-    get_vocab_strings_size_t get_vocab_strings_size;
-    get_int_t get_active_tokens;
-    get_base_ptr_t get_base_ptr;
-    get_named_activation_i_t get_named_activation_runtime_offset;
-    get_named_activation_i_t get_named_activation_nbytes;
-    get_named_activation_ptr_t get_named_activation_ptr;
-    free_t free_fn;
-
-    /* Built-in tokenizer API (from generated model) */
-    encode_text_t encode_text;
-    encode_text_t count_text_tokens;
-    encode_prompt_ids_t encode_prompt_ids;
-    decode_tokens_t decode_tokens;
-    has_tokenizer_t has_tokenizer;
-    can_encode_text_t can_encode_text;
-    lookup_token_t lookup_token;
-    id_to_token_t id_to_token;
-    get_token_buffer_t get_token_buffer;
-    get_vocab_offsets_t get_vocab_offsets;
-    get_vocab_strings_t get_vocab_strings;
-    get_int_t has_chat_template;
-    format_chat_t format_chat;
-    format_turns_t format_turns;
-    const char *(*tool_protocol)(void);
-    get_int_t get_num_stop_tokens;
-    get_stop_tokens_t get_stop_tokens;
-    is_stop_token_t is_stop_token;
-    get_int_t get_eos_token_id;
-    get_int_t get_bos_token_id;
-    get_abi_version_t get_abi_version;
-    get_capabilities_t get_capabilities;
-    get_runtime_descriptor_t get_runtime_descriptor;
-    CKModelRuntimeDescriptorV8 descriptor;
-    bool has_descriptor;
-    run_audio_wav_t run_audio_wav;
-    get_image_tensor_shape_t get_image_tensor_shape;
-    run_image_tensor_f32_t run_image_tensor_f32;
-    get_encoder_output_t get_encoder_output;
-    set_encoder_memory_t set_encoder_memory;
-    build_generation_prefix_t build_generation_prefix;
-    apply_generation_policy_t apply_generation_policy;
-    set_gemm_schedule_t set_gemm_schedule;
-    set_cancel_flag_t set_cancel_flag;
-    set_progress_callback_t set_progress_callback;
-    ck_model_sequence_state_requirements_v8_fn sequence_requirements;
-    ck_model_sequence_state_default_v8_fn sequence_default;
-    ck_model_sequence_state_create_v8_fn sequence_create;
-    ck_model_sequence_state_activate_v8_fn sequence_activate;
-    ck_model_sequence_state_destroy_v8_fn sequence_destroy;
-    ck_model_sequence_checkpoint_requirements_v8_fn checkpoint_requirements;
-    ck_model_sequence_checkpoint_bind_instance_v8_fn checkpoint_bind_instance;
-    ck_model_sequence_checkpoint_save_v8_fn checkpoint_save;
-    ck_model_sequence_checkpoint_restore_v8_fn checkpoint_restore;
-    ck_model_batch_decode_workspace_v8_fn batch_workspace;
-    ck_model_decode_batch2_v8_fn decode_batch2;
-    ck_model_decode_batch2_mixed_prefill_v8_fn decode_batch2_mixed_prefill;
-} ModelAPI;
-
 static void print_runtime_capabilities(const ModelAPI *api) {
-    if (!api || !api->has_descriptor) {
-        printf("[Runtime] ABI: legacy compatibility (no generated descriptor)\n");
-        return;
-    }
+    if (!api) return;
     const uint64_t caps = api->descriptor.capabilities;
     printf("[Runtime] ABI: v%u | Role: %s | Capabilities:",
            api->descriptor.abi_version,
@@ -287,93 +139,6 @@ static void print_runtime_capabilities(const ModelAPI *api) {
 }
 
 /* ============================================================================
- * Chat Template Types
- * ============================================================================ */
-
-typedef enum {
-    CHAT_TEMPLATE_NONE = 0,
-    CHAT_TEMPLATE_QWEN,
-    CHAT_TEMPLATE_LLAMA,
-    CHAT_TEMPLATE_CHATML,
-    CHAT_TEMPLATE_MISTRAL,
-    CHAT_TEMPLATE_GEMMA,
-    CHAT_TEMPLATE_GEMMA4,
-} ChatTemplateType;
-
-typedef struct {
-    ChatTemplateType type;
-    const char *system_prefix;
-    const char *system_suffix;
-    const char *user_prefix;
-    const char *user_suffix;
-    const char *assistant_prefix;
-    const char *assistant_suffix;
-} ChatTemplate;
-
-static const ChatTemplate g_templates[] = {
-    [CHAT_TEMPLATE_NONE] = {
-        .type = CHAT_TEMPLATE_NONE,
-        .system_prefix = "", .system_suffix = "\n",
-        .user_prefix = "", .user_suffix = "\n",
-        .assistant_prefix = "", .assistant_suffix = "",
-    },
-    [CHAT_TEMPLATE_QWEN] = {
-        .type = CHAT_TEMPLATE_QWEN,
-        .system_prefix = "<|im_start|>system\n",
-        .system_suffix = "<|im_end|>\n",
-        .user_prefix = "<|im_start|>user\n",
-        .user_suffix = "<|im_end|>\n",
-        .assistant_prefix = "<|im_start|>assistant\n",
-        .assistant_suffix = "<|im_end|>",
-    },
-    [CHAT_TEMPLATE_LLAMA] = {
-        .type = CHAT_TEMPLATE_LLAMA,
-        .system_prefix = "[INST] <<SYS>>\n",
-        .system_suffix = "\n<</SYS>>\n\n",
-        .user_prefix = "",
-        .user_suffix = " [/INST]",
-        .assistant_prefix = " ",
-        .assistant_suffix = " </s><s>[INST] ",
-    },
-    [CHAT_TEMPLATE_CHATML] = {
-        .type = CHAT_TEMPLATE_CHATML,
-        .system_prefix = "<|im_start|>system\n",
-        .system_suffix = "<|im_end|>\n",
-        .user_prefix = "<|im_start|>user\n",
-        .user_suffix = "<|im_end|>\n",
-        .assistant_prefix = "<|im_start|>assistant\n",
-        .assistant_suffix = "<|im_end|>",
-    },
-    [CHAT_TEMPLATE_MISTRAL] = {
-        .type = CHAT_TEMPLATE_MISTRAL,
-        .system_prefix = "",
-        .system_suffix = "\n\n",
-        .user_prefix = "[INST] ",
-        .user_suffix = " [/INST]",
-        .assistant_prefix = "",
-        .assistant_suffix = "</s> ",
-    },
-    [CHAT_TEMPLATE_GEMMA] = {
-        .type = CHAT_TEMPLATE_GEMMA,
-        .system_prefix = "",
-        .system_suffix = "\n\n",
-        .user_prefix = "<start_of_turn>user\n",
-        .user_suffix = "<end_of_turn>\n",
-        .assistant_prefix = "<start_of_turn>model\n",
-        .assistant_suffix = "<end_of_turn>\n",
-    },
-    [CHAT_TEMPLATE_GEMMA4] = {
-        .type = CHAT_TEMPLATE_GEMMA4,
-        .system_prefix = "<|turn>system\n",
-        .system_suffix = "<turn|>\n",
-        .user_prefix = "<|turn>user\n",
-        .user_suffix = "<turn|>\n",
-        .assistant_prefix = "<|turn>model\n",
-        .assistant_suffix = "<turn|>\n",
-    },
-};
-
-/* ============================================================================
  * CLI Options
  * ============================================================================ */
 
@@ -395,7 +160,6 @@ typedef struct {
     const char *language;
     const char *task;
     bool timestamps;
-    bool require_generated_abi;
     const char *prompt_once;
     const char *prompt_tokens_csv;
     const char *prompt_tokens_file;
@@ -421,7 +185,9 @@ typedef struct {
     bool quiet_output;
     bool no_chat_template;
     bool multiline_input;
-    ChatTemplateType chat_template;
+    bool memory;
+    const char *const *turns;
+    int turn_count;
     int eos_ids[CK_CLI_EOS_MAX];
     int eos_count;
     ck_session_token_callback_v8 token_callback;
@@ -1410,60 +1176,22 @@ static bool find_model_in_cache(const char *model_name, char *lib_out, char *wei
  * EOS Token Loading
  * ============================================================================ */
 
-static bool load_eos_from_vocab_json(const char *weights_path, CLIOptions *opt) {
-    if (!weights_path || !opt) return false;
-
-    /* Construct vocab.json path from weights path */
-    char vocab_path[4096];
-    const char *slash = strrchr(weights_path, '/');
-    if (!slash) return false;
-
-    size_t dir_len = (size_t)(slash - weights_path);
-    if (dir_len + 12 >= sizeof(vocab_path)) return false;
-
-    memcpy(vocab_path, weights_path, dir_len);
-    vocab_path[dir_len] = '\0';
-    strcat(vocab_path, "/vocab.json");
-
-    FILE *f = fopen(vocab_path, "r");
-    if (!f) return false;
-
-    /* Simple JSON parsing for special_tokens */
-    char buf[8192];
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = '\0';
-
-    /* Look for "special_tokens" section */
-    const char *st = strstr(buf, "\"special_tokens\"");
-    if (!st) return false;
-
-    /* Extract eos token */
-    const char *eos = strstr(st, "\"eos\"");
-    if (eos) {
-        const char *colon = strchr(eos, ':');
-        if (colon) {
-            int eos_id = atoi(colon + 1);
-            if (eos_id > 0) {
-                opt->eos_ids[0] = eos_id;
-                opt->eos_count = 1;
-            }
+/* Use only the explicit caller override or generated stop exports. */
+static void configure_cli_stops(const ModelAPI *api, CLIOptions *opt, int vocab_size) {
+    if (opt->eos_explicit || api->is_stop_token) return;
+    if (api->get_num_stop_tokens && api->get_stop_tokens) {
+        int count = api->get_num_stop_tokens();
+        const int32_t *ids = api->get_stop_tokens();
+        if (count > 0 && ids) {
+            opt->eos_count = count < CK_CLI_EOS_MAX ? count : CK_CLI_EOS_MAX;
+            for (int i = 0; i < opt->eos_count; ++i) opt->eos_ids[i] = ids[i];
+            return;
         }
     }
-
-    /* Extract bos token (often used as im_end for chat) */
-    const char *bos = strstr(st, "\"bos\"");
-    if (bos) {
-        const char *colon = strchr(bos, ':');
-        if (colon) {
-            int bos_id = atoi(colon + 1);
-            if (bos_id > 0 && bos_id != opt->eos_ids[0]) {
-                opt->eos_ids[opt->eos_count++] = bos_id;
-            }
-        }
+    if (api->get_eos_token_id) {
+        int id = api->get_eos_token_id();
+        if (id >= 0 && id < vocab_size) opt->eos_ids[opt->eos_count++] = id;
     }
-
-    return opt->eos_count > 0;
 }
 
 static void list_available_models(void) {
@@ -1522,7 +1250,7 @@ static bool scan_and_select_model(char *lib_out, char *weights_out, size_t out_s
         fprintf(stderr, "  To get started, compile a model first:\n");
         fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run <model-name>\n\n");
         fprintf(stderr, "  Example:\n");
-        fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf\n\n");
+        fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://ORG/REPOSITORY/MODEL.gguf\n\n");
         return false;
     }
 
@@ -1578,7 +1306,7 @@ static bool scan_and_select_model(char *lib_out, char *weights_out, size_t out_s
         } else {
             fprintf(stderr, "  No models found.\n\n");
             fprintf(stderr, "  To get started, download and compile a model:\n");
-            fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf\n\n");
+            fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://ORG/REPOSITORY/MODEL.gguf\n\n");
         }
         return false;
     }
@@ -1879,8 +1607,8 @@ static void close_model_library(ModelAPI *api) {
 #endif
 }
 
-static bool load_model_api(const char *lib_path, ModelAPI *api) {
-    if (!lib_path || !api) return false;
+static int load_model_api(const char *lib_path, ModelAPI *api) {
+    if (!lib_path || !api) return CK_SESSION_V8_ERROR_LOAD;
     memset(api, 0, sizeof(*api));
 #ifdef CK_SESSION_STATIC
     /* One generated translation unit is linked directly. Optional ABI
@@ -1891,7 +1619,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
 } while (0)
 #else
     api->handle = open_generated_library(lib_path);
-    if (!api->handle) return false;
+    if (!api->handle) return CK_SESSION_V8_ERROR_LOAD;
 #define CK_BIND_MODEL(symbol, field) resolve_symbol(api->handle, #symbol, (void **)&api->field, false)
 #endif
     CK_BIND_MODEL(ck_model_init, init);
@@ -1979,37 +1707,35 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
         goto fail;
     }
 
-    if (api->get_abi_version || api->get_capabilities || api->get_runtime_descriptor) {
-        if (!api->get_abi_version || !api->get_capabilities || !api->get_runtime_descriptor) {
-            fprintf(stderr, "Error: generated runtime exposes an incomplete v8 capability ABI\n");
-            close_model_library(api);
-            memset(api, 0, sizeof(*api));
-            return false;
-        }
-        const uint32_t version = api->get_abi_version();
-        if (version != CK_MODEL_ABI_V8_VERSION) {
-            fprintf(stderr,
-                    "Error: unsupported generated runtime ABI version %u (host supports %u)\n",
-                    version, CK_MODEL_ABI_V8_VERSION);
-            close_model_library(api);
-            memset(api, 0, sizeof(*api));
-            return false;
-        }
-        memset(&api->descriptor, 0, sizeof(api->descriptor));
-        if (api->get_runtime_descriptor(&api->descriptor, sizeof(api->descriptor)) != 0 ||
-            api->descriptor.struct_size != sizeof(CKModelRuntimeDescriptorV8) ||
-            api->descriptor.abi_version != CK_MODEL_ABI_V8_VERSION ||
-            api->descriptor.capabilities != api->get_capabilities() ||
-            !validate_runtime_descriptor(&api->descriptor)) {
-            fprintf(stderr, "Error: generated runtime capability descriptor is inconsistent\n");
-            close_model_library(api);
-            memset(api, 0, sizeof(*api));
-            return false;
-        }
-        api->has_descriptor = true;
+    if (!api->get_abi_version || !api->get_capabilities || !api->get_runtime_descriptor) {
+        fprintf(stderr, "Error: missing or incomplete v8 capability ABI in %s. "
+                        "Recompile the model with the current v8 compiler. Keep the original weights.\n",
+                lib_path);
+        close_model_library(api);
+        memset(api, 0, sizeof(*api));
+        return CK_SESSION_V8_ERROR_ABI;
     }
-
-    if (api->has_descriptor) {
+    const uint32_t version = api->get_abi_version();
+    if (version != CK_MODEL_ABI_V8_VERSION) {
+        fprintf(stderr,
+                "Error: unsupported generated runtime ABI version %u (host supports %u)\n",
+                version, CK_MODEL_ABI_V8_VERSION);
+        close_model_library(api);
+        memset(api, 0, sizeof(*api));
+        return CK_SESSION_V8_ERROR_LOAD;
+    }
+    memset(&api->descriptor, 0, sizeof(api->descriptor));
+    if (api->get_runtime_descriptor(&api->descriptor, sizeof(api->descriptor)) != 0 ||
+        api->descriptor.struct_size != sizeof(CKModelRuntimeDescriptorV8) ||
+        api->descriptor.abi_version != CK_MODEL_ABI_V8_VERSION ||
+        api->descriptor.capabilities != api->get_capabilities() ||
+        !validate_runtime_descriptor(&api->descriptor)) {
+        fprintf(stderr, "Error: generated runtime capability descriptor is inconsistent\n");
+        close_model_library(api);
+        memset(api, 0, sizeof(*api));
+        return CK_SESSION_V8_ERROR_LOAD;
+    }
+    {
         const uint64_t caps = api->descriptor.capabilities;
 #define CK_REQUIRE_CAPABILITY_SYMBOL(capability, symbol, label) \
         do { \
@@ -2017,7 +1743,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
                 fprintf(stderr, "Error: runtime declares %s but does not export its function\n", label); \
                 close_model_library(api); \
                 memset(api, 0, sizeof(*api)); \
-                return false; \
+                return CK_SESSION_V8_ERROR_LOAD; \
             } \
         } while (0)
         CK_REQUIRE_CAPABILITY_SYMBOL(CK_MODEL_CAP_TEXT_ENCODE, api->encode_text, "text encode");
@@ -2045,22 +1771,13 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
                     "Error: decoder runtime lacks required embed/forward/decode entrypoints\n");
             goto fail;
         }
-    } else if (!api->embed || !api->forward || !api->decode) {
-        fprintf(stderr,
-                "Error: legacy runtime lacks required embed/forward/decode entrypoints\n");
-        goto fail;
     }
-
-    /* For id_to_token, we need to load the tokenizer's function from the model */
-    /* The model uses ck_true_bpe_id_to_token internally, but we need direct access */
-    /* For now, we'll handle this via decode_tokens with single token */
-
-    return true;
+    return CK_SESSION_V8_OK;
 
 fail:
     close_model_library(api);
     memset(api, 0, sizeof(*api));
-    return false;
+    return CK_SESSION_V8_ERROR_LOAD;
 }
 
 void ck_token_decoder_close_v8(CKTokenDecoderV8 *decoder) {
@@ -2073,9 +1790,9 @@ void ck_token_decoder_close_v8(CKTokenDecoderV8 *decoder) {
 int ck_token_decoder_open_v8(CKTokenDecoderV8 *out, const char *library,
                              const char *weights, const CKTokenDecoderV8 *exclude) {
     ModelAPI api;
-    if (!out || out->handle || !weights || !load_model_api(library, &api)) return -1;
+    if (!out || out->handle || !weights || load_model_api(library, &api) != CK_SESSION_V8_OK) return -1;
     if ((exclude && exclude->handle == api.handle) ||
-        (api.has_descriptor && !(api.descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE)) ||
+        !(api.descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE) ||
         !api.init || !api.free_fn || !api.decode || !api.kv_reset || !api.get_logits ||
         !api.get_active_tokens || !api.get_vocab_offsets || !api.get_vocab_strings ||
         !api.get_vocab_strings_size || !api.get_vocab_size || !api.get_context || api.init(weights)) {
@@ -2097,64 +1814,6 @@ int ck_token_decoder_open_v8(CKTokenDecoderV8 *out, const char *library,
 }
 
 /* ============================================================================
- * Chat Template Application
- * ============================================================================ */
-
-static ChatTemplateType detect_chat_template(const char *model_name) {
-    if (!model_name) return CHAT_TEMPLATE_CHATML;
-
-    /* Lowercase comparison */
-    char lower[256];
-    strncpy(lower, model_name, sizeof(lower) - 1);
-    for (char *p = lower; *p; p++) *p = (*p >= 'A' && *p <= 'Z') ? *p + 32 : *p;
-
-    if (strstr(lower, "qwen")) return CHAT_TEMPLATE_QWEN;
-    if (strstr(lower, "llama")) return CHAT_TEMPLATE_LLAMA;
-    if (strstr(lower, "mistral")) return CHAT_TEMPLATE_MISTRAL;
-    if (strstr(lower, "gemma4") || strstr(lower, "gemma-4") || strstr(lower, "gemma_4")) return CHAT_TEMPLATE_GEMMA4;
-    if (strstr(lower, "gemma")) return CHAT_TEMPLATE_GEMMA;
-
-    return CHAT_TEMPLATE_CHATML;  /* Default */
-}
-
-static char *apply_chat_template(const ChatTemplate *tmpl, const char *system, const char *user) {
-    size_t needed = 0;
-    const bool gemma_system_as_user_prefix = tmpl && tmpl->type == CHAT_TEMPLATE_GEMMA && system && *system;
-    if (system && *system) {
-        if (gemma_system_as_user_prefix) {
-            needed += strlen(system) + strlen(tmpl->system_suffix);
-        } else {
-            needed += strlen(tmpl->system_prefix) + strlen(system) + strlen(tmpl->system_suffix);
-        }
-    }
-    needed += strlen(tmpl->user_prefix) + strlen(user) + strlen(tmpl->user_suffix);
-    needed += strlen(tmpl->assistant_prefix);
-    needed += 1;  /* null terminator */
-
-    char *result = (char *)malloc(needed);
-    if (!result) return NULL;
-
-    result[0] = '\0';
-    if (system && *system) {
-        if (!gemma_system_as_user_prefix) {
-            strcat(result, tmpl->system_prefix);
-            strcat(result, system);
-            strcat(result, tmpl->system_suffix);
-        }
-    }
-    strcat(result, tmpl->user_prefix);
-    if (gemma_system_as_user_prefix) {
-        strcat(result, system);
-        strcat(result, tmpl->system_suffix);
-    }
-    strcat(result, user);
-    strcat(result, tmpl->user_suffix);
-    strcat(result, tmpl->assistant_prefix);
-
-    return result;
-}
-
-/* ============================================================================
  * EOS Token Handling
  * ============================================================================ */
 
@@ -2172,161 +1831,6 @@ static bool is_eos_token(const ModelAPI *api, const CLIOptions *opt, int token) 
     for (int i = 0; i < opt->eos_count; i++) {
         if (opt->eos_ids[i] == token) return true;
     }
-    return false;
-}
-
-/**
- * Text-based EOS pattern detection with pending output buffering.
- *
- * When special tokens like <|im_end|> are tokenized as regular text
- * (e.g., !, im, _end, !), we need to detect the pattern in the output
- * and avoid outputting the partial pattern tokens.
- *
- * This is a workaround for tokenizers that don't properly encode special tokens.
- */
-#define EOS_PATTERN_BUF_SIZE 64
-#define EOS_PENDING_MAX 8
-
-typedef struct {
-    char pattern_buf[EOS_PATTERN_BUF_SIZE];  /* Accumulated text for pattern matching */
-    int pattern_len;
-    char *pending[EOS_PENDING_MAX];          /* Pending token texts (not yet output) */
-    int pending_count;
-    const char *target_pattern;              /* Pattern to detect */
-    const char *partial_prefix;              /* Prefix that might start the pattern */
-} EOSPatternState;
-
-static EOSPatternState g_eos_state = {0};
-
-static void eos_pattern_reset(void) {
-    g_eos_state.pattern_len = 0;
-    g_eos_state.pattern_buf[0] = '\0';
-    for (int i = 0; i < g_eos_state.pending_count; i++) {
-        free(g_eos_state.pending[i]);
-        g_eos_state.pending[i] = NULL;
-    }
-    g_eos_state.pending_count = 0;
-    g_eos_state.target_pattern = NULL;
-    g_eos_state.partial_prefix = NULL;
-}
-
-static void eos_pattern_init(ChatTemplateType tmpl) {
-    eos_pattern_reset();
-    switch (tmpl) {
-        case CHAT_TEMPLATE_QWEN:
-        case CHAT_TEMPLATE_CHATML:
-            g_eos_state.target_pattern = "im_end";
-            g_eos_state.partial_prefix = "im";
-            break;
-        case CHAT_TEMPLATE_LLAMA:
-        case CHAT_TEMPLATE_MISTRAL:
-            g_eos_state.target_pattern = "</s>";
-            g_eos_state.partial_prefix = "</";
-            break;
-        case CHAT_TEMPLATE_GEMMA:
-            g_eos_state.target_pattern = "end_of_turn";
-            g_eos_state.partial_prefix = "end";
-            break;
-        case CHAT_TEMPLATE_GEMMA4:
-            g_eos_state.target_pattern = "turn|";
-            g_eos_state.partial_prefix = "turn";
-            break;
-        default:
-            break;
-    }
-}
-
-/**
- * Check if token might be start of EOS pattern.
- */
-static bool eos_is_potential_prefix(const char *token) {
-    if (!token || !g_eos_state.partial_prefix) return false;
-
-    /* Check if current accumulated buffer + token could start the pattern */
-    size_t tlen = strlen(token);
-    size_t plen = g_eos_state.pattern_len;
-    size_t target_len = g_eos_state.target_pattern ? strlen(g_eos_state.target_pattern) : 0;
-
-    /* If buffer + token contains partial match of target, it's a potential prefix */
-    if (target_len == 0) return false;
-
-    /* Build temp buffer */
-    char temp[EOS_PATTERN_BUF_SIZE];
-    if (plen + tlen >= EOS_PATTERN_BUF_SIZE) return false;
-    memcpy(temp, g_eos_state.pattern_buf, plen);
-    memcpy(temp + plen, token, tlen);
-    temp[plen + tlen] = '\0';
-
-    /* Check if temp is a prefix of target or contains start of target */
-    const char *target = g_eos_state.target_pattern;
-    size_t temp_len = plen + tlen;
-
-    /* Look for any suffix of temp that is a prefix of target */
-    for (size_t i = 0; i < temp_len; i++) {
-        size_t remaining = temp_len - i;
-        if (remaining > target_len) remaining = target_len;
-        if (strncmp(temp + i, target, remaining) == 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * Process a token for EOS pattern detection.
- *
- * @param token_text  The token text to process
- * @param out_buf     Output buffer for safe-to-output text
- * @param out_len     Current length of output buffer
- * @param tmpl        Chat template type
- * @return            true if EOS pattern detected, false otherwise
- */
-static bool eos_pattern_process(const char *token_text, char *out_buf, size_t *out_len,
-                                 void (*output_fn)(char*, size_t*, const char*),
-                                 ChatTemplateType tmpl) {
-    if (!token_text || !g_eos_state.target_pattern) {
-        /* No pattern to match - output directly */
-        if (token_text && output_fn) output_fn(out_buf, out_len, token_text);
-        return false;
-    }
-
-    /* Append to pattern buffer */
-    size_t tlen = strlen(token_text);
-    if (g_eos_state.pattern_len + (int)tlen < EOS_PATTERN_BUF_SIZE - 1) {
-        memcpy(g_eos_state.pattern_buf + g_eos_state.pattern_len, token_text, tlen);
-        g_eos_state.pattern_len += (int)tlen;
-        g_eos_state.pattern_buf[g_eos_state.pattern_len] = '\0';
-    }
-
-    /* Check if pattern is complete */
-    if (strstr(g_eos_state.pattern_buf, g_eos_state.target_pattern)) {
-        /* EOS detected - don't output pending tokens */
-        eos_pattern_reset();
-        return true;
-    }
-
-    /* Check if this could still be part of the pattern */
-    if (eos_is_potential_prefix(token_text)) {
-        /* Hold this token - might be part of EOS */
-        if (g_eos_state.pending_count < EOS_PENDING_MAX) {
-            g_eos_state.pending[g_eos_state.pending_count] = strdup(token_text);
-            g_eos_state.pending_count++;
-        }
-        return false;
-    }
-
-    /* Not part of pattern - flush pending tokens and this one */
-    for (int i = 0; i < g_eos_state.pending_count; i++) {
-        if (output_fn) output_fn(out_buf, out_len, g_eos_state.pending[i]);
-        free(g_eos_state.pending[i]);
-        g_eos_state.pending[i] = NULL;
-    }
-    g_eos_state.pending_count = 0;
-    g_eos_state.pattern_len = 0;
-    g_eos_state.pattern_buf[0] = '\0';
-
-    if (output_fn) output_fn(out_buf, out_len, token_text);
     return false;
 }
 
@@ -2573,10 +2077,6 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     char out_buf[CK_CLI_OUTPUT_BUF_SIZE];
     size_t out_len = 0;
 
-    /* Initialize EOS pattern detection for this prompt */
-    const bool generated_stop_contract = api->is_stop_token != NULL;
-    eos_pattern_init(generated_stop_contract ? CHAT_TEMPLATE_NONE : opt->chat_template);
-
     g_generation_active = 1;
 
     struct timespec t0, t1;
@@ -2636,21 +2136,8 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
         emitted_tokens++;
 
         if (!opt->quiet_output) {
-            if (generated_stop_contract || opt->ignore_eos) {
-                /* Token IDs are authoritative, so no textual EOS buffering is
-                 * needed. The token still must reach the output stream. */
-                output_token(out_buf, &out_len, word);
-            } else {
-                /* Legacy artifacts need textual EOS-pattern buffering. */
-                if (eos_pattern_process(
-                        word, out_buf, &out_len, output_token, opt->chat_template)) {
-                    if (opt->verbose) {
-                        fprintf(stderr, "[DEBUG] EOS detected (text pattern), stopping\n");
-                    }
-                    break;
-                }
-            }
-
+            /* Stop IDs were handled before output. Never interpret ordinary text as a stop. */
+            output_token(out_buf, &out_len, word);
             if (opt->stream) {
                 output_flush(out_buf, &out_len);
                 fflush(stdout);
@@ -2696,6 +2183,8 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     }
 
     #undef SAMPLE_NEXT_TOKEN
+    if (!g_generation_active && stop_reason == CK_SESSION_STOP_TOKEN_LIMIT)
+        stop_reason = CK_SESSION_STOP_CANCELLED;
     g_generation_active = 0;
     if (!opt->quiet_output) {
         output_flush(out_buf, &out_len);
@@ -3003,8 +2492,7 @@ static int initialize_model_api(
         status = api->init(weights_path);
     }
     if (status != 0) return status;
-    if (api->has_descriptor &&
-        (api->descriptor.capabilities & CK_MODEL_CAP_SEQUENCE_CHECKPOINT)) {
+    if ((api->descriptor.capabilities & CK_MODEL_CAP_SEQUENCE_CHECKPOINT)) {
         uint64_t nonce[2] = {0, 0};
         if (fresh_checkpoint_nonce(nonce) != 0 ||
             api->checkpoint_bind_instance(nonce[0], nonce[1]) != 0) {
@@ -3122,7 +2610,9 @@ static int run_audio_path(AudioPair *pair, const char *path) {
 }
 
 #ifdef CK_NATIVE_HTTP
-/* Whisper previous-context prompting. Only ordinary IDs from this decoder
+#include "ck_http_tool_templates_v8.h"
+
+/* Previous-context prompting. Only ordinary IDs from this decoder
  * can precede its generated language/task sequence. Never truncate a hint. */
 static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, int *used) {
     const char *p = hint, *first = NULL, *end = NULL;
@@ -3139,7 +2629,7 @@ static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, 
     if (!first) return 1;
     if (end-first > 1024 || !decoder->lookup_token || !decoder->get_eos_token_id ||
         !decoder->encode_text || !decoder->get_token_buffer || !decoder->get_context) return 0;
-    int previous = decoder->lookup_token("<|startofprev|>");
+    int previous = decoder->lookup_token(asr_previous_token);
     int eos = decoder->get_eos_token_id();
     int capacity = decoder->get_context();
     if (previous < eos || eos < 1 || capacity <= 64) return 0;
@@ -3222,18 +2712,16 @@ static int audio_repl(AudioPair *pair) {
 
 static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
     if (!decoder || !opt || (!opt->audio_path && !decoder->kv_reset)) return -1;
-    if (!decoder->has_descriptor ||
-        !(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
+    if (!(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
         fprintf(stderr, "Error: decoder does not declare generated encoder-memory capability\n");
         return -1;
     }
 
     ModelAPI encoder;
-    if (!load_model_api(opt->encoder_lib_path, &encoder)) return -1;
+    if (load_model_api(opt->encoder_lib_path, &encoder) != CK_SESSION_V8_OK) return -1;
     int result = -1;
 
-    if (!encoder.has_descriptor ||
-        !(encoder.descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
+    if (!(encoder.descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
         !(encoder.descriptor.capabilities & CK_MODEL_CAP_ENCODER_OUTPUT)) {
         fprintf(stderr, "Error: encoder does not declare WAV input and encoder-output capabilities\n");
         goto cleanup;
@@ -3277,8 +2765,7 @@ static int run_bridge_report_with_prefix(
     int prefix_override_dim) {
     if (!api || !opt || !bridge_report_path) return -1;
     if (g_exit_requested) return -1;
-    if (api->has_descriptor &&
-        !(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL)) {
+    if (!(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL)) {
         fprintf(stderr,
                 "Error: runtime does not declare mixed-embedding prefill capability\n");
         return -1;
@@ -3473,13 +2960,12 @@ static int run_image_tensor_file(ModelAPI *decoder, CLIOptions *opt) {
     if (!decoder || !opt || !opt->image_tensor_f32_path || !opt->bridge_report_path) return -1;
 
     ModelAPI encoder;
-    if (!load_model_api(opt->encoder_lib_path, &encoder)) return -1;
+    if (load_model_api(opt->encoder_lib_path, &encoder) != CK_SESSION_V8_OK) return -1;
     int result = -1;
     uint8_t *tensor_bytes = NULL;
     size_t tensor_size = 0;
 
-    if (!encoder.has_descriptor ||
-        !(encoder.descriptor.capabilities & CK_MODEL_CAP_IMAGE_TENSOR_ENCODER) ||
+    if (!(encoder.descriptor.capabilities & CK_MODEL_CAP_IMAGE_TENSOR_ENCODER) ||
         !(encoder.descriptor.capabilities & CK_MODEL_CAP_ENCODER_OUTPUT)) {
         fprintf(stderr,
                 "Error: encoder does not declare image-tensor and encoder-output capabilities\n");
@@ -3551,6 +3037,11 @@ cleanup:
     return result;
 }
 
+static bool has_generated_chat(const ModelAPI *api) {
+    return (api->descriptor.capabilities & CK_MODEL_CAP_CHAT_FORMAT) && api->format_chat &&
+           (!api->has_chat_template || api->has_chat_template());
+}
+
 static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
     if (!api || !opt || !input) return -1;
     if (g_exit_requested) return -1;
@@ -3569,14 +3060,24 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
         if (raw_n > 0) user_tokens = raw_n;
     }
 
-    /* Prefer the formatter generated from the circuit contract. Family-name
-     * templates remain only as compatibility for older cached artifacts. */
+    /* Chat formatting belongs to the loaded runtime. */
     char *formatted = NULL;
-    const bool generated_chat = !opt->no_chat_template && api->format_chat &&
-        (!api->has_chat_template || api->has_chat_template());
-    if (generated_chat) {
+    const bool generated_chat = !opt->no_chat_template && has_generated_chat(api);
+    if (generated_chat && opt->turns) {
+        int n = api->format_turns(opt->system_prompt, opt->turns, opt->turn_count, NULL, 0);
+        if (n < 0 || n == INT_MAX) {
+            fprintf(stderr, "Error: generated formatter rejected conversation. Use /reset.\n");
+            return -1;
+        }
+        formatted = malloc((size_t)n + 1);
+        if (!formatted || api->format_turns(opt->system_prompt, opt->turns, opt->turn_count,
+                                             formatted, n + 1) != n) {
+            free(formatted);
+            return -1;
+        }
+    } else if (generated_chat) {
         int required = api->format_chat(opt->system_prompt, input, NULL, 0);
-        if (required >= 0) {
+        if (required >= 0 && required < INT_MAX) {
             formatted = (char *)malloc((size_t)required + 1);
             if (formatted) {
                 int written = api->format_chat(
@@ -3587,10 +3088,6 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
                 }
             }
         }
-    } else if (!api->has_descriptor) {
-        const ChatTemplate *tmpl = &g_templates[
-            opt->no_chat_template ? CHAT_TEMPLATE_NONE : opt->chat_template];
-        formatted = apply_chat_template(tmpl, opt->system_prompt, input);
     } else if (opt->no_chat_template) {
         formatted = strdup(input);
     } else {
@@ -5505,7 +5002,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
 #ifdef CK_NATIVE_HTTP
     fprintf(stderr, "  %s --asr|--tts DIR --server [--port PORT] Loopback audio\n", prog);
-    fprintf(stderr, "  %s --asr-catalog FILE --server [--port PORT] Whisper catalog\n", prog);
+    fprintf(stderr, "  %s --asr-catalog FILE --server [--port PORT] ASR catalog\n", prog);
 #ifdef CK_NATIVE_DECISION
     fprintf(stderr, "  %s --decision DIR [--request JSON | --server [--port PORT]]  Token scores or REPL\n", prog);
 #endif
@@ -5513,7 +5010,7 @@ static void print_help(const char *prog) {
 #endif
     fprintf(stderr, "Quick start:\n");
     fprintf(stderr, "  %s                                      Scan cache and pick a model\n", prog);
-    fprintf(stderr, "  %s --model qwen                         Load by name from cache\n", prog);
+    fprintf(stderr, "  %s --model CACHE_NAME                   Load by name from cache\n", prog);
     fprintf(stderr, "\n");
     fprintf(stderr, "Advanced:\n");
     fprintf(stderr, "  %s <libmodel.so> <weights.bump>         Direct paths\n", prog);
@@ -5536,9 +5033,10 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --language CODE         Audio generation language (default: en)\n");
     fprintf(stderr, "  --task NAME             Audio generation task (default: transcribe)\n");
     fprintf(stderr, "  --timestamps            Request timestamp-token generation when supported\n");
-    fprintf(stderr, "  --require-generated-abi Reject legacy artifacts without the versioned capability ABI\n");
+    fprintf(stderr, "  --require-generated-abi Accepted for compatibility. Always enforced.\n");
     fprintf(stderr, "  --synthetic-prefix-tokens N  Use N zero prefix rows with ck_model_forward_mixed\n");
     fprintf(stderr, "  --prompt, -p TEXT       Run single prompt (non-interactive)\n");
+    fprintf(stderr, "  --memory                Replay complete text REPL turns through the generated formatter\n");
     fprintf(stderr, "  -mli, --multiline-input Accept pasted multiline turns; submit with /send or /\n");
     fprintf(stderr, "  --prompt-tokens IDS     Comma-separated prompt token IDs for tokenizer-free runtimes\n");
     fprintf(stderr, "  --prompt-token-file PATH  Read comma/whitespace-separated prompt token IDs from a file\n");
@@ -5561,8 +5059,8 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --help, -h              Show this help\n");
     fprintf(stderr, "\nREPL Commands:\n");
     fprintf(stderr, "  /exit, /quit            Exit the REPL\n");
-    fprintf(stderr, "  /reset                  Reset KV cache\n");
-    fprintf(stderr, "  /timing                 Toggle timing display\n");
+    fprintf(stderr, "  /reset                  Clear conversation and KV cache\n");
+    fprintf(stderr, "  /timing, /stats         Toggle timing display\n");
     fprintf(stderr, "  /temp <value>           Set temperature\n");
     fprintf(stderr, "  /system <text>          Set system prompt\n");
     fprintf(stderr, "  /help                   Show help\n");
@@ -5591,14 +5089,6 @@ static bool parse_sampler_value(const char *text, bool top_p, float *out) {
     return true;
 }
 
-static bool repl_command_is(const char *line, const char *command) {
-    size_t len = strlen(command);
-    if (strncmp(line, command, len) != 0) return false;
-    line += len;
-    while (isspace((unsigned char)*line)) ++line;
-    return *line == '\0';
-}
-
 static bool parse_args(int argc, char **argv, CLIOptions *opt,
                        const char *lib, const char *weights, const char *manifest) {
     if (!opt) return false;
@@ -5611,17 +5101,11 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
     opt->language = "en";
     opt->task = "transcribe";
     opt->gemm_schedule = "auto";
-    /* Default EOS tokens for Qwen/ChatML */
-    opt->eos_ids[0] = 151643;  /* <|im_end|> */
-    opt->eos_ids[1] = 151645;  /* <|endoftext|> */
-    opt->eos_ids[2] = 151644;  /* <|im_sep|> */
-    opt->eos_count = 3;
 
     if (lib) {
         opt->lib_path = lib;
         opt->weights_path = weights;
         opt->manifest_path = manifest;
-        opt->require_generated_abi = true;
     }
     for (int i = lib ? 3 : 1; i < argc; i++) {
         const char *arg = argv[i];
@@ -5666,11 +5150,13 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
         } else if (!strcmp(arg, "--timestamps")) {
             opt->timestamps = true;
         } else if (!strcmp(arg, "--require-generated-abi")) {
-            opt->require_generated_abi = true;
+            /* Kept for existing launchers. The loader always enforces the ABI. */
         } else if (!strcmp(arg, "--synthetic-prefix-tokens") && i + 1 < argc) {
             opt->synthetic_prefix_tokens = atoi(argv[++i]);
         } else if ((!strcmp(arg, "--prompt") || !strcmp(arg, "-p")) && i + 1 < argc) {
             opt->prompt_once = argv[++i];
+        } else if (!strcmp(arg, "--memory")) {
+            opt->memory = true;
         } else if (!strcmp(arg, "--multiline-input") || !strcmp(arg, "-mli")) {
             opt->multiline_input = true;
         } else if (!strcmp(arg, "--prompt-tokens") && i + 1 < argc) {
@@ -5825,21 +5311,6 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
         }
     }
 
-    /* Auto-detect chat template from model name/path */
-    const char *name_for_template = opt->model_name ? opt->model_name : opt->lib_path;
-    opt->chat_template = detect_chat_template(name_for_template);
-
-    /* Load EOS tokens from vocab.json if available */
-    if (!opt->eos_explicit && load_eos_from_vocab_json(opt->weights_path, opt)) {
-        if (opt->verbose) {
-            printf("[DEBUG] Loaded %d EOS tokens: ", opt->eos_count);
-            for (int i = 0; i < opt->eos_count; i++) {
-                printf("%d ", opt->eos_ids[i]);
-            }
-            printf("\n");
-        }
-    }
-
     return true;
 }
 
@@ -5847,209 +5318,9 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
  * REPL Command Processing
  * ============================================================================ */
 
-static bool process_repl_command(const char *line, CLIOptions *opt, ModelAPI *api, char **owned_system) {
-    if (!line || line[0] != '/') return false;
-
-    if (repl_command_is(line, "/exit") || repl_command_is(line, "/quit")) {
-        g_exit_requested = 1;
-        return true;
-    }
-    if (repl_command_is(line, "/help")) {
-        printf("REPL Commands:\n");
-        printf("  /exit, /quit        Exit\n");
-        printf("  /reset              Reset KV cache\n");
-        printf("  /timing             Toggle timing display\n");
-        printf("  /temp <value>       Set temperature (0 = greedy)\n");
-        printf("  /top-p <value>      Set top-p\n");
-        printf("  /system <text>      Set system prompt\n");
-        printf("  /clear              Clear system prompt\n");
-        printf("  /verbose            Toggle verbose mode\n");
-        return true;
-    }
-    if (repl_command_is(line, "/reset")) {
-        if (api->kv_reset) {
-            api->kv_reset();
-            printf("[KV cache reset]\n");
-        }
-        return true;
-    }
-    if (repl_command_is(line, "/timing")) {
-        opt->timing = !opt->timing;
-        printf("[Timing %s]\n", opt->timing ? "enabled" : "disabled");
-        return true;
-    }
-    if (repl_command_is(line, "/verbose")) {
-        opt->verbose = !opt->verbose;
-        printf("[Verbose %s]\n", opt->verbose ? "enabled" : "disabled");
-        return true;
-    }
-    if (!strncmp(line, "/temp ", 6)) {
-        if (!parse_sampler_value(line + 6, false, &opt->temperature)) return true;
-        printf("[Temperature set to %.2f]\n", opt->temperature);
-        return true;
-    }
-    if (!strncmp(line, "/top-p ", 7)) {
-        if (!parse_sampler_value(line + 7, true, &opt->top_p)) return true;
-        printf("[Top-p set to %.2f]\n", opt->top_p);
-        return true;
-    }
-    if (!strncmp(line, "/system ", 8)) {
-        char *next = strdup(line + 8);
-        if (!next) {
-            fprintf(stderr, "Error: unable to save system prompt\n");
-            return true;
-        }
-        free(*owned_system);
-        *owned_system = next;
-        opt->system_prompt = next;
-        printf("[System prompt set]\n");
-        return true;
-    }
-    if (repl_command_is(line, "/clear")) {
-        free(*owned_system);
-        *owned_system = NULL;
-        opt->system_prompt = NULL;
-        printf("[System prompt cleared]\n");
-        return true;
-    }
-
-    printf("Unknown command: %s\n", line);
-    return true;
-}
-
-static char *read_repl_line(const char *prompt) {
-#ifdef HAVE_READLINE
-    return readline(prompt);
-#else
-    printf("%s", prompt);
-    fflush(stdout);
-    char *line = NULL;
-    size_t capacity = 0;
-    ssize_t length = getline(&line, &capacity, stdin);
-    if (length < 0) {
-        free(line);
-        return NULL;
-    }
-    while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
-        line[--length] = '\0';
-    }
-    return line;
-#endif
-}
-
-static bool is_repl_submit_line(const char *line) {
-    if (!line) return false;
-    while (*line && isspace((unsigned char)*line)) line++;
-    size_t length = strlen(line);
-    while (length > 0 && isspace((unsigned char)line[length - 1])) length--;
-    return (length == 1 && line[0] == '/') ||
-           (length == 5 && !strncmp(line, "/send", 5));
-}
-
-static bool append_repl_line(char **turn, size_t *length, size_t *capacity, const char *line) {
-    const size_t line_length = strlen(line);
-    const size_t separator = *length > 0 ? 1 : 0;
-    const size_t needed = *length + separator + line_length + 1;
-    if (needed > *capacity) {
-        size_t next = *capacity ? *capacity : 256;
-        while (next < needed) {
-            if (next > SIZE_MAX / 2) return false;
-            next *= 2;
-        }
-        char *grown = (char *)realloc(*turn, next);
-        if (!grown) return false;
-        *turn = grown;
-        *capacity = next;
-    }
-    if (separator) (*turn)[(*length)++] = '\n';
-    memcpy(*turn + *length, line, line_length);
-    *length += line_length;
-    (*turn)[*length] = '\0';
-    return true;
-}
-
-static char *read_repl_turn(bool multiline_input) {
-    char *turn = NULL;
-    size_t length = 0;
-    size_t capacity = 0;
-
-    for (;;) {
-        char *line = read_repl_line(
-            length == 0 ? "\033[1;32mYou:\033[0m " : "\033[1;32m...\033[0m "
-        );
-        if (!line) {
-            free(turn);
-            return NULL;
-        }
-
-        if (!multiline_input) {
-#ifdef HAVE_READLINE
-            if (*line) add_history(line);
-#endif
-            return line;
-        }
-
-        if (length == 0 && line[0] == '/' && !is_repl_submit_line(line)) {
-#ifdef HAVE_READLINE
-            add_history(line);
-#endif
-            return line;
-        }
-        if (is_repl_submit_line(line)) {
-            free(line);
-            if (!turn) turn = strdup("");
-#ifdef HAVE_READLINE
-            if (turn && *turn) add_history(turn);
-#endif
-            return turn;
-        }
-        if (!append_repl_line(&turn, &length, &capacity, line)) {
-            fprintf(stderr, "Error: multiline input exceeds available memory\n");
-            free(line);
-            free(turn);
-            return NULL;
-        }
-        free(line);
-    }
-}
-
 /* ============================================================================
- * Main
+ * Session lifecycle and execution
  * ============================================================================ */
-
-struct CKSessionV8 {
-    ModelAPI api;
-    pthread_mutex_t generation_lock;
-    pthread_mutex_t progress_lock;
-    CKSessionProgressV8 progress;
-    atomic_int cancel_requested;
-    pthread_t generation_thread;
-    volatile sig_atomic_t generation_thread_valid;
-    int context_length;
-    char last_error[256];
-    struct {
-        uint64_t handle;
-        void *arena;
-        int ready;
-        int32_t prefill_total;
-        int32_t prefill_done;
-        uint64_t suspended;
-        atomic_uint_fast64_t ticket_state;
-    } batch_slot[2];
-    void *batch_workspace;
-    size_t batch_workspace_bytes;
-    size_t batch_extra_bytes;
-    uint64_t batch_next_ticket;
-    int batch_enabled;
-    int batch_poisoned;
-    unsigned batch_poison_reset_mask;
-    int checkpoint_ready;
-    uint64_t state_generation;
-    uint64_t resident_ticket[3];
-    uint32_t extra_states;
-    void *resident_arena[2];
-    uint64_t resident_handle[3];
-};
 
 static void session_progress_set_phase(CKSessionV8 *session, int phase) {
     if (!session) return;
@@ -6131,17 +5402,12 @@ int ck_session_v8_open(
         snprintf(thread_text, sizeof(thread_text), "%d", config->num_threads);
         setenv("CK_NUM_THREADS", thread_text, 1);
     }
-    if (!load_model_api(config->model_library_path, &session->api)) {
+    int load_status = load_model_api(config->model_library_path, &session->api);
+    if (load_status != CK_SESSION_V8_OK) {
         pthread_mutex_destroy(&session->progress_lock);
         pthread_mutex_destroy(&session->generation_lock);
         free(session);
-        return CK_SESSION_V8_ERROR_LOAD;
-    }
-    if (!session->api.has_descriptor) {
-        failure_status = session_error(
-            session, CK_SESSION_V8_ERROR_ABI,
-            "generated model has no versioned runtime descriptor");
-        goto fail;
+        return load_status;
     }
     const uint64_t required = config->required_capabilities |
         CK_MODEL_CAP_INIT | CK_MODEL_CAP_AUTOREGRESSIVE_DECODE |
@@ -6377,7 +5643,7 @@ int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,
                                const char *const *turns, int count, char *output, int capacity) {
     if (!session || !turns || count < 1 || count > 255 || !(count & 1) || capacity < 0)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    if (!session->api.format_turns) return CK_SESSION_V8_ERROR_CAPABILITY;
+    if (!has_generated_chat(&session->api) || !session->api.format_turns) return CK_SESSION_V8_ERROR_CAPABILITY;
     return session->api.format_turns(system, turns, count, output, capacity);
 }
 
@@ -6390,7 +5656,7 @@ int ck_session_v8_format_chat(
     if (!session || !user_text || capacity < 0) {
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     }
-    if (!session->api.format_chat) {
+    if (!has_generated_chat(&session->api)) {
         return session_error(session, CK_SESSION_V8_ERROR_CAPABILITY,
                              "generated chat formatting is unavailable");
     }
@@ -6401,8 +5667,7 @@ static int session_validate_visual(CKSessionV8 *session,
         const CKSessionGenerateRequestV8 *request,
         const CKSessionVisualInputV8 *v) {
     ModelAPI *api = &session->api;
-    if (!api->has_descriptor ||
-        !(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL) ||
+    if (!(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL) ||
         !(api->descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE) ||
         !api->forward_segments_grid_ex || !api->get_visual_prefix_width ||
         api->get_visual_prefix_width() <= 0 || !api->get_logits ||
@@ -6911,737 +6176,6 @@ int ck_session_v8_reset(CKSessionV8 *session) {
     return CK_SESSION_V8_OK;
 }
 
-static int checkpoint_lock(CKSessionV8 *session) {
-    if (!session) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    if (pthread_mutex_trylock(&session->generation_lock) != 0)
-        return CK_SESSION_V8_ERROR_BUSY;
-    if (session->batch_enabled) {
-        pthread_mutex_unlock(&session->generation_lock);
-        return CK_SESSION_V8_ERROR_BUSY;
-    }
-    if (!(session->api.descriptor.capabilities & CK_MODEL_CAP_SEQUENCE_CHECKPOINT) ||
-        !session->api.sequence_default || !session->api.checkpoint_requirements ||
-        !session->api.checkpoint_save || !session->api.checkpoint_restore) {
-        pthread_mutex_unlock(&session->generation_lock);
-        return CK_SESSION_V8_ERROR_CAPABILITY;
-    }
-    return CK_SESSION_V8_OK;
-}
-
-int ck_session_v8_checkpoint_requirements(CKSessionV8 *session,
-                                          size_t *bytes, size_t *alignment) {
-    if (!bytes || !alignment) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = checkpoint_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    status = session->api.checkpoint_requirements(bytes, alignment) == 0 &&
-        *bytes && *alignment >= sizeof(void *) &&
-        !(*alignment & (*alignment - 1))
-        ? CK_SESSION_V8_OK : CK_SESSION_V8_ERROR_RUNTIME;
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_checkpoint_save(CKSessionV8 *session,
-                                  void *snapshot, size_t snapshot_bytes) {
-    if (!snapshot) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = checkpoint_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->checkpoint_ready) {
-        status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    } else {
-        uint64_t handle = session->api.sequence_default();
-        status = handle && session->api.checkpoint_save(
-            handle, snapshot, snapshot_bytes) == 0
-            ? CK_SESSION_V8_OK : CK_SESSION_V8_ERROR_RUNTIME;
-    }
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-static int restore_checkpoint(CKSessionV8 *session,
-                                     const void *snapshot,
-                                     size_t snapshot_bytes, int expected, CKSessionResidentV8 *out) {
-    if (!snapshot) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = checkpoint_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (out && !session->api.get_active_tokens) {
-        pthread_mutex_unlock(&session->generation_lock);
-        return CK_SESSION_V8_ERROR_CAPABILITY;
-    }
-    uint64_t handle = session->api.sequence_default();
-    status = handle && session->api.checkpoint_restore(
-        handle, snapshot, snapshot_bytes) == 0
-        ? CK_SESSION_V8_OK : CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    if (status == CK_SESSION_V8_OK) {
-        session->resident_ticket[0] = 0;
-        session->checkpoint_ready = 1;
-        if (out && session->api.get_active_tokens() != expected) {
-            session->checkpoint_ready = 0;
-            status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-        } else if (out) {
-            session->resident_ticket[0] = ++session->state_generation;
-            *out = (CKSessionResidentV8){.generation=session->resident_ticket[0], .position=expected};
-        }
-    }
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_checkpoint_restore(CKSessionV8 *session, const void *snapshot, size_t bytes) {
-    return restore_checkpoint(session, snapshot, bytes, 0, NULL);
-}
-
-int ck_session_v8_checkpoint_resume(CKSessionV8 *session, const void *snapshot,
-                                    size_t bytes, int position, CKSessionResidentV8 *out) {
-    if (position <= 0 || !out) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    *out = (CKSessionResidentV8){0};
-    return restore_checkpoint(session, snapshot, bytes, position, out);
-}
-
-static int batch2_lock(CKSessionV8 *session) {
-    if (!session) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    if (pthread_mutex_trylock(&session->generation_lock) != 0)
-        return CK_SESSION_V8_ERROR_BUSY;
-    return CK_SESSION_V8_OK;
-}
-
-int ck_session_v8_batch2_enable(CKSessionV8 *session, size_t max_extra_bytes,
-                                size_t *needed_bytes) {
-    if (!needed_bytes) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    *needed_bytes = 0;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (session->batch_enabled) {
-        *needed_bytes = session->batch_extra_bytes;
-        pthread_mutex_unlock(&session->generation_lock);
-        return *needed_bytes <= max_extra_bytes
-            ? CK_SESSION_V8_OK : CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
-    }
-    if (session->extra_states) {
-        pthread_mutex_unlock(&session->generation_lock);
-        return CK_SESSION_V8_ERROR_BUSY;
-    }
-    const uint64_t required = CK_MODEL_CAP_SEQUENCE_STATE_SWITCH |
-        CK_MODEL_CAP_BATCH_DECODE_TWO_ROWS;
-    if ((session->api.descriptor.capabilities & required) != required ||
-        !session->api.sequence_requirements || !session->api.sequence_create ||
-        !session->api.sequence_activate || !session->api.sequence_destroy ||
-        !session->api.batch_workspace || !session->api.decode_batch2 ||
-        !session->api.embed || !session->api.forward || !session->api.decode ||
-        !session->api.get_active_tokens || !session->api.get_vocab_size ||
-        !session->api.kv_reset) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    size_t state_bytes = 0, state_alignment = 0;
-    size_t work_bytes = 0, work_alignment = 0;
-    if (session->api.sequence_requirements(&state_bytes, &state_alignment) != 0 ||
-        session->api.batch_workspace(&work_bytes, &work_alignment) != 0 ||
-        !state_bytes || !work_bytes || state_alignment < sizeof(void *) ||
-        work_alignment < sizeof(void *) ||
-        (state_alignment & (state_alignment - 1)) ||
-        (work_alignment & (work_alignment - 1))) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    if (state_bytes > (SIZE_MAX - work_bytes) / 2) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    *needed_bytes = state_bytes * 2 + work_bytes;
-    if (*needed_bytes > max_extra_bytes) {
-        status = CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
-        goto done;
-    }
-    for (int i = 0; i < 2; ++i) {
-        if (posix_memalign(&session->batch_slot[i].arena,
-                           state_alignment, state_bytes) != 0) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto fail;
-        }
-        if (session->api.sequence_create(session->batch_slot[i].arena,
-                    state_bytes, &session->batch_slot[i].handle) != 0 ||
-            !session->batch_slot[i].handle) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto fail;
-        }
-    }
-    if (posix_memalign(&session->batch_workspace,
-                       work_alignment, work_bytes) != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto fail;
-    }
-    session->batch_workspace_bytes = work_bytes;
-    session->batch_extra_bytes = *needed_bytes;
-    session->batch_enabled = 1;
-    session->batch_next_ticket = 1;
-    status = CK_SESSION_V8_OK;
-    goto done;
-fail:
-    for (int i = 0; i < 2; ++i) {
-        if (session->batch_slot[i].handle)
-            session->api.sequence_destroy(session->batch_slot[i].handle);
-        session->batch_slot[i].handle = 0;
-        free(session->batch_slot[i].arena);
-        session->batch_slot[i].arena = NULL;
-    }
-    free(session->batch_workspace);
-    session->batch_workspace = NULL;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_batch2_prefill(CKSessionV8 *session, uint32_t slot,
-                                const int32_t *tokens, int32_t count,
-                                float *logits, uint64_t *ticket_out) {
-    if (!session || slot >= 2 || !tokens || count <= 0 || !logits ||
-        !ticket_out || count > session->context_length)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled || session->batch_poisoned ||
-        session->batch_slot[slot].ready ||
-        session->batch_slot[slot].prefill_total) {
-        status = CK_SESSION_V8_ERROR_BUSY;
-        goto done;
-    }
-    const int32_t vocab_size = session->api.get_vocab_size();
-    if (vocab_size <= 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto done;
-    }
-    for (int32_t i = 0; i < count; ++i) {
-        if (tokens[i] < 0 || tokens[i] >= vocab_size) {
-            status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-            goto done;
-        }
-    }
-    if (session->api.sequence_activate(session->batch_slot[slot].handle) != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    session->api.kv_reset();
-    if (session->api.embed(tokens, count) != 0 ||
-        session->api.forward(logits) != 0 ||
-        session->api.get_active_tokens() != count) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    if (!session->batch_next_ticket ||
-        session->batch_next_ticket > (UINT64_MAX >> 1)) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    const uint64_t ticket = session->batch_next_ticket++;
-    atomic_store_explicit(&session->batch_slot[slot].ticket_state,
-                          ck_batch_ticket_state(ticket),
-                          memory_order_release);
-    session->batch_slot[slot].ready = 1;
-    *ticket_out = ticket;
-    status = CK_SESSION_V8_OK;
-    goto done;
-poison:
-    session->batch_poisoned = 1;
-    session->batch_poison_reset_mask = 0;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
-                                 uint64_t ticket, int32_t position) {
-    if (!session || slot >= 2 || !ticket || ticket > (UINT64_MAX >> 1) ||
-        position <= 0 || position > session->context_length)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int rc = batch2_lock(session);
-    if (rc) return rc;
-    uint_fast64_t expected = ck_batch_ticket_state(ticket);
-    if (!session->batch_enabled || session->batch_poisoned ||
-        !session->batch_slot[slot].ready ||
-        session->api.sequence_activate(session->batch_slot[slot].handle) ||
-        session->api.get_active_tokens() != position ||
-        !atomic_compare_exchange_strong(&session->batch_slot[slot].ticket_state,
-                                        &expected, 0)) {
-        rc = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    } else {
-        session->batch_slot[slot].ready = 0;
-        session->batch_slot[slot].suspended = ticket;
-        session->batch_slot[slot].prefill_done = position;
-        session->batch_slot[slot].prefill_total = position;
-    }
-    pthread_mutex_unlock(&session->generation_lock);
-    return rc;
-}
-
-int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
-                                uint64_t previous_ticket, int32_t position,
-                                int32_t new_total, uint64_t *ticket_out) {
-    return ck_session_v8_batch2_resume_prefix(session, slot, previous_ticket, position,
-                                              position, new_total, ticket_out);
-}
-
-int ck_session_v8_batch2_resume_prefix(CKSessionV8 *session, uint32_t slot,
-                                uint64_t previous_ticket, int32_t position,
-                                int32_t keep, int32_t new_total, uint64_t *ticket_out) {
-    if (!session || slot >= 2 || !ticket_out || !previous_ticket ||
-        keep <= 0 || keep > position || new_total <= keep || new_total > session->context_length)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int rc = batch2_lock(session);
-    if (rc) return rc;
-    if (!session->batch_enabled || session->batch_poisoned ||
-        session->batch_slot[slot].suspended != previous_ticket ||
-        session->batch_slot[slot].prefill_done != position ||
-        !session->batch_next_ticket || session->batch_next_ticket > (UINT64_MAX >> 1) ||
-        session->api.sequence_activate(session->batch_slot[slot].handle) ||
-        session->api.get_active_tokens() != position ||
-        (keep < position && (!session->api.rewind_kv_prefix ||
-            session->api.rewind_kv_prefix(position, keep) != 0))) {
-        rc = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    } else {
-        uint64_t ticket = session->batch_next_ticket++;
-        session->batch_slot[slot].suspended = 0;
-        session->batch_slot[slot].prefill_done = keep;
-        session->batch_slot[slot].prefill_total = new_total;
-        atomic_store_explicit(&session->batch_slot[slot].ticket_state,
-                              ck_batch_ticket_state(ticket), memory_order_release);
-        *ticket_out = ticket;
-    }
-    pthread_mutex_unlock(&session->generation_lock);
-    return rc;
-}
-
-int ck_session_v8_batch2_prefill_begin(CKSessionV8 *session, uint32_t slot,
-                                      int32_t total_tokens,
-                                      uint64_t *ticket_out) {
-    if (!session || slot >= 2 || !ticket_out || total_tokens <= 0 ||
-        total_tokens > session->context_length)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled || session->batch_poisoned ||
-        session->batch_slot[slot].ready ||
-        session->batch_slot[slot].prefill_total) {
-        status = CK_SESSION_V8_ERROR_BUSY;
-        goto done;
-    }
-    if (!session->batch_next_ticket ||
-        session->batch_next_ticket > (UINT64_MAX >> 1)) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto done;
-    }
-    if (session->api.sequence_activate(session->batch_slot[slot].handle) != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    session->api.kv_reset();
-    if (session->api.get_active_tokens() != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    const uint64_t ticket = session->batch_next_ticket++;
-    session->batch_slot[slot].prefill_total = total_tokens;
-    session->batch_slot[slot].prefill_done = 0;
-    atomic_store_explicit(&session->batch_slot[slot].ticket_state,
-                          ck_batch_ticket_state(ticket), memory_order_release);
-    *ticket_out = ticket;
-    status = CK_SESSION_V8_OK;
-    goto done;
-poison:
-    session->batch_poisoned = 1;
-    session->batch_poison_reset_mask = 0;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-static int batch2_prefill_append_impl(CKSessionV8 *session, uint32_t slot,
-                                      uint64_t ticket, const int32_t *tokens,
-                                      int32_t count, float *scratch_logits,
-                                      int32_t *consumed_out,
-                                      int prefill_phase) {
-    if (!session || slot >= 2 || !ticket || !tokens || count <= 0 ||
-        !scratch_logits || !consumed_out)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled || session->batch_poisoned) {
-        status = CK_SESSION_V8_ERROR_BUSY;
-        goto done;
-    }
-    if (prefill_phase && (!session->api.decode_prefill_phase ||
-        !session->api.prefill_append_row_group ||
-        session->api.prefill_append_row_group() != 1)) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    const uint_fast64_t state = atomic_load_explicit(
-        &session->batch_slot[slot].ticket_state, memory_order_acquire);
-    if ((state >> 1) != ticket || !session->batch_slot[slot].prefill_total ||
-        session->batch_slot[slot].ready) {
-        status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-        goto done;
-    }
-    if (state & 1u) {
-        status = CK_SESSION_V8_ERROR_CANCELLED;
-        goto done;
-    }
-    const int32_t remaining = session->batch_slot[slot].prefill_total -
-        session->batch_slot[slot].prefill_done;
-    if (count > remaining) {
-        status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-        goto done;
-    }
-    const int32_t vocab_size = session->api.get_vocab_size();
-    if (vocab_size <= 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    for (int32_t i = 0; i < count; ++i) {
-        if (tokens[i] < 0 || tokens[i] >= vocab_size) {
-            status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-            goto done;
-        }
-    }
-    if (session->api.sequence_activate(session->batch_slot[slot].handle) != 0 ||
-        session->api.get_active_tokens() != session->batch_slot[slot].prefill_done) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    for (int32_t i = 0; i < count; ++i) {
-        if (atomic_load_explicit(&session->batch_slot[slot].ticket_state,
-                                 memory_order_acquire) & 1u) {
-            status = CK_SESSION_V8_ERROR_CANCELLED;
-            goto done;
-        }
-        const int decode_status = prefill_phase
-            ? session->api.decode_prefill_phase(tokens[i], scratch_logits)
-            : session->api.decode(tokens[i], scratch_logits);
-        if (decode_status != 0 ||
-            session->api.get_active_tokens() !=
-                session->batch_slot[slot].prefill_done + 1) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-        ++session->batch_slot[slot].prefill_done;
-        *consumed_out = session->batch_slot[slot].prefill_done;
-    }
-    if (atomic_load_explicit(&session->batch_slot[slot].ticket_state,
-                             memory_order_acquire) & 1u) {
-        status = CK_SESSION_V8_ERROR_CANCELLED;
-        goto done;
-    }
-    if (session->batch_slot[slot].prefill_done ==
-        session->batch_slot[slot].prefill_total)
-        session->batch_slot[slot].ready = 1;
-    status = CK_SESSION_V8_OK;
-    goto done;
-poison:
-    session->batch_poisoned = 1;
-    session->batch_poison_reset_mask = 0;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_batch2_prefill_append(CKSessionV8 *session, uint32_t slot,
-                                       uint64_t ticket, const int32_t *tokens,
-                                       int32_t count, float *scratch_logits,
-                                       int32_t *consumed_out) {
-    return batch2_prefill_append_impl(session, slot, ticket, tokens, count,
-                                      scratch_logits, consumed_out, 0);
-}
-
-int ck_session_v8_batch2_prefill_append_phase(
-    CKSessionV8 *session, uint32_t slot, uint64_t ticket,
-    const int32_t *tokens, int32_t count, float *scratch_logits,
-    int32_t *consumed_out) {
-    return batch2_prefill_append_impl(session, slot, ticket, tokens, count,
-                                      scratch_logits, consumed_out, 1);
-}
-
-int ck_session_v8_batch2_phase_capabilities(CKSessionV8 *session) {
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    int capabilities = 0;
-    if (session->api.decode_prefill_phase &&
-        session->api.prefill_append_row_group &&
-        session->api.prefill_append_row_group() == 1)
-        capabilities |= 1;
-    if (session->api.decode_batch2_mixed_prefill)
-        capabilities |= 2;
-    pthread_mutex_unlock(&session->generation_lock);
-    return capabilities;
-}
-
-int ck_session_v8_batch2_step(CKSessionV8 *session, const int32_t tokens[2],
-                             float *const logits[2], uint32_t *advanced_mask) {
-    if (!session || !tokens || !logits || !advanced_mask)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    *advanced_mask = 0;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled || session->batch_poisoned) {
-        status = CK_SESSION_V8_ERROR_BUSY;
-        goto done;
-    }
-    unsigned eligible = 0;
-    for (unsigned i = 0; i < 2; ++i) {
-        const uint_fast64_t state = atomic_load_explicit(
-            &session->batch_slot[i].ticket_state, memory_order_acquire);
-        if (session->batch_slot[i].ready && state && !(state & 1u)) {
-            if (!logits[i] || tokens[i] < 0 ||
-                tokens[i] >= session->api.get_vocab_size()) {
-                status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-                goto done;
-            }
-            eligible |= 1u << i;
-        }
-    }
-    if (eligible == 3) {
-        CKModelBatchDecodeRowV8 rows[2];
-        for (unsigned i = 0; i < 2; ++i) {
-            if (session->api.sequence_activate(session->batch_slot[i].handle) != 0) {
-                status = CK_SESSION_V8_ERROR_RUNTIME;
-                goto poison;
-            }
-            int position = session->api.get_active_tokens();
-            if (position < 0 || position >= session->context_length) {
-                status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-                goto done;
-            }
-            rows[i] = (CKModelBatchDecodeRowV8){
-                .sequence_handle = session->batch_slot[i].handle,
-                .token = tokens[i], .position = position,
-                .row_offset = i, .token_count = 1, .logits = logits[i]};
-        }
-        if (session->api.decode_batch2(rows, 2, session->batch_workspace,
-                                       session->batch_workspace_bytes) != 0) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-    } else if (eligible) {
-        unsigned i = eligible == 1 ? 0 : 1;
-        if (session->api.sequence_activate(session->batch_slot[i].handle) != 0) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-        int position = session->api.get_active_tokens();
-        if (position < 0 || position >= session->context_length) {
-            status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-            goto done;
-        }
-        if (session->api.decode(tokens[i], logits[i]) != 0) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-    }
-    *advanced_mask = eligible;
-    status = CK_SESSION_V8_OK;
-    goto done;
-poison:
-    session->batch_poisoned = 1;
-    session->batch_poison_reset_mask = 0;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-static int batch2_mixed_step_impl(CKSessionV8 *session,
-                                  const int32_t tokens[2],
-                                  const uint64_t tickets[2],
-                                  uint32_t prefill_slot,
-                                  float *const logits[2],
-                                  uint32_t *advanced_mask,
-                                  int32_t *consumed_out,
-                                  int prefill_phase) {
-    if (!session || !tokens || !tickets || prefill_slot >= 2 || !logits ||
-        !advanced_mask || !consumed_out)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    *advanced_mask = 0;
-    *consumed_out = 0;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled || session->batch_poisoned) {
-        status = CK_SESSION_V8_ERROR_BUSY;
-        goto done;
-    }
-    if (prefill_phase && !session->api.decode_batch2_mixed_prefill) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    const unsigned decode_slot = prefill_slot ^ 1u;
-    const int32_t vocab_size = session->api.get_vocab_size();
-    if (vocab_size <= 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    for (unsigned i = 0; i < 2; ++i) {
-        const uint_fast64_t state = atomic_load_explicit(
-            &session->batch_slot[i].ticket_state, memory_order_acquire);
-        if (!tickets[i] || (state >> 1) != tickets[i] || !logits[i] ||
-            tokens[i] < 0 || tokens[i] >= vocab_size) {
-            status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-            goto done;
-        }
-        if (state & 1u) {
-            status = CK_SESSION_V8_ERROR_CANCELLED;
-            goto done;
-        }
-    }
-    if (!session->batch_slot[decode_slot].ready ||
-        session->batch_slot[prefill_slot].ready ||
-        session->batch_slot[prefill_slot].prefill_total <= 0 ||
-        session->batch_slot[prefill_slot].prefill_done >=
-            session->batch_slot[prefill_slot].prefill_total) {
-        status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-        goto done;
-    }
-    CKModelBatchDecodeRowV8 rows[2];
-    for (unsigned i = 0; i < 2; ++i) {
-        if (session->api.sequence_activate(session->batch_slot[i].handle) != 0) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-        const int32_t position = session->api.get_active_tokens();
-        if (position < 0 || position >= session->context_length ||
-            (i == prefill_slot &&
-             position != session->batch_slot[i].prefill_done)) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-        rows[i] = (CKModelBatchDecodeRowV8){
-            .sequence_handle = session->batch_slot[i].handle,
-            .token = tokens[i], .position = position,
-            .row_offset = i, .token_count = 1, .logits = logits[i]};
-    }
-    const int execution_status = prefill_phase
-        ? session->api.decode_batch2_mixed_prefill(
-            rows, 2, session->batch_workspace, session->batch_workspace_bytes,
-            prefill_slot)
-        : session->api.decode_batch2(
-            rows, 2, session->batch_workspace, session->batch_workspace_bytes);
-    if (execution_status != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto poison;
-    }
-    for (unsigned i = 0; i < 2; ++i) {
-        if (session->api.sequence_activate(session->batch_slot[i].handle) != 0 ||
-            session->api.get_active_tokens() != rows[i].position + 1) {
-            status = CK_SESSION_V8_ERROR_RUNTIME;
-            goto poison;
-        }
-    }
-    ++session->batch_slot[prefill_slot].prefill_done;
-    *consumed_out = session->batch_slot[prefill_slot].prefill_done;
-    if (*consumed_out == session->batch_slot[prefill_slot].prefill_total)
-        session->batch_slot[prefill_slot].ready = 1;
-    *advanced_mask = 3;
-    status = CK_SESSION_V8_OK;
-    goto done;
-poison:
-    session->batch_poisoned = 1;
-    session->batch_poison_reset_mask = 0;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_batch2_mixed_step(CKSessionV8 *session,
-                                    const int32_t tokens[2],
-                                    const uint64_t tickets[2],
-                                    uint32_t prefill_slot,
-                                    float *const logits[2],
-                                    uint32_t *advanced_mask,
-                                    int32_t *consumed_out) {
-    return batch2_mixed_step_impl(session, tokens, tickets, prefill_slot,
-                                  logits, advanced_mask, consumed_out, 0);
-}
-
-int ck_session_v8_batch2_mixed_step_prefill_phase(
-    CKSessionV8 *session, const int32_t tokens[2],
-    const uint64_t tickets[2], uint32_t prefill_slot,
-    float *const logits[2], uint32_t *advanced_mask,
-    int32_t *consumed_out) {
-    return batch2_mixed_step_impl(session, tokens, tickets, prefill_slot,
-                                  logits, advanced_mask, consumed_out, 1);
-}
-
-int ck_session_v8_batch2_reset_slot(CKSessionV8 *session, uint32_t slot) {
-    if (!session || slot >= 2) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    if (session->api.sequence_activate(session->batch_slot[slot].handle) != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto done;
-    }
-    session->api.kv_reset();
-    session->batch_slot[slot].ready = 0;
-    session->batch_slot[slot].suspended = 0;
-    session->batch_slot[slot].prefill_total = 0;
-    session->batch_slot[slot].prefill_done = 0;
-    atomic_store_explicit(&session->batch_slot[slot].ticket_state, 0,
-                          memory_order_release);
-    if (session->batch_poisoned) {
-        session->batch_poison_reset_mask |= 1u << slot;
-        if (session->batch_poison_reset_mask == 3) {
-            session->batch_poisoned = 0;
-            session->batch_poison_reset_mask = 0;
-        }
-    }
-    status = CK_SESSION_V8_OK;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-int ck_session_v8_batch2_position(CKSessionV8 *session, uint32_t slot,
-                                 int32_t *position_out) {
-    if (!session || slot >= 2 || !position_out)
-        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    int status = batch2_lock(session);
-    if (status != CK_SESSION_V8_OK) return status;
-    if (!session->batch_enabled ||
-        (!session->batch_slot[slot].ready &&
-         !session->batch_slot[slot].prefill_total)) {
-        status = CK_SESSION_V8_ERROR_CAPABILITY;
-        goto done;
-    }
-    if (session->api.sequence_activate(session->batch_slot[slot].handle) != 0) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto done;
-    }
-    int position = session->api.get_active_tokens();
-    if (position < 0 || position > session->context_length ||
-        (!session->batch_slot[slot].ready &&
-         session->batch_slot[slot].prefill_total &&
-         position != session->batch_slot[slot].prefill_done)) {
-        status = CK_SESSION_V8_ERROR_RUNTIME;
-        goto done;
-    }
-    *position_out = position;
-    status = CK_SESSION_V8_OK;
-done:
-    pthread_mutex_unlock(&session->generation_lock);
-    return status;
-}
-
-void ck_session_v8_batch2_request_cancel(CKSessionV8 *session, uint64_t ticket) {
-    if (!session || !ticket) return;
-    for (unsigned i = 0; i < 2; ++i) {
-        uint_fast64_t observed = atomic_load_explicit(
-            &session->batch_slot[i].ticket_state, memory_order_acquire);
-        if (ck_batch_ticket_try_cancel_observed(
-                &session->batch_slot[i].ticket_state, observed, ticket)) {
-            return;
-        }
-    }
-}
-
 const char *ck_session_v8_last_error(const CKSessionV8 *session) {
     return session ? session->last_error : "invalid session";
 }
@@ -7650,6 +6184,33 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 #ifdef CK_NATIVE_HTTP
 #include "ck_asr_catalog_v8.h"
 #endif
+
+typedef struct { ModelAPI *api; const CLIOptions *options; } ReplContext;
+
+static int generate_turn(void *opaque, const CKReplV8 *repl, const char *const *turns, int count,
+                         ck_session_token_callback_v8 capture, void *data) {
+    ReplContext *ctx = opaque;
+    CLIOptions opt = *ctx->options;
+    opt.system_prompt = repl->system_prompt;
+    opt.temperature = repl->temperature;
+    opt.top_p = repl->top_p;
+    opt.timing = repl->timing;
+    opt.verbose = repl->verbose;
+    CKSessionGenerateResultV8 result = {0};
+    if (repl->memory) {
+        opt.turns = turns;
+        opt.turn_count = count;
+        opt.reject_prompt_token_truncation = true;
+        opt.token_callback = capture;
+        opt.token_callback_user_data = data;
+        opt.session_result = &result;
+    }
+    int rc = run_prompt(ctx->api, &opt, turns[count - 1]);
+    if (rc || !repl->memory) return rc;
+    if (result.stop_reason == CK_SESSION_STOP_CANCELLED) return 1;
+    return result.stop_reason == CK_SESSION_STOP_EOS ||
+           result.stop_reason == CK_SESSION_STOP_TOKEN_LIMIT ? 0 : -1;
+}
 
 /* Packages are trusted native code. Both entry points use one resident provider. */
 static int reader_package(const char *dir, const char *file, int port) {
@@ -7910,6 +6471,12 @@ int main(int argc, char **argv) {
     if (!parse_args(argc, argv, &opt, bundle ? lib : NULL, weights, manifest)) {
         return 1;
     }
+    if (opt.memory && (asr || opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
+                       opt.no_chat_template || opt.audio_path || opt.image_tensor_f32_path ||
+                       opt.bridge_report_path || opt.encoder_lib_path)) {
+        fprintf(stderr, "Error: --memory requires an interactive text chat template\n");
+        return 1;
+    }
     if (asr) {
         if (opt.encoder_lib_path || opt.encoder_weights_path || opt.encoder_manifest_path ||
             opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
@@ -7922,7 +6489,7 @@ int main(int argc, char **argv) {
     printf("Loading: %s\n", opt.lib_path);
 
     ModelAPI api;
-    if (!load_model_api(opt.lib_path, &api)) {
+    if (load_model_api(opt.lib_path, &api) != CK_SESSION_V8_OK) {
         return 1;
     }
     const int gemm_schedule = !strcmp(opt.gemm_schedule, "static") ? 1 :
@@ -7932,12 +6499,6 @@ int main(int argc, char **argv) {
         if (api.handle) dlclose(api.handle);
         return 1;
     }
-    if (opt.require_generated_abi && !api.has_descriptor) {
-        fprintf(stderr, "Error: runtime has no generated v8 capability descriptor\n");
-        if (api.handle) dlclose(api.handle);
-        return 1;
-    }
-
     printf("Initializing model...\n");
     if (initialize_model_api(&api, opt.weights_path, opt.manifest_path) != 0) {
         fprintf(stderr, "Error: generated model initialization failed\n");
@@ -7976,48 +6537,13 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* Explicit caller stops take precedence. Generated metadata is the default;
-     * only old artifacts use text-token probing as a compatibility fallback. */
-    if (!opt.eos_explicit && api.get_num_stop_tokens && api.get_stop_tokens) {
-        const int generated_count = api.get_num_stop_tokens();
-        const int32_t *generated_stops = api.get_stop_tokens();
-        if (generated_count > 0 && generated_stops) {
-            opt.eos_count = generated_count < CK_CLI_EOS_MAX ? generated_count : CK_CLI_EOS_MAX;
-            for (int i = 0; i < opt.eos_count; i++) opt.eos_ids[i] = generated_stops[i];
-        }
-    } else if (!opt.eos_explicit && has_decode_tokenizer && api.lookup_token) {
-        static const char *eos_tokens[] = {
-            "<|im_end|>", "<|endoftext|>", "<|im_start|>",  /* Qwen/ChatML */
-            "<|eot_id|>", "<|end_of_text|>",  /* Llama 3 */
-            "</s>",  /* Generic */
-            NULL
-        };
-        opt.eos_count = 0;
-        for (int i = 0; eos_tokens[i] != NULL && opt.eos_count < CK_CLI_EOS_MAX; i++) {
-            int32_t id = api.lookup_token(eos_tokens[i]);
-            if (id >= 0) {
-                opt.eos_ids[opt.eos_count++] = id;
-                if (opt.verbose) {
-                    printf("[Tokenizer] EOS token: %s -> %d\n", eos_tokens[i], id);
-                }
-            }
-        }
-        if (opt.verbose && opt.eos_count > 0) {
-            printf("[Tokenizer] Found %d EOS tokens\n", opt.eos_count);
-        }
-    }
+    const bool generated_chat = has_generated_chat(&api);
+    configure_cli_stops(&api, &opt, vocab_size);
 
-    const bool generated_chat = api.format_chat &&
-        (!api.has_chat_template || api.has_chat_template());
     printf("Ready! Vocab: %d, Context: %d, Template: %s\n",
            vocab_size, ctx,
            opt.no_chat_template ? "none" :
-           generated_chat ? "generated" :
-           opt.chat_template == CHAT_TEMPLATE_QWEN ? "qwen" :
-           opt.chat_template == CHAT_TEMPLATE_LLAMA ? "llama" :
-           opt.chat_template == CHAT_TEMPLATE_MISTRAL ? "mistral" :
-           opt.chat_template == CHAT_TEMPLATE_GEMMA4 ? "gemma4" :
-           opt.chat_template == CHAT_TEMPLATE_GEMMA ? "gemma" : "chatml");
+           generated_chat ? "generated" : "unavailable");
     print_runtime_capabilities(&api);
 
     /* Print CPU capability info */
@@ -8074,48 +6600,21 @@ int main(int argc, char **argv) {
     } else if (opt.prompt_once) {
         run_rc = run_prompt(&api, &opt, opt.prompt_once);
     } else {
-        /* The initial --system argument belongs to argv. Only /system allocates. */
-        char *owned_system = NULL;
-#ifdef HAVE_READLINE
-        char *home = getenv("HOME");
-        char history_path[4096];
-        if (home) {
-            snprintf(history_path, sizeof(history_path), "%s/%s", home, CK_CLI_HISTORY_FILE);
-            read_history(history_path);
+        const char *probe[] = {"user", "assistant", "user"};
+        if (opt.memory && (!generated_chat || !api.format_turns ||
+                           api.format_turns(opt.system_prompt, probe, 3, NULL, 0) <= 0)) {
+            fprintf(stderr, "Error: --memory requires generated multi-turn chat support\n");
+            run_rc = 1;
+        } else {
+            ReplContext context = {&api, &opt};
+            CKReplV8 repl = {
+                .system_prompt = opt.system_prompt, .temperature = opt.temperature, .top_p = opt.top_p,
+                .timing = opt.timing, .verbose = opt.verbose, .memory = opt.memory,
+                .multiline_input = opt.multiline_input, .exit_requested = &g_exit_requested,
+                .reset = api.kv_reset, .parse_sampler = parse_sampler_value, .generate = generate_turn,
+            };
+            run_rc = ck_repl_run_v8(repl, &context);
         }
-#endif
-
-        if (opt.multiline_input) {
-            printf("[Multiline input enabled; finish each turn with /send or / on its own line]\n");
-        }
-
-        while (!g_exit_requested) {
-            char *line = read_repl_turn(opt.multiline_input);
-            if (!line) break;
-
-            if (line[0] == '\0') {
-                free(line);
-                continue;
-            }
-
-            if (line[0] == '/') {
-                process_repl_command(line, &opt, &api, &owned_system);
-                free(line);
-                continue;
-            }
-
-            printf("\033[1;34mAssistant:\033[0m ");
-            fflush(stdout);
-            if (run_prompt(&api, &opt, line) != 0) run_rc = 1;
-            free(line);
-        }
-
-        free(owned_system);
-#ifdef HAVE_READLINE
-        if (home) {
-            write_history(history_path);
-        }
-#endif
     }
 
     /* Model handles its own cleanup via ck_model_free */

@@ -22,10 +22,14 @@ static int catalog_paths(char paths[][4096], const char *base, json_object *item
 }
 
 static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, size_t index) {
-    if (!json_object_is_type(spec, json_type_object) || json_object_object_length(spec) != 3 ||
-        !json_object_is_type(json_object_object_get(spec,"family"), json_type_string) ||
-        strcmp(json_object_get_string(json_object_object_get(spec,"family")), "whisper") ||
-        !catalog_paths(slot->paths, base, spec, "decoder") ||
+    if (!json_object_is_type(spec, json_type_object) || json_object_object_length(spec) != 3)
+        return 0;
+    const char *expected = asr_family;
+    json_object *declared = json_object_object_get(spec, "family");
+    if (!expected || !json_object_is_type(declared, json_type_string) ||
+        (size_t)json_object_get_string_len(declared) != strlen(expected) ||
+        memcmp(json_object_get_string(declared), expected, strlen(expected))) return 0;
+    if (!catalog_paths(slot->paths, base, spec, "decoder") ||
         !catalog_paths(slot->paths+3, base, spec, "encoder")) return 0;
     CLIOptions *opt = &slot->options;
     ModelAPI *dec = &slot->decoder, *enc = &slot->encoder;
@@ -33,7 +37,7 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
     for (int j=0; j<2; j++) {
         ModelAPI *api = j ? enc : dec;
         char (*paths)[4096] = slot->paths+3*j;
-        if (!load_model_api(paths[0], api)) {
+        if (load_model_api(paths[0], api) != CK_SESSION_V8_OK) {
             memset(api, 0, sizeof(*api));
             return 0;
         }
@@ -44,7 +48,7 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
                 return 0;
             }
         if (j && enc->handle == dec->handle) { enc->free_fn = NULL; return 0; }
-        if (!api->has_descriptor || initialize_model_api(api, paths[1], paths[2])) return 0;
+        if (initialize_model_api(api, paths[1], paths[2])) return 0;
     }
     if (!(dec->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY) ||
         !(enc->descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
@@ -100,6 +104,6 @@ cleanup:
     free(slots);
 done:
     json_object_put(root);
-    if (rc) fprintf(stderr, "Cannot serve ASR catalog. Supply distinct compatible Whisper pairs.\n");
+    if (rc) fprintf(stderr, "Cannot serve ASR catalog. Supply distinct compatible ASR pairs.\n");
     return rc;
 }

@@ -498,7 +498,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     const char *previous = job->previous, *id = job->id;
     Completion *out = &job->completion;
     Stream *stream = out->stream;
-    if (job->defs && tool_wire(host->session) == GEMMA_DSL) out->stop_after = gemma_stop;
+    if (job->defs && tool_wire(host->session) == CALL_DSL) out->stop_after = call_dsl_stop;
     if (stream && !stream->defer && begin_events(stream)) return MHD_NO;
     forget(history);
     unsigned shared = 0;
@@ -572,7 +572,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
                              ? tool_parse(wire, job->defs, out->output.text, id, job->multiple)
                              : NULL;
 
-    if (!calls && wire == MUSE_ATEM) muse_visible_text(&out->output);
+    if (!calls && wire == ATEM) atem_visible_text(&out->output);
     json_object *body = json_tokener_parse(
         "{\"object\":\"response\",\"model\":\"local\",\"output\":[{\"type\":\"message\","
         "\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[]}]}],"
@@ -1264,7 +1264,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     json_object_object_foreach(obj, key, value) {
         if (!strcmp(key, chat_mode ? "messages" : "input")) input = value;
         else if (!raw && !strcmp(key, "tools")) {
-            defs = tool_definitions(value, chat_mode, wire == MUSE_ATEM);
+            defs = tool_definitions(value, chat_mode, wire == ATEM);
             if (!defs) goto bad;
         } else if (!raw && !strcmp(key, "tool_choice")) {
             const char *choice = string_field(obj, key);

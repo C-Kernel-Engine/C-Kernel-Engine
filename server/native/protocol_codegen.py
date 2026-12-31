@@ -34,6 +34,13 @@ def generate():
             dict(role='system', content='PROBE_SYSTEM'), dict(role='user', content='PROBE_INPUT')],
             tools=[dict(type='function', function=fn)], renderer_tokens={'bos_token': '<|begin_of_text|>'})
         if protocol == 'qwen_xml':
+            user, assistant = prompt.split('PROBE_SYSTEM', 1)[1].split('PROBE_INPUT')
+            end, user_start = user.split('\n', 1)
+            lines.extend([
+                f'static const char function_xml_user[] = {json.dumps(user_start)};',
+                f'static const char function_xml_result[] = {json.dumps(user.rstrip())};',
+                f'static const char function_xml_assistant[] = {json.dumps(assistant.removeprefix(end + chr(10)))};',
+            ])
             before, after = prompt.split(json.dumps(dict(type='function', function=fn)))
             after = after.split('\n\nPROBE_SYSTEM')[0]
         elif protocol == 'nemotron_toolcall_v1':
@@ -45,8 +52,9 @@ def generate():
             after = prompt.split(json.dumps(fn))[1].split('# Valid recipients:')[0]
         else:
             raise ValueError(protocol)
+        symbol = {"qwen_xml": "function_xml", "nemotron_toolcall_v1": "tool_array", "muse_atem_v1": "atem"}[protocol]
         for part, value in [('id', protocol), ('before', before), ('after', after)]:
-            lines.append(f'static const char {protocol}_{part}[] = {json.dumps(value)};')
+            lines.append(f'static const char {symbol}_{part}[] = {json.dumps(value)};')
     variant = (ROOT / 'server/tests/fixtures/qwen_code_xml_compat.jinja').read_bytes()
     primary, _ = contract(*next(case for case in CASES if case[0] == "qwen38"))
     declarations = json.loads((V8 / 'circuits/qwen38.json').read_text())['contract']
@@ -56,10 +64,16 @@ def generate():
     prompt = render_selected_template(variant.decode(), [dict(role='user', content='PROBE')], tools=[sample])
     before, after = prompt.split(json.dumps(sample))
     after = after.split('<|im_start|>user')[0]
+    # Derive the role prefixes from the pinned compatibility template.
+    for role in ("system", "user", "assistant", "tool"):
+        rendered = render_selected_template(variant.decode(), [dict(role=role, content="PROBE")])
+        prefix = rendered.split("PROBE", 1)[0]
+        lines.append(f'static const char code_xml_{role}[] = {json.dumps(prefix)};')
     for protocol in variants:
         if protocol not in {'qwen_code_xml', 'qwen_code_xml_raw_v2'}:
             raise ValueError(protocol)
-        lines.append(f'static const char {protocol}_id[] = {json.dumps(protocol)};')
+        symbol = "code_xml" if protocol == "qwen_code_xml" else "code_raw"
+        lines.append(f'static const char {symbol}_id[] = {json.dumps(protocol)};')
     for part, value in [('before', before), ('after', after)]:
         lines.append(f'static const char code_xml_{part}[] = {json.dumps(value)};')
     circuit = json.loads((V8 / "circuits/gemma4.json").read_text())
@@ -67,7 +81,14 @@ def generate():
     tool = profile["variants"]["tools"]
     if tool["output_protocol"] != "gemma4_dsl_v1" or tool["stop_text"][0] != "<|tool_response>":
         raise ValueError("Gemma tool stop contract changed")
-    lines.append(f'static const char gemma_stop[] = {json.dumps(tool["stop_text"][0])};')
+    lines.append(f'static const char call_dsl_id[] = {json.dumps(tool["output_protocol"])};')
+    lines.append(f'static const char call_dsl_stop[] = {json.dumps(tool["stop_text"][0])};')
+    # Compatibility protocol for a catalog of encoder/decoder pairs.
+    audio = json.loads(Path(__file__).with_name("previous_context.json").read_text())
+    if not (V8 / "circuits" / audio["circuit"]).is_file():
+        raise ValueError("Unknown previous-context frontend")
+    for key in ("family", "schema", "previous_token"):
+        lines.append(f'static const char asr_{key}[] = {json.dumps(audio[key])};')
     return '\n'.join(lines) + '\n'
 
 
