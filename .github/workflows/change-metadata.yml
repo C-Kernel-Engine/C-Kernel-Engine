@@ -89,6 +89,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Resolve the PR comparison from the checked-out merge
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # The event base can predate main commits already merged into the PR.
+          # Verify both parents before excluding any shared history.
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          git merge-base --is-ancestor "$EVENT_BASE" HEAD^1
+          base=$(git merge-base --all HEAD^1 "$PR_HEAD")
+          test "$base" = "$(git rev-parse --verify "$base^{commit}")"
+          echo "BASE_SHA=$base" >> "$GITHUB_ENV"
+          echo "HEAD_SHA=$PR_HEAD" >> "$GITHUB_ENV"
+
       - name: Verify preinstalled schema dependencies
         if: runner.environment == 'self-hosted'
         run: |
