@@ -9,45 +9,121 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "conv_x", "dtype": "fp32", "shape": ["S", "C", "K-1+T"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "C",
+        "K-1+T"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [
-    {"name": "kernel", "dtype": "fp32", "shape": ["C", "K"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}
+    {
+      "name": "kernel",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "K"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["S", "T", "C"], "layout": "contiguous", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "T",
+        "C"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
-  "dims": ["K", "C", "T", "S"],
+  "dims": [
+    "K",
+    "C",
+    "T",
+    "S"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["channel", "sequence"],
-    "preferred": {"prefill": "channel", "decode": "channel"},
+    "supported": [
+      "channel",
+      "sequence"
+    ],
+    "preferred": {
+      "prefill": "channel",
+      "decode": "channel"
+    },
     "strategies": [
-      {"name": "channel", "partition_dim": "C", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "channel",
+        "partition_dim": "C",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "ssm_conv1d_forward_llama_production",
     "c_declaration": "void ssm_conv1d_forward_llama_production(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
-    "sources": ["src/kernels/ssm_kernels.c"],
+    "sources": [
+      "src/kernels/ssm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "llama_scalar_mul_add_parallel_channels", "requires": [], "compile_flags": [], "priority": 240},
-      {"name": "llama_scalar_mul_add_serial", "function": "ssm_conv1d_forward_llama_production_serial", "requires": [], "compile_flags": [], "priority": 100}
+      {
+        "name": "llama_scalar_mul_add_parallel_channels",
+        "requires": [],
+        "compile_flags": [],
+        "priority": 240
+      },
+      {
+        "name": "llama_scalar_mul_add_serial",
+        "function": "ssm_conv1d_forward_llama_production_serial",
+        "requires": [],
+        "compile_flags": [],
+        "priority": 100
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "ssm_conv1d_llama_scalar_mul_add_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "ssm_conv1d_forward_llama_production",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline", "ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -67,7 +143,9 @@
       "requirement": "byte_exact",
       "absolute_tolerance": 0.0,
       "relative_tolerance": 0.0,
-      "tests": ["unittest/test_ssm_conv_llama_production.cpp"]
+      "tests": [
+        "unittest/test_ssm_conv_llama_production.cpp"
+      ]
     }
   },
   "reference": {
@@ -75,23 +153,61 @@
     "kind": "serial_same_arithmetic",
     "validation": {
       "status": "validated",
-      "tests": ["unittest/test_ssm_conv_llama_production.cpp"]
+      "tests": [
+        "unittest/test_ssm_conv_llama_production.cpp"
+      ]
     }
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "conv_x", "source": "activation:conv_x", "cast": "const float*", "ports": ["input:conv_x"]},
-      {"name": "kernel", "source": "weight:ssm_conv1d", "cast": "const float*", "ports": ["weight:kernel"]},
-      {"name": "out", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "kernel_size", "source": "dim:ssm_conv_kernel"},
-      {"name": "num_channels", "source": "dim:ssm_conv_channels"},
-      {"name": "num_tokens", "source": "runtime:seq_len"},
-      {"name": "num_seqs", "source": "dim:num_seqs"}
+      {
+        "name": "conv_x",
+        "source": "activation:conv_x",
+        "cast": "const float*",
+        "ports": [
+          "input:conv_x"
+        ]
+      },
+      {
+        "name": "kernel",
+        "source": "weight:ssm_conv1d",
+        "cast": "const float*",
+        "ports": [
+          "weight:kernel"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:ssm_conv_kernel"
+      },
+      {
+        "name": "num_channels",
+        "source": "dim:ssm_conv_channels"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_ssm_conv_llama_production.cpp"],
+    "unit": [
+      "unittest/test_ssm_conv_llama_production.cpp",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "llamacpp",
@@ -101,5 +217,10 @@
       }
     ]
   },
-  "notes": "Scoped llama.cpp provider. Prefill partitions independent channels through the shared thread pool while preserving the scalar multiply/add chain for each output; generic FP32 and PyTorch BF16 providers retain their existing arithmetic."
+  "notes": "Scoped llama.cpp provider. Prefill partitions independent channels through the shared thread pool while preserving the scalar multiply/add chain for each output; generic FP32 and PyTorch BF16 providers retain their existing arithmetic.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

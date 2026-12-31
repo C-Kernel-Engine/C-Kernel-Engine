@@ -19,7 +19,11 @@
       "shape": [
         "T",
         "R"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -29,7 +33,11 @@
       "shape": [
         "H*(Dk+Dv)",
         "R"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -40,7 +48,11 @@
         "T",
         "H",
         "Dk"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "value",
@@ -49,7 +61,11 @@
         "T",
         "H",
         "Dv"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -93,22 +109,34 @@
       {
         "name": "compressed_kv",
         "source": "activation:compressed_kv",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:compressed_kv"
+        ]
       },
       {
         "name": "kv_b_proj",
         "source": "weight:mla_kv_b_proj",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:kv_b_proj"
+        ]
       },
       {
         "name": "k_nope",
         "source": "output:k_nope",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:k_nope"
+        ]
       },
       {
         "name": "value",
         "source": "output:value",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:value"
+        ]
       },
       {
         "name": "tokens",
@@ -131,5 +159,6 @@
         "source": "dim:v_head_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "kv_lora_decompress.deepseek_mla_kv_decompress_f32.v1"
 }

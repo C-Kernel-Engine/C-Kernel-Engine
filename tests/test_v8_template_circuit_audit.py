@@ -171,9 +171,12 @@ class TemplateCircuitAuditTests(unittest.TestCase):
         self.assertIn("decoder.body:mla_dense_mlp[3].kv_a_proj.x=layer_input", explicit)
         self.assertIn("decoder.body:mla_dense_mlp[5].kv_lora_decompress.compressed_kv=compressed_kv_normed", explicit)
         self.assertIn("decoder.body:mla_dense_mlp[6].partial_rope_concat.q_packed=q_scratch", explicit)
-        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.q=q_scratch", explicit)
-        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.k=k_scratch", explicit)
-        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.v=v_scratch", explicit)
+        self.assertIn("decoder.body:mla_dense_mlp[6].partial_rope_concat.kv_a_packed=compressed_kv", explicit)
+        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.decode.k_cache=external:kv_cache_k_layer", explicit)
+        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.decode.v_cache=external:kv_cache_v_layer", explicit)
+        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.prefill.q=q_scratch", explicit)
+        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.prefill.k=k_scratch", explicit)
+        self.assertIn("decoder.body:mla_dense_mlp[7].mla_attention.prefill.v=v_scratch", explicit)
         self.assertIn("decoder.body:mla_moe[14].moe_swiglu_expert_mlp.routing_weights=k_scratch", explicit)
         self.assertIn("decoder.body:mla_moe[15].shared_swiglu_expert_mlp.routed=mlp_scratch", explicit)
         self.assertIn("decoder.footer[2].logits.x=main_stream", explicit)
@@ -206,7 +209,7 @@ class TemplateCircuitAuditTests(unittest.TestCase):
                 _op(4, 0, "kv_a_proj", {"x": {"from_op": 2, "slot": "layer_input"}}, {"y": {"slot": "compressed_kv", "dtype": "fp32"}}),
                 _op(5, 0, "kv_a_layernorm", {"input": {"from_op": 4, "slot": "compressed_kv"}}, {"y": {"slot": "compressed_kv_normed", "dtype": "fp32"}}),
                 _op(6, 0, "kv_lora_decompress", {"compressed_kv": {"from_op": 5, "slot": "compressed_kv_normed"}}, {"k_nope": {"slot": "k_nope"}, "value": {"slot": "mla_value"}}),
-                _op(7, 0, "partial_rope_concat", {"q_packed": {"from_op": 3, "slot": "q_scratch"}, "k_nope": {"from_op": 6, "slot": "k_nope"}, "k_pe": {"from_op": 4, "slot": "compressed_kv"}}, {"query": {"slot": "q_scratch"}, "key": {"slot": "k_scratch"}}),
+                _op(7, 0, "partial_rope_concat", {"q_packed": {"from_op": 3, "slot": "q_scratch"}, "k_nope": {"from_op": 6, "slot": "k_nope"}, "kv_a_packed": {"from_op": 4, "slot": "compressed_kv"}}, {"query": {"slot": "q_scratch"}, "key": {"slot": "k_scratch"}}),
                 _op(8, 0, "mla_attention", {"q": {"from_op": 7, "slot": "q_scratch"}, "k": {"from_op": 7, "slot": "k_scratch"}, "v": {"from_op": 6, "slot": "v_scratch"}}, {"out": {"slot": "attn_scratch"}}),
             ]
         }

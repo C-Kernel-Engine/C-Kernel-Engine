@@ -20,7 +20,11 @@
         "T",
         "V"
       ],
-      "desc": "Logits [tokens, vocab_size]"
+      "desc": "Logits [tokens, vocab_size]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "targets",
@@ -28,7 +32,11 @@
       "shape": [
         "T"
       ],
-      "desc": "Target token ids [tokens]; ignore_index = -100"
+      "desc": "Target token ids [tokens]; ignore_index = -100",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -39,7 +47,11 @@
         "T",
         "V"
       ],
-      "desc": "Gradient w.r.t. logits"
+      "desc": "Gradient w.r.t. logits",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "loss_out",
@@ -47,7 +59,11 @@
       "shape": [
         "1"
       ],
-      "desc": "Scalar mean loss output over non-ignored targets"
+      "desc": "Scalar mean loss output over non-ignored targets",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -112,12 +128,18 @@
       {
         "name": "logits",
         "source": "activation:logits",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:logits"
+        ]
       },
       {
         "name": "targets",
         "source": "activation:targets",
-        "cast": "const int32_t*"
+        "cast": "const int32_t*",
+        "ports": [
+          "input:targets"
+        ]
       },
       {
         "name": "tokens",
@@ -130,13 +152,21 @@
       {
         "name": "d_logits",
         "source": "output:d_logits",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_logits"
+        ]
       },
       {
         "name": "loss_out",
         "source": "output:loss_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:loss_out"
+        ]
       }
     ]
-  }
+  },
+  "operation_interface": "softmax.softmax_cross_entropy_loss.v1",
+  "weights": []
 }

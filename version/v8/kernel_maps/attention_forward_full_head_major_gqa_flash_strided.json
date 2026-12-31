@@ -5,11 +5,21 @@
   "mode": "prefill",
   "contract_schema_version": 1,
   "provides": {
-    "execution.phase": ["prefill"],
-    "tensor.q.dtype": ["fp32"],
-    "tensor.kv.dtype": ["fp32"],
-    "tensor.layout": ["head_major"],
-    "numerics.attention_reduction": ["f16_kv_fp32_online"]
+    "execution.phase": [
+      "prefill"
+    ],
+    "tensor.q.dtype": [
+      "fp32"
+    ],
+    "tensor.kv.dtype": [
+      "fp32"
+    ],
+    "tensor.layout": [
+      "head_major"
+    ],
+    "numerics.attention_reduction": [
+      "f16_kv_fp32_online"
+    ]
   },
   "supported_reductions": {
     "f16_kv_fp32_online": {
@@ -23,8 +33,12 @@
     "isa_dispatch": "runtime",
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_query_blocks"],
-      "dispatch": ["ck_threadpool_dispatch_n"],
+      "work_partition": [
+        "independent_query_blocks"
+      ],
+      "dispatch": [
+        "ck_threadpool_dispatch_n"
+      ],
       "reduction_order_effect": "none"
     }
   },
@@ -34,30 +48,106 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "Query tensor [heads, tokens, head_dim]"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Query tensor [heads, tokens, head_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [],
   "activations": [],
   "runtime_buffers": [
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "S", "D"], "desc": "Key tensor [kv_heads, seq_len, head_dim], strided layout"},
-    {"name": "v", "dtype": "fp32", "shape": ["KV", "S", "D"], "desc": "Value tensor [kv_heads, seq_len, head_dim], strided layout"}
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
+      "desc": "Key tensor [kv_heads, seq_len, head_dim], strided layout"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
+      "desc": "Value tensor [kv_heads, seq_len, head_dim], strided layout"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "Attention output [heads, tokens, head_dim]"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Attention output [heads, tokens, head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [
-    {"name": "qkv_scratch", "dtype": "fp32", "size_bytes": "H * T * D * 4", "desc": "QKV tiles for flash attention"},
-    {"name": "attn_scratch", "dtype": "fp32", "size_bytes": "H * T * T * 4", "desc": "Attention scores [heads, T, T]"}
+    {
+      "name": "qkv_scratch",
+      "dtype": "fp32",
+      "size_bytes": "H * T * D * 4",
+      "desc": "QKV tiles for flash attention"
+    },
+    {
+      "name": "attn_scratch",
+      "dtype": "fp32",
+      "size_bytes": "H * T * T * 4",
+      "desc": "Attention scores [heads, T, T]"
+    }
   ],
-  "dims": ["H", "KV", "T", "S", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "S",
+    "D"
+  ],
   "params": [
-    {"name": "kv_stride_tokens", "dtype": "int32", "desc": "Stride in tokens for KV layout"},
-    {"name": "head_dim", "dtype": "int32", "desc": "Head dimension (unpadded)"},
-    {"name": "aligned_head_dim", "dtype": "int32", "desc": "Aligned head dimension for SIMD"}
+    {
+      "name": "kv_stride_tokens",
+      "dtype": "int32",
+      "desc": "Stride in tokens for KV layout"
+    },
+    {
+      "name": "head_dim",
+      "dtype": "int32",
+      "desc": "Head dimension (unpadded)"
+    },
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32",
+      "desc": "Aligned head dimension for SIMD"
+    }
   ],
   "parallelization": {
-    "supported": ["head"],
-    "preferred": {"prefill": "head"},
+    "supported": [
+      "head"
+    ],
+    "preferred": {
+      "prefill": "head"
+    },
     "strategies": [
       {
         "name": "head",
@@ -68,33 +158,81 @@
     ]
   },
   "constraints": {
-    "alignment": {"D": 64, "T": 32},
+    "alignment": {
+      "D": 64,
+      "T": 32
+    },
     "notes": "Flash attention uses SIMD paths when available. This variant is full / bidirectional and applies no causal mask."
   },
   "impl": {
     "function": "attention_forward_full_head_major_gqa_flash_strided",
     "c_declaration": "void attention_forward_full_head_major_gqa_flash_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);",
-    "sources": ["src/kernels/attention_kernels.c", "src/kernels/softmax_kernels.c"],
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py", "unittest/test_attention_full.py"],
-    "bench": ["unittest/test_attention.py"]
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "unittest/test_attention_full.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
+    "bench": [
+      "unittest/test_attention.py"
+    ]
   },
-  "notes": "Full / bidirectional multi-head attention with GQA support. Intended for encoder-style prefill where every token attends to the full sequence."
-,
+  "notes": "Full / bidirectional multi-head attention with GQA support. Intended for encoder-style prefill where every token attends to the full sequence.",
   "call_abi": {
     "version": 1,
     "params": [
       {
         "name": "q",
         "source": "scratch:q_scratch",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
@@ -109,7 +247,10 @@
       {
         "name": "output",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "num_heads",
@@ -136,5 +277,11 @@
         "source": "dim:max_seq_len"
       }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "attention.attention_forward_full_head_major_gqa_flash_strided.v1"
 }

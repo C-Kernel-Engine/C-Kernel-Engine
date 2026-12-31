@@ -16,7 +16,11 @@
         "T",
         "D"
       ],
-      "desc": "Attention output [heads, tokens, head_dim] (head-major)"
+      "desc": "Attention output [heads, tokens, head_dim] (head-major)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "residual",
@@ -25,7 +29,11 @@
         "T",
         "AE"
       ],
-      "desc": "Residual input [tokens, aligned_embed_dim]"
+      "desc": "Residual input [tokens, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -35,7 +43,11 @@
       "shape": [
         "E"
       ],
-      "desc": "RMSNorm gamma [embed_dim]"
+      "desc": "RMSNorm gamma [embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "wo",
@@ -45,7 +57,11 @@
         "AE",
         "D"
       ],
-      "desc": "Output projection weights [heads, aligned_embed, head_dim]"
+      "desc": "Output projection weights [heads, aligned_embed, head_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "bo",
@@ -54,7 +70,11 @@
         "AE"
       ],
       "optional": true,
-      "desc": "Output bias [aligned_embed] (or NULL)"
+      "desc": "Output bias [aligned_embed] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "w1",
@@ -64,7 +84,11 @@
         2,
         "AE"
       ],
-      "desc": "MLP gate weights [2*intermediate, aligned_embed] (concatenated w1+w3)"
+      "desc": "MLP gate weights [2*intermediate, aligned_embed] (concatenated w1+w3)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "b1",
@@ -74,7 +98,11 @@
         2
       ],
       "optional": true,
-      "desc": "MLP gate biases [2*intermediate] (or NULL)"
+      "desc": "MLP gate biases [2*intermediate] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "w2",
@@ -83,7 +111,11 @@
         "AE",
         "AI"
       ],
-      "desc": "MLP down weights [aligned_embed, intermediate]"
+      "desc": "MLP down weights [aligned_embed, intermediate]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "b2",
@@ -92,7 +124,11 @@
         "AE"
       ],
       "optional": true,
-      "desc": "MLP down bias [aligned_embed] (or NULL)"
+      "desc": "MLP down bias [aligned_embed] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -104,7 +140,11 @@
         "T",
         "AE"
       ],
-      "desc": "Final output [tokens, aligned_embed_dim] (includes residual add)"
+      "desc": "Final output [tokens, aligned_embed_dim] (includes residual add)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [
@@ -216,29 +256,47 @@
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "attn_out",
         "source": "activation:attn_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:attn_out"
+        ]
       },
       {
         "name": "residual",
         "source": "activation:residual",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:residual"
+        ]
       },
       {
         "name": "ln2_gamma",
-        "source": "weight_f:ln2_gamma"
+        "source": "weight_f:ln2_gamma",
+        "ports": [
+          "weight:ln2_gamma"
+        ]
       },
       {
         "name": "wo",
-        "source": "weight:wo"
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
       },
       {
         "name": "bo",
-        "source": "weight_f:bo"
+        "source": "weight_f:bo",
+        "ports": [
+          "weight:bo"
+        ]
       },
       {
         "name": "wo_dt",
@@ -246,11 +304,17 @@
       },
       {
         "name": "w1",
-        "source": "weight:w1"
+        "source": "weight:w1",
+        "ports": [
+          "weight:w1"
+        ]
       },
       {
         "name": "b1",
-        "source": "weight_f:b1"
+        "source": "weight_f:b1",
+        "ports": [
+          "weight:b1"
+        ]
       },
       {
         "name": "w1_dt",
@@ -258,11 +322,17 @@
       },
       {
         "name": "w2",
-        "source": "weight:w2"
+        "source": "weight:w2",
+        "ports": [
+          "weight:w2"
+        ]
       },
       {
         "name": "b2",
-        "source": "weight_f:b2"
+        "source": "weight_f:b2",
+        "ports": [
+          "weight:b2"
+        ]
       },
       {
         "name": "w2_dt",
@@ -311,5 +381,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "fused_mlp_block.mega_fused_outproj_mlp_prefill.v1"
 }

@@ -11,28 +11,56 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["T", "E"]
+      "shape": [
+        "T",
+        "E"
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
     {
       "name": "pos_emb",
       "dtype": "fp32",
-      "shape": ["P", "E"]
+      "shape": [
+        "P",
+        "E"
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["T", "E"]
+      "shape": [
+        "T",
+        "E"
+      ],
+      "alias_of": "input:x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
-  "dims": ["T", "E", "P"],
+  "dims": [
+    "T",
+    "E",
+    "P"
+  ],
   "impl": {
     "function": "position_embeddings_add_at_offset",
     "c_declaration": "void position_embeddings_add_at_offset(float *x, const float *position_embd, int num_tokens, int embed_dim, int num_positions, int start_position);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "modes": {
     "inference": true,
@@ -43,15 +71,21 @@
     {
       "contract_id": "position_embeddings_add_offset_token_major_fp32",
       "status": "validated",
-      "phases": ["decode"],
+      "phases": [
+        "decode"
+      ],
       "function": "position_embeddings_add_at_offset",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -67,15 +101,46 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "x", "source": "output:x", "cast": "float*"},
-      {"name": "position_embd", "source": "weight:pos_emb", "cast": "const float*"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "embed_dim", "source": "dim:embed_dim"},
-      {"name": "num_positions", "source": "dim:max_seq_len"},
-      {"name": "start_position", "source": "runtime:pos"}
+      {
+        "name": "x",
+        "source": "output:x",
+        "cast": "float*",
+        "ports": [
+          "input:x",
+          "output:x"
+        ]
+      },
+      {
+        "name": "position_embd",
+        "source": "weight:pos_emb",
+        "cast": "const float*",
+        "ports": [
+          "weight:pos_emb"
+        ]
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_positions",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "start_position",
+        "source": "runtime:pos"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
-  }
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ]
+  },
+  "operation_interface": "position_embeddings.position_embeddings_add_at_offset.v1"
 }

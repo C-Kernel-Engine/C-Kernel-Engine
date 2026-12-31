@@ -1210,6 +1210,81 @@ Rebuild after system library updates. Use a fresh output directory each time. Th
 Cross-compiled images need a matching target root filesystem and loader. The Arm banner describes features enabled when
 compiling the host. Check the model provider trace separately.</p>
 
+<h3 id="native-release">Ship the model with its IR visualizer and inspect two workers</h3>
+<p>Give each model, quantization and target build its own release directory. The existing
+<code>ck-host-bundle-v8</code> build uses <code>--generate-visualizer</code> to write <code>ir_report.html</code>.
+The release target copies that exact file into the worker image. An operator can inspect the compiled graph,
+tensor layouts and available provider information offline. Check live readiness and tool support separately.</p>
+<pre><code># Trusted Linux builder with native host dependencies plus libzmq, json-c and libcurl development files
+export CK_HOST_DIR="$HOME/.cache/ck-engine-v8/releases/qwen3-q8_0-r1"
+mkdir -p "$(dirname "$CK_HOST_DIR")"
+make ck-host-release-v8 CK_HOST_MODEL="$PWD/Qwen3-0.6B-Q8_0.gguf" CK_HOST_THINKING=suppressed
+# For an existing completed ck-host-bundle-v8 directory without deployment/, use instead
+# make stage-host-release-v8 CK_HOST_DIR="$CK_HOST_DIR"</code></pre>
+<p>The model cache defaults to <code>~/.cache/ck-engine-v8/models</code>. Choose the release location explicitly with
+<code>CK_HOST_DIR</code>. Use a new directory for every release. Keep the approved digests outside the writable build tree.</p>
+<pre><code>CK_HOST_DIR/
+  model_v8.c, libmodel.so, weights.bump, tokenizer and runtime libraries
+  ck-host-v8, ir_report.html, SHA256SUMS
+  deployment/
+    manifest.json, contract.json, SHA256SUMS
+    worker/   Dockerfile, root/ck-host-v8, root/ir_report.html, loader and libraries
+    control/  Dockerfile, root/node-adapter, loader and libraries</code></pre>
+<p>Verify both checksum lists and compare the model list digest with <code>bundle_checksums_sha256</code>
+in the trusted deployment manifest before pairing the image and its read-only model mount. The lists cover
+the named files only. Verify additional template and protocol assets under the model's own contracts.
+Keep operator reports private. They may include build paths and profiling information.</p>
+<pre><code>set -eu
+(cd "$CK_HOST_DIR" &amp;&amp; sha256sum -c SHA256SUMS)
+(cd "$CK_HOST_DIR/deployment" &amp;&amp; sha256sum -c SHA256SUMS)
+test "$(sha256sum "$CK_HOST_DIR/SHA256SUMS" | cut -d' ' -f1)" = \
+  "$(jq -r .bundle_checksums_sha256 "$CK_HOST_DIR/deployment/manifest.json")"
+W="$CK_HOST_DIR/deployment/worker/root"
+LD_LIBRARY_PATH="$W/runtime:$CK_HOST_DIR" "$W/ck-host-v8" --viz "$W" &gt; operator-report.html
+cmp operator-report.html "$CK_HOST_DIR/ir_report.html"</code></pre>
+<p>Inside the worker image, <code>/ck-host-v8 --viz /</code> prints the same HTML. Redirect it from the host.
+There is no public report endpoint. The generic <code>stage_worker.py --out</code> context remains model-independent.</p>
+<h4>Run without containers</h4>
+<p>Set <code>QWEN</code> and <code>GEMMA</code> to two trusted, verified release directories.
+Run the following in Bash on a compatible Linux host. The builder can exit before any request arrives.</p>
+<pre><code>start_worker() {
+  local w="$1/deployment/worker/root"
+  LD_LIBRARY_PATH="$w/runtime:$1" CK_NUM_THREADS=2 OMP_NUM_THREADS=2 \
+    "$w/ck-host-v8" --server "$1" --port "$2" &amp;
+  worker_pid=$!
+}
+start_worker "$QWEN" 25439
+qwen_pid=$worker_pid
+start_worker "$GEMMA" 25440
+gemma_pid=$worker_pid
+A="$QWEN/deployment/control/root"
+LD_LIBRARY_PATH="$A/runtime" "$A/node-adapter" p3 25441 qwen=25439 gemma=25440 &amp;
+adapter_pid=$!</code></pre>
+<p>From a separate client shell with pyzmq, check the read-only ZeroMQ adapter. Wait for
+<code>observation_status=available</code> and <code>ready=true</code> before trying inference.</p>
+<pre><code>python server/control/client.py --node-id p3 --port 25441
+python server/control/client.py --node-id p3 --port 25441 --operation worker.status --worker-id qwen
+curl -fsS http://127.0.0.1:25439/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model":"local","messages":[{"role":"user","content":"What is 8 plus 7? Reply with the number only."}],"temperature":0,"max_tokens":32}'</code></pre>
+<p>Repeat on port 25440. In the launching shell, run <code>kill "$gemma_pid"</code> and wait for shutdown.
+Probe <code>gemma</code> again and repeat the Qwen request. Finish with <code>kill "$qwen_pid" "$adapter_pid"</code>.
+On P3 we observed both workers ready, both answering 15, Gemma becoming unavailable and Qwen answering again.
+The Qwen3 0.6B Q8_0 and Gemma 4 worker build contexts were about 31 and 36 MiB including reports, excluding weights.
+This checks independent text inference. It does not certify tool calls or a container runtime.</p>
+<h4>Gateway and Kubernetes boundaries</h4>
+<p>A gateway such as Antsand could map configured worker IDs to trusted HTTP endpoints, poll
+<code>cke.control.v1</code> over ZeroMQ and send generation and streaming directly over HTTP.
+The adapter lists configured IDs even after a worker dies. Check each observation and discard stale results.
+Unknown capabilities remain unknown. The adapter cannot start models, load weights, execute tools or carry inference.
+It cannot authenticate to a worker requiring a local key. Keep authentication enabled where required and use an authorized health probe.</p>
+<p>For a Kubernetes experiment, put the worker, adapter and a trusted gateway sidecar in the
+<a href="https://kubernetes.io/docs/concepts/workloads/pods/#pod-networking">same Pod network namespace</a>.
+Register only workers sharing that namespace. Expose the authenticated gateway through a Service.
+Have the gateway report upstream readiness on its Pod-facing port for
+<a href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/">Kubernetes probes</a>.
+Each replica owns its resident state. Keep a conversation on one replica and plan for replay after replacement.
+A deployment controller manages startup and replacement. Kubernetes and Antsand integration remain unverified.</p>
+
 <h3>Control plane and data plane rollout</h3>
 <ol>
 <li>Run the Python DSL compiler in a separate build job. Plan memory, resolve providers, generate C and run the model,
