@@ -1080,6 +1080,42 @@ class V8NativeBridgeHostTests(unittest.TestCase):
             layout_path.write_text(json.dumps({"config": {**config, "image_resize_padding": "center_ceil"}}))
             self.assertEqual(bridge_runner_v8._load_prebuilt_encoder_runtime(runtime)["embed_dim"], 768)
 
+    def test_native_repl_handoff_and_option_boundaries(self):
+        def launch(args):
+            return ck_run_v8.step_run_chat(Path("/test bundle"), args, gguf_path=None)
+
+        with mock.patch.dict(ck_run_v8.os.environ, {"CK_SOURCE_INTEGRITY_CHECKED": "1"}), \
+             mock.patch.object(ck_run_v8, "_ensure_v8_python_requirements"), \
+             mock.patch.object(ck_run_v8, "_sync_runtime_lib"), \
+             mock.patch.object(ck_run_v8.os, "access", return_value=True), \
+             mock.patch.object(ck_run_v8.os, "execvpe", side_effect=SystemExit) as execute, \
+             mock.patch.object(ck_run_v8, "run_pipeline", side_effect=launch):
+            with self.assertRaises(SystemExit):
+                ck_run_v8.main(["run", "model", "--native-repl", "--memory", "-mli", "--temperature", "0"])
+            command = execute.call_args.args[1]
+            self.assertEqual(command[:3], [str(CK_CLI_V8), "--bundle", "/test bundle"])
+            self.assertIn("--memory", command)
+            self.assertIn("--multiline-input", command)
+            self.assertNotIn("--top-k", command)
+            self.assertEqual(command[command.index("--temperature") + 1], "0.0")
+            for flags in (["--prompt", "hello"], ["--top-k", "40"], ["--python-tokenizer"],
+                          ["--memory", "--no-chat-template"], ["--image-path", "test.png"]):
+                with self.assertRaises(SystemExit) as error:
+                    ck_run_v8.main(["run", "model", "--native-repl", *flags])
+                self.assertEqual(error.exception.code, 2)
+            execute.assert_called_once()
+            with self.assertRaises(SystemExit):
+                ck_run_v8.main(["run", "model"])
+            self.assertEqual(execute.call_args.args[1][:3], [str(CK_CLI_V8), "--bundle", "/test bundle"])
+            with self.assertRaises(SystemExit) as error:
+                ck_run_v8.main(["run", "model", "--top-k", "40"])
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(execute.call_count, 2)
+            with self.assertRaises(SystemExit):
+                ck_run_v8.main(["run", "model", "--prompt", "hello"])
+            command = execute.call_args.args[1]
+            self.assertEqual(command[command.index("--top-k") + 1], "40")
+
     def test_ck_run_v8_step_run_chat_uses_detected_default_threads(self) -> None:
         with tempfile.TemporaryDirectory(prefix="v8_step_run_chat_threads_") as tmpdir:
             tmp = Path(tmpdir)
