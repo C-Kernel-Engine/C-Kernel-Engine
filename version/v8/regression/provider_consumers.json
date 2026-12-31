@@ -182,6 +182,18 @@
     "linear_rows_bias_bf16_avx2_panel_checked.json",
     "linear_rows_bias_bf16_checked.json"
   ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[flash-decode]": [
+    "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract.json"
+  ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[flash-prefill]": [
+    "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract.json"
+  ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[math-decode]": [
+    "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract.json"
+  ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[math-prefill]": [
+    "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract.json"
+  ],
   "tests/test_v8_bfserve_leaf_replay.py::test_bfserve_dispatch[attention_forward_causal_head_major_gqa_muse_eager_bf16_storage]": [
     "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage.json"
   ],
@@ -2593,6 +2605,12 @@
     "linear_rows_checked_f32.json",
     "runtime_extent_scale_i32.json",
     "runtime_extent_sum_i32.json"
+  ],
+  "tests/test_v8_layernorm_replay.py::test_fixed_four_order[ck_layernorm_row_fixed_chunk4_f32]": [
+    "ck_layernorm_row_fixed_chunk4_f32.json"
+  ],
+  "tests/test_v8_layernorm_replay.py::test_fixed_four_order[layernorm_rows_pool_checked_param_epsilon_f32]": [
+    "layernorm_rows_pool_checked_param_epsilon_f32.json"
   ],
   "tests/test_v8_layernorm_replay.py::test_layernorm_replay[layernorm_bf16_pytorch_welford]": [
     "layernorm_bf16_pytorch_welford.json"

@@ -260,7 +260,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_cpu_flash"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Qwen3Next BF16 full-attention prefill preserves BF16 Q/K/V storage and uses PyTorch CPU flash SDPA with BF16 probability tiles."
         },
         "decode": {
@@ -271,7 +271,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_cpu_flash"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Qwen3Next DynamicCache uses BF16 K/V storage and CPU flash SDPA during incremental decode."
         }
       }
@@ -320,12 +320,12 @@
       "phases": {
         "prefill": {
           "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "unittest/test_moe_softmax_topk_router.py (distinct scores only for llama.cpp parity)"
         },
         "decode": {
           "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "unittest/test_moe_softmax_topk_router.py (distinct scores only for llama.cpp parity)"
         }
       },

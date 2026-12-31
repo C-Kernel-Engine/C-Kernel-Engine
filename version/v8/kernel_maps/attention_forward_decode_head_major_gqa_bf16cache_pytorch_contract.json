@@ -78,7 +78,7 @@
       "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
     },
     "bf16_pytorch_cpu_flash": {
-      "status": "observed",
+      "status": "validated",
       "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
       "explicit_selector": true,
       "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH",
@@ -185,10 +185,14 @@
     }
   ],
   "impl": {
+    "replay_math_library": "torch_cpu",
+    "replay_target": "sapphirerapids",
     "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
     "c_declaration": "ck_attention_status_t attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction);",
     "sources": [
-      "src/kernels/attention_kernels.c"
+      "src/kernels/attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "call_abi": {

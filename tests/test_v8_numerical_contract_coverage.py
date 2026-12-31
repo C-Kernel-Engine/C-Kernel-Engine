@@ -367,4 +367,4 @@ def test_flash_schedules_are_explicit_and_do_not_replace_each_other():
             assert (geometry["query_rows"], geometry["key_tile"], geometry["lanes"]) == (rows, 512, 16)
             assert geometry["schedules"][name] == {"exponential": exponent, "sum_vectors": count}
             assert geometry["selection"] == "internal"
-            assert kernel["implementation_status"] == "observed"
+            assert kernel["implementation_status"] == ("observed" if suffix else "validated")

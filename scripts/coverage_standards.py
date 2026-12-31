@@ -114,7 +114,9 @@ def scan(errors):
                              production=modes["production"], bringup=modes["bringup"],
                              explicit=edges["explicit_count"], missing_edges=edges["missing"],
                              missing_reductions=sites))
-    return dict(maps=maps, circuits=circuits, bindings=bindings, gradients=[
+    contracts = load_unique_json(V8 / "contracts/numerical_execution.json")["contracts"]
+    statuses = {name: spec["status"] for name, spec in contracts.items()}
+    return dict(maps=maps, circuits=circuits, bindings=bindings, numerical_contracts=statuses, gradients=[
         dict(forward=fwd, rule=rule, backward=bwd, test=None if test == "-" else test)
         for (fwd, rule, bwd), test in gradient_cases.items()
     ])
@@ -137,6 +139,8 @@ def check(report, baseline, strict=False):
     errors = [f"New gap {key}" for key in (found - known).elements()]
     errors.extend(f"Remove resolved baseline entry {key}" for key in (known - found).elements())
     for circuit in report["circuits"]:
+        if circuit["bringup"]:
+            errors.append(f"{circuit['id']}: {circuit['bringup']} bring-up selections require production evidence")
         if circuit["missing_edges"]:
             errors.append(f"{circuit['id']}: explicit circuit edges required {circuit['missing_edges']}")
     for row in report["maps"]:
@@ -152,11 +156,15 @@ def check(report, baseline, strict=False):
             errors.append(f"{row['id']}: indexed generated replay required")
         if not row["owned_abi"]:
             errors.append(f"{row['id']}: map-owned call ABI required even on the baseline")
+    pending = [name for name, status in report.get("numerical_contracts", {}).items()
+               if status != "validated"]
+    if strict and pending:
+        errors.append(f"Strict mode requires validation of {len(pending)} numerical contracts: {sorted(pending)}")
     if strict and any(not edge["test"] for edge in report.get("gradients", [])):
         errors.append("Strict mode requires connected training replays")
     if strict and (found or any(m["reduction"] == "undeclared" or
                                m["reduction"].startswith("logical_only:") for m in report["maps"])
-                   or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
+                   or any(c["missing_reductions"] for c in report["circuits"])):
         errors.append("Strict mode requires closing all tracked gaps")
     return errors
 
@@ -182,6 +190,9 @@ def markdown(report, errors):
         ("Numerical comparison registered", maps, "oracle")]:
         n = sum(bool(r[key]) and r[key] != "undeclared" for r in rows)
         lines.append(f"| {label} | {n} | {len(rows)-n} | {len(rows)} |")
+    statuses = report.get("numerical_contracts", {})
+    validated = sum(s == "validated" for s in statuses.values())
+    lines.append(f"| Validated numerical execution contracts | {validated} | {len(statuses)-validated} | {len(statuses)} |")
     gradients = report.get("gradients", [])
     paired = sum(bool(edge["test"]) for edge in gradients)
     lines.append(f"| Registered forward and backward pairs in one training build | {paired} | {len(gradients)-paired} | {len(gradients)} |")

@@ -179,5 +179,36 @@
       "tests/test_v8_operator_leaf_replay.py"
     ],
     "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[ck_layernorm_row_fixed_chunk4_f32]"
-  }
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "layernorm_fp32_fixed_four_pairwise_fp64_merge",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_layernorm_row_fixed_chunk4_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "ascending_chunk",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ]
 }
