@@ -13,7 +13,11 @@
       "shape": [
         1
       ],
-      "desc": "Acceptance flag produced by speculative_verify_greedy_f32."
+      "desc": "Acceptance flag produced by speculative_verify_greedy_f32.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "verified_token",
@@ -21,7 +25,11 @@
       "shape": [
         1
       ],
-      "desc": "Token to emit: accepted draft token or authoritative target token."
+      "desc": "Token to emit: accepted draft token or authoritative target token.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "token_buffer",
@@ -29,7 +37,11 @@
       "shape": [
         "max_tokens"
       ],
-      "desc": "Output token buffer updated in-place when capacity allows."
+      "desc": "Output token buffer updated in-place when capacity allows.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "token_count",
@@ -37,7 +49,11 @@
       "shape": [
         1
       ],
-      "desc": "Number of committed output tokens, updated in-place."
+      "desc": "Number of committed output tokens, updated in-place.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "target_position",
@@ -45,7 +61,11 @@
       "shape": [
         1
       ],
-      "desc": "Authoritative target decode position, advanced by one."
+      "desc": "Authoritative target decode position, advanced by one.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "draft_position",
@@ -53,7 +73,11 @@
       "shape": [
         1
       ],
-      "desc": "Draft position synchronized to target position for the one-token milestone."
+      "desc": "Draft position synchronized to target position for the one-token milestone.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -63,7 +87,11 @@
       "shape": [
         1
       ],
-      "desc": "Number of accepted draft tokens, updated in-place."
+      "desc": "Number of accepted draft tokens, updated in-place.",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "rejected_count",
@@ -71,7 +99,11 @@
       "shape": [
         1
       ],
-      "desc": "Number of rejected draft tokens, updated in-place."
+      "desc": "Number of rejected draft tokens, updated in-place.",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -104,21 +136,33 @@
     "params": [
       {
         "name": "accepted",
-        "source": "activation:accepted"
+        "source": "activation:accepted",
+        "ports": [
+          "input:accepted"
+        ]
       },
       {
         "name": "verified_token",
-        "source": "activation:verified_token"
+        "source": "activation:verified_token",
+        "ports": [
+          "input:verified_token"
+        ]
       },
       {
         "name": "token_buffer",
         "source": "activation:token_buffer",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "input:token_buffer"
+        ]
       },
       {
         "name": "token_count",
         "source": "activation:token_count",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "input:token_count"
+        ]
       },
       {
         "name": "max_tokens",
@@ -127,22 +171,34 @@
       {
         "name": "target_position",
         "source": "activation:target_position",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "input:target_position"
+        ]
       },
       {
         "name": "draft_position",
         "source": "activation:draft_position",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "input:draft_position"
+        ]
       },
       {
         "name": "accepted_count",
         "source": "output:accepted_count",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "output:accepted_count"
+        ]
       },
       {
         "name": "rejected_count",
         "source": "output:rejected_count",
-        "cast": "int *"
+        "cast": "int *",
+        "ports": [
+          "output:rejected_count"
+        ]
       }
     ]
   },
@@ -150,5 +206,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "speculative_commit_or_reject.speculative_commit_one_i32.v1",
+  "weights": []
 }

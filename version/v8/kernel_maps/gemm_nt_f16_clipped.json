@@ -15,56 +15,12 @@
         "M",
         "K"
       ],
-      "desc": "Activation matrix [M,K], clamped before FP16 rounding"
-    },
-    {
-      "name": "B",
-      "dtype": "fp16",
-      "shape": [
-        "N",
-        "K"
-      ],
-      "desc": "Weight matrix [N,K] FP16"
-    },
-    {
-      "name": "bias",
-      "dtype": "fp32",
-      "shape": [
-        "N"
-      ],
-      "optional": true
-    },
-    {
-      "name": "input_min",
-      "dtype": "fp32",
-      "shape": [
-        1
-      ],
-      "optional": true
-    },
-    {
-      "name": "input_max",
-      "dtype": "fp32",
-      "shape": [
-        1
-      ],
-      "optional": true
-    },
-    {
-      "name": "output_min",
-      "dtype": "fp32",
-      "shape": [
-        1
-      ],
-      "optional": true
-    },
-    {
-      "name": "output_max",
-      "dtype": "fp32",
-      "shape": [
-        1
-      ],
-      "optional": true
+      "desc": "Activation matrix [M,K], clamped before FP16 rounding",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "x"
     }
   ],
   "outputs": [
@@ -74,7 +30,12 @@
       "shape": [
         "M",
         "N"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "y"
     }
   ],
   "scratch": [],
@@ -103,15 +64,24 @@
       {
         "cast": "const float*",
         "name": "A",
-        "source": "activation:a"
+        "source": "activation:a",
+        "ports": [
+          "input:A"
+        ]
       },
       {
         "name": "B",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "cast": "const float*",
@@ -126,6 +96,9 @@
           "w2_input_min",
           "w3_input_min",
           "mm1_w_input_min"
+        ],
+        "ports": [
+          "weight:input_min"
         ]
       },
       {
@@ -141,6 +114,9 @@
           "w2_input_max",
           "w3_input_max",
           "mm1_w_input_max"
+        ],
+        "ports": [
+          "weight:input_max"
         ]
       },
       {
@@ -156,6 +132,9 @@
           "w2_output_min",
           "w3_output_min",
           "mm1_w_output_min"
+        ],
+        "ports": [
+          "weight:output_min"
         ]
       },
       {
@@ -171,12 +150,18 @@
           "w2_output_max",
           "w3_output_max",
           "mm1_w_output_max"
+        ],
+        "ports": [
+          "weight:output_max"
         ]
       },
       {
         "cast": "float*",
         "name": "C",
-        "source": "output:c"
+        "source": "output:c",
+        "ports": [
+          "output:C"
+        ]
       },
       {
         "name": "M",
@@ -196,5 +181,81 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "gemm.gemm_nt_f16_clipped.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "fp16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [N,K] FP16",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    },
+    {
+      "name": "input_min",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    },
+    {
+      "name": "input_max",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    },
+    {
+      "name": "output_min",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    },
+    {
+      "name": "output_max",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
+  ]
 }

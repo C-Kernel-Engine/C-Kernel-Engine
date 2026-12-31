@@ -15,7 +15,11 @@
         "T",
         "E"
       ],
-      "desc": "Token-major activation stream already arranged in merged-tile order"
+      "desc": "Token-major activation stream already arranged in merged-tile order",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -26,7 +30,11 @@
         "T/M",
         "E*M"
       ],
-      "desc": "Merged stream formed by grouping each contiguous run of merge_size^2 tokens"
+      "desc": "Merged stream formed by grouping each contiguous run of merge_size^2 tokens",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -56,12 +64,18 @@
       {
         "cast": "const float*",
         "name": "input",
-        "source": "activation:input"
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:output"
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "grid_h",
@@ -85,5 +99,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "spatial_merge.spatial_merge_contiguous_tiled.v1",
+  "weights": []
 }

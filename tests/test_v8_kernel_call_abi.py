@@ -623,6 +623,13 @@ class V8KernelCallABITests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "invalid status"):
                 build_ir_v8.load_kernel_weight_preparations(root)
 
+    def test_missing_map_abi_cannot_be_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "synthetic.json").write_text(json.dumps({"id": "synthetic"}))
+            with self.assertRaisesRegex(ValueError, "missing map-owned call_abi"):
+                build_ir_v8.load_kernel_call_abis(root, legacy_bindings={})
+
     def test_duplicate_map_and_legacy_ownership_is_a_hard_failure(self) -> None:
         with tempfile.TemporaryDirectory(prefix="cke_call_abi_duplicate_") as td:
             root = Path(td)

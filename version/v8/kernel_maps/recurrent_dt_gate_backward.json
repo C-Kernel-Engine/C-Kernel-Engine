@@ -15,7 +15,11 @@
         "R",
         "D"
       ],
-      "desc": "Gradient of the recurrent gate output"
+      "desc": "Gradient of the recurrent gate output",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "alpha",
@@ -24,7 +28,11 @@
         "R",
         "D"
       ],
-      "desc": "Forward alpha input"
+      "desc": "Forward alpha input",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "dt_bias",
@@ -32,7 +40,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Forward dt bias"
+      "desc": "Forward dt bias",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "a",
@@ -40,7 +52,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Forward recurrent A scale"
+      "desc": "Forward recurrent A scale",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -53,7 +69,11 @@
         "R",
         "D"
       ],
-      "desc": "Gradient of alpha"
+      "desc": "Gradient of alpha",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_dt_bias",
@@ -61,7 +81,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Gradient of dt bias"
+      "desc": "Gradient of dt bias",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_a",
@@ -69,7 +93,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Gradient of recurrent A scale"
+      "desc": "Gradient of recurrent A scale",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -141,37 +169,58 @@
       {
         "name": "d_gate",
         "source": "activation:d_gate",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_gate"
+        ]
       },
       {
         "name": "alpha",
         "source": "activation:alpha",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:alpha"
+        ]
       },
       {
         "name": "dt_bias",
         "source": "weight:ssm_dt_bias",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:dt_bias"
+        ]
       },
       {
         "name": "a",
         "source": "weight:ssm_a",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:a"
+        ]
       },
       {
         "name": "d_alpha",
         "source": "output:d_alpha",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_alpha"
+        ]
       },
       {
         "name": "d_dt_bias",
         "source": "output:d_dt_bias",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_dt_bias"
+        ]
       },
       {
         "name": "d_a",
         "source": "output:d_a",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_a"
+        ]
       },
       {
         "name": "rows",
@@ -182,5 +231,6 @@
         "source": "dim:gate_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_dt_gate_backward.recurrent_dt_gate_backward_f32.v1"
 }

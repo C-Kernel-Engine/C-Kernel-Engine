@@ -12,8 +12,16 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
-      "desc": "Query tensor [heads, tokens, head_dim] in head-major layout"
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Query tensor [heads, tokens, head_dim] in head-major layout",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -22,13 +30,21 @@
     {
       "name": "k",
       "dtype": "fp32",
-      "shape": ["KV", "S", "D"],
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
       "desc": "Key tensor [kv_heads, seq_len, head_dim] in strided head-major layout"
     },
     {
       "name": "v",
       "dtype": "fp32",
-      "shape": ["KV", "S", "D"],
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
       "desc": "Value tensor [kv_heads, seq_len, head_dim] in strided head-major layout"
     }
   ],
@@ -36,16 +52,60 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
-      "desc": "Attention output [heads, tokens, head_dim] in head-major layout"
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Attention output [heads, tokens, head_dim] in head-major layout",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [
-    {"name": "score_rows", "dtype": "fp32", "shape": ["H", "T"], "size_resolution": "required", "lifetime": "kernel_call", "desc": "Independent score row for every parallel query head."},
-    {"name": "v_columns", "dtype": "fp32", "shape": ["H", "D", "T"], "size_resolution": "required", "lifetime": "kernel_call", "desc": "Per-head transposed V columns reused across all query rows."},
-    {"name": "probability_row", "dtype": "fp32", "shape": ["T"], "size_resolution": "required", "lifetime": "kernel_call", "desc": "Strict llama.cpp parity probability row; retained for one serial head at a time."}
+    {
+      "name": "score_rows",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T"
+      ],
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "desc": "Independent score row for every parallel query head."
+    },
+    {
+      "name": "v_columns",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D",
+        "T"
+      ],
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "desc": "Per-head transposed V columns reused across all query rows."
+    },
+    {
+      "name": "probability_row",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "desc": "Strict llama.cpp parity probability row; retained for one serial head at a time."
+    }
   ],
-  "dims": ["H", "KV", "T", "S", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "S",
+    "D"
+  ],
   "params": [
     {
       "name": "kv_stride_tokens",
@@ -64,7 +124,9 @@
     }
   ],
   "parallelization": {
-    "supported": ["head"],
+    "supported": [
+      "head"
+    ],
     "preferred": {
       "prefill": "head"
     },
@@ -89,23 +151,41 @@
     "c_declaration": "void attention_forward_full_head_major_gqa_ggml_strided_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float *score_rows, size_t score_rows_bytes, float *v_columns, size_t v_columns_bytes, float *probability_row, size_t probability_row_bytes);",
     "sources": [
       "src/kernels/attention_kernels.c",
-      "src/kernels/softmax_kernels.c"
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
         "name": "avx512",
-        "requires": ["avx512f", "fma"],
-        "compile_flags": ["-mavx512f", "-mfma"]
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
       },
       {
         "name": "avx2",
-        "requires": ["avx2", "fma"],
-        "compile_flags": ["-mavx2", "-mfma"]
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
       },
       {
         "name": "avx",
-        "requires": ["avx"],
-        "compile_flags": ["-mavx"]
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
       },
       {
         "name": "ref",
@@ -116,29 +196,97 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_attention_full.py"
+      "unittest/test_attention_full.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
   "notes": "Full / bidirectional grouped-query attention that mirrors the ggml CPU non-flash vision path more closely than the exact fused variant.",
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "q", "source": "scratch:q_scratch", "cast": "const float*"},
-      {"name": "k", "source": "scratch:k_scratch", "cast": "const float*"},
-      {"name": "v", "source": "scratch:v_scratch", "cast": "const float*"},
-      {"name": "output", "source": "output:out", "cast": "float*"},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "head_dim", "source": "dim:head_dim"},
-      {"name": "aligned_head_dim", "source": "dim:head_dim"},
-      {"name": "kv_stride_tokens", "source": "dim:max_seq_len"},
-      {"name": "score_rows", "source": "scratch:score_rows", "cast": "float*"},
-      {"name": "score_rows_bytes", "source": "scratch_size:score_rows"},
-      {"name": "v_columns", "source": "scratch:v_columns", "cast": "float*"},
-      {"name": "v_columns_bytes", "source": "scratch_size:v_columns"},
-      {"name": "probability_row", "source": "scratch:probability_row", "cast": "float*"},
-      {"name": "probability_row_bytes", "source": "scratch_size:probability_row"}
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "const float*"
+      },
+      {
+        "name": "v",
+        "source": "scratch:v_scratch",
+        "cast": "const float*"
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "score_rows",
+        "source": "scratch:score_rows",
+        "cast": "float*"
+      },
+      {
+        "name": "score_rows_bytes",
+        "source": "scratch_size:score_rows"
+      },
+      {
+        "name": "v_columns",
+        "source": "scratch:v_columns",
+        "cast": "float*"
+      },
+      {
+        "name": "v_columns_bytes",
+        "source": "scratch_size:v_columns"
+      },
+      {
+        "name": "probability_row",
+        "source": "scratch:probability_row",
+        "cast": "float*"
+      },
+      {
+        "name": "probability_row_bytes",
+        "source": "scratch_size:probability_row"
+      }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "attention.attention_forward_full_head_major_gqa_ggml_strided.v1"
 }

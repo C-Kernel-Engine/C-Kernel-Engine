@@ -20,7 +20,11 @@
       "shape": [
         "T",
         "A"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -29,7 +33,11 @@
       "dtype": "fp32",
       "shape": [
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -39,7 +47,11 @@
       "shape": [
         "T",
         "A"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "rstd",
@@ -47,7 +59,11 @@
       "shape": [
         "T"
       ],
-      "optional": true
+      "optional": true,
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -76,20 +92,32 @@
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "gamma",
-        "source": "weight_f:mla_kv_a_norm"
+        "source": "weight_f:mla_kv_a_norm",
+        "ports": [
+          "weight:gamma"
+        ]
       },
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "rstd_cache",
-        "source": "null"
+        "source": "null",
+        "ports": [
+          "output:rstd"
+        ]
       },
       {
         "name": "tokens",
@@ -113,5 +141,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "rmsnorm.rmsnorm_forward_kv_lora.v1"
 }
