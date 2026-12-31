@@ -6,7 +6,7 @@ This is a wrapper around ck_chat.py that adds automatic gibberish detection
 and validation when output appears corrupted.
 
 Usage:
-    python scripts/ck_chat_validated.py --model-dir <dir> [--gguf <path>]
+    python scripts/ck_chat_validated.py --model-dir <dir> --prompt TEXT [--gguf <path>]
 
 When gibberish is detected:
 1. Stops generation
@@ -30,7 +30,7 @@ import argparse
 from typing import List, Optional
 
 # Import the original chat module
-from ck_chat import CKModel, generate, sample_top_k, main as chat_main
+from ck_chat import CKModel, generate, sample_top_k, main as chat_main, warn_legacy_repl
 
 # Import validation - add unittest path for proper imports
 sys.path.insert(0, str(PROJECT_ROOT / "unittest"))
@@ -188,39 +188,6 @@ class ValidatedChatSession:
             self.validator.run_validation()
             self.validator.print_debug_instructions()
 
-    def chat_loop(self, max_tokens: int = 100, temperature: float = 0.7):
-        """Interactive chat loop with validation."""
-        print(f"\n{CYAN}C-Kernel-Engine Chat (with auto-validation){RESET}")
-        print(f"{CYAN}Type 'quit' to exit, 'validate' to run manual validation{RESET}\n")
-
-        while True:
-            try:
-                user_input = input(f"{GREEN}You:{RESET} ").strip()
-            except (KeyboardInterrupt, EOFError):
-                print("\nGoodbye!")
-                break
-
-            if not user_input:
-                continue
-
-            if user_input.lower() == 'quit':
-                break
-
-            if user_input.lower() == 'validate':
-                print(f"\n{CYAN}Running manual validation...{RESET}")
-                self.validator.run_validation()
-                continue
-
-            print(f"{YELLOW}Assistant:{RESET} ", end='')
-            response = self.generate_with_validation(
-                user_input,
-                max_tokens=max_tokens,
-                temperature=temperature
-            )
-
-            if self.gibberish_detected:
-                print(f"\n{RED}[Generation stopped due to gibberish]{RESET}")
-
 
 def main():
     parser = argparse.ArgumentParser(
@@ -238,6 +205,9 @@ def main():
     parser.add_argument("--verbose", "-v", action="store_true")
 
     args = parser.parse_args()
+    if not args.prompt:
+        warn_legacy_repl()
+        raise SystemExit(2)
 
     session = ValidatedChatSession(
         model_dir=args.model_dir,
@@ -248,20 +218,13 @@ def main():
         verbose=args.verbose
     )
 
-    if args.prompt:
-        # Single prompt mode
-        print(f"{YELLOW}Response:{RESET} ", end='')
-        session.generate_with_validation(
-            args.prompt,
-            max_tokens=args.max_tokens,
-            temperature=args.temperature
-        )
-    else:
-        # Interactive mode
-        session.chat_loop(
-            max_tokens=args.max_tokens,
-            temperature=args.temperature
-        )
+    # Single prompt mode
+    print(f"{YELLOW}Response:{RESET} ", end='')
+    session.generate_with_validation(
+        args.prompt,
+        max_tokens=args.max_tokens,
+        temperature=args.temperature
+    )
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@
 
   <!-- Title -->
   <text x="600" y="32" font-family="Inter, sans-serif" font-size="20" font-weight="700" fill="#ffb400" text-anchor="middle">batch2 — Two Request-Owned Decode Streams (PR #709 + HTTP wiring #715)</text>
-  <text x="600" y="52" font-family="Inter, sans-serif" font-size="11" fill="#707070" text-anchor="middle">server/batch_decode.py · version/v8/src/ck_cli_v8.c:6071 · batch_decode_codegen_v8.py · include/ck_model_abi_v8.h</text>
+  <text x="600" y="52" font-family="Inter, sans-serif" font-size="11" fill="#707070" text-anchor="middle">server/batch_decode.py · version/v8/src/ck_session_state_v8.c · batch_decode_codegen_v8.py · include/ck_model_abi_v8.h</text>
 
   <!-- ═══ Left: host-side loop ═══ -->
   <g transform="translate(24,76)">
@@ -88,13 +88,13 @@
   <g transform="translate(390,76)">
     <rect width="290" height="400" rx="10" fill="#262626" stroke="#454545" stroke-width="1.5" filter="url(#shadow)"/>
     <rect width="290" height="30" rx="10" fill="url(#headerGrad)"/>
-    <text x="145" y="20" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#1d1d1d" text-anchor="middle">Native dispatch (ck_cli_v8.c)</text>
+    <text x="145" y="20" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#1d1d1d" text-anchor="middle">Native session dispatch</text>
 
     <g transform="translate(16,48)">
       <rect width="258" height="66" rx="8" fill="#2a2a2a" stroke="#454545" stroke-width="1.5"/>
       <text x="129" y="22" font-family="monospace" font-size="9.5" fill="#ffd97a" text-anchor="middle">ck_session_v8_batch2_step</text>
       <text x="129" y="40" font-family="Inter, sans-serif" font-size="9" fill="#909090" text-anchor="middle">holds generation_lock (trylock)</text>
-      <text x="129" y="55" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">ck_cli_v8.c:6071</text>
+      <text x="129" y="55" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">ck_session_state_v8.c</text>
     </g>
 
     <!-- both eligible -->
@@ -104,7 +104,7 @@
       <text x="129" y="42" font-family="monospace" font-size="9" fill="#cdb3ff" text-anchor="middle">decode_batch2(rows, 2, …)</text>
       <text x="129" y="60" font-family="Inter, sans-serif" font-size="9" fill="#909090" text-anchor="middle">ONE generated-C call per tick —</text>
       <text x="129" y="74" font-family="Inter, sans-serif" font-size="9" fill="#909090" text-anchor="middle">a real batched entry point</text>
-      <text x="129" y="89" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">ck_cli_v8.c:6095–6112</text>
+      <text x="129" y="89" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">session→api.decode_batch2</text>
     </g>
 
     <!-- one eligible -->
@@ -112,7 +112,7 @@
       <rect width="258" height="72" rx="8" fill="#2a2a2a" stroke="#454545" stroke-width="1.5"/>
       <text x="129" y="22" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#909090" text-anchor="middle">one slot eligible</text>
       <text x="129" y="42" font-family="monospace" font-size="9" fill="#909090" text-anchor="middle">decode(token, logits) — single row</text>
-      <text x="129" y="58" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">ck_cli_v8.c:6128</text>
+      <text x="129" y="58" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">session→api.decode</text>
     </g>
 
     <!-- arenas -->
@@ -120,7 +120,7 @@
       <rect width="258" height="60" rx="8" fill="#2a2a2a" stroke="#454545" stroke-width="1.5"/>
       <text x="129" y="20" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#c8c8c8" text-anchor="middle">enable: 2 × state_bytes KV arenas</text>
       <text x="129" y="36" font-family="Inter, sans-serif" font-size="9" fill="#909090" text-anchor="middle">+ one shared batch workspace, allocated once</text>
-      <text x="129" y="51" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">ck_cli_v8.c:5932–6001</text>
+      <text x="129" y="51" font-family="Inter, sans-serif" font-size="7.5" fill="#505050" text-anchor="middle">ck_session_v8_batch2_enable</text>
     </g>
   </g>
 
