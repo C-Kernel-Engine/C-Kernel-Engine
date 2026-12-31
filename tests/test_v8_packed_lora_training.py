@@ -55,6 +55,41 @@ class PackedLoRA(unittest.TestCase):
     def test_generated_q4_k_muon(self):
         self.certify("q4_k", muon=True)
 
+    def test_generated_int8(self):
+        self.certify("int8")
+        self.certify("int8", adapter_only=True)
+
+    def test_generated_fp8_e4m3fn(self):
+        self.certify("fp8_e4m3fn")
+        self.certify("fp8_e4m3fn", adapter_only=True)
+
+    def test_scaled_byte_validation(self):
+        for quant in ("int8", "fp8_e4m3fn"):
+            for scale in (None, False, 0, -1, float("nan"), float("inf"), 1e-55, 1e39):
+                with self.subTest(quant=quant, scale=scale), self.assertRaises(ValueError):
+                    attach(quant, bytes(68), 17, tensor_scale=scale)
+            with self.assertRaises(ValueError):
+                attach(quant, bytes(67), 17, tensor_scale=1.)
+        for code in (127, 255):
+            with self.assertRaises(ValueError):
+                attach("fp8_e4m3fn", bytes(67) + bytes([code]), 17, tensor_scale=1.)
+
+    def test_scaled_bytes_require_unambiguous_storage_on_resume(self):
+        from version.v8.training.packed_projection import validate_packed_base
+        for quant in ("int8", "fp8_e4m3fn"):
+            ir, spec = attach(quant, bytes(68), 17, tensor_scale=.125)
+            validate_packed_base(ir, spec)
+            wrong = deepcopy(spec)
+            wrong["frozen_ggml"] = wrong.pop("frozen_scaled_bytes")
+            with self.assertRaisesRegex(ValueError, "descriptor and format"):
+                validate_packed_base(ir, wrong)
+            ambiguous = dict(spec, frozen_nf4=spec["frozen_scaled_bytes"])
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                validate_packed_base(ir, ambiguous)
+            other, _ = attach(quant, bytes(68), 17, tensor_scale=.25)
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                validate_packed_base(other, spec)
+
     def test_generated_q8_0(self):
         self.certify("q8_0")
 
@@ -117,7 +152,16 @@ class PackedLoRA(unittest.TestCase):
     def certify(self, quant, adapter_only=False, muon=False, gaussian_bf16=False):
         rng = np.random.default_rng(1534)
         width = 256 if quant in ("bf16", "nf4") else FORMATS[quant][1]
-        if gaussian_bf16:
+        if quant in ("int8", "fp8_e4m3fn"):
+            import torch
+            width = 33
+            codes = rng.integers(-8, 8, (4, width)).astype("b")
+            if quant == "int8":
+                weights, raw = codes.astype("f"), codes.tobytes()
+            else:
+                fp8 = torch.from_numpy(codes.astype("f") * .75).to(torch.float8_e4m3fn)
+                weights, raw = fp8.float().numpy(), fp8.view(torch.uint8).numpy().tobytes()
+        elif gaussian_bf16:
             bits = rng.normal(0, .04, (4, width)).astype("<f4").view("<u4") >> 16
             raw = bits.astype("<u2").tobytes()
             weights = (bits << 16).view("<f4")
@@ -144,6 +188,9 @@ class PackedLoRA(unittest.TestCase):
                 else:
                     raw.extend(struct.pack("<e", 1/128) + (q.astype("b") - 8).tobytes())
         options = {}
+        if quant in ("int8", "fp8_e4m3fn"):
+            options["tensor_scale"] = 1/128
+            weights *= 1/128
         if quant == "nvfp4":
             options["tensor_scale"] = .375
             weights *= .375
@@ -179,12 +226,13 @@ class PackedLoRA(unittest.TestCase):
             update = x @ p["lora.demo.a"].T @ p["lora.demo.b"].T
             return (base + update * p["lora.demo.scale"]) @ p["score"].T
 
+        adapter_rate = .05 if quant in ("int8", "fp8_e4m3fn") else .03
         rate = {"bf16": .01, "nf4": .01, "q4_k": .01, "q5_k": .005, "q6_k": .01, "mxfp4": .01, "nvfp4": .01, "q8_0": .02}.get(quant, .015)
         certify_training(self, ir2, training_registry(), values,
                          {"lora.demo.a", "lora.demo.b"} | (set() if adapter_only else {"up", "score"}), oracle,
                          optimizer_factory=optimizer_factory, match_step_inputs=gaussian_bf16,
                          probe_parameter="lora.demo.b" if adapter_only else "up",
-                         learning_rate=.03 if adapter_only else rate, checked_runtime=True,
+                         learning_rate=adapter_rate if adapter_only else rate, checked_runtime=True,
                          fresh_process=True, check_evaluation=True,
                          precision_label=quant + " frozen / FP32 LoRA",
                          extra_sources=("src/kernels/linear_rows_checked.c",
@@ -290,7 +338,43 @@ def test_generated_packed_projection_adjoint(tmp_path):
         runners[direction] = run
 
     rng = np.random.default_rng(903)
+    for quant in ("int8", "fp8_e4m3fn"):
+        import torch
+        tag = FORMATS[quant][0]
+        codes = np.arange(256, dtype="u1")
+        if quant == "fp8_e4m3fn":
+            codes[[127, 255]] = 0
+            logical = torch.from_numpy(codes).view(torch.float8_e4m3fn).float().numpy()
+        else:
+            logical = codes.view("i1").astype("f")
+        # All finite byte patterns, including signed zeros, subnormals and endpoints.
+        weights = logical.reshape(4, 64) * .375
+        raw = struct.pack("<if", tag, .375) + codes.tobytes()
+        words = np.frombuffer(raw, dtype="<i4").copy()
+        for direction, matrix in (("forward", weights.T), ("backward", weights)):
+            src = np.eye(matrix.shape[0], dtype="f")
+            dst = np.empty_like(matrix, order="C")
+            def replay():
+                return runners[direction](
+                    src.ctypes.data_as(C.POINTER(C.c_float)),
+                    words.ctypes.data_as(C.POINTER(C.c_int32)),
+                    dst.ctypes.data_as(C.POINTER(C.c_float)), len(src), 64, 4, len(words), tag)
+            assert replay() == 0
+            np.testing.assert_array_equal(dst, matrix)
+            assert words.tobytes() == raw
+            for scale in (0., -1., float("inf"), float("nan"), np.finfo("f").max):
+                words.view("f")[1] = scale
+                assert replay() < 0
+            words.view("f")[1] = .375
+            if quant == "fp8_e4m3fn":
+                for code in (127, 255):
+                    words.view("u1")[-1] = code
+                    assert replay() < 0
+                words.view("u1")[-1] = 0
+
     for quant, (tag, lanes, _) in FORMATS.items():
+        if quant in ("int8", "fp8_e4m3fn"):
+            continue
         blocks, codes = zip(*(block(quant, rng) for _ in range(9)))
         weights = np.concatenate(codes).reshape(3, 3 * lanes)
         raw = struct.pack("<i", tag)
