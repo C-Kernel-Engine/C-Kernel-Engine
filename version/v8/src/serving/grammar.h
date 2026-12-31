@@ -1,20 +1,4 @@
-/* Native wire adapters selected only by a generated protocol declaration. */
-#include "ck_http_tool_templates_v8.h"
-
 typedef enum { WIRE_NONE, CHATML_JSON, QWEN_XML, CODE_RAW, CODE_XML, NEMOTRON_ARRAY, MUSE_ATEM, GEMMA_DSL } ToolWire;
-
-static ToolWire tool_wire(CKSessionV8 *session) {
-    const char *id = ck_session_v8_tool_protocol(session);
-    if (!id) return WIRE_NONE;
-    if (!strcmp(id, "gemma4_dsl_v1")) return GEMMA_DSL;
-    if (!strcmp(id, "chatml_json_v1")) return CHATML_JSON;
-    if (!strcmp(id, qwen_code_xml_id)) return CODE_XML;
-    if (!strcmp(id, qwen_code_xml_raw_v2_id)) return CODE_RAW;
-    if (!strcmp(id, qwen_xml_id)) return QWEN_XML;
-    if (!strcmp(id, nemotron_toolcall_v1_id)) return NEMOTRON_ARRAY;
-    if (!strcmp(id, muse_atem_v1_id)) return MUSE_ATEM;
-    return WIRE_NONE;
-}
 
 static int consume(const char **p, const char *literal) {
     size_t n = strlen(literal);
@@ -252,7 +236,7 @@ static void wire_text(FILE *f, const char *s, int strip_markers) {
 
 static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *chat, const char *system) {
     if (wire == QWEN_XML || code_wire(wire)) {
-        fputs(code_wire(wire) ? code_xml_before : qwen_xml_before, f);
+        fputs(ck_tools_before, f);
         size_t i = 0;
         json_object_object_foreach(defs, name, fn) {
             if (i) fputc('\n', f);
@@ -261,11 +245,11 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
             ++i;
         }
         if (code_wire(wire)) {
-            fputs(code_xml_after, f);
+            fputs(ck_tools_after, f);
             if (system) fprintf(f, "<|im_start|>system\n%s<|im_end|>\n", system);
             return 1;
         }
-        fputs(qwen_xml_after, f);
+        fputs(ck_tools_after, f);
         if (system && *tool_space(system)) { fputs("\n\n", f); wire_text(f, system, 0); }
         fputs("<|im_end|>\n", f);
     } else if (wire == NEMOTRON_ARRAY) {
@@ -273,13 +257,13 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
         long start = ftell(f);
         if (system) wire_text(f, system, 1);
         if (ftell(f) > start) fputs("\n\n", f);
-        fputs(nemotron_toolcall_v1_before, f);
+        fputs(ck_tools_before, f);
         int i = 0;
         json_object_object_foreach(defs, name, fn) {
             if (i++) fputs(", ", f);
             wire_schema(f, name, fn, 0);
         }
-        fputs(nemotron_toolcall_v1_after, f);
+        fputs(ck_tools_after, f);
     } else {
         fputs("<|begin_of_text|><|start|>system<|message|>", f);
         if (system) {
@@ -294,7 +278,7 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
         }
         if (!system || !strcasestr(system, "reasoning strength"))
             fputs("\n\nReasoning strength: high.", f);
-        fprintf(f, "\n\n%s// Tool metadata\n", muse_atem_v1_before);
+        fprintf(f, "\n\n%s// Tool metadata\n", ck_tools_before);
         json_object *names = json_object_new_object();
         json_object_object_foreach(defs, key, value) {
             (void)value;
@@ -316,7 +300,7 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
             fputc('\n', f);
             wire_schema(f, name, fn, 1);
         }
-        fprintf(f, "%s# Valid recipients: \"self\", ", muse_atem_v1_after);
+        fprintf(f, "%s# Valid recipients: \"self\", ", ck_tools_after);
         json_object_object_foreach(names, recipient, ignored) {
             (void)ignored;
             fprintf(f, "\"%s.*\", ", recipient);
@@ -382,7 +366,7 @@ static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object
     return 1;
 }
 
-#include "ck_http_gemma_v8.h"
+#include "gemma.h"
 
 static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
                          const char *system, json_object *turns, int *open_think) {
@@ -434,8 +418,8 @@ static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
 
 /* The model can emit internal recipient channels. Only expose a user
  * channel as ordinary text. Never reparse its contents as a tool call. */
-static void muse_visible_text(Output *out) {
-    const char *p = tool_space(out->text);
+static void muse_visible_text(char *text, size_t *length) {
+    const char *p = tool_space(text);
     if (strncmp(p, "to=", 3) && strncmp(p, "<|start|>", 9)) return;
     size_t n = 0;
     while (*p) {
@@ -455,9 +439,9 @@ static void muse_visible_text(Output *out) {
                 *tool_space(tail)) break;
             n = end - p;
         } else n = strlen(p);
-        memmove(out->text, p, n);
+        memmove(text, p, n);
         break;
     }
-    out->text[n] = 0;
-    out->size = n;
+    text[n] = 0;
+    *length = n;
 }

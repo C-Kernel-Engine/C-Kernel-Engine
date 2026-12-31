@@ -248,6 +248,13 @@ def manifest_path_data(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def test_only_tool_workers_link_json():
+    assert ck_run_v8._serving_flags(None) == []
+    for adapter in ({}, [], {"abi": True, "protocol": "name"}, {"abi": 1, "protocol": " "}):
+        with pytest.raises(ValueError, match="serving adapter"):
+            ck_run_v8._serving_flags(adapter)
+
+
 def test_ir_fingerprint_includes_terminal_row_planner(tmp_path: Path, monkeypatch) -> None:
     manifest = tmp_path / "weights_manifest.json"
     manifest.write_text("{}")
@@ -267,6 +274,10 @@ def test_ir_fingerprint_includes_terminal_row_planner(tmp_path: Path, monkeypatc
         ck_run_v8.step_build_ir(manifest, tmp_path)
     assert ck_run_v8.SCRIPTS_DIR / "plan_terminal_rows_v8.py" in captured
     assert ck_run_v8.V8_ROOT / "dsl_compiler" / "graph_ir.py" in captured
+    assert ck_run_v8.V8_ROOT / "dsl_compiler" / "serving_spans.json" in captured
+    assert ck_run_v8.V8_ROOT / "dsl_compiler" / "serving_codecs.json" in captured
+    assert tmp_path / "additional_chat_templates" in captured
+    assert tmp_path / "tool_protocol.json" in captured
 
 
 def test_bundle_stamp_rejects_changed_inputs_and_outputs(tmp_path: Path) -> None:

@@ -1055,6 +1055,23 @@ two-slot batch decode does and does not do, and what true continuous batching st
   --temperature 0 --max-tokens 64</code></pre>
 <p>The native executable and <code>libck_session_v8.so</code> compile the same CLI and sampler sources. The library excludes <code>main</code>. The Python HTTP host opens that session through <code>server/session_v8.py</code>. The older <code>make ck-server</code> builds a demonstration using fixed response tokens. It cannot establish model serving support. The v8 launcher can still invoke Python chat. A native terminal replay proves only the tested text bundle and prompt mode.</p>
 
+<h3 id="compiled-tools">Compiled tool adapters</h3>
+<p>The builder resolves a pinned chat contract, selects a codec from
+<code>serving_codecs.json</code> and emits <code>ck_model_serving_v1</code> into
+<code>libmodel.so</code>. The adapter renders tool definitions, parses completed
+calls and declares stop boundaries. The C host owns HTTP, authentication,
+request budgets, tool selection, streaming and cancellation. Clients execute
+the selected tools. Python and Jinja are build and verification tools.</p>
+<p>Build tool-enabled models with json-c development headers. Deploy the matching
+json-c runtime with the model and worker. Plain models do not acquire a codec
+dependency. The HTTP host itself still requires json-c and libmicrohttpd.
+Regenerate older tool bundles and set <code>CK_NATIVE_REQUIRE_TOOLS=1</code>
+to fail startup if the serving ABI or declared protocol does not match.
+Test the host with <code>make ck-host-v8 &amp;&amp; python -m unittest
+server.tests.test_generated_serving server.tests.test_native_responses</code>.
+The deterministic fixtures check the wire protocol. Validate actual tool
+selection separately with the target checkpoint and client.</p>
+
 <h3>Native HTTP preview</h3>
 <p>On Linux, install the usual compiler dependencies and the development packages for libmicrohttpd and json-c. Use a trusted local GGUF and a fresh destination. The compiler writes generated C, a shared model library, weights, tokenizer, IR report and the host executable. The deployed directory needs a compatible CPU and shared libraries. Verify the checksums against a trusted copy before loading it.</p>
 <pre><code>make ck-host-bundle-v8 CK_HOST_MODEL="$MODEL" CK_HOST_DIR="$PWD/build/text-host" CK_HOST_THINKING=suppressed
