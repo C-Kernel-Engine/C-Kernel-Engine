@@ -1,0 +1,103 @@
+{
+  "id": "geglu_forward_exact_native",
+  "op": "geglu",
+  "operation_interface": "geglu.geglu_forward_exact_native.v1",
+  "variant": "geglu_forward_exact",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "geglu_forward_exact_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "2 * dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "geglu_forward_exact",
+    "c_declaration": "void geglu_forward_exact(const float *x, float *out, int tokens, int dim);",
+    "sources": [
+      "src/kernels/geglu_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_feedforward_leaf_replay.py"
+    ],
+    "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[geglu_forward_exact_native]"
+  }
+}

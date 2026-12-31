@@ -1,0 +1,113 @@
+{
+  "id": "gelu_backward_scalar",
+  "op": "gelu_backward",
+  "operation_interface": "gelu_backward.vector.fp32.v1",
+  "variant": "gelu_backward_scalar",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gelu_backward_scalar",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_d_input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gelu_backward_scalar",
+    "c_declaration": "void gelu_backward_scalar(const float *input, const float *d_output, float *d_input, size_t n);",
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "d_output",
+        "cast": "const float *",
+        "source": "activation:d_output",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_input",
+        "cast": "float *",
+        "source": "output:new_d_input",
+        "ports": [
+          "output:new_d_input"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[gelu_backward_scalar]"
+  }
+}

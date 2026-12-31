@@ -182,7 +182,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_rope.py"
+      "unittest/test_rope.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -196,5 +197,66 @@
       }
     ]
   },
-  "notes": "Compatibility map for Gemma4 templates. The implementation is the generic split-half direct RoPE path, selected by rope_layout=split and rope_param_mode=per_layer_direct in new templates."
+  "notes": "Compatibility map for Gemma4 templates. The implementation is the generic split-half direct RoPE path, selected by rope_layout=split and rope_param_mode=per_layer_direct in new templates.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "float *"
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "float *"
+      },
+      {
+        "name": "freq_factors",
+        "source": "weight:rope_freqs",
+        "cast": "const float *"
+      },
+      {
+        "name": "use_freq_factors",
+        "source": "runtime:use_freq_factors"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos_offset"
+      },
+      {
+        "name": "rotary_dim",
+        "source": "dim:rotary_dim"
+      },
+      {
+        "name": "freq_base",
+        "source": "runtime:freq_base"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

@@ -1,0 +1,134 @@
+{
+  "id": "gemv_q4_k_q8_k_parallel",
+  "op": "gemv",
+  "operation_interface": "gemv.q4_k.q8_k.partition.v1",
+  "variant": "gemv_q4_k_q8_k_parallel",
+  "description": "Q4_K projection. Packed row width must be divisible by 256. Only the contiguous row partition ith of nth is written.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_q4_k_q8_k_parallel",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x_q8",
+      "dtype": "q8_k",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q4_k",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "K",
+    "ith",
+    "nth"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_q4_k_q8_k_parallel",
+    "c_declaration": "void gemv_q4_k_q8_k_parallel(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "W",
+        "cast": "const void *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "x_q8",
+        "cast": "const void *",
+        "source": "activation:x_q8",
+        "ports": [
+          "input:x_q8"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      },
+      {
+        "name": "ith",
+        "source": "dim:ith"
+      },
+      {
+        "name": "nth",
+        "source": "dim:nth"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemv_q4_k_q8_k_parallel]"
+  }
+}

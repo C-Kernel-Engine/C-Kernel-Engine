@@ -1,0 +1,128 @@
+{
+  "id": "causal_softmax_head_major_bf16",
+  "op": "causal_softmax",
+  "operation_interface": "causal_softmax.causal_softmax_head_major_bf16.v1",
+  "variant": "causal_softmax_head_major_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "causal_softmax_head_major_bf16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "scores",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_scores",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:scores"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "aligned_context_window"
+  ],
+  "params": [],
+  "impl": {
+    "function": "causal_softmax_head_major_bf16",
+    "c_declaration": "void causal_softmax_head_major_bf16(uint16_t *scores, int num_heads, int num_tokens, int aligned_context_window, float *scratch);",
+    "sources": [
+      "src/kernels/softmax_kernels_bf16.c",
+      "src/kernels/softmax_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "scores",
+        "cast": "uint16_t *",
+        "source": "activation:scores",
+        "ports": [
+          "input:scores",
+          "output:new_scores"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "dim:aligned_context_window"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[causal_softmax_head_major_bf16]"
+  }
+}

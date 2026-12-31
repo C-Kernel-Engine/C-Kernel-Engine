@@ -392,9 +392,6 @@ void moe_relu2_expert_forward_f32(const float *hidden,
     const size_t out_count = (size_t)rows * (size_t)hidden_dim;
     for (size_t p = 0; p < out_count; ++p) output[p] = 0.0f;
 
-    float pre[intermediate_dim];
-    float gate[intermediate_dim];
-    float up[intermediate_dim];
     float act[intermediate_dim];
 
     for (int r = 0; r < rows; ++r) {
@@ -410,7 +407,6 @@ void moe_relu2_expert_forward_f32(const float *hidden,
                 for (int h = 0; h < hidden_dim; ++h) {
                     v += expert_up[ck_moe_up_idx(e, i, h, intermediate_dim, hidden_dim)] * x[h];
                 }
-                pre[i] = v;
                 act[i] = (v > 0.0f) ? v * v : 0.0f;
             }
 
@@ -468,8 +464,6 @@ void moe_swiglu_expert_forward_f32(const float *hidden,
 
     for (size_t p = 0; p < (size_t)rows * (size_t)hidden_dim; ++p) output[p] = 0.0f;
 
-    float gate[intermediate_dim];
-    float up[intermediate_dim];
     float act[intermediate_dim];
 
     for (int r = 0; r < rows; ++r) {
@@ -487,8 +481,6 @@ void moe_swiglu_expert_forward_f32(const float *hidden,
                     gv += expert_gate[ck_moe_up_idx(e, i, h, intermediate_dim, hidden_dim)] * x[h];
                     uv += expert_up[ck_moe_up_idx(e, i, h, intermediate_dim, hidden_dim)] * x[h];
                 }
-                gate[i] = gv;
-                up[i] = uv;
                 act[i] = ck_moe_silu_f32(gv) * uv;
             }
 
@@ -525,8 +517,6 @@ void moe_swiglu_expert_forward_bf16_row_range(
         return;
     }
 
-    float gate[intermediate_dim];
-    float up[intermediate_dim];
     float act[intermediate_dim];
 
     for (int r = row_begin; r < row_end; ++r) {
@@ -545,8 +535,6 @@ void moe_swiglu_expert_forward_bf16_row_range(
                     gv += bf16_to_float(expert_gate[ck_moe_up_idx(e, i, h, intermediate_dim, hidden_dim)]) * x[h];
                     uv += bf16_to_float(expert_up[ck_moe_up_idx(e, i, h, intermediate_dim, hidden_dim)]) * x[h];
                 }
-                gate[i] = gv;
-                up[i] = uv;
                 act[i] = ck_moe_silu_f32(gv) * uv;
             }
 
@@ -3792,8 +3780,6 @@ void moe_swiglu_shared_forward_f32(const float *hidden,
         return;
     }
 
-    float gate[intermediate_dim];
-    float up[intermediate_dim];
     float act[intermediate_dim];
 
     for (int r = 0; r < rows; ++r) {
@@ -3838,8 +3824,6 @@ void moe_swiglu_shared_forward_bf16_row_range(
         return;
     }
 
-    float gate[intermediate_dim];
-    float up[intermediate_dim];
     float act[intermediate_dim];
 
     for (int r = row_begin; r < row_end; ++r) {
@@ -3853,8 +3837,6 @@ void moe_swiglu_shared_forward_bf16_row_range(
                 gv += bf16_to_float(shared_gate[(size_t)i * (size_t)hidden_dim + (size_t)h]) * x[h];
                 uv += bf16_to_float(shared_up[(size_t)i * (size_t)hidden_dim + (size_t)h]) * x[h];
             }
-            gate[i] = gv;
-            up[i] = uv;
             act[i] = ck_moe_silu_f32(gv) * uv;
         }
         for (int h = 0; h < hidden_dim; ++h) {

@@ -56,6 +56,14 @@ def python_issues(source):
     uses_compiler = "subprocess" in calls and strings & {"cc", "gcc", "clang", "g++"}
     if uses_compiler and (links_generated or ("compile_native_graph" in calls and emits_header)):
         yield "Python builds a private native host"
+    for call in (n for n in nodes if isinstance(n, ast.Call)):
+        method = getattr(call.func, "attr", getattr(call.func, "id", None))
+        if method in {"greedy_replay", "ck_greedy_replay_v8"}:
+            args = [*call.args, *(kw.value for kw in call.keywords)]
+            if any(isinstance(x, ast.Attribute) and x.attr in {"step", "decode", "forward", "prefill"}
+                   for arg in args for x in ast.walk(arg)):
+                yield "Python supplies model execution to a native feedback callback"
+                break
     for loop in nodes:
         if not isinstance(loop, (ast.For, ast.While, ast.AsyncFor)):
             continue
@@ -118,12 +126,25 @@ def builders(head):
 
 def check_record(head, path, catalog):
     record = document(head, path)
-    name = record.get("circuit")
+    related = record.get("related_circuits", [])
+    if not isinstance(related, list):
+        raise ValueError(f"{path}: related_circuits must be an array")
+    seen = set()
+    for name in [record.get("circuit"), *related]:
+        check_circuit(head, path, name, catalog)
+        if name in seen:
+            raise ValueError(f"{path}: duplicate circuit {name}")
+        seen.add(name)
+
+
+def check_circuit(head, path, name, catalog):
     if not isinstance(name, str) or not DECLARATION.fullmatch(name):
         raise ValueError(f"{path}: identify a declared or pinned generated circuit in 'circuit'")
     if name in catalog:
         return
     graph = document(head, f"version/v8/circuits/{name}.json")
+    if not isinstance(graph, dict):
+        raise ValueError(f"{path}: invalid circuit {name!r}")
     if not (graph.get("block_types") or graph.get("components") or graph.get("extends")
             or (name.startswith("vision/") and graph.get("header"))):
         raise ValueError(f"{path}: empty circuit {name!r}")
@@ -137,6 +158,10 @@ def audit(base, head, body=""):
     records = {RECORDS + slug + ".json" for slug in re.findall(
         r"^Execution:[ \t]*(?:partial|generated-e2e)[ \t]+([a-z0-9_-]+)[ \t]*\r?$",
         visible, re.MULTILINE)}
+    # Validate all links, including records untouched by a circuit or catalog removal.
+    for revision in (base, head):
+        paths = git("ls-tree", "-r", "--name-only", "-z", revision, "--", RECORDS)
+        records.update(p for p in paths.decode().split("\0") if p.endswith(".json"))
     fields = iter(changed.decode().split("\0")[:-1])
     for metadata, path in zip(fields, fields, strict=True):
         _, mode, _, blob, _ = metadata.split()

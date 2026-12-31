@@ -57,6 +57,7 @@ void mlp_token_parallel(const float *input,
                        int aligned_dim,
                        int num_threads)
 {
+    (void)num_threads;  // The two projections use serial GEMM.
     int D = aligned_dim;
     int fourD = 4 * D;
 

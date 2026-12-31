@@ -1,0 +1,124 @@
+{
+  "id": "swiglu_forward_ggml_split",
+  "op": "swiglu",
+  "operation_interface": "swiglu.swiglu_forward_ggml_split.v1",
+  "variant": "swiglu_forward_ggml_split",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "swiglu_forward_ggml_split",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "up",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "swiglu_forward_ggml_split",
+    "c_declaration": "void swiglu_forward_ggml_split(const float *gate, const float *up, float *output, int tokens, int dim);",
+    "sources": [
+      "src/kernels/swiglu_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "gate",
+        "cast": "const float *",
+        "source": "activation:gate",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "up",
+        "cast": "const float *",
+        "source": "activation:up",
+        "ports": [
+          "input:up"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[swiglu_forward_ggml_split]"
+  }
+}

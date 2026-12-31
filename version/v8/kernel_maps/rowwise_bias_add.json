@@ -11,7 +11,10 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["T", "E"],
+      "shape": [
+        "T",
+        "E"
+      ],
       "desc": "Token-major activation stream [rows, dim] (in-place)"
     }
   ],
@@ -19,7 +22,9 @@
     {
       "name": "bias",
       "dtype": "fp32",
-      "shape": ["E"],
+      "shape": [
+        "E"
+      ],
       "desc": "Bias vector [dim]"
     }
   ],
@@ -27,18 +32,57 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["T", "E"],
+      "shape": [
+        "T",
+        "E"
+      ],
       "desc": "Bias-added activation stream"
     }
   ],
-  "dims": ["rows", "dim"],
+  "dims": [
+    "rows",
+    "dim"
+  ],
   "impl": {
     "function": "rowwise_bias_add",
     "c_declaration": "void rowwise_bias_add(float *x, const float *bias, int rows, int dim);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Apply a single bias vector across each row of a token-major activation matrix."
+  "notes": "Apply a single bias vector across each row of a token-major activation matrix.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "x",
+        "source": "output:x"
+      },
+      {
+        "cast": "const float*",
+        "name": "bias",
+        "source": "weight:bias"
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

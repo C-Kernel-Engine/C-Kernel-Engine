@@ -6,7 +6,9 @@
     "status": "production",
     "priority": 100,
     "equivalence_group": "copy_last_logits.fp32.v1",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "variant": "fp32_overlap_safe",
   "quant": {
@@ -18,7 +20,9 @@
     {
       "name": "src",
       "dtype": "fp32",
-      "shape": ["vocab_size"],
+      "shape": [
+        "vocab_size"
+      ],
       "layout": "contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -30,7 +34,9 @@
     {
       "name": "dst",
       "dtype": "fp32",
-      "shape": ["vocab_size"],
+      "shape": [
+        "vocab_size"
+      ],
       "layout": "contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -38,7 +44,9 @@
     }
   ],
   "scratch": [],
-  "dims": ["vocab_size"],
+  "dims": [
+    "vocab_size"
+  ],
   "params": [
     {
       "name": "_copy_size",
@@ -48,6 +56,7 @@
   ],
   "impl": {
     "function": "memmove",
+    "linkage": "libc",
     "c_declaration": "void *memmove(void *dst, const void *src, size_t size);",
     "sources": [],
     "variants": [
@@ -65,13 +74,17 @@
         "name": "dst",
         "source": "output:dst",
         "cast": "void*",
-        "ports": ["output:dst"]
+        "ports": [
+          "output:dst"
+        ]
       },
       {
         "name": "src",
         "source": "activation:src",
         "cast": "const void*",
-        "ports": ["input:src"]
+        "ports": [
+          "input:src"
+        ]
       },
       {
         "name": "size",
@@ -80,8 +93,18 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"],
-    "contract": ["tests/test_v8_runtime_kernel_build_requirements.py"]
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_input_leaf_replay.py"
+    ],
+    "contract": [
+      "tests/test_v8_runtime_kernel_build_requirements.py"
+    ]
   },
-  "notes": "Overlap-safe copy of the final prefill token logits to the runtime output position."
+  "notes": "Overlap-safe copy of the final prefill token logits to the runtime output position.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

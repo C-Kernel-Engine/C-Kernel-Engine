@@ -80,7 +80,9 @@
     "function": "mamba2_rmsnorm_gate_f32",
     "c_declaration": "void mamba2_rmsnorm_gate_f32(const float *x, const float *gate, const float *weight, float *out, int rows, int inner_dim, int group_size, float eps);",
     "sources": [
-      "src/kernels/mamba2_kernels.c"
+      "src/kernels/mamba2_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
     ],
     "variants": [
       {
@@ -92,7 +94,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -105,6 +108,47 @@
       {
         "kind": "pytorch",
         "command": "make test-mamba2-reference-perf"
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*"
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*"
+      },
+      {
+        "name": "weight",
+        "source": "weight:mamba_norm",
+        "cast": "const float*"
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "inner_dim",
+        "source": "dim:ssm_inner_size"
+      },
+      {
+        "name": "group_size",
+        "source": "dim:mamba_norm_group_size"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_norm_eps"
       }
     ]
   }

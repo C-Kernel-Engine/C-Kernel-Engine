@@ -1,0 +1,170 @@
+{
+  "id": "attention_forward_decode_head_major_gqa_flash_prefill_phase",
+  "op": "attention",
+  "operation_interface": "attention.attention_forward_decode_head_major_gqa_flash_prefill_phase.v1",
+  "variant": "attention_forward_decode_head_major_gqa_flash_prefill_phase",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_forward_decode_head_major_gqa_flash_prefill_phase",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "kv_tokens",
+    "cache_capacity",
+    "head_dim",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_forward_decode_head_major_gqa_flash_prefill_phase",
+    "c_declaration": "void attention_forward_decode_head_major_gqa_flash_prefill_phase(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_token",
+        "cast": "const float *",
+        "source": "activation:q_token",
+        "ports": [
+          "input:q_token"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "cast": "const float *",
+        "source": "activation:k_cache",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "cast": "const float *",
+        "source": "activation:v_cache",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "out_token",
+        "cast": "float *",
+        "source": "output:out_token",
+        "ports": [
+          "output:out_token"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "dim:kv_tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:cache_capacity"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_leaf_replay.py"
+    ],
+    "oracle": "Independent attention reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[attention_forward_decode_head_major_gqa_flash_prefill_phase]"
+  }
+}

@@ -25,9 +25,7 @@ DIGESTS = {
     "tsr_split.onnx": "644528ba4c613967dad4ad2b3d7c71e59b7a193b7f785b23858d14bff9425371",
 }
 MAX_ASSET_BYTES = 2_000_000
-TILE = 32
-WIDTH = 56
-CLASSES = 1698
+from version.v8.scripts.indra_footer_circuit_v8 import CLASSES, TILE, WIDTH, footer_circuit
 
 
 def stage(folder, destination, download):
@@ -66,11 +64,9 @@ def footer(folder, arrays):
     import struct
     from array import array
 
-    from version.v8.scripts.checked_circuit_authoring_v8 import linear
     from version.v8.scripts.compile_checked_bundle_v8 import (
         compile_checked_weight_graph,
     )
-    from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit
 
     # Fold the width-one convolution, constant sentinel and vocabulary gather
     # into one projection. ONNX dequantizes the per-output scales to FP16.
@@ -99,56 +95,7 @@ def footer(folder, arrays):
         "head.bias": memoryview(offsets),
     }
     declarations = {k: (list(v.shape), "F32") for k, v in payload.items()}
-    shapes = {
-        "frames": [TILE, WIDTH],
-        "logits": [TILE, CLASSES],
-        "planes": [CLASSES, TILE],
-        "ids": [TILE],
-        "confidence": [TILE],
-    }
-    head = linear("head", "external:frames", "logits", WIDTH, CLASSES, TILE, "head")
-    del head["kernel"]
-    graph = checked_circuit(
-        "indra_tiny_footer",
-        {k: {"shape": v} for k, v in shapes.items()},
-        [
-            head,
-            {
-                "id": "planes",
-                "op": "channel_time_transpose_checked",
-                "kernel": "channel_time_transpose_f32_checked",
-                "returns_status": True,
-                "graph_slots": {
-                    "inputs": {"input": "logits"},
-                    "outputs": {"output": "planes"},
-                },
-                "params": {"channels": TILE, "rows": CLASSES, "width": 1},
-            },
-            {
-                "id": "top1",
-                "op": "ctc_top1_confidence_checked",
-                "kernel": "ctc_top1_confidence_f32",
-                "returns_status": True,
-                "graph_slots": {
-                    "inputs": {"input": "planes"},
-                    "outputs": {"ids": "ids", "confidence": "confidence"},
-                },
-                "params": {
-                    "C": CLASSES,
-                    "T": TILE,
-                    "call_constants": {
-                        "input_elements": CLASSES * TILE,
-                        "ids_elements": TILE,
-                        "confidence_elements": TILE,
-                        "classes": CLASSES,
-                        "steps": TILE,
-                    },
-                },
-            },
-        ],
-    )
-    spec = ROOT / "version/v8/circuits/components/indra_tiny_footer.json"
-    graph["required_numerical_contracts"] = json.loads(spec.read_text())["required_numerical_contracts"]
+    graph = footer_circuit()
     config = {
         "model": graph["name"],
         "arch": graph["name"],
