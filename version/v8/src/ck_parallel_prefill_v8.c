@@ -2237,7 +2237,8 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
 }
 
 static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
-                                               ck_threadpool_t *pool, int active)
+                                               ck_threadpool_t *pool, int active,
+                                               void **temporary)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
 
@@ -2292,6 +2293,14 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
     } else {
         pack_q4_k_to_packed_vnni_x8(B, packed, N, K);
     }
+    /* Only cache misses may become call-owned. Hits (including prepared
+     * weights and concurrent insertions) remain owned by the cache. */
+    if (temporary) {
+        pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
+        free(entry);
+        *temporary = packed;
+        return packed;
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -2308,7 +2317,7 @@ static int ck_prepare_x8_entry(const void *B, int N, int K, int retain)
     if (!ck_q4k_packed_vnni_x8_available()) return 0;
     ck_threadpool_t *pool = ck_threadpool_global();
     void *packed = ck_get_q4k_packed_vnni_x8_cached(
-            B, N, K, pool, pool ? ck_threadpool_n_threads(pool) : 1);
+            B, N, K, pool, pool ? ck_threadpool_n_threads(pool) : 1, NULL);
     if (packed && retain) {
         /* The compiler already admits these weights under the map budget.
          * Never retain lazy or expert packs just because they share a format. */
@@ -4086,19 +4095,24 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         packed_vnni_x16 =
                 ck_get_q4k_packed_vnni_x16_cached(B, N, K);
     }
+    void *temporary_x8 = NULL;
     void *packed_vnni_x8 = NULL;
     if (!packed_vnni_x16 &&
         !serial && packed_rows >= 16 && N >= 512 && K >= 1024 &&
         ck_q4k_packed_vnni_x8_available() &&
         !ck_env_enabled("CK_DISABLE_Q4K_VNNI_X8_PREFILL")) {
         packed_vnni_x8 = ck_get_q4k_packed_vnni_x8_cached(
-                B, N, K, pool, ck_select_gemm_active_threads(pool, packed_rows, N, K));
+                B, N, K, pool, ck_select_gemm_active_threads(pool, packed_rows, N, K),
+                ck_env_enabled("CK_EXPERIMENTAL_TRANSIENT_Q4_X8") ? &temporary_x8 : NULL);
     }
     void *packed_x8 = NULL;
     if ((!packed_vnni_x16 && !packed_vnni_x8) ||
         (packed_rows < M && !packed_vnni_x16)) {
         packed_x8 = ck_get_q4k_packed_meta_x8_cached(B, N, K);
-        if (!packed_x8) return;
+        if (!packed_x8) {
+            free(temporary_x8);
+            return;
+        }
     }
 
     if (packed_rows > 0 &&
@@ -4157,6 +4171,9 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                 pool, active, work_gemm_nt_q4_k_q8_k_pairwise_split_min, &args);
         }
     }
+
+    /* Threaded GEMM has joined. Residual GEMV uses a different layout. */
+    if (temporary_x8) free(temporary_x8);
 
     /* The loaded CPU provider executes complete four-row groups through its
      * repacked matrix kernel and routes residual rows through its repacked

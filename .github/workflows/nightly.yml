@@ -40,15 +40,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: make build/q8-block16/libckernel_engine.so
-      - run: python -m pytest -q tests/test_q8_block16.py tests/test_generated_session_gate.py
+      - run: python -m pytest -q tests/test_q8_block16.py tests/test_generated_session_gate.py tests/test_q8_serial_profile.py
       - run: bash benchmarks/gate_generated_session.sh
+        env:
+          CK_SESSION_CONTRACT: ordered
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: generated-session-ledger
           path: |
             build/session-gate/*.json
+            build/session-gate/*.ids
+            build/session-gate/ordered.h
             build/session-gate/planner.sqlite3
 
   ir-operator-browser:
