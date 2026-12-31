@@ -237,7 +237,7 @@
           "dense_full_attention": [
             {"op":"residual_save","graph_slots":{"inputs":{"src":"main_stream"},"outputs":{"dst":"attention_residual"}}},
             {"op":"rmsnorm","auto_residual_save":false,"graph_slots":{"inputs":{"input":"main_stream"},"outputs":{"output":"normalized_stream"}}},
-            "qkv_proj",
+            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
             "rope_qk",
             "attn",
             {"op":"out_proj","graph_slots":{"inputs":{"A":"attn_scratch"},"outputs":{"C":"attention_output"}}},
@@ -250,7 +250,7 @@
           "moe_full_attention": [
             {"op":"residual_save","graph_slots":{"inputs":{"src":"main_stream"},"outputs":{"dst":"attention_residual"}}},
             {"op":"rmsnorm","auto_residual_save":false,"graph_slots":{"inputs":{"input":"main_stream"},"outputs":{"output":"normalized_stream"}}},
-            "qkv_proj",
+            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
             "attn",
             {"op":"out_proj","graph_slots":{"inputs":{"A":"attn_scratch"},"outputs":{"C":"attention_output"}}},
             {"op":"moe_router","graph_slots":{"inputs":{"A":"normalized_stream"},"outputs":{"C":"mlp_scratch"}}},
@@ -262,7 +262,7 @@
           "moe_sliding_attention": [
             {"op":"residual_save","graph_slots":{"inputs":{"src":"main_stream"},"outputs":{"dst":"attention_residual"}}},
             {"op":"rmsnorm","auto_residual_save":false,"graph_slots":{"inputs":{"input":"main_stream"},"outputs":{"output":"normalized_stream"}}},
-            "qkv_proj",
+            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
             "rope_qk",
             "attn_sliding",
             {"op":"out_proj","graph_slots":{"inputs":{"A":"attn_scratch"},"outputs":{"C":"attention_output"}}},
@@ -274,7 +274,7 @@
           ]
         }
       },
-      "footer": ["rmsnorm", "weight_tying", "logits", "final_logit_scale"]
+      "footer": ["rmsnorm", "weight_tying", {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}, "final_logit_scale"]
     }
   }
 }
