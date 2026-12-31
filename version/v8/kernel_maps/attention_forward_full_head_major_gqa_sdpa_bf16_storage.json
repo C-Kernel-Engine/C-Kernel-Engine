@@ -30,7 +30,11 @@
         "T",
         "D"
       ],
-      "desc": "Query tensor [heads, tokens, head_dim]"
+      "desc": "Query tensor [heads, tokens, head_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -66,7 +70,11 @@
         "T",
         "D"
       ],
-      "desc": "Attention output [heads, tokens, head_dim]"
+      "desc": "Attention output [heads, tokens, head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [
@@ -135,13 +143,21 @@
     "c_declaration": "void attention_forward_full_head_major_gqa_sdpa_bf16_storage(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);",
     "sources": [
       "src/kernels/attention_kernels.c",
-      "src/kernels/softmax_kernels.c"
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
         "name": "avx512_bf16",
-        "requires": ["avx512f", "avx512_bf16"],
-        "compile_flags": ["-mavx512f", "-mavx512bf16"]
+        "requires": [
+          "avx512f",
+          "avx512_bf16"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mavx512bf16"
+        ]
       },
       {
         "name": "portable_contract_reference",
@@ -153,7 +169,8 @@
   "tests": {
     "unit": [
       "tests/test_v8_circuit_providers.py",
-      "unittest/bf16/test_attention_storage_contract_bf16.py"
+      "unittest/bf16/test_attention_storage_contract_bf16.py",
+      "tests/test_v8_comparison_replay.py"
     ]
   },
   "notes": "Portable BF16 full attention with 512-key tiles, BF16 probability storage, FP32 accumulation, and BF16 output storage. PyTorch CPU-flash exactness is a separate provider because its AMX/AVX-512 schedule must never silently fall back to this implementation.",
@@ -187,15 +204,17 @@
         "split_strategy": "independent_outputs"
       }
     }
-  ]
-,
+  ],
   "call_abi": {
     "version": 1,
     "params": [
       {
         "cast": "float*",
         "name": "q",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "cast": "float*",
@@ -210,7 +229,10 @@
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:out"
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "num_heads",
@@ -237,5 +259,11 @@
         "source": "dim:max_seq_len"
       }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "attention.attention_forward_full_head_major_gqa_sdpa_bf16_storage.v1"
 }

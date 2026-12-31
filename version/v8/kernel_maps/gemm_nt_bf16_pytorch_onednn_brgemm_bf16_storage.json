@@ -18,29 +18,11 @@
       ],
       "layout": "token_major_contiguous",
       "placement": "local",
-      "desc": "BF16-valued activation in FP32 storage"
-    },
-    {
-      "name": "B",
-      "dtype": "bf16",
-      "shape": [
-        "N",
-        "K"
-      ],
-      "layout": "opaque_packed",
-      "placement": "local",
-      "desc": "PyTorch Linear weight layout"
-    },
-    {
-      "name": "bias",
-      "dtype": "fp32",
-      "shape": [
-        "N"
-      ],
-      "layout": "token_major_contiguous",
-      "placement": "local",
-      "optional": true,
-      "desc": "BF16-valued bias in FP32 storage"
+      "desc": "BF16-valued activation in FP32 storage",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "circuit_port": "x"
     }
   ],
   "outputs": [
@@ -53,7 +35,11 @@
       ],
       "layout": "token_major_contiguous",
       "placement": "local",
-      "desc": "BF16 RNE values represented in FP32 storage"
+      "desc": "BF16 RNE values represented in FP32 storage",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "circuit_port": "y"
     }
   ],
   "scratch": [],
@@ -152,20 +138,32 @@
       {
         "cast": "const float*",
         "name": "A",
-        "source": "activation:a"
+        "source": "activation:a",
+        "ports": [
+          "input:A"
+        ]
       },
       {
         "name": "B",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "cast": "float*",
         "name": "C",
-        "source": "output:c"
+        "source": "output:c",
+        "ports": [
+          "output:C"
+        ]
       },
       {
         "name": "M",
@@ -180,5 +178,36 @@
         "source": "dim:_input_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "gemm.gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "opaque_packed",
+      "placement": "local",
+      "desc": "PyTorch Linear weight layout",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "optional": true,
+      "desc": "BF16-valued bias in FP32 storage",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional"
+    }
+  ]
 }

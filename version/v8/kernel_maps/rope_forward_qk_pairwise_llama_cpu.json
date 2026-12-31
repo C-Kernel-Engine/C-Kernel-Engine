@@ -2,7 +2,15 @@
   "id": "rope_forward_qk_pairwise_llama_cpu",
   "op": "rope",
   "operation_interface": "rope.pairwise_llama_cpu.fp32.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "rope.pairwise_llama_cpu.fp32.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "rope.pairwise_llama_cpu.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "fp32_head_major_llama_cpu",
   "quant": {
     "weight": "none",
@@ -10,28 +18,129 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Query tensor rotated in-place"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Key tensor rotated in-place"},
-    {"name": "cos_cache", "dtype": "fp32", "shape": ["max_T", "rotary_dim", 2], "layout": "row_major", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Read-only precomputed cos/sin cache"},
-    {"name": "sin_cache", "dtype": "fp32", "shape": ["max_T", "rotary_dim", 2], "layout": "row_major", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Read-only precomputed cos/sin cache"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Query tensor rotated in-place"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Key tensor rotated in-place"
+    },
+    {
+      "name": "cos_cache",
+      "dtype": "fp32",
+      "shape": [
+        "max_T",
+        "rotary_dim",
+        2
+      ],
+      "layout": "row_major",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Read-only precomputed cos/sin cache"
+    },
+    {
+      "name": "sin_cache",
+      "dtype": "fp32",
+      "shape": [
+        "max_T",
+        "rotary_dim",
+        2
+      ],
+      "layout": "row_major",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Read-only precomputed cos/sin cache"
+    }
   ],
   "weights": [],
   "activations": [],
   "runtime_buffers": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:q", "desc": "Query tensor after llama.cpp-exact pairwise RoPE (in-place)"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:k", "desc": "Key tensor after llama.cpp-exact pairwise RoPE (in-place)"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:q",
+      "desc": "Query tensor after llama.cpp-exact pairwise RoPE (in-place)"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:k",
+      "desc": "Key tensor after llama.cpp-exact pairwise RoPE (in-place)"
+    }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "D", "rotary_dim"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "D",
+    "rotary_dim"
+  ],
   "params": [
-    {"name": "aligned_head_dim", "dtype": "int32"},
-    {"name": "pos_offset", "dtype": "int32"},
-    {"name": "rotary_dim", "dtype": "int32"}
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32"
+    },
+    {
+      "name": "pos_offset",
+      "dtype": "int32"
+    },
+    {
+      "name": "rotary_dim",
+      "dtype": "int32"
+    }
   ],
   "parallelization": {
-    "supported": ["head", "token"],
-    "preferred": {"prefill": "token", "decode": "head"}
+    "supported": [
+      "head",
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "head"
+    }
   },
   "numerical_contract": {
     "id": "llama_cpu_pairwise_rope_fp32_v1",
@@ -45,35 +154,99 @@
     "determinism": "bit_exact"
   },
   "constraints": {
-    "alignment": {"D": 2},
+    "alignment": {
+      "D": 2
+    },
     "notes": "Provider identity includes ggml-compatible recursive cache and FMA operand order."
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "q", "source": "scratch:q_scratch", "cast": "float*", "ports": ["input:q", "output:q"]},
-      {"name": "k", "source": "scratch:k_scratch", "cast": "float*", "ports": ["input:k", "output:k"]},
-      {"name": "cos_cache", "source": "runtime:rope_cos", "ports": ["input:cos_cache"]},
-      {"name": "sin_cache", "source": "runtime:rope_sin", "ports": ["input:sin_cache"]},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "head_dim", "source": "dim:head_dim"},
-      {"name": "aligned_head_dim", "source": "dim:head_dim"},
-      {"name": "pos_offset", "source": "runtime:pos"},
-      {"name": "rotary_dim", "source": "dim:rotary_dim"}
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:k",
+          "output:k"
+        ]
+      },
+      {
+        "name": "cos_cache",
+        "source": "runtime:rope_cos",
+        "ports": [
+          "input:cos_cache"
+        ]
+      },
+      {
+        "name": "sin_cache",
+        "source": "runtime:rope_sin",
+        "ports": [
+          "input:sin_cache"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "rotary_dim",
+        "source": "dim:rotary_dim"
+      }
     ]
   },
   "impl": {
     "function": "rope_forward_qk_pairwise_llama_cpu",
     "c_declaration": "void rope_forward_qk_pairwise_llama_cpu(float *q, float *k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim);",
-    "sources": ["src/kernels/rope_kernels.c"],
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ],
     "variants": [
-      {"name": "x86_fma", "requires": ["fma"], "compile_flags": ["-mfma"]}
+      {
+        "name": "x86_fma",
+        "requires": [
+          "fma"
+        ],
+        "compile_flags": [
+          "-mfma"
+        ]
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_rope.py"],
+    "unit": [
+      "unittest/test_rope.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "llama.cpp",
@@ -83,5 +256,10 @@
       }
     ]
   },
-  "notes": "Numerically exact llama.cpp CPU consecutive-pair RoPE provider for GLM production parity."
+  "notes": "Numerically exact llama.cpp CPU consecutive-pair RoPE provider for GLM production parity.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

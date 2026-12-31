@@ -19,7 +19,11 @@
       "shape": [
         "C",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -37,14 +45,22 @@
       "shape": [
         "C",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bias",
       "dtype": "fp32",
       "shape": [
         "C"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -55,7 +71,11 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "state_out",
@@ -63,7 +83,11 @@
       "shape": [
         "C",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -121,32 +145,50 @@
       {
         "name": "state_in",
         "source": "activation:state_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_in"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "weight",
         "source": "weight:mamba_conv1d",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
       },
       {
         "name": "bias",
         "source": "weight_f:mamba_conv1d_bias",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "name": "conv_out",
         "source": "output:conv_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:conv_out"
+        ]
       },
       {
         "name": "state_out",
         "source": "output:state_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:state_out"
+        ]
       },
       {
         "name": "rows",
@@ -180,5 +222,6 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "operation_interface": "mamba_conv1d_state_update.mamba2_conv1d_decode_f32.v1"
 }

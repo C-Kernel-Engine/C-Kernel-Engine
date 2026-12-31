@@ -21,7 +21,11 @@
         "T",
         "E"
       ],
-      "desc": "Primary stream buffer updated in-place after tile-order sum"
+      "desc": "Primary stream buffer updated in-place after tile-order sum",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "aux_scratch",
@@ -30,7 +34,11 @@
         "T",
         "E"
       ],
-      "desc": "Secondary stream reused as temporary storage"
+      "desc": "Secondary stream reused as temporary storage",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -41,7 +49,12 @@
         "T",
         "E"
       ],
-      "desc": "Tile-ordered sum written back to the primary stream"
+      "desc": "Tile-ordered sum written back to the primary stream",
+      "alias_of": "input:main_inout",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -64,12 +77,19 @@
       {
         "cast": "float*",
         "name": "main_inout",
-        "source": "output:out"
+        "source": "output:out",
+        "ports": [
+          "input:main_inout",
+          "output:out"
+        ]
       },
       {
         "cast": "float*",
         "name": "aux_scratch",
-        "source": "activation:b"
+        "source": "activation:b",
+        "ports": [
+          "input:aux_scratch"
+        ]
       },
       {
         "name": "grid_h",
@@ -93,5 +113,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "add_stream.add_stream_reorder_2d.v1",
+  "weights": []
 }

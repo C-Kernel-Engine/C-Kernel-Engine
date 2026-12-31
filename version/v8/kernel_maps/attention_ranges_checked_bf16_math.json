@@ -143,7 +143,8 @@
         "threading": {
           "runtime": "ck_threadpool",
           "work_partition": [
-            "serial", "independent_rows"
+            "serial",
+            "independent_rows"
           ],
           "dispatch": [
             "inline",
@@ -332,7 +333,14 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_sigma_bf16_block.py"
+      "tests/test_v8_sigma_bf16_block.py",
+      "tests/test_v8_reki_action_stack.py",
+      "tests/test_v8_drama3_bf16_tower.py",
+      "tests/test_v8_sigma_native_session.py",
+      "tests/test_v8_flux_joint_block.py",
+      "tests/test_v8_cosmos_generator_block.py",
+      "tests/test_v8_cosmos_action_width.py",
+      "tests/test_v8_cosmos_guided_loop.py"
     ],
     "oracle": "PyTorch BF16 scaled_dot_product_attention with forced math backend and explicit allowed key ranges."
   },
