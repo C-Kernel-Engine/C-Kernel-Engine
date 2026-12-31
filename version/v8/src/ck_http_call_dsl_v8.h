@@ -1,24 +1,24 @@
-/* Suppressed-thinking Gemma tool wire. Names and delimited values have
+/* Suppressed-thinking call DSL wire. Names and delimited values have
  * distinct grammars. Do not scan prose or quoted examples for actions. */
 #define GQUOTE "<|\"|>"
-static int gemma_label(const char *name) {
+static int call_dsl_label(const char *name) {
     return tool_name(name) && (isalpha((unsigned char)*name) || *name == '_');
 }
 
-static int gemma_string(FILE *f, const char *s) {
+static int call_dsl_string(FILE *f, const char *s) {
     if (!s || strstr(s, GQUOTE)) return 0;
     fprintf(f, GQUOTE "%s" GQUOTE, s);
     return 1;
 }
 
 /* Jinja dictsort uses a stable, case-insensitive ordering. */
-static int gemma_fields(FILE *f, json_object *obj, int schema) {
+static int call_dsl_fields(FILE *f, json_object *obj, int schema) {
     const char *keys[128];
     int n = 0;
     if (!json_object_is_type(obj, json_type_object)) return 0;
     json_object_object_foreach(obj, name, val) {
         (void)val;
-        if (!gemma_label(name) || n == 128) return 0;
+        if (!call_dsl_label(name) || n == 128) return 0;
         int i = n++;
         while (i && strcasecmp(keys[i-1], name) > 0) {
             keys[i] = keys[i-1];
@@ -38,14 +38,14 @@ static int gemma_fields(FILE *f, json_object *obj, int schema) {
             fputc('{', f);
             if (desc && *desc) {
                 fputs("description:", f);
-                if (!gemma_string(f, desc)) return 0;
+                if (!call_dsl_string(f, desc)) return 0;
                 fputc(',', f);
             }
             fputs("type:" GQUOTE, f);
             for (; *type; ++type) fputc(toupper((unsigned char)*type), f);
             fputs(GQUOTE "}", f);
         } else if (json_object_is_type(v, json_type_string)) {
-            if (!gemma_string(f, string_field(obj, keys[i]))) return 0;
+            if (!call_dsl_string(f, string_field(obj, keys[i]))) return 0;
         } else if (json_object_is_type(v, json_type_array) || json_object_is_type(v, json_type_object))
             return 0;
         else tool_schema_json(f, v);
@@ -54,29 +54,29 @@ static int gemma_fields(FILE *f, json_object *obj, int schema) {
     return 1;
 }
 
-static int gemma_prompt(FILE *f, json_object *defs, const char *system, json_object *turns) {
+static int call_dsl_prompt(FILE *f, json_object *defs, const char *system, json_object *turns) {
     /* The bound tokenizer adds BOS. */
     fputs("<|turn>system\n", f);
     if (system) wire_text(f, system, 0);
     json_object_object_foreach(defs, name, fn) {
-        if (!gemma_label(name)) return 0;
+        if (!call_dsl_label(name)) return 0;
         fprintf(f, "<|tool>declaration:%s{description:", name);
         const char *desc = string_field(fn, "description");
-        if (!gemma_string(f, desc ? desc : "")) return 0;
+        if (!call_dsl_string(f, desc ? desc : "")) return 0;
         fputs(",parameters:{", f);
         json_object *params = json_object_object_get(fn, "parameters");
         json_object *props = json_object_object_get(params, "properties");
         json_object *required = json_object_object_get(params, "required");
         if (props && json_object_object_length(props)) {
             fputs("properties:", f);
-            if (!gemma_fields(f, props, 1)) return 0;
+            if (!call_dsl_fields(f, props, 1)) return 0;
             fputc(',', f);
         }
         if (required && json_object_array_length(required)) {
             fputs("required:[", f);
             for (size_t i = 0; i < json_object_array_length(required); ++i) {
                 if (i) fputc(',', f);
-                if (!gemma_string(f, json_object_get_string(json_object_array_get_idx(required, i)))) return 0;
+                if (!call_dsl_string(f, json_object_get_string(json_object_array_get_idx(required, i)))) return 0;
             }
             fputs("],", f);
         }
@@ -94,11 +94,11 @@ static int gemma_prompt(FILE *f, json_object *defs, const char *system, json_obj
             if (!json_object_is_type(results, json_type_array) || json_object_array_length(results) != 1)
                 return 0;
             const char *recipient = string_field(call, "name");
-            if (!gemma_label(recipient)) return 0;
+            if (!call_dsl_label(recipient)) return 0;
             fprintf(f, "<|tool_call>call:%s", recipient);
-            if (!gemma_fields(f, json_object_object_get(call, "arguments"), 0)) return 0;
+            if (!call_dsl_fields(f, json_object_object_get(call, "arguments"), 0)) return 0;
             fprintf(f, "<tool_call|><|tool_response>response:%s{value:", recipient);
-            if (!gemma_string(f, json_object_get_string(json_object_array_get_idx(results, 0)))) return 0;
+            if (!call_dsl_string(f, json_object_get_string(json_object_array_get_idx(results, 0)))) return 0;
             fputs("}<tool_response|>", f);
             continued = 1;
         } else {
@@ -113,17 +113,17 @@ static int gemma_prompt(FILE *f, json_object *defs, const char *system, json_obj
     return 1;
 }
 
-static json_object *gemma_call(json_object *defs, const char **cursor) {
+static json_object *call_dsl_call(json_object *defs, const char **cursor) {
     char name[65], key[65];
     const char *p = *cursor;
-    if (!consume(&p, "<|tool_call>call:") || !read_label(&p, name, "{") || !gemma_label(name))
+    if (!consume(&p, "<|tool_call>call:") || !read_label(&p, name, "{") || !call_dsl_label(name))
         return NULL;
     json_object *fn = json_object_object_get(defs, name);
     if (!fn) return NULL;
     json_object *args = json_object_new_object();
     p = tool_space(p);
     while (*p != '}') {
-        if (!read_label(&p, key, ":") || !gemma_label(key) || json_object_object_get_ex(args, key, NULL))
+        if (!read_label(&p, key, ":") || !call_dsl_label(key) || json_object_object_get_ex(args, key, NULL))
             goto bad;
         p = tool_space(p);
         if (consume(&p, GQUOTE)) {
