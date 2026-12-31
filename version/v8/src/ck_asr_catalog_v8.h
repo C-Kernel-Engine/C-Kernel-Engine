@@ -38,7 +38,7 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
     for (int j=0; j<2; j++) {
         ModelAPI *api = j ? enc : dec;
         char (*paths)[4096] = slot->paths+3*j;
-        if (!load_model_api(paths[0], api)) {
+        if (load_model_api(paths[0], api) != CK_SESSION_V8_OK) {
             memset(api, 0, sizeof(*api));
             return 0;
         }
@@ -49,7 +49,7 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
                 return 0;
             }
         if (j && enc->handle == dec->handle) { enc->free_fn = NULL; return 0; }
-        if (!validate_runtime_descriptor(&api->descriptor) || initialize_model_api(api, paths[1], paths[2])) return 0;
+        if (initialize_model_api(api, paths[1], paths[2])) return 0;
     }
     if (!(dec->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY) ||
         !(enc->descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
