@@ -1,0 +1,93 @@
+{
+  "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes.v1",
+  "variant": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "head_dim",
+    "workers",
+    "query_tile_size",
+    "concurrent_query_tiles"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
+    "c_declaration": "size_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes(int num_heads, int num_kv_heads, int head_dim, int workers, int query_tile_size, int concurrent_query_tiles);",
+    "sources": [
+      "src/kernels/attention_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "workers",
+        "source": "dim:workers"
+      },
+      {
+        "name": "query_tile_size",
+        "source": "dim:query_tile_size"
+      },
+      {
+        "name": "concurrent_query_tiles",
+        "source": "dim:concurrent_query_tiles"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_workspace_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes]"
+  }
+}

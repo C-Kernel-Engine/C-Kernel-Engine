@@ -1,0 +1,124 @@
+{
+  "id": "gemv_q5_1_q8_1_ref",
+  "op": "gemv",
+  "operation_interface": "gemv.q5_1.q8_1.dense.v1",
+  "variant": "gemv_q5_1_q8_1_ref",
+  "description": "Q5_1 projection. Packed row width must be divisible by 32.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_q5_1_q8_1_ref",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_1",
+    "activation": "q8_1",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x_q8",
+      "dtype": "q8_1",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q5_1",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_q5_1_q8_1_ref",
+    "c_declaration": "void gemv_q5_1_q8_1_ref(float *y, const void *W, const void *x_q8, int M, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_1_q8_1.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "W",
+        "cast": "const void *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "x_q8",
+        "cast": "const void *",
+        "source": "activation:x_q8",
+        "ports": [
+          "input:x_q8"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemv_q5_1_q8_1_ref]"
+  }
+}

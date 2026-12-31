@@ -206,6 +206,16 @@ def validate_graph_slots(
             normalized[name] = slot
 
         ports = _port_table(interface, role)
+        for name, port in ports.items():
+            alias = port.get("circuit_port")
+            if alias is not None and alias in normalized:
+                if name in normalized:
+                    raise _fault(
+                        f"circuit binds the same {role} port twice",
+                        f"context={context}, port={name!r}, circuit_port={alias!r}",
+                        "use exactly one spelling for the port.",
+                    )
+                normalized[name] = normalized.pop(alias)
         required = {
             name for name, port in ports.items()
             if str(port.get("consumption", "required")) == "required"

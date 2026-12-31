@@ -180,6 +180,26 @@ def generate_ir_lower_3(lowered_ir: Dict, mode: str) -> Dict:
         func = op.get("function", op.get("kernel", "unknown"))
         kernel_id = str(op.get("kernel", "") or "").strip()
         call_abi_entry = kernel_call_abis.get(kernel_id)
+        op_name = op.get("op", "")
+        layout_bridge = op_name in (
+            "transpose_qkv_to_head_major",
+            "transpose_kv_to_head_major",
+            "transpose_attn_out_to_token_major",
+            "transpose_cross_q_to_head_major",
+            "transpose_cross_kv_to_head_major",
+            "transpose_cross_attn_out_to_token_major",
+        )
+        if layout_bridge and call_abi_entry is not None:
+            # Lower 1 marks an in-place buffer move. The selected converter
+            # owns its out-of-place C function and physical direction.
+            conversion = physical_maps.get(kernel_id, {}).get("layout_conversion", {})
+            expected = ("token_major_contiguous", "head_major_contiguous")
+            if op_name.endswith("_to_token_major"):
+                expected = expected[::-1]
+            if (conversion.get("from_layout"), conversion.get("to_layout")) != expected:
+                raise RuntimeError(f"HARD CALL ABI FAULT: {kernel_id!r} cannot implement {op_name!r}")
+            if func == "transpose_inplace":
+                func = call_abi_entry["function"]
         governed = "resolved_contract" in op or "resolved_execution" in op
         binding_owner = "kernel_map" if call_abi_entry is not None else "legacy_compatibility"
         if call_abi_entry is not None:
@@ -200,15 +220,7 @@ def generate_ir_lower_3(lowered_ir: Dict, mode: str) -> Dict:
         # Prefill codegen materializes the data movement based on op type.
         # If we drop these ops here, generated prefill C skips all required
         # token-major <-> head-major transposes and attention consumes wrong layouts.
-        op_name = op.get("op", "")
-        if op_name in (
-            "transpose_qkv_to_head_major",
-            "transpose_kv_to_head_major",
-            "transpose_attn_out_to_token_major",
-            "transpose_cross_q_to_head_major",
-            "transpose_cross_kv_to_head_major",
-            "transpose_cross_attn_out_to_token_major",
-        ):
+        if layout_bridge:
             transpose_op = {
                 "idx": op.get("idx", -1),
                 "kernel": kernel_id,

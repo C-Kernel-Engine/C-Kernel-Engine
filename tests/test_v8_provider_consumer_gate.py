@@ -34,10 +34,14 @@ def test_partial_coverage_and_new_map(checkout, monkeypatch, capsys):
     (checkout / "include/packing.h").write_text("/* changed packing */")
     subprocess.run(["git", "add", "."], cwd=checkout, check=True)
     monkeypatch.setattr(sys, "argv", ["check", "--changed-since", "HEAD", "--staged", "--list"])
-    assert gate.main() == 0
+    with pytest.raises(SystemExit) as failure:
+        gate.main()
+    assert failure.value.code == 1
     output = capsys.readouterr().out
     assert "No registered generated consumer: version/v8/kernel_maps/legacy.json" in output
-    assert "tests/test_fixture.py::test_a covered.json" in output
+    (checkout / "include/packing.h").write_text("")
+    subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+    assert gate.main() == 0
 
     (checkout / gate.MAPS / "new.json").write_text('{"impl":{"sources":["kernel.c"]}}')
     subprocess.run(["git", "add", "."], cwd=checkout, check=True)

@@ -14,12 +14,20 @@
     {
       "name": "positions",
       "dtype": "i32",
-      "shape": [4, "T"],
+      "shape": [
+        4,
+        "T"
+      ],
       "desc": "Merged 2D position streams [y | x | y | x] flattened over tokens"
     }
   ],
   "scratch": [],
-  "dims": ["grid_h", "grid_w", "merge_size", "T"],
+  "dims": [
+    "grid_h",
+    "grid_w",
+    "merge_size",
+    "T"
+  ],
   "params": [
     {
       "name": "grid_h",
@@ -40,11 +48,43 @@
   "impl": {
     "function": "vision_position_ids_2d_merge",
     "c_declaration": "void vision_position_ids_2d_merge(int32_t *positions, int grid_h, int grid_w, int merge_size);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"],
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "oracle": "PyTorch merge-major 2D position traversal"
   },
-  "notes": "Build merged vision position IDs for 2D M-RoPE style encoders."
+  "notes": "Build merged vision position IDs for 2D M-RoPE style encoders.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "int32_t*",
+        "name": "positions",
+        "source": "output:positions"
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "merge_size",
+        "source": "dim:merge_size"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

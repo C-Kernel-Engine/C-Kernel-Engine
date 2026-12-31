@@ -1,6 +1,11 @@
 {
   "numerical_contract": "unit_scale_shared_qkv_flash_sliding_gemma4",
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "attention_forward_decode_head_major_shared_kv_sliding_gemma4",
   "op": "attention_sliding",
   "variant": "fp32_decode_head_major_shared_kv_sliding",
@@ -10,20 +15,112 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q_token", "dtype": "fp32", "shape": ["H", "D"]},
-    {"name": "k_cache", "dtype": "fp32", "shape": ["H", "T", "D"]},
-    {"name": "v_cache", "dtype": "fp32", "shape": ["H", "T", "D"]}
+    {
+      "name": "q_token",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ]
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ]
+    }
   ],
   "outputs": [
-    {"name": "out_token", "dtype": "fp32", "shape": ["H", "D"]}
+    {
+      "name": "out_token",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ]
+    }
   ],
   "scratch": [],
-  "dims": ["H", "T", "D"],
+  "dims": [
+    "H",
+    "T",
+    "D"
+  ],
   "params": [],
   "impl": {
     "function": "attention_forward_decode_head_major_shared_kv_sliding_gemma4",
     "c_declaration": "void attention_forward_decode_head_major_shared_kv_sliding_gemma4(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window);",
-    "sources": ["src/kernels/attention_kernels_sliding.c"]
+    "sources": [
+      "src/kernels/attention_kernels_sliding.c",
+      "src/kernels/attention_kernels.c",
+      "src/kernels/attention_flash_true.c"
+    ]
   },
-  "notes": "Gemma4 assistant sliding decode attention over a cache populated from the q-only stream."
+  "notes": "Gemma4 assistant sliding decode attention over a cache populated from the q-only stream.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "q_token",
+        "source": "scratch:q_scratch"
+      },
+      {
+        "cast": "const float*",
+        "name": "k_cache",
+        "source": "runtime:kv_cache_k_layer"
+      },
+      {
+        "cast": "const float*",
+        "name": "v_cache",
+        "source": "runtime:kv_cache_v_layer"
+      },
+      {
+        "cast": "float*",
+        "name": "out_token",
+        "source": "output:out"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "runtime:kv_tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "sliding_window",
+        "source": "dim:sliding_window"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }
