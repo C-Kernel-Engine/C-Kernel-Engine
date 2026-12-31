@@ -1,6 +1,8 @@
 {
   "id": "gemv_q5_k",
-  "batch_decode_two_rows": {"provider_id": "gemm_nt_q5_k"},
+  "batch_decode_two_rows": {
+    "provider_id": "gemm_nt_q5_k"
+  },
   "op": "gemv",
   "variant": "q5_k_w_fp32_a_fp32_out",
   "quant": {
@@ -9,39 +11,88 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["K"], "desc": "Input vector [K] (FP32)"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "desc": "Input vector [K] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "W", "dtype": "q5_k", "shape": ["M", "K"], "desc": "Weight matrix [rows, cols] Q5_K quantized"}
+    {
+      "name": "W",
+      "dtype": "q5_k",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Weight matrix [rows, cols] Q5_K quantized",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["M"], "desc": "Output vector [M] = W @ x"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "K"],
+  "dims": [
+    "M",
+    "K"
+  ],
   "constraints": {
-    "alignment": {"K": 256},
+    "alignment": {
+      "K": 256
+    },
     "notes": "Q5_K uses 256-value super-blocks; K should be a multiple of 256."
   },
   "impl": {
     "function": "gemv_q5_k",
     "c_declaration": "void gemv_q5_k(float *y, const void *W, const float *x, int M, int K);",
-    "sources": ["src/kernels/gemm_kernels_q5_k.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_q5_k.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "q5_k_weight_q8_k_input_avx2_fma_fp32_output",
       "status": "validated",
-      "phases": ["decode"],
+      "phases": [
+        "decode"
+      ],
       "function": "gemv_q5_k",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -58,31 +109,98 @@
     "schema_version": 1,
     "kind": "aarch64_q5_k_q8_k_gemv",
     "selection": "advisory",
-    "reduction_axes": ["K"],
+    "reduction_axes": [
+      "K"
+    ],
     "split_reduction": false,
     "max_k": 32768,
     "reference": "q5_k_q8_k_ref",
     "compiled_paths": [
-      {"build": "generic", "provider": "q5_k_q8_k_ref", "required_isa": ["asimd"], "lanes": 8, "reduction": "stride8_ordered"},
-      {"build": "strided", "provider": "q5_k_q8_k_neon_strided", "required_isa": ["asimd"], "lanes": 8, "reduction": "stride8_ordered"},
-      {"build": "sdot", "provider": "q5_k_q8_k_neon_sdot", "required_isa": ["asimddp"], "lanes": 8, "reduction": "consecutive4_ordered"}
+      {
+        "build": "generic",
+        "provider": "q5_k_q8_k_ref",
+        "required_isa": [
+          "asimd"
+        ],
+        "lanes": 8,
+        "reduction": "stride8_ordered"
+      },
+      {
+        "build": "strided",
+        "provider": "q5_k_q8_k_neon_strided",
+        "required_isa": [
+          "asimd"
+        ],
+        "lanes": 8,
+        "reduction": "stride8_ordered"
+      },
+      {
+        "build": "sdot",
+        "provider": "q5_k_q8_k_neon_sdot",
+        "required_isa": [
+          "asimddp"
+        ],
+        "lanes": 8,
+        "reduction": "consecutive4_ordered"
+      }
     ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "y", "source": "output:y", "cast": "float*"},
-      {"name": "W", "source": "weight:_first_weight"},
-      {"name": "x", "source": "activation:x", "cast": "const float*"},
-      {"name": "M", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "W",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_q5_k_q8_k_neon_parity.py", "tests/test_v8_circuit_providers.py", "unittest/test_q5k_q8k_llama_production.cpp"],
+    "unit": [
+      "unittest/test_q5_k_q8_k_neon_parity.py",
+      "tests/test_v8_circuit_providers.py",
+      "unittest/test_q5k_q8k_llama_production.cpp",
+      "tests/test_v8_comparison_replay.py"
+    ],
     "parity": [
-      {"kind": "llamacpp", "command": "make test-q5k-q8k-llama-production", "tolerance": "0"}
+      {
+        "kind": "llamacpp",
+        "command": "make test-q5k-q8k-llama-production",
+        "tolerance": "0"
+      }
     ]
   },
-  "notes": "GEMV for Q5_K weights with FP32 activation input; kernel quantizes activations internally to Q8_K for llama-compatible dot math. Q5_K: 5-bit super-block quant with nested scales/mins. On AArch64, CK_ARM_Q5K_STRIDED=1 builds the row dot with eight strided NEON lanes. The SDOT default groups consecutive terms. Compare the strided dot against CK_DEBUG_Q5K_GENERIC_DOT=1 under the same compiler contraction policy."
+  "notes": "GEMV for Q5_K weights with FP32 activation input; kernel quantizes activations internally to Q8_K for llama-compatible dot math. Q5_K: 5-bit super-block quant with nested scales/mins. On AArch64, CK_ARM_Q5K_STRIDED=1 builds the row dot with eight strided NEON lanes. The SDOT default groups consecutive terms. Compare the strided dot against CK_DEBUG_Q5K_GENERIC_DOT=1 under the same compiler contraction policy.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "gemv.gemv_q5_k.v1"
 }

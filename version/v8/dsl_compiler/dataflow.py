@@ -1446,7 +1446,7 @@ OP_DATAFLOW = {
         },
     },
     "partial_rope_concat": {
-        "inputs": {"q_packed": "q_scratch", "k_nope": "k_nope", "k_pe": "compressed_kv"},
+        "inputs": {"q_packed": "q_scratch", "k_nope": "k_nope", "kv_a_packed": "compressed_kv"},
         "outputs": {
             "query": {"slot": "q_scratch", "dtype": "fp32"},
             "key": {"slot": "k_scratch", "dtype": "fp32"},

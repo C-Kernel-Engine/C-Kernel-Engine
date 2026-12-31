@@ -5,11 +5,21 @@
   "mode": "prefill",
   "contract_schema_version": 1,
   "provides": {
-    "execution.phase": ["prefill"],
-    "tensor.q.dtype": ["fp32"],
-    "tensor.kv.dtype": ["fp32"],
-    "tensor.layout": ["head_major"],
-    "numerics.attention_reduction": ["f16_kv_tiled64_fp32_softmax_fp64_sum_update"]
+    "execution.phase": [
+      "prefill"
+    ],
+    "tensor.q.dtype": [
+      "fp32"
+    ],
+    "tensor.kv.dtype": [
+      "fp32"
+    ],
+    "tensor.layout": [
+      "head_major"
+    ],
+    "numerics.attention_reduction": [
+      "f16_kv_tiled64_fp32_softmax_fp64_sum_update"
+    ]
   },
   "supported_reductions": {
     "f16_kv_tiled64_fp32_softmax_fp64_sum_update": {
@@ -43,71 +53,231 @@
     },
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_query_blocks"],
-      "dispatch": ["ck_threadpool_dispatch_n"],
+      "work_partition": [
+        "independent_query_blocks"
+      ],
+      "dispatch": [
+        "ck_threadpool_dispatch_n"
+      ],
       "reduction_order_effect": "contract_defined"
     }
   },
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "FP32 query tensor"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "FP32 query tensor",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [],
   "activations": [],
   "runtime_buffers": [
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "S", "D"], "desc": "K tensor rounded through FP16 on tile load"},
-    {"name": "v", "dtype": "fp32", "shape": ["KV", "S", "D"], "desc": "V tensor rounded through FP16 on tile load"}
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
+      "desc": "K tensor rounded through FP16 on tile load"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
+      "desc": "V tensor rounded through FP16 on tile load"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "FP32 attention output"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "FP32 attention output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [
-    {"name": "thread_tiles", "dtype": "fp32", "size_bytes": "per_thread((336*D)+(D*64)+(64*D)+(336*64)+(336*D)+(2*336))", "desc": "Maximum bounded query, key, value, score, output, and softmax-state tiles"}
+    {
+      "name": "thread_tiles",
+      "dtype": "fp32",
+      "size_bytes": "per_thread((336*D)+(D*64)+(64*D)+(336*64)+(336*D)+(2*336))",
+      "desc": "Maximum bounded query, key, value, score, output, and softmax-state tiles"
+    }
   ],
-  "dims": ["H", "KV", "T", "S", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "S",
+    "D"
+  ],
   "params": [
-    {"name": "kv_stride_tokens", "dtype": "int32", "desc": "K/V token stride"},
-    {"name": "head_dim", "dtype": "int32", "desc": "Logical head width"},
-    {"name": "aligned_head_dim", "dtype": "int32", "desc": "Physical head stride"}
+    {
+      "name": "kv_stride_tokens",
+      "dtype": "int32",
+      "desc": "K/V token stride"
+    },
+    {
+      "name": "head_dim",
+      "dtype": "int32",
+      "desc": "Logical head width"
+    },
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32",
+      "desc": "Physical head stride"
+    }
   ],
   "parallelization": {
-    "supported": ["query_blocks"],
-    "preferred": {"prefill": "query_blocks"},
+    "supported": [
+      "query_blocks"
+    ],
+    "preferred": {
+      "prefill": "query_blocks"
+    },
     "strategies": [
-      {"name": "query_blocks", "partition_dim": "H*T", "param_style": "ith_nth", "notes": "Contiguous head/query row ranges; each query retains ascending key-tile reduction order."}
+      {
+        "name": "query_blocks",
+        "partition_dim": "H*T",
+        "param_style": "ith_nth",
+        "notes": "Contiguous head/query row ranges; each query retains ascending key-tile reduction order."
+      }
     ]
   },
   "constraints": {
-    "alignment": {"D": 1, "T": 1},
+    "alignment": {
+      "D": 1,
+      "T": 1
+    },
     "notes": "Full bidirectional attention. num_heads must be divisible by num_kv_heads, aligned_head_dim >= head_dim, and kv_stride_tokens >= num_tokens. Query tile 64 is used below 1536 tokens and query tile 336 at or above 1536; both preserve the same ascending 64-key reduction order."
   },
   "impl": {
     "function": "attention_forward_full_head_major_gqa_tiled_f16kv_fp32_strided",
     "c_declaration": "void attention_forward_full_head_major_gqa_tiled_f16kv_fp32_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);",
-    "sources": ["src/kernels/attention_kernels.c", "src/kernels/softmax_kernels.c"],
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma", "f16c"], "compile_flags": ["-mavx2", "-mfma", "-mf16c"]},
-      {"name": "portable", "requires": [], "compile_flags": []}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma",
+          "f16c"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma",
+          "-mf16c"
+        ]
+      },
+      {
+        "name": "portable",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py", "unittest/test_attention_full.py"],
-    "oracle": ["version/v8/scripts/replay_attention_from_dumps_v8.py --mode tiled_f16kv"]
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "unittest/test_attention_full.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
+    "oracle": [
+      "version/v8/scripts/replay_attention_from_dumps_v8.py --mode tiled_f16kv"
+    ]
   },
   "notes": "Contract-selected GGML-compatible tiled full attention. Query batching uses a measured token threshold that has no numerical effect. This provider is additive and does not replace online or BF16 SDPA contracts.",
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "q", "source": "scratch:q_scratch", "cast": "float*"},
-      {"name": "k", "source": "scratch:k_scratch", "cast": "float*"},
-      {"name": "v", "source": "scratch:v_scratch", "cast": "float*"},
-      {"name": "output", "source": "output:out", "cast": "float*"},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "head_dim", "source": "dim:head_dim"},
-      {"name": "aligned_head_dim", "source": "dim:head_dim"},
-      {"name": "kv_stride_tokens", "source": "dim:max_seq_len"}
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "float*"
+      },
+      {
+        "name": "v",
+        "source": "scratch:v_scratch",
+        "cast": "float*"
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:max_seq_len"
+      }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "attention.attention_forward_full_head_major_gqa_tiled_f16kv_fp32_strided.v1"
 }

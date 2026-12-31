@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "gate",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -36,7 +44,11 @@
       "dtype": "fp32",
       "shape": [
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -47,7 +59,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -114,22 +130,34 @@
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "gate",
         "source": "activation:gate",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
       },
       {
         "name": "weight",
         "source": "weight:ssm_norm",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
       },
       {
         "name": "out",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "rows",
@@ -148,5 +176,6 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_norm_gate.recurrent_norm_gate_forward.v1"
 }

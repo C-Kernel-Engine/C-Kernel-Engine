@@ -15,7 +15,11 @@
         "num_heads",
         "head_dim"
       ],
-      "desc": "Query for single token [num_heads, head_dim]"
+      "desc": "Query for single token [num_heads, head_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_cache",
@@ -25,7 +29,11 @@
         "cache_capacity",
         "head_dim"
       ],
-      "desc": "K cache [num_kv_heads, max_seq_len, head_dim]"
+      "desc": "K cache [num_kv_heads, max_seq_len, head_dim]",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v_cache",
@@ -35,7 +43,11 @@
         "cache_capacity",
         "head_dim"
       ],
-      "desc": "V cache [num_kv_heads, max_seq_len, head_dim]"
+      "desc": "V cache [num_kv_heads, max_seq_len, head_dim]",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -46,7 +58,11 @@
         "num_heads",
         "head_dim"
       ],
-      "desc": "Output for single token [num_heads, head_dim]"
+      "desc": "Output for single token [num_heads, head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -109,22 +125,34 @@
       {
         "cast": "const float*",
         "name": "q_token",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q_token"
+        ]
       },
       {
         "cast": "const float*",
         "name": "k_cache",
-        "source": "runtime:kv_cache_k_layer"
+        "source": "runtime:kv_cache_k_layer",
+        "ports": [
+          "input:k_cache"
+        ]
       },
       {
         "cast": "const float*",
         "name": "v_cache",
-        "source": "runtime:kv_cache_v_layer"
+        "source": "runtime:kv_cache_v_layer",
+        "ports": [
+          "input:v_cache"
+        ]
       },
       {
         "cast": "float*",
         "name": "out_token",
-        "source": "output:out"
+        "source": "output:out",
+        "ports": [
+          "output:out_token"
+        ]
       },
       {
         "name": "num_heads",
@@ -160,5 +188,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "attention_sliding.attention_forward_decode_head_major_gqa_flash_sliding_gemma4.v1",
+  "weights": []
 }

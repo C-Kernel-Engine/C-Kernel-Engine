@@ -2,55 +2,185 @@
   "id": "mrope_qk_text_imrope_positions_bf16_pytorch_storage",
   "op": "rope",
   "operation_interface": "mrope.text_imrope_positions.bf16_pytorch_storage.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "mrope.text_imrope_positions.bf16_pytorch_storage.v1", "phases": ["prefill"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "mrope.text_imrope_positions.bf16_pytorch_storage.v1",
+    "phases": [
+      "prefill"
+    ]
+  },
   "variant": "fp32_head_major_text_imrope_positions_pytorch_bf16_storage",
-  "quant": {"weight": "none", "activation": "fp32", "output": "bf16"},
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "bf16"
+  },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Query tensor [heads, tokens, head_dim] rotated in-place (fp32 buffer, BF16 storage semantics)"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "scratch", "consumption": "required", "desc": "Key tensor [kv_heads, tokens, head_dim] rotated in-place (fp32 buffer, BF16 storage semantics)"},
-    {"name": "positions", "dtype": "i32", "shape": [4, "T"], "layout": "row_major", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Explicit 4-section M-RoPE positions [4, num_tokens] (int32, section-major)"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Query tensor [heads, tokens, head_dim] rotated in-place (fp32 buffer, BF16 storage semantics)"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Key tensor [kv_heads, tokens, head_dim] rotated in-place (fp32 buffer, BF16 storage semantics)"
+    },
+    {
+      "name": "positions",
+      "dtype": "i32",
+      "shape": [
+        4,
+        "T"
+      ],
+      "layout": "row_major",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Explicit 4-section M-RoPE positions [4, num_tokens] (int32, section-major)"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:q", "desc": "Query tensor after explicit-position interleaved M-RoPE, BF16 RNE storage values in the same fp32 buffer"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "D"], "layout": "head_major_contiguous", "access": "write", "storage_class": "scratch", "consumption": "required", "alias_of": "input:k", "desc": "Key tensor after explicit-position interleaved M-RoPE, BF16 RNE storage values in the same fp32 buffer"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:q",
+      "desc": "Query tensor after explicit-position interleaved M-RoPE, BF16 RNE storage values in the same fp32 buffer"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "alias_of": "input:k",
+      "desc": "Key tensor after explicit-position interleaved M-RoPE, BF16 RNE storage values in the same fp32 buffer"
+    }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "D", "n_dims"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "D",
+    "n_dims"
+  ],
   "params": [
-    {"name": "aligned_head_dim", "dtype": "int32"},
-    {"name": "n_dims", "dtype": "int32"},
-    {"name": "section_0", "dtype": "int32"},
-    {"name": "section_1", "dtype": "int32"},
-    {"name": "section_2", "dtype": "int32"},
-    {"name": "section_3", "dtype": "int32"},
-    {"name": "n_ctx_orig", "dtype": "int32"},
-    {"name": "freq_base", "dtype": "fp32"},
-    {"name": "freq_scale", "dtype": "fp32"},
-    {"name": "ext_factor", "dtype": "fp32"},
-    {"name": "attn_factor", "dtype": "fp32"},
-    {"name": "beta_fast", "dtype": "fp32"},
-    {"name": "beta_slow", "dtype": "fp32"}
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32"
+    },
+    {
+      "name": "n_dims",
+      "dtype": "int32"
+    },
+    {
+      "name": "section_0",
+      "dtype": "int32"
+    },
+    {
+      "name": "section_1",
+      "dtype": "int32"
+    },
+    {
+      "name": "section_2",
+      "dtype": "int32"
+    },
+    {
+      "name": "section_3",
+      "dtype": "int32"
+    },
+    {
+      "name": "n_ctx_orig",
+      "dtype": "int32"
+    },
+    {
+      "name": "freq_base",
+      "dtype": "fp32"
+    },
+    {
+      "name": "freq_scale",
+      "dtype": "fp32"
+    },
+    {
+      "name": "ext_factor",
+      "dtype": "fp32"
+    },
+    {
+      "name": "attn_factor",
+      "dtype": "fp32"
+    },
+    {
+      "name": "beta_fast",
+      "dtype": "fp32"
+    },
+    {
+      "name": "beta_slow",
+      "dtype": "fp32"
+    }
   ],
   "impl": {
     "function": "mrope_qk_text_imrope_positions_bf16_pytorch_storage",
     "c_declaration": "void mrope_qk_text_imrope_positions_bf16_pytorch_storage(float *q, float *k, const int32_t *positions, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int n_dims, int section_0, int section_1, int section_2, int section_3, int n_ctx_orig, float freq_base, float freq_scale, float ext_factor, float attn_factor, float beta_fast, float beta_slow);",
-    "sources": ["src/kernels/rope_kernels.c"]
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "text_imrope_positions_bf16_input_pytorch_bf16_compute_bf16_output",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "mrope_qk_text_imrope_positions_bf16_pytorch_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -66,35 +196,115 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "float*", "name": "q", "source": "output:q", "ports": ["input:q", "output:q"]},
-      {"cast": "float*", "name": "k", "source": "output:k", "ports": ["input:k", "output:k"]},
-      {"cast": "const int32_t*", "name": "positions", "source": "activation:positions", "ports": ["input:positions"]},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "head_dim", "source": "dim:head_dim"},
-      {"name": "aligned_head_dim", "source": "dim:head_dim"},
-      {"name": "n_dims", "source": "dim:n_dims"},
-      {"name": "section_0", "source": "dim:section_0"},
-      {"name": "section_1", "source": "dim:section_1"},
-      {"name": "section_2", "source": "dim:section_2"},
-      {"name": "section_3", "source": "dim:section_3"},
-      {"name": "n_ctx_orig", "source": "dim:n_ctx_orig"},
-      {"name": "freq_base", "source": "dim:freq_base"},
-      {"name": "freq_scale", "source": "dim:freq_scale"},
-      {"name": "ext_factor", "source": "dim:ext_factor"},
-      {"name": "attn_factor", "source": "dim:attn_factor"},
-      {"name": "beta_fast", "source": "dim:beta_fast"},
-      {"name": "beta_slow", "source": "dim:beta_slow"}
+      {
+        "cast": "float*",
+        "name": "q",
+        "source": "output:q",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "k",
+        "source": "output:k",
+        "ports": [
+          "input:k",
+          "output:k"
+        ]
+      },
+      {
+        "cast": "const int32_t*",
+        "name": "positions",
+        "source": "activation:positions",
+        "ports": [
+          "input:positions"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "n_dims",
+        "source": "dim:n_dims"
+      },
+      {
+        "name": "section_0",
+        "source": "dim:section_0"
+      },
+      {
+        "name": "section_1",
+        "source": "dim:section_1"
+      },
+      {
+        "name": "section_2",
+        "source": "dim:section_2"
+      },
+      {
+        "name": "section_3",
+        "source": "dim:section_3"
+      },
+      {
+        "name": "n_ctx_orig",
+        "source": "dim:n_ctx_orig"
+      },
+      {
+        "name": "freq_base",
+        "source": "dim:freq_base"
+      },
+      {
+        "name": "freq_scale",
+        "source": "dim:freq_scale"
+      },
+      {
+        "name": "ext_factor",
+        "source": "dim:ext_factor"
+      },
+      {
+        "name": "attn_factor",
+        "source": "dim:attn_factor"
+      },
+      {
+        "name": "beta_fast",
+        "source": "dim:beta_fast"
+      },
+      {
+        "name": "beta_slow",
+        "source": "dim:beta_slow"
+      }
     ]
   },
   "tests": {
     "unit": [
-      "unittest/bf16/test_text_mrope_positions_pytorch_bf16.py"
+      "unittest/bf16/test_text_mrope_positions_pytorch_bf16.py",
+      "tests/test_v8_comparison_replay.py"
     ],
     "production_shapes": [
       "H=32,Hkv=8,T=1026,D=128"
     ],
     "oracle": "PyTorch Qwen3-VL explicit-position multimodal rotary embedding"
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

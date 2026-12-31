@@ -45,12 +45,15 @@
     "function": "gelu_pytorch_tanh_bf16_storage",
     "c_declaration": "void gelu_pytorch_tanh_bf16_storage(float *data, size_t n);",
     "sources": [
-      "src/kernels/gelu_kernels.c"
+      "src/kernels/gelu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "tests": {
     "unit": [
-      "unittest/bf16/test_gelu_pytorch_tanh_storage_bf16.py"
+      "unittest/bf16/test_gelu_pytorch_tanh_storage_bf16.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
   "notes": "PyTorch tanh GELU with explicit BF16 input/output storage boundaries.",
@@ -67,8 +70,12 @@
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["output_tiles"],
-          "dispatch": ["ck_threadpool_dispatch_n"],
+          "work_partition": [
+            "output_tiles"
+          ],
+          "dispatch": [
+            "ck_threadpool_dispatch_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -80,8 +87,7 @@
         "split_strategy": "independent_outputs"
       }
     }
-  ]
-,
+  ],
   "call_abi": {
     "version": 1,
     "params": [
@@ -89,12 +95,20 @@
         "cast": "float*",
         "name": "data",
         "source": "output:out",
-        "ports": ["input:x", "output:out"]
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
       },
       {
         "name": "n",
         "source": "dim:gelu_elems"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

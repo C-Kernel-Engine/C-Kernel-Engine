@@ -184,7 +184,8 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_tabpfn_v1.py"
+      "tests/test_v8_tabpfn_v1.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
   "notes": "LP64 vsErf evaluates the erf GELU formula in FP32. CK_BLAS_LIBRARY must export the vector erf entry. Staged output, no change on failure. Independent row ranges share the CKE worker pool; use sequential external math."

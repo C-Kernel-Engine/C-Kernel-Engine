@@ -19,7 +19,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_state_out",
@@ -28,7 +32,11 @@
         "H",
         "D",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "q",
@@ -36,7 +44,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -44,7 +56,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -52,21 +68,33 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "g",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "beta",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "state_in",
@@ -75,7 +103,11 @@
         "H",
         "D",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "state_out",
@@ -84,7 +116,11 @@
         "H",
         "D",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -96,7 +132,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k",
@@ -104,7 +144,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_v",
@@ -112,21 +156,33 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_g",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_beta",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_state_in",
@@ -135,7 +191,11 @@
         "H",
         "D",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -204,77 +264,122 @@
       {
         "name": "d_out",
         "source": "activation:d_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
       },
       {
         "name": "d_state_out",
         "source": "activation:d_state_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_state_out"
+        ]
       },
       {
         "name": "q",
         "source": "activation:q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
         "source": "activation:k",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
       },
       {
         "name": "v",
         "source": "activation:v",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
       },
       {
         "name": "g",
         "source": "activation:g",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:g"
+        ]
       },
       {
         "name": "beta",
         "source": "activation:beta",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:beta"
+        ]
       },
       {
         "name": "state_in",
         "source": "activation:state_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_in"
+        ]
       },
       {
         "name": "state_out",
         "source": "activation:state_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_out"
+        ]
       },
       {
         "name": "d_q",
         "source": "output:d_q",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_q"
+        ]
       },
       {
         "name": "d_k",
         "source": "output:d_k",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_k"
+        ]
       },
       {
         "name": "d_v",
         "source": "output:d_v",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_v"
+        ]
       },
       {
         "name": "d_g",
         "source": "output:d_g",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_g"
+        ]
       },
       {
         "name": "d_beta",
         "source": "output:d_beta",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_beta"
+        ]
       },
       {
         "name": "d_state_in",
         "source": "output:d_state_in",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_state_in"
+        ]
       },
       {
         "name": "num_heads",
@@ -289,5 +394,6 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_backward_f32.v1"
 }

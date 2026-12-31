@@ -20,7 +20,11 @@
         "rows",
         "q_dim"
       ],
-      "desc": "Gradient of normalized recurrent Q"
+      "desc": "Gradient of normalized recurrent Q",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k_out",
@@ -29,7 +33,11 @@
         "rows",
         "k_dim"
       ],
-      "desc": "Gradient of normalized recurrent K"
+      "desc": "Gradient of normalized recurrent K",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "q",
@@ -38,7 +46,11 @@
         "rows",
         "q_dim"
       ],
-      "desc": "Original recurrent Q rows before normalization"
+      "desc": "Original recurrent Q rows before normalization",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -47,7 +59,11 @@
         "rows",
         "k_dim"
       ],
-      "desc": "Original recurrent K rows before normalization"
+      "desc": "Original recurrent K rows before normalization",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -60,7 +76,11 @@
         "rows",
         "q_dim"
       ],
-      "desc": "Gradient w.r.t. recurrent Q input"
+      "desc": "Gradient w.r.t. recurrent Q input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k",
@@ -69,7 +89,11 @@
         "rows",
         "k_dim"
       ],
-      "desc": "Gradient w.r.t. recurrent K input"
+      "desc": "Gradient w.r.t. recurrent K input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -153,32 +177,50 @@
       {
         "name": "d_q_out",
         "source": "activation:d_q_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_q_out"
+        ]
       },
       {
         "name": "d_k_out",
         "source": "activation:d_k_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_k_out"
+        ]
       },
       {
         "name": "q",
         "source": "activation:q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
         "source": "activation:k",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
       },
       {
         "name": "d_q",
         "source": "output:d_q",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_q"
+        ]
       },
       {
         "name": "d_k",
         "source": "output:d_k",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_k"
+        ]
       },
       {
         "name": "rows",
@@ -201,5 +243,6 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_qk_l2_norm.recurrent_qk_l2_norm_backward_f32.v1"
 }

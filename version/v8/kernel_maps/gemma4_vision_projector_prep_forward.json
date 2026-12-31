@@ -21,7 +21,11 @@
         "T",
         "E"
       ],
-      "desc": "Pooled Gemma4V visual tokens"
+      "desc": "Pooled Gemma4V visual tokens",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -32,7 +36,11 @@
         "T",
         "E"
       ],
-      "desc": "Scaled and unit-RMS-normalized projector input"
+      "desc": "Scaled and unit-RMS-normalized projector input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -66,12 +74,18 @@
       {
         "cast": "const float*",
         "name": "input",
-        "source": "activation:input"
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:output"
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "tokens",
@@ -95,5 +109,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "projector_prep.gemma4_vision_projector_prep_forward.v1",
+  "weights": []
 }

@@ -9,44 +9,110 @@
     "output": "fp32_bf16_values"
   },
   "inputs": [
-    {"name": "conv_x", "dtype": "fp32", "shape": ["S", "C", "K-1+T"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "C",
+        "K-1+T"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [
-    {"name": "kernel", "dtype": "fp32", "shape": ["C", "K"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}
+    {
+      "name": "kernel",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "K"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["S", "T", "C"], "layout": "contiguous", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "T",
+        "C"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
-  "dims": ["K", "C", "T", "S"],
+  "dims": [
+    "K",
+    "C",
+    "T",
+    "S"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["channel", "sequence"],
-    "preferred": {"prefill": "channel", "decode": "channel"},
+    "supported": [
+      "channel",
+      "sequence"
+    ],
+    "preferred": {
+      "prefill": "channel",
+      "decode": "channel"
+    },
     "strategies": [
-      {"name": "channel", "partition_dim": "C", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "channel",
+        "partition_dim": "C",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "ssm_conv1d_forward_pytorch_bf16_storage",
     "c_declaration": "void ssm_conv1d_forward_pytorch_bf16_storage(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
-    "sources": ["src/kernels/ssm_kernels.c"],
+    "sources": [
+      "src/kernels/ssm_kernels.c"
+    ],
     "variants": [
-      {"name": "ref_bf16_store", "requires": [], "compile_flags": []}
+      {
+        "name": "ref_bf16_store",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "ssm_conv1d_pytorch_fp32_compute_bf16_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "ssm_conv1d_forward_pytorch_bf16_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -62,18 +128,61 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "conv_x", "source": "activation:conv_x", "cast": "const float*", "ports": ["input:conv_x"]},
-      {"name": "kernel", "source": "weight:ssm_conv1d", "cast": "const float*", "ports": ["weight:kernel"]},
-      {"name": "out", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "kernel_size", "source": "dim:ssm_conv_kernel"},
-      {"name": "num_channels", "source": "dim:ssm_conv_channels"},
-      {"name": "num_tokens", "source": "runtime:seq_len"},
-      {"name": "num_seqs", "source": "dim:num_seqs"}
+      {
+        "name": "conv_x",
+        "source": "activation:conv_x",
+        "cast": "const float*",
+        "ports": [
+          "input:conv_x"
+        ]
+      },
+      {
+        "name": "kernel",
+        "source": "weight:ssm_conv1d",
+        "cast": "const float*",
+        "ports": [
+          "weight:kernel"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:ssm_conv_kernel"
+      },
+      {
+        "name": "num_channels",
+        "source": "dim:ssm_conv_channels"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"],
-    "parity": ["Real Qwen3.6-27B layer-0 raw convolution output is byte-exact after BF16 storage."]
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
+    "parity": [
+      "Real Qwen3.6-27B layer-0 raw convolution output is byte-exact after BF16 storage."
+    ]
   },
-  "notes": "PyTorch BF16 storage boundary after the recurrent causal depthwise convolution."
+  "notes": "PyTorch BF16 storage boundary after the recurrent causal depthwise convolution.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }
