@@ -146,6 +146,19 @@ def broadcast_fixture():
     return graph, weights, args
 
 
+def residual_fixture():
+    graph, weights, args = fixture()
+    ops = graph["block_types"]["component"]["body"]["ops"]
+    graph["activation_buffers"]["combined"] = dict(shape=[4, 4])
+    ops[-1]["graph_slots"]["inputs"]["input"] = "combined"
+    ops.insert(-1, dict(
+        id="combine", kernel="add_rows_checked_f32",
+        graph_slots=dict(inputs=dict(left="up", right="bridge"), outputs=dict(output="combined")),
+        params=dict(call_constants=dict(left_elements=16, right_elements=16,
+                                        output_elements=16, elements=16))))
+    return graph, weights, args
+
+
 class CircuitTrainingTests(unittest.TestCase):
     def test_bf16_shared_bias_reduction(self):
         import torch
@@ -513,7 +526,7 @@ class CircuitTrainingTests(unittest.TestCase):
             import torch
         except ImportError as exc:
             self.skipTest("independent PyTorch comparison unavailable: " + str(exc))
-        graph, weights, args = fixture()
+        graph, weights, args = residual_fixture()
         ir = lower_circuit_training(graph, weights, **args)
         registry = training_registry()
         rules = json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text())
@@ -538,14 +551,38 @@ class CircuitTrainingTests(unittest.TestCase):
         )
         evidence = audit_generated_composition(
             ir,
-            [dict(tensor="act.bridge", producer="bridge", consumer="score")],
+            [dict(tensor="act.bridge", producer="bridge", consumer="combine"),
+             dict(tensor="act.up", producer="up", consumer="combine"),
+             dict(tensor="act.combined", producer="combine", consumer="score")],
             "act.score",
             summary,
         )
         self.assertEqual(evidence["structural"], "PASS")
         self.assertIn("ck_train_step", source)
         self.assertIn("ck_train_forward_step", source)
-        forward = lambda p: p["features"] @ p["up"].T @ p["bridge"].T @ p["score"].T
+        slots = {}
+
+        def forward(p):
+            slots["embedded"] = p["features"].detach().requires_grad_()
+            x = slots["embedded"]
+            for name in ("up", "bridge"):
+                x = slots[name] = x @ p[name].T
+                x.retain_grad()
+            slots["combined"] = slots["up"] + x
+            slots["combined"].retain_grad()
+            slots["score"] = slots["combined"] @ p["score"].T
+            slots["score"].retain_grad()
+            return slots["score"]
+
+        def oracle(p, loss):
+            values = {"aux.loss": loss.detach().numpy().reshape(1)}
+            for name, value in slots.items():
+                values["act." + name] = value.detach().numpy()
+                values["grad.act.act." + name] = value.grad.numpy()
+            for name in ("up", "score"):
+                values["grad.weight." + name] = p[name].grad.numpy()
+            return values
+
         # Runtime packs integer inputs in sorted name order: counts, ids, labels.
         ints = np.concatenate(
             (
@@ -554,7 +591,7 @@ class CircuitTrainingTests(unittest.TestCase):
                 np.arange(2, dtype="i4"),
             )
         )
-        certify_training(
+        evidence, _ = certify_training(
             self,
             lowered,
             registry,
@@ -566,8 +603,16 @@ class CircuitTrainingTests(unittest.TestCase):
                 z.reshape(2, 2), torch.arange(2)
             ),
             extra_sources=("src/kernels/linear_rows_checked.c",),
+            stitch_oracle=oracle,
             check_evaluation=True,
         )
+
+        from version.v8.scripts.generated_composition_contract_v8 import require_training_trace
+        boundaries = [{"tensor": t} for t in ("act.bridge", "act.up", "act.combined")]
+        require_training_trace(lowered, evidence, boundaries, "act.score")
+        evidence["last_training_xray"]["checkpoints"].pop()
+        with self.assertRaisesRegex(ValueError, "incomplete training boundary"):
+            require_training_trace(lowered, evidence, boundaries, "act.score")
 
     def test_broadcast_uses_compiler_constants_with_independent_gradient_oracle(self):
         try:
