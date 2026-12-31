@@ -1,64 +1,181 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "rmsnorm_forward_fp64_sum",
   "op": "rmsnorm",
   "operation_interface": "rmsnorm.fp32.v1",
   "variant": "fp32_square_fp64_sum_fp32_output",
-  "quant": {"weight": "fp32", "activation": "fp32", "output": "fp32"},
-  "inputs": [{"name": "input", "dtype": "fp32", "shape": ["T", "E"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}],
-  "weights": [{"name": "gamma", "dtype": "fp32", "shape": ["E"], "layout": "feature_contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}],
-  "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "E"], "layout": "token_major_contiguous", "access": "write", "storage_class": "activation", "consumption": "required"},
-    {"name": "rstd", "dtype": "fp32", "shape": ["T"], "layout": "token_contiguous", "access": "write", "storage_class": "scratch", "consumption": "optional"}
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
-  "dims": ["T", "E"],
-  "params": [{"name": "eps", "dtype": "float32"}],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "E"
+      ],
+      "layout": "feature_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "layout": "token_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "optional"
+    }
+  ],
+  "dims": [
+    "T",
+    "E"
+  ],
+  "params": [
+    {
+      "name": "eps",
+      "dtype": "float32"
+    }
+  ],
   "impl": {
     "function": "rmsnorm_forward_fp64_sum",
     "c_declaration": "void rmsnorm_forward_fp64_sum(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
-    "sources": ["src/kernels/rmsnorm_kernels.c"]
+    "sources": [
+      "src/kernels/rmsnorm_kernels.c"
+    ]
   },
-  "numerical_capabilities": [{
-    "contract_id": "rmsnorm_fp32_square_fp64_sum_fp32_output",
-    "status": "validated",
-    "phases": ["prefill", "decode"],
-    "function": "rmsnorm_forward_fp64_sum",
-    "explicit_selector": true,
-    "implementation": {
-      "isa_dispatch": "scalar",
-      "threading": {
-        "runtime": "serial",
-        "work_partition": ["independent_rows"],
-        "dispatch": ["inline"],
-        "reduction_order_effect": "none"
+  "numerical_capabilities": [
+    {
+      "contract_id": "rmsnorm_fp32_square_fp64_sum_fp32_output",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "rmsnorm_forward_fp64_sum",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
       }
-    },
-    "arithmetic": {
-      "partial_accumulator": "fp64",
-      "merge_order": "none",
-      "deterministic": true,
-      "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "independent_outputs"
     }
-  }],
+  ],
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
       {
         "name": "gamma",
         "source": "weight:gamma",
-        "alt": ["ln1_gamma", "ln2_gamma", "final_ln_weight"],
+        "alt": [
+          "ln1_gamma",
+          "ln2_gamma",
+          "final_ln_weight"
+        ],
         "cast": "const float*",
-        "ports": ["weight:gamma"]
+        "ports": [
+          "weight:gamma"
+        ]
       },
-      {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-      {"name": "rstd_cache", "source": "null", "ports": ["output:rstd"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "d_model", "source": "dim:embed_dim"},
-      {"name": "aligned_embed_dim", "source": "dim:embed_dim"},
-      {"name": "eps", "source": "dim:rms_eps"}
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "source": "null",
+        "ports": [
+          "output:rstd"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
     ]
   },
-  "notes": "FP32 RMSNorm with FP32 square products and an ascending FP64 row sum."
+  "notes": "FP32 RMSNorm with FP32 square products and an ascending FP64 row sum.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

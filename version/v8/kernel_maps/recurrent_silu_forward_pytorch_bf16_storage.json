@@ -3,52 +3,118 @@
   "op": "recurrent_silu",
   "operation_interface": "recurrent_silu.fp32_bf16_values.v1",
   "variant": "pytorch_sleef_bf16_input_bf16_output",
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "quant": {
     "weight": "none",
     "activation": "fp32_bf16_values",
     "output": "fp32_bf16_values"
   },
-  "inputs": [{"name": "x", "dtype": "fp32", "shape": ["R", "D"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}],
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "weights": [],
   "activations": [],
-  "outputs": [{"name": "out", "dtype": "fp32", "shape": ["R", "D"], "layout": "token_major_contiguous", "access": "write", "storage_class": "activation", "consumption": "required"}],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "scratch": [],
-  "dims": ["R", "D"],
+  "dims": [
+    "R",
+    "D"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
     "strategies": [
-      {"name": "row", "partition_dim": "R", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "row",
+        "partition_dim": "R",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "constraints": {
-    "alignment": {"D": 16},
+    "alignment": {
+      "D": 16
+    },
     "notes": "Requires Sleef_expf16_u10 from CK_SLEEF_LIBRARY or the process symbol table."
   },
-  "runtime_dependencies": ["sleef_expf16_u10"],
+  "runtime_dependencies": [
+    "sleef_expf16_u10"
+  ],
   "impl": {
     "function": "recurrent_silu_forward_pytorch_bf16_storage",
     "c_declaration": "void recurrent_silu_forward_pytorch_bf16_storage(const float *x, float *out, int rows, int dim);",
-    "sources": ["src/kernels/recurrent_gate_kernels.c"],
+    "sources": [
+      "src/kernels/recurrent_gate_kernels.c"
+    ],
     "variants": [
-      {"name": "avx512_sleef", "requires": ["avx512f"], "compile_flags": ["-mavx512f"]}
+      {
+        "name": "avx512_sleef",
+        "requires": [
+          "avx512f"
+        ],
+        "compile_flags": [
+          "-mavx512f"
+        ]
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "recurrent_silu_pytorch_sleef_bf16_input_bf16_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "recurrent_silu_forward_pytorch_bf16_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "runtime",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -64,15 +130,40 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "x", "source": "activation:x", "cast": "const float*", "ports": ["input:x"]},
-      {"name": "out", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "rows", "source": "runtime:seq_len"},
-      {"name": "dim", "source": "dim:ssm_conv_channels"}
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:ssm_conv_channels"
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"],
-    "parity": ["PyTorch BF16 recurrent SiLU on the real Qwen3.6-27B layer-0 convolution output."]
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
+    "parity": [
+      "PyTorch BF16 recurrent SiLU on the real Qwen3.6-27B layer-0 convolution output."
+    ]
   },
   "notes": "PyTorch BF16 recurrent SiLU provider with an explicit BF16 input and output boundary."
 }

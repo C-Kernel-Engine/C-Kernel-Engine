@@ -12,7 +12,10 @@
     {
       "name": "gate_up",
       "dtype": "fp32",
-      "shape": ["T", "2 * I"],
+      "shape": [
+        "T",
+        "2 * I"
+      ],
       "layout": "token_major_contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -26,7 +29,10 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["T", "I"],
+      "shape": [
+        "T",
+        "I"
+      ],
       "layout": "token_major_contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -35,10 +41,19 @@
     }
   ],
   "scratch": [],
-  "dims": ["T", "I"],
+  "dims": [
+    "T",
+    "I"
+  ],
   "parallelization": {
-    "supported": ["serial", "token"],
-    "preferred": {"prefill": "token", "decode": "serial"},
+    "supported": [
+      "serial",
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "serial"
+    },
     "strategies": [
       {
         "name": "token",
@@ -49,32 +64,63 @@
     ]
   },
   "constraints": {
-    "alignment": {"I": 1},
+    "alignment": {
+      "I": 1
+    },
     "notes": "Vector-width tails use GGML scalar direct-division semantics."
   },
   "impl": {
     "function": "swiglu_forward_ggml",
     "c_declaration": "void swiglu_forward_ggml(const float *input, float *output, int tokens, int dim);",
-    "sources": ["src/kernels/swiglu_kernels.c", "src/ck_threadpool.c"],
+    "sources": [
+      "src/kernels/swiglu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "swiglu_fp32_ggml_vector_exp_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "swiglu_forward_ggml",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -90,16 +136,42 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "input", "source": "activation:gate", "cast": "float*", "ports": ["input:gate_up"]},
-      {"name": "output", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "dim", "source": "dim:intermediate_size"}
+      {
+        "name": "input",
+        "source": "activation:gate",
+        "cast": "float*",
+        "ports": [
+          "input:gate_up"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_swiglu.py::GGML production-shape oracle", "tests/test_v8_circuit_providers.py"],
+    "unit": [
+      "unittest/test_swiglu.py::GGML production-shape oracle",
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
     "bench": [],
-    "parity": ["llama.cpp ggml_vec_swiglu_f32"]
+    "parity": [
+      "llama.cpp ggml_vec_swiglu_f32"
+    ]
   },
   "notes": "Exact llama.cpp CPU SwiGLU provider selected by numerical contract, never by model-name codegen logic. Small, single-row, nested, and partially overlapping calls retain serial execution; exact in-place compaction uses dependency-safe row waves."
 }

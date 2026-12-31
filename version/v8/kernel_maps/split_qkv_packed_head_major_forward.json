@@ -15,7 +15,11 @@
         "rows",
         "q_dim + k_dim + v_dim"
       ],
-      "desc": "Packed token-major QKV rows"
+      "desc": "Packed token-major QKV rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -29,7 +33,11 @@
         "rows",
         "q_dim / num_heads"
       ],
-      "desc": "Head-major Q tensor"
+      "desc": "Head-major Q tensor",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -39,7 +47,11 @@
         "rows",
         "k_dim / num_kv_heads"
       ],
-      "desc": "Head-major K tensor"
+      "desc": "Head-major K tensor",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -49,7 +61,11 @@
         "rows",
         "v_dim / num_kv_heads"
       ],
-      "desc": "Head-major V tensor"
+      "desc": "Head-major V tensor",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -85,22 +101,34 @@
       {
         "cast": "const float*",
         "name": "packed_qkv",
-        "source": "activation:packed_qkv"
+        "source": "activation:packed_qkv",
+        "ports": [
+          "input:packed_qkv"
+        ]
       },
       {
         "cast": "float*",
         "name": "q",
-        "source": "output:q"
+        "source": "output:q",
+        "ports": [
+          "output:q"
+        ]
       },
       {
         "cast": "float*",
         "name": "k",
-        "source": "output:k"
+        "source": "output:k",
+        "ports": [
+          "output:k"
+        ]
       },
       {
         "cast": "float*",
         "name": "v",
-        "source": "output:v"
+        "source": "output:v",
+        "ports": [
+          "output:v"
+        ]
       },
       {
         "name": "rows",
@@ -132,5 +160,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "split_qkv_packed_head_major.split_qkv_packed_head_major_forward.v1"
 }

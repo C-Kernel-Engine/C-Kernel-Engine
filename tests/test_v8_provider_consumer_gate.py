@@ -18,7 +18,7 @@ def checkout(tmp_path, monkeypatch):
     (tmp_path / "include").mkdir()
     (tmp_path / "include/packing.h").write_text("")
     (tmp_path / "kernel.c").write_text('#include "packing.h"\n')
-    for name in ("covered", "legacy"):
+    for name in ("covered",):
         (maps / f"{name}.json").write_text(json.dumps({"impl": {"sources": ["kernel.c"]}}))
     index = tmp_path / gate.INDEX
     index.parent.mkdir(parents=True)
@@ -31,6 +31,8 @@ def checkout(tmp_path, monkeypatch):
 
 
 def test_partial_coverage_and_new_map(checkout, monkeypatch, capsys):
+    legacy = checkout / gate.MAPS / "legacy.json"
+    legacy.write_text('{"impl":{"sources":["kernel.c"]}}')
     (checkout / "include/packing.h").write_text("/* changed packing */")
     subprocess.run(["git", "add", "."], cwd=checkout, check=True)
     monkeypatch.setattr(sys, "argv", ["check", "--changed-since", "HEAD", "--staged", "--list"])
@@ -40,6 +42,14 @@ def test_partial_coverage_and_new_map(checkout, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "No registered generated consumer: version/v8/kernel_maps/legacy.json" in output
     (checkout / "include/packing.h").write_text("")
+    subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+    # Even a pre-existing uncovered map blocks a clean diff.
+    subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@local",
+                    "commit", "-qm", "legacy"], cwd=checkout, check=True)
+    with pytest.raises(SystemExit) as failure:
+        gate.main()
+    assert failure.value.code == 1
+    legacy.unlink()
     subprocess.run(["git", "add", "."], cwd=checkout, check=True)
     assert gate.main() == 0
 

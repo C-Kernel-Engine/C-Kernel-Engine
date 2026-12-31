@@ -1,7 +1,8 @@
 {
   "tests": {
     "unit": [
-      "tests/test_v8_circuit_providers.py"
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
     ]
   },
   "id": "attention_forward_decode_head_major_gqa_regular",
@@ -83,7 +84,8 @@
     "function": "attention_forward_decode_head_major_gqa_regular",
     "c_declaration": "void attention_forward_decode_head_major_gqa_regular(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
     "sources": [
-      "src/kernels/attention_kernels.c"
+      "src/kernels/attention_kernels.c",
+      "src/ckernel_strict.c"
     ]
   },
   "notes": "Single-query GQA over the live prefix only. OpenMP partitions independent heads, with serial fallback when OpenMP is disabled or CK_SERIAL_ATTENTION is defined.",

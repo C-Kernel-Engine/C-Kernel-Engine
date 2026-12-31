@@ -10,10 +10,17 @@ from scripts import coverage_standards as standards
 
 
 def sample():
-    return dict(maps=[dict(id="a", modes="inference", owned_abi=True, interface=True, oracle="numpy",
+    return dict(maps=[dict(id="a", modes="inference", owned_abi=True, replay=True, interface=True, oracle="numpy",
                            reduction="outside inventory")],
                 circuits=[dict(id="c", explicit=1, missing_edges=[], missing_reductions={},
                                components=[], providers=["a"], unreviewed=[], production=1, bringup=0)])
+
+
+@pytest.mark.parametrize("field", ["modes", "interface", "owned_abi", "oracle", "replay"])
+def test_no_map_exception_even_with_updated_baseline(field):
+    report = sample()
+    report["maps"][0][field] = False
+    assert standards.check(report, list(standards.gaps(report)))
 
 
 def test_identity_and_multiplicity():
@@ -21,12 +28,12 @@ def test_identity_and_multiplicity():
     report["maps"][0]["interface"] = False
     report["circuits"][0]["missing_edges"] = ["body.x", "body.x"]
     known = list(standards.gaps(report))
-    assert not standards.check(report, known)
+    assert standards.check(report, known) == ["a: interface with ABI port owners required"]
     assert standards.check(report, known, strict=True)
     report["maps"][0]["id"] = "b"
     report["circuits"][0]["missing_edges"][1] = "body.y"
     errors = standards.check(report, known)
-    assert len(errors) == 4
+    assert len(errors) == 5
     assert any("map\tb\tinterface" in e for e in errors)
     assert any("body.y" in e for e in errors)
 
@@ -108,3 +115,18 @@ def test_logical_sites_are_bound_to_provider_and_direction(tmp_path):
     providers["a"]["impl"]["function"] += "_backward"
     with pytest.raises(ValueError):
         declarations(providers, set(), path)
+
+
+def test_missing_mode_cannot_be_baselined():
+    report = sample()
+    report["maps"][0]["modes"] = ""
+    assert standards.check(report, list(standards.gaps(report)))
+
+
+def test_private_replay_mode_cannot_grant_public_execution():
+    doc = dict(id="helper", op="helper", _source_file="helper.json", execution_mode="replay_only",
+               impl={"linkage": "internal", "replay_phase": "prefill"})
+    assert standards.map_row(doc, None, "outside inventory", None)["modes"] == "replay_only"
+    for changes in ({"modes": {"inference": True}}, {"impl": {}}, {"execution_mode": None}):
+        with pytest.raises(ValueError):
+            standards.map_row(dict(doc, **changes), None, "outside inventory", None)
