@@ -182,6 +182,7 @@ typedef struct {
     ck_model_prefill_append_row_group_v8_fn prefill_append_row_group;
     get_int_t prefill_append_min_prefix;
     get_int_t prefill_append_alignment;
+    int (*rewind_kv_prefix)(int expected, int keep);
     get_int_t resident_append_alignment;
     embed_t embed_resident_suffix;
     prefill_t prefill;  /* ck_prefill for batched prefill (optional) */
@@ -1933,6 +1934,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     CK_BIND_MODEL(ck_model_get_vocab_size, get_vocab_size);
     CK_BIND_MODEL(ck_model_get_vocab_strings_size, get_vocab_strings_size);
     CK_BIND_MODEL(ck_model_get_active_tokens, get_active_tokens);
+    CK_BIND_MODEL(ck_model_rewind_kv_prefix, rewind_kv_prefix);
     CK_BIND_MODEL(ck_model_get_vocab_offsets, get_vocab_offsets);
     CK_BIND_MODEL(ck_model_get_vocab_strings, get_vocab_strings);
     CK_BIND_MODEL(ck_model_get_base_ptr, get_base_ptr);
@@ -6452,7 +6454,7 @@ static int ck_session_v8_generate_impl(
     const CKSessionVisualInputV8 *visual,
     ck_session_token_callback_v8 callback,
     void *user_data,
-    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident) {
+    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident, int32_t keep) {
     if (!session || !request || !request->user_text || !result ||
         (prompt_ids && prompt_id_count <= 0) ||
         (!prompt_ids && prompt_id_count != 0) ||
@@ -6509,7 +6511,9 @@ static int ck_session_v8_generate_impl(
     if (resident) {
         resident->decode_rows = 0;
         if (!session->api.get_active_tokens || !session->api.kv_reset ||
-            !session->api.decode || slot > session->extra_states || (continue_state
+            !session->api.decode || slot > session->extra_states ||
+            (keep && (!continue_state || keep < 0 || keep >= resident->position ||
+                      !session->api.rewind_kv_prefix)) || (continue_state
                 ? (!resident->generation || resident->generation != session->resident_ticket[slot])
                 : (resident->generation || resident->position))) {
             free(owned_ids);
@@ -6532,7 +6536,11 @@ static int ck_session_v8_generate_impl(
         pthread_mutex_unlock(&session->generation_lock);
         return CK_SESSION_V8_ERROR_RUNTIME;
     }
-    if (resident && continue_state && resident->position != session->api.get_active_tokens()) {
+    /* Validate the original position and generation before touching either cursor.
+     * A generated rewind rejects incompatible positions without mutating state. */
+    if (resident && continue_state &&
+        (resident->position != session->api.get_active_tokens() ||
+         (keep && session->api.rewind_kv_prefix(resident->position, keep) != 0))) {
         free(owned_ids);
         if (slot && session->api.sequence_activate(session->resident_handle[0])) {
             session->checkpoint_ready = 0;
@@ -6572,6 +6580,8 @@ static int ck_session_v8_generate_impl(
         (request->flags & CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION) != 0;
     opt.continue_state = continue_state;
     opt.resident = resident;
+    /* Admission failures after a rewind must also retire the old ticket. */
+    opt.state_mutated = keep != 0;
     if (resident) opt.reject_prompt_token_truncation = true;
     opt.ignore_eos = (request->flags & CK_SESSION_REQUEST_IGNORE_EOS) != 0;
     opt.timestamps = (request->flags & CK_SESSION_REQUEST_TIMESTAMPS) != 0;
@@ -6590,7 +6600,7 @@ static int ck_session_v8_generate_impl(
         : run_prompt(&session->api, &opt, request->user_text);
     if (resident && status == 0 && result->stop_reason != CK_SESSION_STOP_CANCELLED) {
         int position = session->api.get_active_tokens();
-        int64_t prompt_end = (int64_t)resident->position + prompt_id_count;
+        int64_t prompt_end = (int64_t)(keep ? keep : resident->position) + prompt_id_count;
         if (!opt.state_mutated || result->stop_reason == CK_SESSION_STOP_RUNTIME_ERROR ||
             position < prompt_end || position > prompt_end + result->generated_tokens)
             status = -1;
@@ -6641,7 +6651,7 @@ int ck_session_v8_generate(CKSessionV8 *session,
                            ck_session_token_callback_v8 callback, void *user_data,
                            CKSessionGenerateResultV8 *result) {
     return ck_session_v8_generate_impl(session, request, NULL, 0, NULL,
-                                       callback, user_data, result, NULL);
+                                       callback, user_data, result, NULL, 0);
 }
 
 int ck_session_v8_generate_ids(CKSessionV8 *session,
@@ -6654,7 +6664,7 @@ int ck_session_v8_generate_ids(CKSessionV8 *session,
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     return ck_session_v8_generate_impl(session, request, prompt_ids,
                                        prompt_id_count, NULL, callback, user_data,
-                                       result, NULL);
+                                       result, NULL, 0);
 }
 
 int ck_session_v8_generate_visual(CKSessionV8 *session,
@@ -6666,7 +6676,7 @@ int ck_session_v8_generate_visual(CKSessionV8 *session,
         visual->abi_version != CK_SESSION_ABI_V8_VERSION)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     return ck_session_v8_generate_impl(session, request, NULL, 0, visual,
-                                       callback, user_data, result, NULL);
+                                       callback, user_data, result, NULL, 0);
 }
 
 int ck_session_v8_generate_resident_ids(
@@ -6675,7 +6685,22 @@ int ck_session_v8_generate_resident_ids(
     void *user_data, CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident) {
     if (!resident || !ids || count <= 0) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     return ck_session_v8_generate_impl(session, request, ids, count, NULL,
-                                       callback, user_data, result, resident);
+                                       callback, user_data, result, resident, 0);
+}
+
+int ck_session_v8_can_rewind_prefix(const CKSessionV8 *session) {
+    return session && session->api.rewind_kv_prefix != NULL;
+}
+
+int ck_session_v8_generate_prefix_ids(
+    CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
+    int32_t keep, const int32_t *suffix, int32_t count,
+    ck_session_token_callback_v8 callback, void *user_data,
+    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident) {
+    if (!resident || keep <= 0 || !suffix || count <= 0)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    return ck_session_v8_generate_impl(session, request, suffix, count, NULL,
+                                       callback, user_data, result, resident, keep);
 }
 
 int ck_session_v8_prefill_ids(CKSessionV8 *session,
@@ -7071,8 +7096,15 @@ int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
 int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
                                 uint64_t previous_ticket, int32_t position,
                                 int32_t new_total, uint64_t *ticket_out) {
+    return ck_session_v8_batch2_resume_prefix(session, slot, previous_ticket, position,
+                                              position, new_total, ticket_out);
+}
+
+int ck_session_v8_batch2_resume_prefix(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t keep, int32_t new_total, uint64_t *ticket_out) {
     if (!session || slot >= 2 || !ticket_out || !previous_ticket ||
-        position <= 0 || new_total <= position || new_total > session->context_length)
+        keep <= 0 || keep > position || new_total <= keep || new_total > session->context_length)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     int rc = batch2_lock(session);
     if (rc) return rc;
@@ -7081,11 +7113,14 @@ int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
         session->batch_slot[slot].prefill_done != position ||
         !session->batch_next_ticket || session->batch_next_ticket > (UINT64_MAX >> 1) ||
         session->api.sequence_activate(session->batch_slot[slot].handle) ||
-        session->api.get_active_tokens() != position) {
+        session->api.get_active_tokens() != position ||
+        (keep < position && (!session->api.rewind_kv_prefix ||
+            session->api.rewind_kv_prefix(position, keep) != 0))) {
         rc = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     } else {
         uint64_t ticket = session->batch_next_ticket++;
         session->batch_slot[slot].suspended = 0;
+        session->batch_slot[slot].prefill_done = keep;
         session->batch_slot[slot].prefill_total = new_total;
         atomic_store_explicit(&session->batch_slot[slot].ticket_state,
                               ck_batch_ticket_state(ticket), memory_order_release);

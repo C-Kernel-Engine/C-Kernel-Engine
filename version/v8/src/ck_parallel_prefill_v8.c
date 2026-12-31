@@ -1760,6 +1760,7 @@ typedef struct ck_q6_k_prepared_cache_entry {
 static pthread_mutex_t ck_q6_k_prepared_cache_mu = PTHREAD_MUTEX_INITIALIZER;
 static ck_q6_k_prepared_cache_entry_t *ck_q6_k_prepared_cache_head = NULL;
 
+#if defined(__AVX2__)
 static void ck_q5_0_expand_exact_q8_0(
         const block_q5_0 *src, block_q8_0 *dst, size_t blocks)
 {
@@ -1776,6 +1777,7 @@ static void ck_q5_0_expand_exact_q8_0(
         }
     }
 }
+#endif
 
 static block_q8_0 *ck_find_prepared_q5_0_q8_0(
         const void *B, int N, int K)
@@ -2871,6 +2873,7 @@ static void work_gemm_nt_q5_0_q8_0(int ith, int nth, void *args)
     );
 }
 
+#if defined(__AVX2__)
 static void work_gemm_nt_q5_0_q8_0_m4n2_range(int begin, int end, void *args)
 {
     const gemm_args_t *a = (const gemm_args_t *)args;
@@ -2922,6 +2925,7 @@ static void work_gemm_nt_q5_0_q8_0_m4n2_tiles(
             ck_min_int(a->N - n0, a->tile_n), a->K, a->N);
     }
 }
+#endif
 
 static void work_gemm_nt_q8_0_q8_0(int ith, int nth, void *args)
 {
@@ -4023,6 +4027,33 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
     const int serial = packed_rows > 0 &&
             (!pool || ck_threadpool_n_threads(pool) <= 1 ||
              ck_should_run_gemm_serial(pool, packed_rows, N, K));
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512BW__) && defined(__AVX512DQ__) && !defined(CK_NO_AVX512_VNNI)
+    /* Opt in only for the serial x16 llama-order route. Parallel routes
+     * and segmented tails retain their existing provider contracts. */
+    extern int ck_q4_serial16(const float *, float *, int, const void *,
+                              const block_q8_K *, int, int, int);
+    if (serial && M == packed_rows && M >= 16 && M <= 128 && N % 16 == 0 &&
+#ifdef CK_Q4_SERIAL_PROFILE_V1
+        /* An explicit zero still disables the compiled profile. Only the
+         * no-bias, vector-packed, single-worker regime was measured. */
+        !bias && (!getenv("CK_ENABLE_Q4K_SERIAL_PANEL16") ||
+                  ck_env_enabled("CK_ENABLE_Q4K_SERIAL_PANEL16")) &&
+        getenv("CK_ENABLE_Q8K_VECTOR_PACK") &&
+        strcmp(getenv("CK_ENABLE_Q8K_VECTOR_PACK"), "1") == 0 &&
+        !ck_env_enabled("CK_DEBUG_Q8K_REF") &&
+        ck_q4_serial_profile_v1(M, N, K, pool ? ck_threadpool_n_threads(pool) : 0) &&
+#else
+        ck_env_enabled("CK_ENABLE_Q4K_SERIAL_PANEL16") &&
+#endif
+        !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+        ck_q4k_packed_vnni_x16_available()) {
+        const void *panel = ck_get_q4k_packed_vnni_x16_cached(B, N, K);
+        if (panel && ck_q4_serial16(bias, C, N, panel, A, M, N, K / QK_K)) {
+            ck_q4k_prefill_debug_dispatch("pairwise_serial_panel16", M, N, K, 1);
+            return;
+        }
+    }
+#endif
     const ck_gemm_route_v8 *x16_route = !serial
         ? ck_q4k_avx512_x16_prefill_route(packed_rows, N, K)
         : NULL;
@@ -4267,14 +4298,21 @@ void gemv_q4_k_q8_k_repacked_parallel_dispatch(
 {
     if (!y || !W || !x_q8 || N <= 0 || K <= 0 || (K % QK_K) != 0) return;
 
-    /* Reuse x16 weights only for a map-owned decode route and when model
-     * initialization prepared the exact view. */
+    /* A map route or explicit planner trial may reuse an existing view.
+     * Never allocate x16 weights on the decode path. */
     const ck_gemm_route_v8 *decode_route = ck_find_gemm_route_v8(
         ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_x16_decode_prepared,
         CK_POLICY_GEMM_NT_Q4_K_Q8_K_AVX512_VNNI_X16_DECODE_PREPARED_COUNT,
         1, N, K);
-    if (decode_route &&
-        ck_q4k_packed_vnni_x16_available()) {
+    int reuse = decode_route != NULL;
+#ifdef CK_Q4_DECODE_PROBE_V1
+    ck_threadpool_t *probe_pool = ck_threadpool_global();
+    if (!reuse && probe_pool && !ck_strict_parity_enabled() &&
+            !ck_env_enabled("CK_DISABLE_Q4K_X16_DECODE_PROBE")) {
+        reuse = ck_q4_decode_probe_v1(N, K, ck_threadpool_n_threads(probe_pool));
+    }
+#endif
+    if (reuse && ck_q4k_packed_vnni_x16_available()) {
         void *packed_x16 =
                 ck_find_prepared_q4k_packed_vnni_x16(W, N, K);
         if (packed_x16) {

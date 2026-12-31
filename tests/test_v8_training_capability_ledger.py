@@ -41,12 +41,16 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
     def test_packed_formats_match_training_and_direct_providers(self):
         from version.v8.training.packed_projection import FORMATS
         ledger = self.ledger.inventory()
-        formats = ledger["quantized_backward_formats"]
+        formats = ledger["frozen_backward_formats"]
+        self.assertEqual(set(ledger["quantized_backward_formats"]), set(FORMATS) - {"bf16"})
+        self.assertIn("nf4", ledger["quantized_backward_formats"])
         self.assertEqual(set(formats), set(FORMATS))
         self.assertEqual(set(ledger["integer_activation_backward"]), {"int4", "int8"})
         for name, providers in formats.items():
             self.assertIn("packed_projection_backward", providers)
-        self.assertIn("gemm_q5_1_backward", formats["q5_1"])
+        for name in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k"):
+            for op in ("gemm", "gemv"):
+                self.assertIn(f"{op}_{name}_backward", formats[name])
         rows = {row["id"]: row for row in ledger["providers"]}
         self.assertEqual(rows["latent_mxfp4_checked"]["family"], "quantized")
         self.assertEqual(rows["packed_projection_forward"]["gradient_rules"], ["packed_projection_backward"])
@@ -61,7 +65,24 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
             self.assertFalse(paired & unpaired)
             self.assertEqual(paired | unpaired, ids)
         self.assertIn("silu_flat_f32_checked", ledger["inference_bindings"]["fp32-tagged"]["paired"])
+        for name in ("add_rows_checked_f32", "add_weight_vector_checked_f32", "broadcast_add_rows_checked_f32"):
+            self.assertIn(name, ledger["inference_bindings"]["fp32-tagged"]["paired"])
+        for name in ("broadcast_add_rows_bf16_checked", "linear_rows_bf16_checked", "linear_rows_bias_bf16_checked"):
+            self.assertIn(name, ledger["inference_bindings"]["bf16-tagged"]["paired"])
         self.assertIn("silu_bf16_checked", ledger["inference_bindings"]["bf16-tagged"]["paired"])
+
+    def test_decoder_exclusion_requires_a_frozen_external_boundary(self):
+        name = "decoder_features_sequence_checked_f32"
+        inventory = self.ledger.inventory()
+        row = next(r for r in inventory["providers"] if r["id"] == name)
+        self.assertIn("stop-gradient", row["gradient_exclusion"])
+        import json
+        provider = json.loads((self.ledger.ROOT / row["map"]).read_text())
+        self.assertEqual(provider["training_contract"]["frozen_forward"], {
+            "inputs": "nondifferentiable", "outputs": "stop_gradient", "parameters": "external_frozen",
+        })
+        self.assertEqual([p["dtype"] for p in provider["inputs"]], ["i32"])
+        self.assertFalse(provider.get("weights"))
 
     def test_missing_provider_mode_and_test_path_are_rejected(self):
         validate = self.ledger.validate_training_references

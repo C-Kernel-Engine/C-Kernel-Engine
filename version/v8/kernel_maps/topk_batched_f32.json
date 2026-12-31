@@ -1,0 +1,129 @@
+{
+  "id": "topk_batched_f32",
+  "op": "topk_batched",
+  "operation_interface": "topk_batched.topk_batched_f32.v1",
+  "variant": "topk_batched_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "topk_batched_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "n_experts"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "indices",
+      "dtype": "int32",
+      "shape": [
+        "num_tokens",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_tokens",
+    "n_experts",
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "topk_batched_f32",
+    "c_declaration": "void topk_batched_f32(const float *scores, int num_tokens, int n_experts, int k, int *indices, float *weights);",
+    "sources": [
+      "src/kernels/topk_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "scores",
+        "cast": "const float *",
+        "source": "activation:scores",
+        "ports": [
+          "input:scores"
+        ]
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:n_experts"
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      },
+      {
+        "name": "indices",
+        "cast": "int *",
+        "source": "output:indices",
+        "ports": [
+          "output:indices"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "float *",
+        "source": "output:weights",
+        "ports": [
+          "output:weights"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[topk_batched_f32]"
+  }
+}

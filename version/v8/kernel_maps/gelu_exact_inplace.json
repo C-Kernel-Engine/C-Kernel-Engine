@@ -11,7 +11,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "Input/output buffer (in-place)"
     }
   ],
@@ -20,18 +22,46 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "GELU output (same buffer as input)"
     }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "gelu_exact_inplace",
     "c_declaration": "void gelu_exact_inplace(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_gelu.py"]
+    "unit": [
+      "unittest/test_gelu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Exact in-place GELU used when v8 templates need tighter numeric parity."
+  "notes": "Exact in-place GELU used when v8 templates need tighter numeric parity.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "data",
+        "source": "output:out"
+      },
+      {
+        "name": "n",
+        "source": "dim:gelu_elems"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

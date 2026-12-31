@@ -1,0 +1,118 @@
+{
+  "id": "vec_dot_q5_0_q8_0_sse",
+  "op": "dot",
+  "operation_interface": "dot.q5_0.q8_0.dense.v1",
+  "variant": "vec_dot_q5_0_q8_0_sse",
+  "description": "Q5_0 projection. Packed row width must be divisible by 32.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "vec_dot_q5_0_q8_0_sse",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "vy",
+      "dtype": "q8_0",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "s",
+      "dtype": "fp32",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "vx",
+      "dtype": "q5_0",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "vec_dot_q5_0_q8_0_sse",
+    "c_declaration": "void vec_dot_q5_0_q8_0_sse(int n, float *s, const void *vx, const void *vy);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_0.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "n",
+        "source": "dim:n"
+      },
+      {
+        "name": "s",
+        "cast": "float *",
+        "source": "output:s",
+        "ports": [
+          "output:s"
+        ]
+      },
+      {
+        "name": "vx",
+        "cast": "const void *",
+        "source": "weight:vx",
+        "ports": [
+          "weight:vx"
+        ]
+      },
+      {
+        "name": "vy",
+        "cast": "const void *",
+        "source": "activation:vy",
+        "ports": [
+          "input:vy"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[vec_dot_q5_0_q8_0_sse]"
+  }
+}

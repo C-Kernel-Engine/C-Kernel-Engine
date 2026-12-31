@@ -838,9 +838,145 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_fusion_leaf_replay": TestSuite(
+        "Fusion kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_fusion_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_lifecycle_leaf_replay": TestSuite(
+        "Lifecycle kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_lifecycle_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_bfserve_leaf_replay": TestSuite(
+        "Bfserve kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_bfserve_leaf_replay.py", timeout_sec=1200, pytest=True,
+    ),
+    "v8_capacity_leaf_replay": TestSuite(
+        "Capacity kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_capacity_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_panel_leaf_replay": TestSuite(
+        "Panel kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_panel_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_spr_leaf_replay": TestSuite(
+        "Spr kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_spr_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_neon_leaf_replay": TestSuite(
+        "AArch64 NEON kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_neon_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_ggml_leaf_replay": TestSuite(
+        "GGML oracle replay", "kernels",
+        ROOT / "tests" / "test_v8_ggml_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_hooks_leaf_replay": TestSuite(
+        "Hooks kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_hooks_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_layers_leaf_replay": TestSuite(
+        "Layers kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_layers_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_records_leaf_replay": TestSuite(
+        "Records kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_records_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_window_leaf_replay": TestSuite(
+        "Window kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_window_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_tiles_leaf_replay": TestSuite(
+        "Tiles kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_tiles_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_buffers_leaf_replay": TestSuite(
+        "Buffers kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_buffers_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_delta_leaf_replay": TestSuite(
+        "Delta kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_delta_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_workspace_leaf_replay": TestSuite(
+        "Workspace kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_workspace_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_cache_leaf_replay": TestSuite(
+        "Cache kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_cache_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_discovery_leaf_replay": TestSuite(
+        "Provider discovery replay", "kernels",
+        ROOT / "tests" / "test_v8_discovery_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_lowbit_leaf_replay": TestSuite(
+        "Low bit projections replay", "kernels",
+        ROOT / "tests" / "test_v8_lowbit_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_audio_leaf_replay": TestSuite(
+        "Audio plans and transforms replay", "kernels",
+        ROOT / "tests" / "test_v8_audio_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_scalar_leaf_replay": TestSuite(
+        "Scalar results and workspace replay", "kernels",
+        ROOT / "tests" / "test_v8_scalar_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_packing_leaf_replay": TestSuite(
+        "Packing and projection kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_packing_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_feedforward_leaf_replay": TestSuite(
+        "Feedforward kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_feedforward_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_state_leaf_replay": TestSuite(
+        "State transition kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_state_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_sparse_leaf_replay": TestSuite(
+        "Sparse and latent attention kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_sparse_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_recurrent_leaf_replay": TestSuite(
+        "Recurrent kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_recurrent_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_attention_leaf_replay": TestSuite(
+        "Attention kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_attention_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_expert_leaf_replay": TestSuite(
+        "Routed and shared expert replay", "kernels",
+        ROOT / "tests" / "test_v8_expert_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_operator_leaf_replay": TestSuite(
+        "Normalization, routing, loss and vision replay", "kernels",
+        ROOT / "tests" / "test_v8_operator_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_input_leaf_replay": TestSuite(
+        "Input, convolution, projection and normalization replay", "kernels",
+        ROOT / "tests" / "test_v8_input_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_migrated_leaf_replay": TestSuite(
+        "Map-owned provider ABI replay", "kernels",
+        ROOT / "tests" / "test_v8_migrated_leaf_replay.py", timeout_sec=900, pytest=True,
+    ),
+    "v8_composite_leaf_replay": TestSuite(
+        "Fused, routed and private provider replay", "kernels",
+        ROOT / "tests" / "test_v8_composite_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_dense_leaf_replay": TestSuite(
+        "Dense matrix, storage and input gradient replay", "kernels",
+        ROOT / "tests" / "test_v8_dense_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_quantized_leaf_replay": TestSuite(
+        "Quantized matrix, vector and input gradient replay", "kernels",
+        ROOT / "tests" / "test_v8_quantized_leaf_replay.py", timeout_sec=600, pytest=True,
+    ),
     "v8_provider_leaf_parity": TestSuite(
-        "RMS Reduction, Factored RoPE and Unit Guidance", "kernels",
-        ROOT / "tests" / "test_v8_provider_leaf_parity.py", pytest=True,
+        "Generated kernel projections, reductions, rotations and guidance", "kernels",
+        ROOT / "tests" / "test_v8_provider_leaf_parity.py", timeout_sec=420, pytest=True,
     ),
     "v8_decoder_reductions": TestSuite(
         "Tree64 Decoder and Routed Expert Reductions", "parity",
@@ -1523,7 +1659,7 @@ TEST_SUITES = {
     ),
     "generated_composition_training": TestSuite(
         "Generated Composition Claims and Shared Circuit Training Lowering", "training",
-        ROOT / "tests" / "test_v8_generated_composition_contract.py",
+        ROOT / "tests" / "test_v8_circuit_training_lowering.py",
         unittest_targets=("tests.test_v8_generated_composition_contract", "tests.test_v8_map_training_binding", "tests.test_v8_circuit_training_lowering", "tests.test_v8_training_float_inputs", "tests.test_v8_portable_training_runtime", "tests.test_v8_frozen_component_training"),
     ),
     "decision_native_frontend": TestSuite(
@@ -1845,6 +1981,10 @@ TEST_SUITES = {
     "tts_runtime_extent_contract": TestSuite(
         "TTS Runtime Extent IR Contract", "kernels",
         ROOT / "tests" / "test_v8_runtime_extent_contract.py",
+    ),
+    "v8_streamed_decoder": TestSuite(
+        "Streamed decoder provider parity and generated request composition", "kernels",
+        ROOT / "tests" / "test_v8_streamed_decoder.py", pytest=True, timeout_sec=600,
     ),
     "low_bit_projection": TestSuite(
         "GGUF low-bit generated projection parity and source spans", "kernels",
@@ -5241,6 +5381,8 @@ def main():
     parser.add_argument("--expected-reports", type=int, help="Require this many environment reports")
     parser.add_argument("--tests", nargs="+", choices=sorted(TEST_SUITES),
                         help="Select registered Python suites; no make/performance targets")
+    parser.add_argument("--oracle-providers", nargs="+",
+                        help="Run registered comparison routes for named providers, for scoped audits")
     parser.add_argument("--kernel-map-tests", nargs="+",
                         help="Select registered unit files and reviewed comparison routes for maps")
     parser.add_argument(
@@ -5277,11 +5419,13 @@ def main():
     parser.add_argument("--update-index", action="store_true", help="Update nightly results index (for CI)")
     parser.add_argument("--results-dir", type=str, help="Directory for nightly results (used with --update-index)")
     args = parser.parse_args()
-    if args.reviewed_oracles:
+    if args.oracle_providers and args.reviewed_oracles:
+        parser.error("select the full oracle inventory or a provider subset")
+    if args.reviewed_oracles or args.oracle_providers:
         if not args.json or any((args.tests, args.quick, args.category, args.profile,
                                  args.kernel_map_tests, args.ci, args.no_fail, args.merge_reports,
                                  args.list, args.update_index, args.github_gaps, args.capability_components)):
-            parser.error("--reviewed-oracles requires --json and a standalone selection")
+            parser.error("oracle selection requires --json and a standalone selection")
 
     if args.capability_components:
         if not args.json or any((args.tests, args.quick, args.category, args.profile,
@@ -5355,10 +5499,16 @@ def main():
             tests_to_run = [args.replay_gap]
         else:
             make_targets_to_run = [args.replay_gap]
-    elif args.reviewed_oracles:
+    elif args.reviewed_oracles or args.oracle_providers:
         try:
             inventory = ROOT / "version/v8/testing/kernel_oracles.json"
-            tests_to_run, make_targets_to_run = select_reviewed_oracles(json.loads(inventory.read_bytes()))
+            contracts = json.loads(inventory.read_bytes())
+            if args.oracle_providers:
+                missing = set(args.oracle_providers) - contracts.keys()
+                if missing:
+                    parser.error(f"unregistered oracle providers: {sorted(missing)}")
+                contracts = {name: contracts[name] for name in args.oracle_providers}
+            tests_to_run, make_targets_to_run = select_reviewed_oracles(contracts)
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
     elif args.tests:
@@ -5421,6 +5571,7 @@ def main():
         "mode": (
             f"profile:{args.profile}"
             if args.profile
+            else "oracle-providers" if args.oracle_providers
             else "reviewed-oracles" if args.reviewed_oracles
             else "registered-tests" if args.tests else "kernel-map-tests" if args.kernel_map_tests
             else "quick" if args.quick else f"category:{args.category}" if args.category else "full"

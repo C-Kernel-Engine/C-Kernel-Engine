@@ -1,0 +1,318 @@
+{
+  "id": "mega_fuse_rmsnorm_qkv_avx",
+  "op": "rmsnorm_qkv",
+  "operation_interface": "rmsnorm_qkv.mega_fuse_rmsnorm_qkv_avx.v1",
+  "variant": "mega_fuse_rmsnorm_qkv_avx",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mega_fuse_rmsnorm_qkv_avx",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "q_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "embed_dim",
+    "aligned_embed_dim",
+    "num_heads",
+    "num_kv_heads",
+    "head_dim",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mega_fuse_rmsnorm_qkv_avx",
+    "c_declaration": "void mega_fuse_rmsnorm_qkv_avx(float *q_out, float *k_out, float *v_out, const float *input, const float *gamma, const float *wq, const float *bq, const float *wk, const float *bk, const float *wv, const float *bv, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps);",
+    "sources": [
+      "src/kernels/fused/mega_fused_attention_avx.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_out",
+        "cast": "float *",
+        "source": "output:q_out",
+        "ports": [
+          "output:q_out"
+        ]
+      },
+      {
+        "name": "k_out",
+        "cast": "float *",
+        "source": "output:k_out",
+        "ports": [
+          "output:k_out"
+        ]
+      },
+      {
+        "name": "v_out",
+        "cast": "float *",
+        "source": "output:v_out",
+        "ports": [
+          "output:v_out"
+        ]
+      },
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "cast": "const float *",
+        "source": "weight:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "wq",
+        "cast": "const float *",
+        "source": "weight:wq",
+        "ports": [
+          "weight:wq"
+        ]
+      },
+      {
+        "name": "bq",
+        "cast": "const float *",
+        "source": "weight:bq",
+        "ports": [
+          "weight:bq"
+        ]
+      },
+      {
+        "name": "wk",
+        "cast": "const float *",
+        "source": "weight:wk",
+        "ports": [
+          "weight:wk"
+        ]
+      },
+      {
+        "name": "bk",
+        "cast": "const float *",
+        "source": "weight:bk",
+        "ports": [
+          "weight:bk"
+        ]
+      },
+      {
+        "name": "wv",
+        "cast": "const float *",
+        "source": "weight:wv",
+        "ports": [
+          "weight:wv"
+        ]
+      },
+      {
+        "name": "bv",
+        "cast": "const float *",
+        "source": "weight:bv",
+        "ports": [
+          "weight:bv"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[mega_fuse_rmsnorm_qkv_avx]"
+  }
+}

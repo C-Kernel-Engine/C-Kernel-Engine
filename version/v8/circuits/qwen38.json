@@ -1,4 +1,11 @@
 {
+  "storage_reductions": {
+    "projection": [
+      "k_proj", "logits", "mlp_down", "mlp_gate_up", "out_proj", "q_gate_proj",
+      "recurrent_alpha_proj", "recurrent_beta_proj", "recurrent_gate_proj",
+      "recurrent_out_proj", "recurrent_qkv_proj", "v_proj"
+    ]
+  },
   "version": 2,
   "name": "qwen38",
   "family": "qwen38",
@@ -30,6 +37,12 @@
     "rope_qk": "mrope_qk_text"
   },
   "contract": {
+    "chat_contract_by_template_sha256": {
+      "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041": {
+        "tool_protocol": "qwen_xml",
+        "tool_thinking_modes": ["suppressed"]
+      }
+    },
     "runtime_defaults": {
       "prefer_q8_0_contract": true,
       "prefill_chunk_length": 4096,

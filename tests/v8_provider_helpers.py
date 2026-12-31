@@ -22,6 +22,21 @@ def engine():
         yield ct.CDLL(str(Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"))
 
 
+@pytest.fixture(scope="module")
+def pointwise_runtime(engine, tmp_path_factory):
+    """Build the BF16 test providers against the loaded CKE engine once per module."""
+    import subprocess
+
+    tmp_path = tmp_path_factory.mktemp("bf16-pointwise")
+    root = Path(__file__).resolve().parents[1]
+    lib = tmp_path / "pointwise.so"
+    subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-I" + str(root / "include"),
+                    str(root / "src/kernels/bf16_pointwise_train.c"),
+                    str(root / "src/kernels/bf16_checked_tensor_ops.c"),
+                    str(root / "build/libckernel_engine.so"), "-lm", "-o", str(lib)], check=True)
+    return ct.CDLL(str(lib))
+
+
 def invoke(engine, name, *args, status=False):
     fn = getattr(engine, name)
     params = []
@@ -53,3 +68,14 @@ def values(*shape, seed=1):
 
 def bf16_bits(tensor):
     return tensor.bfloat16().view(torch.int16).numpy()
+
+
+def require_mkl_symbols(monkeypatch, *symbols):
+    """Preflight runtime primitives before entering a fail-fast generated provider."""
+    default = Path(torch.__file__).parent / "lib/libtorch_cpu.so"
+    path = os.environ.get("CK_MKL_LIBRARY", str(default))
+    library = ct.CDLL(path)
+    for symbol in symbols:
+        if not hasattr(library, symbol):
+            pytest.fail(f"{path} does not export required MKL primitive {symbol}")
+    monkeypatch.setenv("CK_MKL_LIBRARY", path)

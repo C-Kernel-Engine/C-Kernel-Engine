@@ -706,9 +706,9 @@ def resolve_two_row_batch_contract(
         plan = _first_recurrent_projection_plan(
             ops, buffers, providers, state, config, row_buffers)
         return {"full_layer_plan": plan} if plan else None
-    if [op.get("op") for op in ops[:5]] != [
-        "dense_embedding_lookup", "residual_save", "attn_norm", "q_proj", "k_proj"
-    ]:
+    prefix = [op.get("op") for op in ops[:5]]
+    if (prefix[:2] != ["dense_embedding_lookup", "residual_save"] or
+            prefix[2] not in ("attn_norm", "rmsnorm") or prefix[3:] != ["q_proj", "k_proj"]):
         return None
     q, k = ops[3:5]
     if q.get("layer") != k.get("layer") or q.get("function") != k.get("function"):
@@ -798,6 +798,18 @@ def resolve_two_row_batch_contract(
         return None
     registry = json.loads((Path(__file__).resolve().parents[1] / "kernel_maps" / "KERNEL_REGISTRY.json").read_text())
     providers = {item["id"]: item for item in registry["kernels"]}
+    # A generic normalization label alone does not prove the attention
+    # boundary. Keep the original local call and require its mapped FP32 ABI
+    # in addition to the in-place and crossing-value checks above.
+    if prefix[2] == "rmsnorm":
+        abi = ops[2].get("call_abi")
+        if not isinstance(abi, dict) or not isinstance(abi.get("kernel_id"), str):
+            return None
+        norm_provider = providers.get(abi.get("kernel_id"), {})
+        if (abi.get("owner") != "kernel_map" or norm_provider.get("op") != "rmsnorm" or
+                norm_provider.get("operation_interface") != "rmsnorm.fp32.v1" or
+                norm_provider.get("impl", {}).get("function") != ops[2].get("function")):
+            return None
     decode = providers.get(selected, {})
     batch_id = decode.get("batch_decode_two_rows", {}).get("provider_id")
     if not isinstance(batch_id, str):

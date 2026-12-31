@@ -1,44 +1,167 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "kv_cache_store",
   "op": "kv_cache_store",
   "operation_interface": "kv_cache_store.fp32.head_major.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "kv_cache_store.fp32.head_major.v1", "phases": ["decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "kv_cache_store.fp32.head_major.v1",
+    "phases": [
+      "decode"
+    ]
+  },
   "variant": "fp32",
   "quant": {
     "activation": "fp32",
     "output": "fp32"
   },
   "inputs": [
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "K tensor after RoPE [num_kv_heads, head_dim]"},
-    {"name": "v", "dtype": "fp32", "shape": ["KV", "D"], "layout": "head_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "V tensor [num_kv_heads, head_dim]"}
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "K tensor after RoPE [num_kv_heads, head_dim]"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "V tensor [num_kv_heads, head_dim]"
+    }
   ],
   "weights": [],
   "outputs": [
-    {"name": "kv_cache_k", "dtype": "fp32", "shape": ["KV", "S_max", "D"], "layout": "head_major_contiguous", "access": "read_write", "storage_class": "state", "consumption": "required", "desc": "K cache slice at current pos. Physical capacity S_max rows; valid-token count is tracked separately by the caller (append index); append writes exactly the rows at the append index and never reads beyond valid rows."},
-    {"name": "kv_cache_v", "dtype": "fp32", "shape": ["KV", "S_max", "D"], "layout": "head_major_contiguous", "access": "read_write", "storage_class": "state", "consumption": "required", "desc": "V cache slice at current pos. Physical capacity S_max rows; valid-token count is tracked separately by the caller (append index); append writes exactly the rows at the append index and never reads beyond valid rows."}
+    {
+      "name": "kv_cache_k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "S_max",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required",
+      "desc": "K cache slice at current pos. Physical capacity S_max rows; valid-token count is tracked separately by the caller (append index); append writes exactly the rows at the append index and never reads beyond valid rows."
+    },
+    {
+      "name": "kv_cache_v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "S_max",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required",
+      "desc": "V cache slice at current pos. Physical capacity S_max rows; valid-token count is tracked separately by the caller (append index); append writes exactly the rows at the append index and never reads beyond valid rows."
+    }
   ],
-  "dims": ["num_kv_heads", "head_dim", "num_layers", "max_seq_len", "KV", "S_max", "D"],
+  "dims": [
+    "num_kv_heads",
+    "head_dim",
+    "num_layers",
+    "max_seq_len",
+    "KV",
+    "S_max",
+    "D"
+  ],
   "constraints": {
     "notes": "Scheduling may round the extent to physical capacity S_max; kernels must never read or write KV rows beyond the valid-token count declared by the append index."
   },
   "impl": {
     "function": "kv_cache_store",
     "c_declaration": "void kv_cache_store(float *kv_cache_k, float *kv_cache_v, const float *k, const float *v, int layer, int pos, int num_kv_heads, int head_dim, int max_seq_len);",
-    "sources": ["src/kernels/kv_cache.c"],
+    "sources": [
+      "src/kernels/kv_cache_kernels.c"
+    ],
     "inline": true,
     "inline_code": "/* KV cache store is inlined as memcpy in codegen */"
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "kv_cache_k", "source": "runtime:kv_cache_k_layer", "cast": "float*", "ports": ["output:kv_cache_k"]},
-    {"name": "kv_cache_v", "source": "runtime:kv_cache_v_layer", "cast": "float*", "ports": ["output:kv_cache_v"]},
-    {"name": "k", "source": "scratch:k_scratch", "cast": "const float*", "ports": ["input:k"]},
-    {"name": "v", "source": "scratch:v_scratch", "cast": "const float*", "ports": ["input:v"]},
-    {"name": "layer", "source": "runtime:layer"},
-    {"name": "pos", "source": "runtime:pos"},
-    {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-    {"name": "head_dim", "source": "dim:head_dim"},
-    {"name": "max_seq_len", "source": "dim:max_seq_len"}
-  ]},
-  "notes": "Store K and V to KV cache at current position. Typically inlined as memcpy in generated code."
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "kv_cache_k",
+        "source": "runtime:kv_cache_k_layer",
+        "cast": "float*",
+        "ports": [
+          "output:kv_cache_k"
+        ]
+      },
+      {
+        "name": "kv_cache_v",
+        "source": "runtime:kv_cache_v_layer",
+        "cast": "float*",
+        "ports": [
+          "output:kv_cache_v"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "source": "scratch:v_scratch",
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "layer",
+        "source": "runtime:layer"
+      },
+      {
+        "name": "pos",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "max_seq_len",
+        "source": "dim:max_seq_len"
+      }
+    ]
+  },
+  "notes": "Store K and V to KV cache at current position. Typically inlined as memcpy in generated code.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

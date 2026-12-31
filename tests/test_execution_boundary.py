@@ -308,14 +308,72 @@ class ExecutionTest(unittest.TestCase):
                     gate.check(claim, base, commit())
                 path.unlink()
                 with self.assertRaises(ValueError):
-                    gate.check(
-                        "Execution: infrastructure unrelated maintenance",
-                        base,
-                        commit(),
-                    )
+                    gate.check("Execution: infrastructure unrelated maintenance", base, commit())
+
+    def test_link_migration_cannot_change_capability(self):
+        path = gate.DIRECTORY + "old.json"
+
+        def committed(command, *args):
+            if command == "merge-base":
+                return b"base"
+            if command == "ls-tree" and "-r" in args:
+                return f"100644 blob id\t{path}\0".encode()
+            if command == "diff":
+                return (path + "\0").encode()
+            if command == "ls-tree":
+                return b"100644 blob id"
+            raise AssertionError(command)
+
+        body = "Execution: infrastructure attach circuit identifiers"
+        before = partial()
+        linked = dict(before, circuit="tiny", related_circuits=["vision/test"])
+        with patch.object(gate, "git", committed):
+            with patch.object(gate, "read", side_effect=[before, linked]):
+                gate.check(body, "base", "head")
+            for prev, current in [(linked, dict(linked, circuit="other")),
+                                  (before, dict(linked, status="generated-e2e")),
+                                  (before, dict(linked, remaining="hidden")),
+                                  (before, dict(linked, stages=["encode"])),
+                                  (before, dict(linked, evidence={}))]:
+                with patch.object(gate, "read", side_effect=[prev, current]), self.assertRaises(ValueError):
+                    gate.check(body, "base", "head")
 
 
 class ExecutionOwnershipTests(unittest.TestCase):
+    def test_staged_main_merge_checks_topic_and_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", tmp, "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                    env=env,
+                )
+
+            git("init", "-q")
+            git("commit", "--allow-empty", "-qm", "base")
+            git("switch", "-qc", "topic")
+            source = "def step(scores): return int(scores.argmax())"
+            (root / "topic.py").write_text(source)
+            git("add", ".")
+            git("commit", "-qm", "topic")
+            git("switch", "-qc", "upstream", "HEAD^")
+            (root / "legacy.py").write_text(source)
+            git("add", ".")
+            git("commit", "-qm", "upstream")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "-q", "topic")
+            self.assertEqual(audit.staged_execution_base(git), "HEAD")
+            git("merge", "--no-commit", "upstream")
+            (root / "resolution.py").write_text(source)
+            git("add", ".")
+            base = audit.staged_execution_base(git)
+            found = audit.execution_changes(git, base, git("write-tree").decode().strip())
+            self.assertEqual({item["path"] for item in found}, {"topic.py", "resolution.py"})
+            git("update-ref", "refs/remotes/origin/main", "HEAD^")
+            self.assertEqual(audit.staged_execution_base(git), "HEAD")
+
     def test_reject_out_of_tree_schedulers_even_when_renamed(self):
         cases = [
             (

@@ -1,0 +1,150 @@
+{
+  "id": "topk_softmax_backward_f32",
+  "op": "topk_softmax_backward",
+  "operation_interface": "topk_softmax_backward.topk_softmax_backward_f32.v1",
+  "variant": "topk_softmax_backward_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "topk_softmax_backward_f32",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "indices",
+      "dtype": "int32",
+      "shape": [
+        "num_tokens",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "n_experts_or_keys"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_tokens",
+    "n_experts_or_keys",
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "topk_softmax_backward_f32",
+    "c_declaration": "void topk_softmax_backward_f32(const int *indices, const float *weights, const float *d_weights, float *d_scores, int num_tokens, int n_experts_or_keys, int k);",
+    "sources": [
+      "src/kernels/topk_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "indices",
+        "cast": "const int *",
+        "source": "activation:indices",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const float *",
+        "source": "activation:weights",
+        "ports": [
+          "input:weights"
+        ]
+      },
+      {
+        "name": "d_weights",
+        "cast": "const float *",
+        "source": "activation:d_weights",
+        "ports": [
+          "input:d_weights"
+        ]
+      },
+      {
+        "name": "d_scores",
+        "cast": "float *",
+        "source": "output:d_scores",
+        "ports": [
+          "output:d_scores"
+        ]
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "n_experts_or_keys",
+        "source": "dim:n_experts_or_keys"
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[topk_softmax_backward_f32]"
+  }
+}

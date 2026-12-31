@@ -1,0 +1,125 @@
+{
+  "id": "gemv_q4_1_backward",
+  "op": "gemv_q4_1_backward",
+  "operation_interface": "gemv_q4_1_backward.v1",
+  "variant": "fp32",
+  "quant": {
+    "weight": "q4_1",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "dY",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q4_1",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dX",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "K"
+  ],
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "shape_constraints": {
+    "K_multiple": 32
+  },
+  "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+  "impl": {
+    "function": "gemv_q4_1_backward",
+    "c_declaration": "void gemv_q4_1_backward(float *dX, const void *W, const float *dY, int M, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4_1.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dX",
+        "source": "output:dX",
+        "cast": "float *",
+        "ports": [
+          "output:dX"
+        ]
+      },
+      {
+        "name": "W",
+        "source": "weight:W",
+        "cast": "const void *",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "dY",
+        "source": "activation:dY",
+        "cast": "const float *",
+        "ports": [
+          "input:dY"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "runtime:M"
+      },
+      {
+        "name": "K",
+        "source": "runtime:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ]
+  }
+}

@@ -2,6 +2,7 @@
 #include "ck_model_abi_v8.h"
 #include <string.h>
 #include <unistd.h>
+#include <stdio.h>
 
 #ifdef GENERATED_CHAT
 #ifdef SCRIPTED_CALL
@@ -34,6 +35,13 @@ void ck_model_free(void) {}
 int ck_model_get_context_window(void) { return CONTEXT; }
 int ck_model_get_vocab_size(void) { return 128; }
 int ck_model_get_active_tokens(void) { return active; }
+#ifdef APPEND_ONLY_KV
+int ck_model_rewind_kv_prefix(int expected, int keep) {
+    if (expected != active || keep <= 0 || keep >= expected) return -1;
+    active = keep;
+    return 0;
+}
+#endif
 int ck_model_get_logits_stride(void) { return 0; }
 float *ck_model_get_logits(void) { return logits; }
 #ifdef SCRIPTED_CALL
@@ -72,6 +80,21 @@ int ck_model_format_chat(const char *system, const char *text, char *out, int ca
 #endif
 int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int cap) {
 #ifdef SCRIPTED_CALL
+#ifdef CAPTURE_RENDER
+    FILE *capture = fopen("rendered", "wb");
+    if (!capture) return -1;
+    size_t written = fwrite(text, 1, strlen(text), capture);
+    if (fclose(capture) || written != strlen(text)) return -1;
+#endif
+#ifdef FILE_CALL
+    static char replay[1024];
+    FILE *source = fopen("output", "rb");
+    if (!source) return -1;
+    size_t count = fread(replay, 1, sizeof replay - 1, source);
+    fclose(source);
+    replay[count] = 0;
+    script = replay;
+#else
     if (!strstr(text,"<tools>") || !strstr(text,"lookup")) return -1;
     script = strstr(text,"<tool_response>\nanswer\n</tool_response>") ? "done" :
         "<tool_call>\n{\"name\":\"lookup\",\"arguments\":{\"n\":3}}\n</tool_call>";
@@ -81,12 +104,19 @@ int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int c
     if (strstr(text,"bad group"))
         script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}}</tool_call>"
                "<tool_call>{\"name\":\"unknown\",\"arguments\":{}}</tool_call>";
+    if (strstr(text,"source excerpt"))
+        script="<tool_call>{\"name\":\"lookup\",\"arguments\":{\"text\":\"literal </tool_call> in code\"}}</tool_call>";
+    if (strstr(text,"premature verdict"))
+        script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}}</tool_call>\nPASS";
+    if (strstr(text,"bad suffix"))
+        script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}} extra</tool_call>";
+#endif
     step=0;
     scripted_logits();
 #endif
     int n = (int)strlen(text);
     if (n > cap) return -1;
-    for (int i = 0; i < n; i++) out[i] = text[i];
+    for (int i = 0; i < n; i++) out[i] = (unsigned char)text[i];
     return n;
 }
 int ck_model_encode_text(const char *s, int n) { return ck_model_encode_prompt_ids(s, n, ids, CONTEXT); }

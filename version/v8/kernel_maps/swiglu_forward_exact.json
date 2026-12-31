@@ -8,19 +8,51 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "gate", "dtype": "fp32", "shape": ["T", "I"], "desc": "Gate tensor [tokens, intermediate_dim] (first half of MLP intermediate)"},
-    {"name": "up", "dtype": "fp32", "shape": ["T", "I"], "desc": "Up tensor [tokens, intermediate_dim] (second half of MLP intermediate)"}
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "I"
+      ],
+      "desc": "Gate tensor [tokens, intermediate_dim] (first half of MLP intermediate)"
+    },
+    {
+      "name": "up",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "I"
+      ],
+      "desc": "Up tensor [tokens, intermediate_dim] (second half of MLP intermediate)"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["T", "I"], "desc": "Exact SwiGLU output: silu(gate) * up using scalar expf sigmoid"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "I"
+      ],
+      "desc": "Exact SwiGLU output: silu(gate) * up using scalar expf sigmoid"
+    }
   ],
   "scratch": [],
-  "dims": ["T", "I"],
+  "dims": [
+    "T",
+    "I"
+  ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": "token"},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "token"
+    },
     "strategies": [
       {
         "name": "token",
@@ -31,19 +63,32 @@
     ]
   },
   "constraints": {
-    "alignment": {"I": 1},
+    "alignment": {
+      "I": 1
+    },
     "notes": "Exact SwiGLU reference path used for training/parity; no SIMD/alignment requirement."
   },
   "impl": {
     "function": "swiglu_forward_exact",
     "c_declaration": "void swiglu_forward_exact(const float *input, float *output, int tokens, int dim);",
-    "sources": ["src/kernels/swiglu_kernels.c", "src/ck_threadpool.c"],
+    "sources": [
+      "src/kernels/swiglu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_swiglu.py"],
+    "unit": [
+      "unittest/test_swiglu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "bench": [],
     "parity": []
   },
@@ -51,10 +96,42 @@
     "isa_dispatch": "scalar",
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_rows"],
-      "dispatch": ["ck_threadpool_parallel_for_n"],
+      "work_partition": [
+        "independent_rows"
+      ],
+      "dispatch": [
+        "ck_threadpool_parallel_for_n"
+      ],
       "reduction_order_effect": "none"
     }
   },
-  "notes": "Exact SwiGLU forward for training/parity: silu(gate) * up with scalar expf-based sigmoid. Small, single-row, nested, and partially overlapping calls retain serial execution; exact in-place compaction uses dependency-safe row waves."
+  "notes": "Exact SwiGLU forward for training/parity: silu(gate) * up with scalar expf-based sigmoid. Small, single-row, nested, and partially overlapping calls retain serial execution; exact in-place compaction uses dependency-safe row waves.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:gate",
+        "cast": "const float *"
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

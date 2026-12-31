@@ -295,6 +295,88 @@ def lower_circuit_training(
                 continue
             if kernel not in provider_maps:
                 raise ValueError("unsupported circuit training provider: " + kernel)
+            broadcast = gradient_document["broadcast_training_rewrites"].get(kernel)
+            if broadcast:
+                # Gather row zero once per output row. Its adjoint reduces the
+                # repeated indices into the shared parameter or input gradient.
+                is_bf16 = broadcast == "add_bf16_checked"
+                left, right = ("input", "bias") if is_bf16 else ("left", "right")
+                if (set(inputs) != {left, right} or ws or len(out["shape"]) != 2
+                        or set(outnames) != ({"out"} if is_bf16 else {"output"})):
+                    raise ValueError("invalid broadcast ports")
+                rows, cols = out["shape"]
+                bias = inputs[right]
+                if (any(type(n) is not int or n <= 0 for n in (rows, cols))
+                        or rows*cols > 2147483647 or inputs[left]["shape"] != [rows, cols]
+                        or bias["shape"] not in ([1, cols], [cols])
+                        or any(t["dtype"] != "fp32" for t in [out, *inputs.values()])):
+                    raise ValueError("invalid broadcast geometry")
+                if is_bf16 and (p or c != dict(elements=rows*cols, bias_elements=cols)
+                                or any(type(n) is not int for n in c.values())):
+                    raise ValueError("invalid BF16 broadcast spans")
+                constant_id = "const." + name + ".broadcast_rows"
+                if constant_id in tensors:
+                    raise ValueError("duplicate compiler-owned broadcast constant")
+                indices = ref(constant_id, [rows], kind="aux", dtype="i32", grad=False)
+                tensors[constant_id]["persistent"] = True
+                indices["persistent"] = True
+                integer_constants[constant_id] = [0] * rows
+                g = ref("act." + name + ".broadcast", [rows, cols])
+                gather(name + ".broadcast", bias, indices, g, rows, 1, cols,
+                       as_weight=bias.get("kind") == "weight")
+                inputs = dict(left=inputs[left], right=g)
+                if not is_bf16:
+                    emit(name, broadcast, inputs, out,
+                         dict(left_elements=rows*cols, right_elements=rows*cols,
+                              output_elements=rows*cols, elements=rows*cols),
+                         "add_rows_checked_backward")
+                    continue
+                kernel = broadcast
+                c = dict(elements=rows*cols)
+            projection = gradient_document["bf16_projection_rewrites"].get(kernel)
+            if projection:
+                biased = projection == "linear_rows_bf16_train_bias_forward"
+                if (p or set(inputs) != {"input"} or set(outnames) != {"output"}
+                        or set(ws) != ({"weight", "bias"} if biased else {"weight"})
+                        or any(t["dtype"] != "fp32" for t in [*inputs.values(), *ws.values(), out])):
+                    raise ValueError("invalid BF16 projection ports")
+                rows, width, channels = (c.get(k) for k in ("rows", "input_width", "output_width"))
+                if any(type(n) is not int or n <= 0 for n in (rows, width, channels)):
+                    raise ValueError("invalid BF16 projection dimensions")
+                x, w, y = rows * width, channels * width, rows * channels
+                expected = dict(rows=rows, input_width=width, output_width=channels,
+                                input_elements=x, weight_elements=w, output_elements=y,
+                                staged_elements=y)
+                if biased:
+                    expected["bias_elements"] = channels
+                scratch = 2*y + (channels if biased else 0)
+                if (c != expected or any(type(n) is not int for n in c.values())
+                        or max(x+w+channels, scratch) > 2147483647
+                        or inputs["input"]["shape"] != [rows, width]
+                        or ws["weight"]["shape"] != [channels, width]
+                        or out["shape"] != [rows, channels]
+                        or (biased and ws["bias"]["shape"] != [channels])):
+                    raise ValueError("invalid BF16 projection geometry")
+                constants = dict(rows=rows, inputs=width, outputs=channels,
+                                 input_elements=x, weight_elements=w, output_elements=y,
+                                 saved_input_elements=x, saved_weight_elements=w,
+                                 d_output_elements=y, d_input_elements=x, d_weight_elements=w,
+                                 scratch_elements=scratch,
+                                 backward_scratch_elements=x+w+(channels if biased else 0))
+                if biased:
+                    constants.update(bias_elements=channels, d_bias_elements=channels)
+                aux = {}
+                for key, shape in (("saved_input", [rows, width]), ("saved_weight", [channels, width]),
+                                   ("scratch", [scratch])):
+                    tid = f"aux.projection.{name}.{key}"
+                    if tid in tensors:
+                        raise ValueError("BF16 projection auxiliary collision")
+                    aux[key] = ref(tid, shape, "aux", dtype="bf16", grad=False)
+                rule = gradient_document["training_provider_rules"][projection]
+                op = emit(name, projection, inputs, out, constants, rule, ws=ws,
+                          saved={k: aux[k] for k in ("saved_input", "saved_weight")})
+                op["dataflow"]["outputs"].update(aux)
+                continue
             storage = gradient_document["bf16_training_rewrites"].get(kernel)
             if storage:
                 # Reuse the exact BF16 checked forward on FP32 master edges.
@@ -354,9 +436,10 @@ def lower_circuit_training(
                 }:
                     raise ValueError("training output ports disagree with provider")
                 rule, bound_constants, saved = binding
-                emit(
+                op = emit(
                     name, kernel, inputs, out, bound_constants, rule, ws=ws, saved=saved
                 )
+                op["dataflow"]["outputs"] = {next(iter(outnames)): out}
                 continue
             if kernel == "layernorm_rows_checked_param_epsilon_f32":
                 rows = c["norm_rows"]
@@ -414,40 +497,6 @@ def lower_circuit_training(
                     name,
                     "add_rows_checked_f32",
                     dict(left=gathers[0], right=gathers[1]),
-                    out,
-                    dict(
-                        left_elements=rows * cols,
-                        right_elements=rows * cols,
-                        output_elements=rows * cols,
-                        elements=rows * cols,
-                    ),
-                    "add_rows_checked_backward",
-                )
-                continue
-            if kernel == "broadcast_add_rows_checked_f32":
-                rows, cols = out["shape"]
-                constant_id = "const." + name + ".broadcast_rows"
-                if constant_id in tensors:
-                    raise ValueError("duplicate compiler-owned broadcast constant")
-                indices = ref(constant_id, [rows], kind="aux", dtype="i32", grad=False)
-                tensors[constant_id]["persistent"] = True
-                indices["persistent"] = True
-                integer_constants[constant_id] = [0] * rows
-                g = ref("act." + name + ".broadcast", [rows, cols])
-                gather(
-                    name + ".broadcast",
-                    inputs["right"],
-                    indices,
-                    g,
-                    rows,
-                    1,
-                    cols,
-                    as_weight=inputs["right"].get("kind") == "weight",
-                )
-                emit(
-                    name,
-                    "add_rows_checked_f32",
-                    dict(left=inputs["left"], right=g),
                     out,
                     dict(
                         left_elements=rows * cols,

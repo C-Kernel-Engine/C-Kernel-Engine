@@ -17,8 +17,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 418
-EXPECTED_MAP_OWNED_ABI_COUNT = 799
+EXPECTED_GOVERNED_MAP_COUNT = 419
+EXPECTED_MAP_OWNED_ABI_COUNT = 1562
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -222,6 +222,22 @@ class V8KernelCallABITests(unittest.TestCase):
                 continue
             with self.subTest(path=path.name):
                 load_json(path)
+
+    def test_scalar_results_require_matching_diagnostic_output(self):
+        doc = load_json(MAPS / "sigmoid_scalar.json")
+        validator = Draft202012Validator(load_json(SCHEMA))
+        self.assertTrue(validator.is_valid(doc["call_abi"]))
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "sigmoid_scalar.json"
+            for invalid in (
+                dict(doc, outputs=[]),
+                dict(doc, selection={"status": "production"}),
+                dict(doc, call_abi=dict(doc["call_abi"], scalar_result="int")),
+                dict(doc, call_abi=dict(doc["call_abi"], scalar_result="void")),
+            ):
+                path.write_text(json.dumps(invalid))
+                with self.assertRaisesRegex(RuntimeError, "invalid scalar result"):
+                    build_ir_v8.load_kernel_call_abis(Path(temp), legacy_bindings={})
 
     def test_all_contract_governed_maps_own_valid_call_abi(self) -> None:
         validator = Draft202012Validator(load_json(SCHEMA))
@@ -783,7 +799,14 @@ class V8KernelCallABITests(unittest.TestCase):
                 "resolved_contract": {"function": "im2patch", "kernel_id": "im2patch"},
             }],
         }
-        call_ir = build_ir_v8.generate_ir_lower_3(lowered, "prefill")
+        from unittest.mock import patch
+        lower = build_ir_v8.generate_ir_lower_3
+        # Simulate a missing map and an available legacy binding explicitly.
+        with patch.dict(lower.__globals__, {
+            "load_kernel_call_abis": lambda **kw: {},
+            "load_kernel_bindings": lambda: {"im2patch": {"params": []}},
+        }):
+            call_ir = lower(lowered, "prefill")
         self.assertIn("missing map-owned call_abi", call_ir["operations"][0]["errors"][0])
 
 

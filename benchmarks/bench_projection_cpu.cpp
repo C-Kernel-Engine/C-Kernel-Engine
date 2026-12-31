@@ -60,8 +60,23 @@ int main(int argc, char **argv) {
     const char *names[] = {"gemm_nt_f32_llama_production", "gemm_nt_f16", "gemm_nt_bf16",
         "gemm_nt_q8_0_q8_0", "gemm_nt_q5_0_q8_0", "gemm_nt_q4_k_q8_k",
         "gemm_nt_q5_k_q8_k", "gemm_nt_q6_k_q8_k"};
+#ifdef CK_BENCH_Q4_SERIAL_PANEL
+    // Bind the dispatch choice to the adapter fingerprint recorded in SQLite.
+    // Build with 0 for the existing serial route or 1 for the panel candidate.
+    static_assert(CK_BENCH_Q4_SERIAL_PANEL == 0 || CK_BENCH_Q4_SERIAL_PANEL == 1);
+    if (format != 5 || m < 16 || m > 128 || m % 4 || n % 16) return 2;
+    names[5] = "gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch";
+    if (setenv("CK_ENABLE_Q4K_SERIAL_PANEL16", CK_BENCH_Q4_SERIAL_PANEL ? "1" : "0", 1) ||
+        setenv("CK_ENABLE_Q8K_VECTOR_PACK", CK_BENCH_Q4_SERIAL_PANEL ? "1" : "0", 1) ||
+        setenv("CK_DEBUG_Q8K_REF", "0", 1) ||
+        setenv("CK_DISABLE_Q4K_AVX512_X16_PREFILL", "0", 1) ||
+        setenv("CK_ENABLE_Q4K_Q8K_VNNI_FAST", "1", 1)) return 2;
+#endif
     void *lib = dlopen(argv[8], RTLD_NOW | RTLD_LOCAL);
     if (!lib) return 3;
+#if defined(CK_BENCH_Q4_SERIAL_PANEL) && CK_BENCH_Q4_SERIAL_PANEL
+    if (!dlsym(lib, "ck_q4_serial16")) return 3;
+#endif
     using Gemm = void (*)(const void *, const void *, const float *, float *, int, int, int);
     using Pack = void (*)(const float *, void *, int);
     auto gemm = reinterpret_cast<Gemm>(dlsym(lib, names[format]));

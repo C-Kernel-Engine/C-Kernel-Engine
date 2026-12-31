@@ -1926,6 +1926,7 @@ test-v8-qwen38-dense-contracts:
 test-v8-dense-vision-contracts:
 	@$(PYTHON) -m pytest -q \
 		tests/test_v8_vision_declarations.py \
+		tests/test_v8_xray_precision_sensitivity.py \
 		tests/test_v8_vision_checkpoint.py \
 		tests/test_v8_full_vision_xray.py \
 		tests/test_v8_visual_prefix.py \
@@ -2501,6 +2502,9 @@ showtests:
 	@echo "  make nightly-quick    Quick subset (~5 min)"
 	@echo "  make nightly-json     Run all + JSON report"
 	@echo "  make nightly-kernels  Only kernel tests"
+	@echo "  make backprop-kernel-audit   Show v8 inference, gradients and gaps by dtype"
+	@echo "  make backprop-training-check  Require all eligible training maps to have gradient rules"
+	@echo "  make backprop-kernel-verify  Run backward checks (BACKPROP_DTYPE, BACKPROP_ROLE)"
 	@echo "  make performance-ledger           Search prior projection trials with PLAN_QUERY"
 	@echo "  make performance-planner-discovery  Find planner commands, evidence and limitations"
 	@echo "  make performance-plan-q6  Advisory Q6 prefill roofline and schedule comparison"
@@ -4434,6 +4438,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
 
+.PHONY: performance-plan-precision
+performance-plan-precision:
+	@$(PYTHON) benchmarks/plan_precision_sensitivity.py $(PLAN_ARGS)
+
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)
@@ -5943,7 +5951,7 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
@@ -6330,13 +6338,35 @@ test-v8-independent-deployment:
 .PHONY: test-gate-contracts
 test-gate-contracts:
 	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
-	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
+	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting tests.test_backprop_kernel_audit \
 		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
 
 # Live provider inventory, numerical comparisons and compiler composition.
 COVERAGE_DIR ?= $(BUILD_DIR)/coverage
 COVERAGE_SCOPE ?= reviewed
 COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
+
+BACKPROP_DIR ?= $(BUILD_DIR)/backprop
+BACKPROP_REPORT ?= $(wildcard $(COVERAGE_REPORT))
+BACKPROP_ARGS = --out "$(BACKPROP_DIR)" --role "$(or $(BACKPROP_ROLE),any)" \
+        $(if $(BACKPROP_FAMILY),--family "$(BACKPROP_FAMILY)") \
+        $(if $(BACKPROP_DTYPE),--dtype "$(BACKPROP_DTYPE)") $(if $(filter 1,$(BACKPROP_DETAILS)),--details)
+.PHONY: backprop-kernel-audit backprop-kernel-verify backprop-audit
+ifeq ($(strip $(MAKECMDGOALS)),backprop kernel audit)
+.PHONY: backprop kernel audit
+backprop kernel audit: backprop-kernel-audit
+endif
+backprop-audit: backprop-kernel-audit
+backprop-kernel-audit:
+	@$(PYTHON) scripts/backprop_kernel_audit.py $(BACKPROP_ARGS) $(if $(BACKPROP_REPORT),--report "$(BACKPROP_REPORT)")
+
+.PHONY: backprop-training-check
+backprop-training-check:
+	@$(PYTHON) scripts/backprop_kernel_audit.py $(BACKPROP_ARGS) --require-training-coverage $(if $(BACKPROP_REPORT),--report "$(BACKPROP_REPORT)")
+
+backprop-kernel-verify: $(LIB) libck_parity.so
+	@$(PYTHON) scripts/backprop_kernel_audit.py $(BACKPROP_ARGS) --verify
+
 .PHONY: coverage coverage-inventory coverage-report coverage-prs coverage-standards
 coverage-standards:
 	@$(PYTHON) scripts/coverage_standards.py --out "$(COVERAGE_DIR)/standards" $(if $(filter 1,$(STANDARDS_STRICT)),--strict)
@@ -8442,6 +8472,10 @@ v7-visualizer-generated-e2e:
 	@$(PYTHON) version/v7/scripts/test_visualizer_generated_e2e_v7.py \
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
+
+.PHONY: test-v8-ir-browser
+test-v8-ir-browser:
+	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
 	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py

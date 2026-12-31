@@ -1,0 +1,61 @@
+{
+  "id": "amx_available",
+  "op": "provider_capability",
+  "operation_interface": "provider_capability.amx_available.v1",
+  "variant": "amx_available",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "amx_available",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "bool"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "bool",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "amx_available",
+    "c_declaration": "bool amx_available(void);",
+    "sources": [
+      "src/kernels/gemm_kernels_amx.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [],
+    "scalar_result": "bool"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_discovery_leaf_replay.py"
+    ],
+    "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[amx_available]"
+  }
+}

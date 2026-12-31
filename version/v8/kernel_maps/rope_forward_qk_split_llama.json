@@ -128,7 +128,9 @@
     "c_declaration": "void rope_forward_qk_split_llama_parallel_dispatch(float *q, float *k, const float *freq_factors, int use_freq_factors, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim, float freq_base);",
     "sources": [
       "src/kernels/rope_kernels.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -208,8 +210,14 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_rope_split_direct_parallel.py"
+      "tests/test_v8_rope_split_direct_parallel.py",
+      "tests/test_v8_cache_leaf_replay.py"
     ]
   },
-  "notes": "Explicit ggml CPU recursive frequency stepping and FMA ordering; separate from the direct independent-frequency provider. Full-model certification pending."
+  "notes": "Explicit ggml CPU recursive frequency stepping and FMA ordering; separate from the direct independent-frequency provider. Full-model certification pending.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

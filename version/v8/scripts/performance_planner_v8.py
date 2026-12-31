@@ -390,6 +390,24 @@ def q6_geometry_header(routes):
     return "\n".join(lines + ["    return 0;", "}", ""])
 
 
+def direct_k_panel(kind, m, n, k):
+    """Candidate geometry for one direct GEMM worker, prior to ISA/debug checks.
+
+    A threaded call can have different output widths on different workers.
+    This describes the unprepared entry only. Prepared maps choose independently.
+    """
+    if (kind != "q5_k" or
+            any(type(v) is not int or v <= 0 for v in (m, n, k)) or k % 256):
+        raise ValueError("invalid direct K panel")
+    eligible = m >= 4
+    return dict(shape=[m, n, k], weight=kind, candidate="4x1",
+                geometry_eligible=eligible,
+                requires="avx2+fma",
+                row_tail=m % 4 if eligible else m,
+                temporary_panel_bytes=0,
+                retained_weight_bytes=0, advisory_only=True)
+
+
 def packed_q4_plan(m, n, k, lanes):
     """One read of an interleaved Q4_K panel including unpacked scale bytes."""
     if (any(type(v) is not int or v <= 0 for v in (m, n, k, lanes))
@@ -431,7 +449,7 @@ def verified_tile_route(baseline, candidate, *, exact, minimum_gain=1.05, tile="
     return dict(selected=tile if result.pop("promote") else "default", **result)
 
 
-def q4_geometry_header(routes):
+def q4_geometry_header(routes, *, probe_decode=False):
     """Emit numeric keys only. A different shape or thread count falls through."""
     lines = ["#define CK_Q4_GEOMETRY_V1 1",
              "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {"]
@@ -444,6 +462,14 @@ def q4_geometry_header(routes):
         seen.add(key)
         lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;")
     lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
+    if probe_decode:
+        # Prefill qualification does not promote decode. This opt-in trial
+        # only considers matrices from the profile and needs a cache hit.
+        lines += ["#define CK_Q4_DECODE_PROBE_V1 1",
+                  "static inline int ck_q4_decode_probe_v1(int n, int k, int workers) {"]
+        for n, k, workers in sorted({key[1:] for key in seen if key[1] % 16 == 0}):
+            lines.append(f"    if (n == {n} && k == {k} && workers == {workers}) return 1;")
+        lines += ["    (void)n; (void)k; (void)workers;", "    return 0;", "}"]
     return "\n".join(lines) + "\n"
 
 

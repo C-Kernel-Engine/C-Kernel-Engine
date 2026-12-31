@@ -31,11 +31,18 @@ def resolve_training_binding(kernel_map, rules, *, inputs, weights, output, cons
         weights
     ) != {p["name"] for p in kernel_map.get("weights", [])}:
         raise ValueError("training operands disagree with provider ports")
+    discrete = set()
     for ports, refs in (
         (kernel_map.get("inputs", []), inputs),
         (kernel_map.get("weights", []), weights),
     ):
         for port in ports:
+            if refs is inputs and port.get("dtype") == "i32":
+                meta = refs[port["name"]]
+                if meta.get("dtype") != "i32" or meta.get("requires_grad") is not False:
+                    raise ValueError("integer routing metadata must be nondifferentiable")
+                discrete.add(port["name"])
+                continue
             if port.get("dtype") != "fp32" or refs[port["name"]].get("dtype") != "fp32":
                 raise ValueError("direct VJP requires explicit FP32 operands")
     outputs = kernel_map.get("outputs", [])
@@ -71,7 +78,7 @@ def resolve_training_binding(kernel_map, rules, *, inputs, weights, output, cons
                 if write.get("kind") != expected_kind:
                     raise ValueError("gradient destination has incompatible ownership")
                 destinations.append((key, write[key]))
-    expected = {("target_input", name) for name in inputs} | {
+    expected = {("target_input", name) for name in inputs if name not in discrete} | {
         ("target_weight", name) for name in weights
     }
     if len(destinations) != len(set(destinations)) or set(destinations) != expected:

@@ -1,4 +1,4 @@
-/* Small frozen GGML projections. The compiler emits immutable 32-bit words
+/* Small frozen packed projections. The compiler emits immutable 32-bit words
  * containing a format tag and the little-endian block stream, padded once.
  * Only FP32 activations are differentiated. Decode one block at a time. */
 #include "ckernel_engine.h"
@@ -46,6 +46,28 @@ static int unpack_fp4(const unsigned char *data, float *w, int nv, float tensor_
     return 0;
 }
 
+/* Private CKE tag. NF4 is not a GGML type. The offline importer resolves
+ * nested statistics once. Each scale covers 64 adjacent high-first codes. */
+#define CK_BNB_NF4 0x4e4634
+static int unpack_nf4(const unsigned char *data, float *w)
+{
+    static const float levels[16] = {
+        -1.f, -.696192801f, -.525073051f, -.394917488f,
+        -.284441382f, -.184773430f, -.0910500363f, 0.f,
+        .0795802996f, .160930201f, .246112302f, .337915242f,
+        .440709829f, .562617004f, .722956836f, 1.f
+    };
+    float scale;
+    memcpy(&scale, data, sizeof(scale));
+    if (!finite_array(&scale, 1) || scale < 0) return -1;
+    for (size_t i = 0; i < 32; ++i) {
+        unsigned byte = data[4 + i];
+        w[2*i] = levels[byte >> 4] * scale;
+        w[2*i+1] = levels[byte & 15] * scale;
+    }
+    return 0;
+}
+
 static int project(const float *src, const int32_t *packed, float *dst,
                    size_t rows, size_t width, size_t channels, size_t words,
                    int format, int backward)
@@ -66,6 +88,8 @@ static int project(const float *src, const int32_t *packed, float *dst,
         case 12: lanes = 256; bytes = sizeof(block.q4k); decode = dequant_q4_k_row; break;
         case 13: lanes = 256; bytes = sizeof(block.q5k); decode = dequant_q5_k_row; break;
         case 14: lanes = 256; bytes = sizeof(block.q6k); decode = dequant_q6_k_row; break;
+        case 30: lanes = 1; bytes = 2; break; /* GGML BF16 */
+        case CK_BNB_NF4: lanes = 64; bytes = 36; break;
         case 39: lanes = 32; bytes = 17; break; /* GGML MXFP4 */
         case 40: lanes = QK_NVFP4; bytes = sizeof(block_nvfp4); break;
         default: return -1;
@@ -103,6 +127,13 @@ static int project(const float *src, const int32_t *packed, float *dst,
             if (decode) {
                 memcpy(&block, data, bytes);
                 decode(&block, w, lanes);
+            } else if (format == 30) {
+                uint16_t value;
+                memcpy(&value, data, sizeof(value));
+                uint32_t bits = (uint32_t)value << 16;
+                memcpy(w, &bits, sizeof(bits));
+            } else if (format == CK_BNB_NF4) {
+                if (unpack_nf4(data, w)) return -3;
             } else if (unpack_fp4(data, w, format == 40, tensor_scale)) {
                 return -3;
             }

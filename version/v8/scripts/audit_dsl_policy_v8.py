@@ -682,6 +682,19 @@ def git_output(*args):
     return subprocess.check_output(["git", *args])
 
 
+def staged_execution_base(git):
+    """Audit the full PR delta when merging the tracked main tip into a topic."""
+    merge_head = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD").decode().strip())
+    if merge_head.is_file():
+        try:
+            main = git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main").decode().strip()
+        except subprocess.CalledProcessError:
+            return "HEAD"
+        if merge_head.read_text().splitlines() == [main]:
+            return main
+    return "HEAD"
+
+
 def inventory_scripts(policy_path: Path) -> dict[str, Any]:
     """Report potential dispatch across v8 tooling, including approved exclusions."""
     policy = json.loads(policy_path.read_text(encoding="utf-8"))
@@ -730,6 +743,8 @@ def main() -> int:
                 if args.execution_base
                 else "HEAD"
             )
+            if args.staged and not args.execution_base:
+                base = staged_execution_base(git_output)
             hits = execution_changes(
                 git_output, base, head, inventory=args.inventory_execution
             )

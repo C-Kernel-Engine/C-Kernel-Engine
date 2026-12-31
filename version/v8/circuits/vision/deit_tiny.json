@@ -1,0 +1,376 @@
+{
+  "schema": "cke.checked.vision.v1",
+  "name": "deit_tiny",
+  "header": [
+    {
+      "id": "pixels",
+      "kernel": "linear_rows_checked_f32",
+      "inputs": {
+        "input": "external:input"
+      },
+      "weights": {
+        "weight": "rgb.weight",
+        "bias": "rgb.bias"
+      },
+      "params": {
+        "K": 3,
+        "M": "pixels",
+        "N": 3
+      }
+    },
+    {
+      "id": "windows",
+      "kernel": "spatial_window_layout_f32_checked",
+      "inputs": {
+        "input": "pixels"
+      },
+      "constants": {
+        "height": "height",
+        "width": "width",
+        "window_h": "patch",
+        "window_w": "patch",
+        "heads": 1,
+        "channels": 3,
+        "unpack": 0
+      },
+      "params": {
+        "IC": 3,
+        "IR": "pixels",
+        "OC": "patch_width",
+        "OR": "patches"
+      }
+    },
+    {
+      "id": "patches",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "windows"
+      },
+      "weights": {
+        "weight": "patch_embed.proj.weight",
+        "bias": "patch_embed.proj.bias"
+      },
+      "params": {
+        "K": "patch_width",
+        "M": "patches",
+        "N": "channels"
+      }
+    },
+    {
+      "id": "tokens",
+      "kernel": "prepend_weight_flat_f32_checked",
+      "inputs": {
+        "right": "patches"
+      },
+      "weights": {
+        "left": "cls_token"
+      },
+      "params": {
+        "A": "channels",
+        "B": "patch_elements",
+        "TOTAL": "features"
+      },
+      "view": [
+        "tokens",
+        "channels"
+      ]
+    },
+    {
+      "id": "position",
+      "kernel": "add_weight_vector_checked_f32",
+      "inputs": {
+        "left": "tokens"
+      },
+      "weights": {
+        "right": "pos_embed"
+      },
+      "params": {
+        "N": "features"
+      },
+      "view": [
+        "tokens",
+        "channels"
+      ]
+    }
+  ],
+  "body": [
+    {
+      "id": "layer{i}_attn_norm",
+      "kernel": "layernorm_rows_checked_param_epsilon_f32",
+      "op": "layernorm_rows_param_checked",
+      "inputs": {
+        "input": "$state"
+      },
+      "weights": {
+        "gamma": "blocks.{i}.norm1.weight",
+        "beta": "blocks.{i}.norm1.bias"
+      },
+      "params": {
+        "C": "channels",
+        "M": "tokens",
+        "Q": "norm_scratch",
+        "epsilon": 1e-06
+      }
+    },
+    {
+      "id": "layer{i}_q",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "layer{i}_attn_norm"
+      },
+      "weights": {
+        "weight": "blocks.{i}.attn.q.weight",
+        "bias": "blocks.{i}.attn.q.bias"
+      },
+      "params": {
+        "K": "channels",
+        "M": "tokens",
+        "N": "channels"
+      }
+    },
+    {
+      "id": "layer{i}_k",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "layer{i}_attn_norm"
+      },
+      "weights": {
+        "weight": "blocks.{i}.attn.k.weight",
+        "bias": "blocks.{i}.attn.k.bias"
+      },
+      "params": {
+        "K": "channels",
+        "M": "tokens",
+        "N": "channels"
+      }
+    },
+    {
+      "id": "layer{i}_v",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "layer{i}_attn_norm"
+      },
+      "weights": {
+        "weight": "blocks.{i}.attn.v.weight",
+        "bias": "blocks.{i}.attn.v.bias"
+      },
+      "params": {
+        "K": "channels",
+        "M": "tokens",
+        "N": "channels"
+      }
+    },
+    {
+      "id": "layer{i}_context",
+      "kernel": "attention_full_token_major_f32_checked",
+      "inputs": {
+        "query": "layer{i}_q",
+        "key": "layer{i}_k",
+        "value": "layer{i}_v"
+      },
+      "params": {
+        "D": "head_dim",
+        "H": "heads",
+        "T": "tokens"
+      }
+    },
+    {
+      "id": "layer{i}_out",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "layer{i}_context"
+      },
+      "weights": {
+        "weight": "blocks.{i}.attn.proj.weight",
+        "bias": "blocks.{i}.attn.proj.bias"
+      },
+      "params": {
+        "K": "channels",
+        "M": "tokens",
+        "N": "channels"
+      }
+    },
+    {
+      "id": "layer{i}_skip",
+      "kernel": "add_rows_checked_f32",
+      "inputs": {
+        "left": "$state",
+        "right": "layer{i}_out"
+      },
+      "params": {
+        "N": "features"
+      },
+      "view": [
+        "tokens",
+        "channels"
+      ]
+    },
+    {
+      "id": "layer{i}_norm",
+      "kernel": "layernorm_rows_checked_param_epsilon_f32",
+      "op": "layernorm_rows_param_checked",
+      "inputs": {
+        "input": "layer{i}_skip"
+      },
+      "weights": {
+        "gamma": "blocks.{i}.norm2.weight",
+        "beta": "blocks.{i}.norm2.bias"
+      },
+      "params": {
+        "C": "channels",
+        "M": "tokens",
+        "Q": "norm_scratch",
+        "epsilon": 1e-06
+      }
+    },
+    {
+      "id": "layer{i}_fc1",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "layer{i}_norm"
+      },
+      "weights": {
+        "weight": "blocks.{i}.mlp.fc1.weight",
+        "bias": "blocks.{i}.mlp.fc1.bias"
+      },
+      "params": {
+        "K": "channels",
+        "M": "tokens",
+        "N": "inner"
+      }
+    },
+    {
+      "id": "layer{i}_act",
+      "kernel": "gelu_rows_erf_checked_f32",
+      "inputs": {
+        "input": "layer{i}_fc1"
+      },
+      "params": {
+        "C": "inner",
+        "M": "tokens",
+        "Q": "hidden_elements"
+      }
+    },
+    {
+      "id": "layer{i}_fc2",
+      "kernel": "linear_rows_checked_f32",
+      "aligned": {
+        "symbol": "N",
+        "multiple": 32,
+        "kernel": "linear_rows_panel32_checked_f32"
+      },
+      "inputs": {
+        "input": "layer{i}_act"
+      },
+      "weights": {
+        "weight": "blocks.{i}.mlp.fc2.weight",
+        "bias": "blocks.{i}.mlp.fc2.bias"
+      },
+      "params": {
+        "K": "inner",
+        "M": "tokens",
+        "N": "channels"
+      }
+    },
+    {
+      "id": "layer{i}_sum",
+      "kernel": "add_rows_checked_f32",
+      "inputs": {
+        "left": "layer{i}_skip",
+        "right": "layer{i}_fc2"
+      },
+      "params": {
+        "N": "features"
+      },
+      "view": [
+        "tokens",
+        "channels"
+      ]
+    }
+  ],
+  "footer": [
+    {
+      "id": "cls",
+      "kernel": "column_slice_f32_checked",
+      "inputs": {
+        "input": "$state"
+      },
+      "params": {
+        "C": "features",
+        "N": "channels",
+        "R": 1,
+        "START": 0
+      },
+      "view": [
+        1,
+        "channels"
+      ]
+    },
+    {
+      "id": "norm",
+      "kernel": "layernorm_rows_checked_param_epsilon_f32",
+      "op": "layernorm_rows_param_checked",
+      "inputs": {
+        "input": "cls"
+      },
+      "weights": {
+        "gamma": "norm.weight",
+        "beta": "norm.bias"
+      },
+      "params": {
+        "C": "channels",
+        "M": 1,
+        "Q": 194,
+        "epsilon": 1e-06
+      }
+    },
+    {
+      "id": "output",
+      "kernel": "linear_rows_checked_f32",
+      "inputs": {
+        "input": "norm"
+      },
+      "weights": {
+        "weight": "head.weight",
+        "bias": "head.bias"
+      },
+      "params": {
+        "K": "channels",
+        "M": 1,
+        "N": "output_width"
+      }
+    }
+  ],
+  "initial": "position",
+  "carry": "layer{i}_sum"
+}

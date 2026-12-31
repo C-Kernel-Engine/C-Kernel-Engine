@@ -190,3 +190,14 @@ class TrainingTensorEdges(unittest.TestCase):
                          ['external_tensor', 'unresolved_tensor', 'external_or_symbolic'])
 
 if __name__=='__main__':unittest.main()
+
+
+def test_checked_graph_rejects_unrelated_layout(tmp_path):
+    from version.v8.tools.visualizer_components import checked_graph_pair
+    import pytest
+    shared = dict(config={'model': 'encoder'}, mode='prefill', memory={'arena': 512})
+    put(tmp_path, 'call.json', dict(shared, format='lowered-ir-v3', entry={}, operations=[]))
+    for change in (dict(mode='decode'), dict(memory={'arena': 256}), dict(config={'model': 'other'})):
+        put(tmp_path, 'layout.json', dict(shared | change, format='memory-layout-v7'))
+        with pytest.raises(ValueError, match='incompatible'):
+            checked_graph_pair(tmp_path)

@@ -12,19 +12,23 @@ static double now_ms(void) {
     return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
 }
 
-int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget) {
+int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget, size_t *required) {
     CKModelRuntimeDescriptorV8 d = {0};
     size_t needed = 0;
     if (ck_session_v8_get_model_descriptor(session, &d, sizeof d) ||
         !d.vocab_size || d.vocab_size > INT32_MAX ||
-        d.vocab_size > budget / (2 * sizeof(float))) return -1;
+        d.vocab_size > SIZE_MAX / (2 * sizeof(float))) return -1;
     b->session = session;
     b->vocab = d.vocab_size;
     b->stop_count = ck_session_v8_get_stop_token_ids(session, b->stops, 64);
     size_t bytes = b->vocab * sizeof(float);
     if (b->schedule == CK_HTTP_PHASE && ck_session_v8_batch2_phase_capabilities(session) != 3) return -1;
-    if (b->stop_count <= 0 || ck_session_v8_batch2_enable(session, budget - 2 * bytes, &needed))
-        return -1;
+    if (b->stop_count <= 0) return -1;
+    size_t logits = 2 * bytes;
+    int rc = ck_session_v8_batch2_enable(session, budget > logits ? budget - logits : 0, &needed);
+    if (needed > SIZE_MAX - logits) return -1;
+    if (needed) *required = needed + logits;
+    if (rc || budget < logits) return -1;
     b->logits[0] = malloc(bytes);
     b->logits[1] = malloc(bytes);
     return b->logits[0] && b->logits[1] ? 0 : -1;
@@ -101,15 +105,16 @@ static void advance(CKHTTPBatch *b) {
  * Choose only idle arenas under mu, after formatting and exact encoding. */
 static int reserve(CKHTTPBatch *b, CKBatchReplay *r, const int32_t *ids, int n) {
     int best = -1, victim = -1;
+    int rewindable = b->schedule == CK_HTTP_REPLAY && ck_session_v8_can_rewind_prefix(b->session);
     for (int i = 0; i < 2; ++i) {
         if (b->active[i]) continue;
         History *h = &b->parked[i];
         if (victim < 0 || h->used < b->parked[victim].used) victim = i;
-        int pos = h->ticket.position;
-        if (h->ids && pos > r->reused && pos < n &&
-            !memcmp(&h->owner, &r->key, sizeof r->key) &&
-            !memcmp(ids, h->ids, (size_t)pos * sizeof(*ids))) {
-            r->reused = pos;
+        int matched = reusable_prefix(h, &r->key, ids, n, rewindable);
+        if (matched > r->reused || (matched && matched == r->reused &&
+            matched == h->ticket.position && r->rewound)) {
+            r->reused = matched;
+            r->rewound = h->ticket.position - matched;
             best = i;
         }
     }
@@ -123,8 +128,8 @@ static int admit(CKHTTPBatch *b, CKBatchReplay *r, const int32_t *ids, int count
     free(old.ids);
     if (r->reused) {
         strcpy(r->previous, old.request_id);
-        return ck_session_v8_batch2_resume(b->session, slot, old.ticket.generation,
-                                          r->reused, count, &b->tickets[slot]);
+        return ck_session_v8_batch2_resume_prefix(b->session, slot, old.ticket.generation,
+                    old.ticket.position, r->reused, count, &b->tickets[slot]);
     }
     if (old.ticket.generation && ck_session_v8_batch2_reset_slot(b->session, slot))
         return -1;

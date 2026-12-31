@@ -11,7 +11,11 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Query tensor [heads, tokens, head_dim] in head-major layout"
     }
   ],
@@ -21,13 +25,21 @@
     {
       "name": "k",
       "dtype": "fp32",
-      "shape": ["KV", "S", "D"],
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
       "desc": "Key tensor [kv_heads, seq_len, head_dim] in strided head-major layout"
     },
     {
       "name": "v",
       "dtype": "fp32",
-      "shape": ["KV", "S", "D"],
+      "shape": [
+        "KV",
+        "S",
+        "D"
+      ],
       "desc": "Value tensor [kv_heads, seq_len, head_dim] in strided head-major layout"
     }
   ],
@@ -35,12 +47,22 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Attention output [heads, tokens, head_dim] in head-major layout"
     }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "S", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "S",
+    "D"
+  ],
   "params": [
     {
       "name": "kv_stride_tokens",
@@ -59,7 +81,9 @@
     }
   ],
   "parallelization": {
-    "supported": ["head"],
+    "supported": [
+      "head"
+    ],
     "preferred": {
       "prefill": "head"
     },
@@ -84,23 +108,41 @@
     "c_declaration": "void attention_forward_full_head_major_gqa_exact_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);",
     "sources": [
       "src/kernels/attention_kernels.c",
-      "src/kernels/softmax_kernels.c"
+      "src/kernels/softmax_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
         "name": "avx512",
-        "requires": ["avx512f", "fma"],
-        "compile_flags": ["-mavx512f", "-mfma"]
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
       },
       {
         "name": "avx2",
-        "requires": ["avx2", "fma"],
-        "compile_flags": ["-mavx2", "-mfma"]
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
       },
       {
         "name": "avx",
-        "requires": ["avx"],
-        "compile_flags": ["-mavx"]
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
       },
       {
         "name": "ref",
@@ -111,8 +153,63 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_attention_full.py"
+      "unittest/test_attention_full.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "Full / bidirectional grouped-query attention with exact softmax accumulation for parity-sensitive encoder paths."
+  "notes": "Full / bidirectional grouped-query attention with exact softmax accumulation for parity-sensitive encoder paths.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float *",
+        "name": "q",
+        "source": "scratch:q_scratch"
+      },
+      {
+        "cast": "const float *",
+        "name": "k",
+        "source": "scratch:k_scratch"
+      },
+      {
+        "cast": "const float *",
+        "name": "v",
+        "source": "scratch:v_scratch"
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:out"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:max_seq_len"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

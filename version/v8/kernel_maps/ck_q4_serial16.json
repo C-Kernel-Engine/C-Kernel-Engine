@@ -1,0 +1,173 @@
+{
+  "id": "ck_q4_serial16",
+  "op": "gemm",
+  "operation_interface": "gemm.ck_q4_serial16.v1",
+  "variant": "ck_q4_serial16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_q4_serial16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "uint8",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "cols"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "x",
+      "dtype": "q8_k",
+      "shape": [
+        "rows",
+        "nb * 256"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "stride"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "uint8",
+      "shape": [
+        "cols / 16",
+        "nb",
+        "2384"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "stride",
+    "rows",
+    "cols",
+    "nb"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "ck_q4_serial16",
+    "c_declaration": "int ck_q4_serial16(const float *bias, float *out, int stride, const void *weights, const block_q8_K *x, int rows, int cols, int nb);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "activation:bias",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "stride",
+        "source": "dim:stride"
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "x",
+        "cast": "const block_q8_K *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "cols",
+        "source": "dim:cols"
+      },
+      {
+        "name": "nb",
+        "source": "dim:nb"
+      }
+    ],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_panel_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_panel_leaf_replay.py::test_panel_leaf[ck_q4_serial16]"
+  }
+}

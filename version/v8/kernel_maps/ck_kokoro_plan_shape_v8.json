@@ -1,0 +1,116 @@
+{
+  "id": "ck_kokoro_plan_shape_v8",
+  "op": "speech_shape",
+  "operation_interface": "speech_shape.ck_kokoro_plan_shape_v8.v1",
+  "variant": "ck_kokoro_plan_shape_v8",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_kokoro_plan_shape_v8",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "CKKokoroShapeLimitsV8",
+    "output": "CKKokoroShapeV8"
+  },
+  "inputs": [
+    {
+      "name": "durations",
+      "dtype": "int32",
+      "shape": [
+        "phoneme_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "limits",
+      "dtype": "CKKokoroShapeLimitsV8",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "shape",
+      "dtype": "CKKokoroShapeV8",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "phoneme_count"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_kokoro_plan_shape_v8",
+    "c_declaration": "int ck_kokoro_plan_shape_v8(const int32_t *durations, size_t phoneme_count, const CKKokoroShapeLimitsV8 *limits, CKKokoroShapeV8 *shape);",
+    "sources": [
+      "src/kernels/kokoro_shape_bounds.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "durations",
+        "cast": "const int32_t *",
+        "source": "activation:durations",
+        "ports": [
+          "input:durations"
+        ]
+      },
+      {
+        "name": "phoneme_count",
+        "source": "dim:phoneme_count"
+      },
+      {
+        "name": "limits",
+        "cast": "const CKKokoroShapeLimitsV8 *",
+        "source": "activation:limits",
+        "ports": [
+          "input:limits"
+        ]
+      },
+      {
+        "name": "shape",
+        "cast": "CKKokoroShapeV8 *",
+        "source": "output:shape",
+        "ports": [
+          "output:shape"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_records_leaf_replay.py"
+    ],
+    "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[ck_kokoro_plan_shape_v8]"
+  }
+}

@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from benchmarks.sweep_projection_contracts import SYMBOLS, measure
+from version.v8.scripts.performance_planner_v8 import direct_k_panel
 
 # Full hidden widths, narrow output panels to keep the oracle cheap in CI.
 # The two 4096-wide families exercise aligned and residual tiles respectively.
@@ -91,6 +92,9 @@ def main():
         dict(family=family, **measure(lib, kind, m, n, k, args.iters, amplitude=1))
         for family, kind, m, n, k in cases()
     ]
+    for row in runs:
+        if row["weight"] == "q5_k":
+            row["single_worker_plan"] = direct_k_panel(row["weight"], *row["shape"])
     report = dict(
         environment=env, runs=runs, library_sha256=hashlib.sha256(args.lib.read_bytes()).hexdigest()
     )

@@ -1,0 +1,63 @@
+name: Compiler ownership
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  ownership:
+    name: Compiler graph and request ownership
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify preinstalled schema dependencies
+        if: runner.environment == 'self-hosted'
+        run: |
+          python3 - <<'PY'
+          import sys, numpy, jsonschema
+          from importlib.metadata import version
+          assert sys.version_info[:2] == (3, 11)
+          assert tuple(map(int, version("jsonschema").split(".")[:2])) >= (4, 18)
+          PY
+      - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.11'
+      - name: Audit committed blobs independently of PR metadata
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          policy=scripts/check_graph_ownership.py
+          # Use the base policy even when the PR edits or deletes its own checker.
+          # Bootstrap only for branches predating this file.
+          revision="$BASE_SHA"
+          if ! git cat-file -e "$BASE_SHA:$policy"; then
+            revision="$HEAD_SHA"
+          fi
+          git show "$revision:$policy" > "$RUNNER_TEMP/ownership.py"
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/ownership-body.md"
+          python3 -I -S "$RUNNER_TEMP/ownership.py" "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/ownership-body.md"
+          if ! cmp -s "$RUNNER_TEMP/ownership.py" "$policy"; then
+            python3 -I -S "$policy" "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/ownership-body.md"
+          fi
+      - name: Test proposed policy
+        run: python3 -m unittest discover -s tests -p test_graph_ownership.py
+      - name: Install circuit dependencies
+        if: runner.environment == 'github-hosted'
+        run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
+      - name: Replay pinned circuit generators with shared DSL preflight
+        run: python scripts/replay_circuit_exports.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

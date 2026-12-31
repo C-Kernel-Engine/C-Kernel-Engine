@@ -236,7 +236,7 @@ void gemv_q4_0_backward_ref(float *dX,
         const float dy = dY[row];
 
         for (int b = 0; b < blocks_per_row; b++) {
-            const block_q4_0 *block = &blocks[row * blocks_per_row + b];
+            const block_q4_0 *block = &blocks[(size_t)row * blocks_per_row + b];
             const float d = CK_FP16_TO_FP32(block->d);
             float *dxp = &dX[b * QK4_0];
 
@@ -273,7 +273,7 @@ void gemv_q4_0_backward_avx512(float *dX,
         const __m512 vdy = _mm512_set1_ps(dY[row]);
 
         for (int b = 0; b < blocks_per_row; b++) {
-            const block_q4_0 *block = &blocks[row * blocks_per_row + b];
+            const block_q4_0 *block = &blocks[(size_t)row * blocks_per_row + b];
             const __m512 vscale = _mm512_set1_ps(CK_FP16_TO_FP32(block->d));
             float *dxp = &dX[b * QK4_0];
 
@@ -307,6 +307,9 @@ void gemv_q4_0_backward(float *dX,
                         const float *dY,
                         int M, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || K <= 0 || K % QK4_0 != 0) {
+        return;
+    }
 #ifdef __AVX512F__
     gemv_q4_0_backward_avx512(dX, W, dY, M, K);
 #else
@@ -322,8 +325,11 @@ void gemm_q4_0_backward(float *dX,
                         const float *dY,
                         int M, int N, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || N <= 0 || K <= 0 || K % QK4_0 != 0) {
+        return;
+    }
     for (int n = 0; n < N; n++) {
-        gemv_q4_0_backward(&dX[n * K], W, &dY[n * M], M, K);
+        gemv_q4_0_backward(&dX[(size_t)n * K], W, &dY[(size_t)n * M], M, K);
     }
 }
 
