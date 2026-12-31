@@ -1461,6 +1461,7 @@ def run_quality(
             results.append(result)
             continue
         prompt_sha256 = hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
+        file_input = getattr(args, "quality_prompt_file", False) or len(prompt_text.encode()) >= 120000
         configured_prompt_cap = int(prompt["max_tokens"])
         fixed_output_budget = resolved_context_plan.get("output_budget_tokens")
         output_budget_tokens = (
@@ -1475,6 +1476,7 @@ def run_quality(
             json.dumps(
                 {
                     "prompt_sha256": prompt_sha256,
+                    "prompt_file": file_input,
                     "runtime_context": runtime_context,
                     "output_budget_tokens": output_budget_tokens,
                     "context_mode": resolved_context_plan.get("mode"),
@@ -1493,14 +1495,14 @@ def run_quality(
                 results.append(cached)
                 continue
         prompt_path = output_dir / f"{prompt_id}.prompt.txt"
-        prompt_path.write_text(prompt_text + "\n", encoding="utf-8")
+        prompt_path.write_text(prompt_text if file_input else prompt_text + "\n", encoding="utf-8")
         trace_path = output_dir / f"{prompt_id}.trace.json"
         command = [
             str(args.ck_cli),
             "--lib", str(runtime_dir / "libmodel.so"),
             "--weights", str(runtime_dir / "weights.bump"),
             "--manifest", str(runtime_dir / "weights_manifest.map"),
-            "--prompt", prompt_text,
+            *(["--prompt-file", str(prompt_path.resolve())] if file_input else ["--prompt", prompt_text]),
             "--max-tokens", str(command_output_limit),
             "--context", str(runtime_context),
             "--temperature", "0",
@@ -1640,6 +1642,8 @@ def missing_oracle_cells(rows: list[dict], contexts: list[int], results: list[di
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
+    parser.add_argument("--quality-prompt-file", action="store_true",
+                        help="Use native file input and reject prompts that exceed the reserved context")
     parser.add_argument("--quality-prompts", type=Path, default=DEFAULT_PROMPTS)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--contexts", default="2048,8192,12288,16384,32768,65536,131072,262144")
