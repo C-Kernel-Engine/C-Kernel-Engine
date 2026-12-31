@@ -152,6 +152,9 @@ def main() -> int:
             "session_source_sha256": {
                 name: sha_file(ROOT / name) for name in
                 ("include/ck_session_v8.h", "version/v8/src/ck_cli_v8.c",
+                 "version/v8/src/ck_session_internal_v8.h",
+                 "version/v8/src/ck_session_state_v8.c",
+                 "version/v8/src/ck_session_batch_ticket_v8.h",
                  "server/session_v8.py")},
             "probe_sha256": sha_file(Path(__file__)),
             "threads": {"session": args.threads, "CK_NUM_THREADS": os.getenv("CK_NUM_THREADS"),
