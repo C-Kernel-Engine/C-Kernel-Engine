@@ -32,10 +32,15 @@ class Adapter(NamedTuple):
     slots: set
     commands: list
     limits: dict
+    windowed: bool = False
 
 
 # Registered adapter ABI. Only these trusted C symbols can appear in emitted code.
 ADAPTERS = {
+    "audio_window": Adapter(
+        "ck_worker_audio_window", "audio/wav", 1048576, {"archive"},
+        [["--audio", "*", "--language", "*"], ["--pcm", "*", "--language", "*"], ["--repl", "--language", "*"]],
+        {"sample_rate": 16000, "max_frames": 448000, "frame_ms": 1000}, windowed=True),
     "audio_pair": Adapter(
         "ck_worker_audio_pair", "audio/wav", 1048576,
         {"encoder_lib", "encoder_weights", "encoder_manifest",
@@ -76,6 +81,11 @@ def serving_contract(profile, circuit):
     if any(INPUT_ADAPTERS[name].media != adapter.media for name in inputs):
         raise ValueError("incompatible input adapter")
     keys = {"family", "schema", "provider", "media", "max_bytes", "post", *adapter.limits}
+    if adapter.windowed:
+        keys.update(("language_required", "cancellable", "pcm_media"))
+        if (service.get("language_required") is not True or service.get("cancellable") is not True
+                or service.get("pcm_media") != "audio/pcm"):
+            raise ValueError("invalid window service capabilities")
     if "file_bytes" in adapter.limits:
         keys.add("full_file")
     if "output_rate" in adapter.limits:
@@ -95,7 +105,9 @@ def serving_contract(profile, circuit):
         frontend = circuit["contract"]["audio_frontend"]
         if (service["sample_rate"] != frontend["sample_rate"]
                 or service["sample_rate"] != adapter.limits["sample_rate"]
-                or service["max_frames"] > frontend["sample_extent"]
+                or (adapter.windowed and service["sample_rate"] != circuit["frontend"]["sample_rate"])):
+            raise ValueError("incompatible sample rate")
+        if "window_frames" in service and (service["max_frames"] > frontend["sample_extent"]
                 or service["window_frames"] != frontend["sample_extent"]
                 or service["timestamp_frames"] != 2 * frontend["hop_length"]
                 or service["file_frames"] < service["window_frames"]):
@@ -283,6 +295,9 @@ def header(profile, manifest, hashes, policy=""):
                                               if "stream" in service else "NULL") + ',',
              '        .path = ' + json.dumps(service["post"]) + ',',
              '        .alias = ' + (json.dumps(service["alias"]) if "alias" in service else "NULL") + ',',
+             '        .pcm_media = ' + (json.dumps(service["pcm_media"]) if "pcm_media" in service else "NULL") + ',',
+             f'        .language_required = {int(service.get("language_required", False))},',
+             f'        .cancellable = {int(service.get("cancellable", False))},',
              '        .media = ' + json.dumps(service["media"]) + ',',
              '        .encoded_media = ' + (json.dumps(service["encoded_media"]) if ingress and ingress.sources else "NULL") + ',',
              '        .decode_mono = ' + (ingress.decoder if ingress else "NULL") + ',',
@@ -369,6 +384,25 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
         circuit = V8 / "circuits" / (profile["circuit"] + ".json")
         shutil.copyfile(circuit, inspection / "circuit.json")
         reports = []
+        window = None
+        if ADAPTERS[profile["provider"]].windowed:
+            from version.v8.scripts.run_tensor_blocks_v8 import compile_audio, select_variant
+            doc = json.loads(circuit.read_text())
+            for variant in profile["variants"]:
+                doc = select_variant(doc, variant)
+            if sha(stage / "runtime" / profile["files"]["archive"]) != doc["archive_sha256"]:
+                raise ValueError("stream archive identity mismatch")
+            profile["serving"]["languages"] = list(doc["stream"]["languages"])
+            profile["serving"]["variants"] = profile["variants"]
+            profile["serving"]["input_types"] = [*profile["serving"].get("input_types", [profile["serving"]["media"]]), profile["serving"]["pcm_media"]]
+            profile["serving"]["pcm"] = {"format": "s16le", "channels": 1, "rate": doc["frontend"]["sample_rate"]}
+            profile["serving"]["cancel"] = profile["serving"]["post"] + "/{id}/cancel"
+            window = Path(temp) / "compiled"
+            compile_audio(window, doc, worker=True)
+            if visualize:
+                report(window, inspection / "stream.html")
+                reports.append("inspection/stream.html")
+
         if visualize:
             for part in profile["reports"]:
                 name = "inspection/" + part.replace("/", "-") + ".html"
@@ -396,6 +430,9 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             path = Path(build)
             (path / "binding.h").write_text(header(profile, manifest, hashes, policy))
             sources = INPUT_ADAPTERS[input_adapter].sources if input_adapter else ""
+            if window:
+                shutil.copyfile(window / "window.o", path / "window.o")
+                sources += " " + str(path.relative_to(ROOT) / "window.o")
             subprocess.run(["make", "worker-link-v8", "WORKER_INPUT_SOURCES=" + sources,
                             "WORKER_BUILD=" + str(path.relative_to(ROOT))],
                            check=True, cwd=ROOT)

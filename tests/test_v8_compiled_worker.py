@@ -393,6 +393,113 @@ int main(int argc, char **argv) {
         self.assertIn(reference, self.invoke("--audio", path))
         self.assertIn(reference, self.invoke("--repl", lines=f"{path}\n/exit\n"))
 
+    @unittest.skipUnless(os.getenv("CK_TZF3_ARCHIVE"), "provide the pinned stream archive")
+    def test_window(self):
+        self.window_release("")
+
+    @unittest.skipUnless(os.getenv("CK_TZF3_ARCHIVE") and os.getenv("CK_WORKER_ASR_MP3"),
+                         "provide the pinned stream archive and MP3")
+    def test_window_mp3(self):
+        self.window_release("mp3_pcm16")
+
+    @unittest.skipUnless(os.getenv("CK_TZF3_ARCHIVE") and os.getenv("CK_WORKER_ASR_G711"),
+                         "provide the pinned stream archive and G.711")
+    def test_window_g711(self):
+        self.window_release("g711_pcm16")
+
+    def window_release(self, adapter):
+        folder = self.root / "package/window"
+        folder.mkdir(parents=True)
+        (folder / "config.json").write_text('{"archive":"tzf3","circuit":"zipformer_1s"}')
+        (folder / "model.tzf").symlink_to(Path(os.environ["CK_TZF3_ARCHIVE"]).resolve())
+        with patch.dict(os.environ, CK_WINDOW_PACKAGE=str(folder.parent)):
+            route = self.release("CK_WINDOW_PACKAGE", adapter)
+        fixtures = V8 / "test_assets/tzf3_stream"
+        cases = json.loads((fixtures / "reference.json").read_text())["cases"]
+        wav = V8 / "test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav"
+        with self.service() as (url, health):
+            self.assertEqual(set(health["http"]["languages"]), set(cases))
+            def post(lang, data, media="audio/wav"):
+                headers = {"Content-Type": media, "X-CKE-Request-ID": "stream-" + lang}
+                request = Request(url + route + "?language=" + lang, data, headers)
+                with urlopen(request, timeout=90) as res:
+                    self.assertEqual(res.headers["X-CKE-Request-ID"], "stream-" + lang)
+                    return json.load(res)
+            for lang, data in [("zz", wav.read_bytes()), ("en", b"invalid")]:
+                with self.assertRaises(HTTPError) as err:
+                    post(lang, data)
+                self.assertEqual(err.exception.code, 400)
+                err.exception.close()
+            if adapter:
+                key, media = (("CK_WORKER_ASR_MP3", "audio/mpeg") if adapter == "mp3_pcm16"
+                              else ("CK_WORKER_ASR_G711", "audio/wav"))
+                path = Path(os.environ[key]).resolve()
+                case = post("en", path.read_bytes(), media)
+                cli = json.loads(self.invoke("--audio", path, "--language", "en"))
+                self.assertTrue(cli["token_ids"])
+                self.assertEqual(cli, json.loads(self.invoke("--repl", "--language", "en",
+                                                             lines=f"{path}\n/exit\n")))
+                self.assertEqual({key: case[key] for key in cli}, cli)
+                return
+            for lang, ref in cases.items():
+                path = wav if lang == "en" else fixtures / (lang + ".wav")
+                case = post(lang, path.read_bytes())
+                self.assertEqual(case["token_ids"], ref["int8"]["ids"])
+                self.assertEqual(case["frames"], ref["int8"]["frames"])
+                self.assertEqual((case["frame_ms"], case["generated_tokens"]), (40, len(case["frames"])))
+                cli = json.loads(self.invoke("--audio", path, "--language", lang))
+                self.assertEqual({key: case[key] for key in cli}, cli)
+                self.assertEqual(cli, json.loads(self.invoke("--repl", "--language", lang,
+                                                             lines=f"{path}\n/exit\n")))
+            # Return to English after three different languages in the same arena.
+            with wave.open(str(wav)) as src:
+                raw = src.readframes(src.getnframes())
+            pcm = self.root / "raw.pcm"
+            pcm.write_bytes(raw)
+            case = post("en", raw, "audio/pcm")
+            self.assertEqual(case["token_ids"], cases["en"]["int8"]["ids"])
+            cli = json.loads(self.invoke("--pcm", pcm, "--language", "en"))
+            self.assertEqual({key: case[key] for key in cli}, cli)
+
+        if not adapter:
+            self.window_cancel(route, wav)
+
+    def window_cancel(self, route, wav):
+        from concurrent.futures import ThreadPoolExecutor
+        keys = self.root / "keys"
+        keys.touch(mode=0o600)
+        keys.write_text("".join(n*32 + " " + hashlib.sha256((c*64).encode()).hexdigest() + "\n"
+                                for n, c in [("1", "a"), ("2", "b")]))
+        with wave.open(str(wav)) as src:
+            pcm = src.readframes(src.getnframes())
+        with self.service(keys) as (url, health), ThreadPoolExecutor(1) as pool:
+            def exchange(path, owner, ident, data=b""):
+                headers = {"Authorization": "Bearer " + owner*64, "Content-Type": "audio/pcm",
+                           "X-CKE-Request-ID": ident}
+                try:
+                    with urlopen(Request(url + path, data, headers), timeout=90) as res:
+                        return res.status, json.load(res)
+                except HTTPError as exc:
+                    with exc:
+                        return exc.code, json.load(exc)
+            task = route + "?language=en"
+            pending = pool.submit(exchange, task, "a", "original", pcm*3)
+            cancel = health["http"]["cancel"].replace("{id}", "original")
+            for _ in range(100):
+                if exchange(task, "b", "busy", b"x")[0] == 429:
+                    break
+                time.sleep(.01)
+            else:
+                self.fail("did not observe exclusive admission")
+            self.assertEqual(exchange(cancel, "b", "wrong")[0], 404)
+            self.assertEqual(exchange(cancel, "a", "owner")[0], 200)
+            self.assertEqual(pending.result(), (409, {"status": "cancelled"}))
+            self.assertEqual(exchange(cancel, "a", "expired")[0], 404)
+            status, recovered = exchange(task, "b", "after", pcm)
+            self.assertEqual(status, 200)
+            ref = json.loads((V8 / "test_assets/tzf3_stream/reference.json").read_text())
+            self.assertEqual(recovered["token_ids"], ref["cases"]["en"]["int8"]["ids"])
+
     def test_asr(self):
         route = self.release("CK_WORKER_ASR_PAIR")
         wav = V8 / "test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav"

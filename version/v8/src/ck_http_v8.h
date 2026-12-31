@@ -5,8 +5,17 @@
 #include "ck_worker_v8.h"
 
 /* The caller owns the provider until the server returns. */
+enum { CK_AUDIO_WAVE, CK_AUDIO_COMPRESSED, CK_AUDIO_PCM16 };
 typedef struct { const char *name; void *pair; int hints; } CKASREntry;
-typedef int (*ck_transcribe_v8)(void *, const uint8_t *, size_t, const char *, int *, int, int,
+typedef struct {
+    const char *language;
+    atomic_int cancel;
+    int count;
+    int ids[4096], frames[4096];
+} CKASRTrace;
+struct json_object;
+void ck_asr_trace_json(struct json_object *, const CKASRTrace *, unsigned);
+typedef int (*ck_transcribe_v8)(void *, CKASRTrace *, const uint8_t *, size_t, const char *, int *, int, int,
                                 ck_session_token_callback_v8, void *, CKSessionGenerateResultV8 *);
 typedef int (*ck_synthesize_v8)(void *, const char *, const char *, uint64_t, const atomic_int *);
 typedef int (*ck_read_image_v8)(void *, const uint8_t *, size_t, char **);

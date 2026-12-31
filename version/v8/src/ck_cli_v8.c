@@ -3038,21 +3038,7 @@ typedef struct {
 
 static int prepare_audio(AudioPair *pair, const uint8_t *bytes, size_t *size,
                          int full, int encoded, uint8_t **owned) {
-    const CKWorkerRouteV8 *r = pair->route;
-    *owned = NULL;
-    if (!r || !r->resample_radius) return 0;
-    if (*size > (full ? r->file_bytes : r->max_bytes)) return -1;
-    if (encoded) {
-        float *mono;
-        int frames, rate;
-        unsigned limit = full ? r->file_frames : r->max_frames;
-        if (!r->decode_mono || r->decode_mono(bytes, *size, r->sample_rate, limit, &mono, &frames, &rate))
-            return -1;
-        return ck_pcm_wave(mono, frames, rate, r->sample_rate, limit,
-                           r->resample_radius, pair->resample, owned, size);
-    }
-    return ck_wave_input(bytes, *size, r->sample_rate, full ? r->file_frames : r->max_frames,
-                         r->resample_radius, pair->resample, owned, size);
+    return ck_prepare_audio(pair->route, pair->resample, bytes, size, full, encoded, owned);
 }
 
 static int run_audio_window(AudioPair *pair, CLIOptions *opt, int start,
@@ -3300,10 +3286,11 @@ static int transcribe_wav(void *ctx, const uint8_t *bytes, size_t size, const ch
     return run_audio_window(pair, &options, -1, bytes, size) ? CK_SESSION_V8_ERROR_RUNTIME : 0;
 }
 
-static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const char *hint,
+static int transcribe_upload(void *ctx, CKASRTrace *trace, const uint8_t *bytes, size_t size, const char *hint,
                              int *used, int full, int encoded, ck_session_token_callback_v8 callback,
                              void *data, CKSessionGenerateResultV8 *result) {
     uint8_t *wav;
+    (void)trace;
     if (prepare_audio(ctx, bytes, &size, full, encoded, &wav)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     if (wav) bytes = wav;
     int rc = transcribe_wav(ctx, bytes, size, hint, used, full, callback, data, result);

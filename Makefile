@@ -534,7 +534,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/relu_kernels_bf16.c \
 	           src/kernels/vision_kernels.c \
 	           src/kernels/vision_kernels_bf16.c \
-	           src/kernels/audio_kernels.c src/kernels/audio_filterbank.c \
+	           src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c \
 	           src/kernels/audio_lstm_scan.c \
 	           src/kernels/audio_adaptive_layer_norm.c \
 	           src/kernels/audio_adain_instance_norm.c \
@@ -1384,8 +1384,8 @@ $(LIB_RELU): $(BUILD_STAMP) src/kernels/relu_kernels.c src/kernels/relu_kernels_
 $(LIB_VISION): $(BUILD_STAMP) src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -lm -lpthread
 
-$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
-	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
+$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
+	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
 
 $(LIB_ATTENTION): $(LIB) $(BUILD_STAMP) src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,--no-undefined,-rpath,'$$ORIGIN' -lm -lpthread
@@ -5623,7 +5623,7 @@ PARITY_SRCS := src/ck_parity_api.c \
                src/kernels/gemm_kernels_q8_0.c \
                src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
                src/kernels/gemm_kernels_bf16.c \
-               src/kernels/audio_kernels.c src/kernels/audio_filterbank.c \
+               src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c \
                src/kernels/qk_norm_kernels.c \
                src/kernels/layernorm_kernels.c \
                src/kernels/gemm_kernels.c \
@@ -5958,6 +5958,14 @@ CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c version/v8/src/ck_text_i
 CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 -DCK_NATIVE_AUTH=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
+
+# Standalone checked audio requests use the same archive integrity library
+# as native service hosts. Paths come from the compiler's working directory.
+.PHONY: link-window-request-v8
+link-window-request-v8:
+	@test -n "$(CK_DECISION_LIBS)" || { echo "Archive verification requires pkg-config libcrypto" >&2; exit 2; }
+	cd "$$CK_WINDOW_BUILD" && $(CC) window.o -Wl,--gc-sections -lm $(CK_DECISION_LIBS) -o audio-request
+
 .PHONY: ck-reader-v8
 ck-reader-v8: $(BUILD_DIR)/reader.so
 
