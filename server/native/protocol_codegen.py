@@ -34,6 +34,13 @@ def generate():
             dict(role='system', content='PROBE_SYSTEM'), dict(role='user', content='PROBE_INPUT')],
             tools=[dict(type='function', function=fn)], renderer_tokens={'bos_token': '<|begin_of_text|>'})
         if protocol == 'qwen_xml':
+            user, assistant = prompt.split('PROBE_SYSTEM', 1)[1].split('PROBE_INPUT')
+            end, user_start = user.split('\n', 1)
+            lines.extend([
+                f'static const char function_xml_user[] = {json.dumps(user_start)};',
+                f'static const char function_xml_result[] = {json.dumps(user.rstrip())};',
+                f'static const char function_xml_assistant[] = {json.dumps(assistant.removeprefix(end + chr(10)))};',
+            ])
             before, after = prompt.split(json.dumps(dict(type='function', function=fn)))
             after = after.split('\n\nPROBE_SYSTEM')[0]
         elif protocol == 'nemotron_toolcall_v1':
