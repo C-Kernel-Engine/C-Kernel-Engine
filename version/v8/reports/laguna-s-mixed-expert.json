@@ -1,0 +1,64 @@
+{
+  "repo": "unsloth/Laguna-S-2.1-GGUF",
+  "revision": "750f92f90cf54159c4d7a610cb7b3e74498e75c6",
+  "file": "Laguna-S-2.1-UD-IQ1_M.gguf",
+  "size": 35641635872,
+  "file_sha256": "bb75e145833baa18f03e39743adb39006709db11a54c5780da8d1476f7b90e0a",
+  "arch": "laguna",
+  "layer": 3,
+  "expert": 0,
+  "expert_count": 256,
+  "top_k": 10,
+  "tensors": {
+    "gate": {
+      "tensor": "blk.3.ffn_gate_exps.weight",
+      "dimensions": [
+        3072,
+        1024,
+        256
+      ],
+      "ggml_type": 29,
+      "offset": 2372123488,
+      "nbytes": 688128,
+      "sha256": "ed665b83aa542b1848cb735e85df5774e001e4d131523acd5dfbc9fc503959d3"
+    },
+    "up": {
+      "tensor": "blk.3.ffn_up_exps.weight",
+      "dimensions": [
+        3072,
+        1024,
+        256
+      ],
+      "ggml_type": 29,
+      "offset": 2553604960,
+      "nbytes": 688128,
+      "sha256": "655b58904e357b1606d78cbe5175a24959f1c4bff37b96e8c8790db61f15db1b"
+    },
+    "down": {
+      "tensor": "blk.3.ffn_down_exps.weight",
+      "dimensions": [
+        1024,
+        3072,
+        256
+      ],
+      "ggml_type": 18,
+      "offset": 2061261664,
+      "nbytes": 1204224,
+      "sha256": "c740d7b1dd275d6b3f0650c77e34740b595ea7dd8ef852914a89873a60544f11"
+    }
+  },
+  "scope": "Generated C for one unweighted expert using real gate/up IQ1_M and down IQ3_XXS with synthetic hidden states. Routing, full block, generation, serving and speed are untested.",
+  "source": "The full-file SHA-256 comes from publisher metadata. Only the header and expert ranges were fetched. Range offsets are absolute bytes.",
+  "fetch": "Request bytes=offset-(offset+nbytes-1) for each tensor from https://huggingface.co/{repo}/resolve/{revision}/{file}. Require HTTP 206 and matching Content-Range. Save verified bytes as CK_LAGUNA_EXPERT_DIR/{sha256}.",
+  "replay_command": "CK_LAGUNA_EXPERT_DIR=/path/to/slices CK_Q3_K_GGML_BASE=/path/to/libggml-base.so OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 CK_NUM_THREADS=1 python -m pytest -qs tests/test_v8_laguna_expert.py",
+  "cke_base": "544ebd2a3a",
+  "llama_cpp_revision": "c92e806d1c81091c9035edce99c35374da1b465e",
+  "ggml_base_sha256": "39d8e0dc18284b7f79476e390c9f8bacef62bfeacc6193330dbfb3403d3d21fe",
+  "reference": "GGML dequantization followed by independent NumPy 2.5.1 FP64 projections and SiLU product, rounding each stage to FP32.",
+  "input": "np.random.default_rng(408).normal(0, 0.25, (3, 3072)).astype(np.float32)",
+  "gate_and_up_equal_given_same_input": true,
+  "down_equal_given_same_activation": true,
+  "activation_max_abs": 1.1920928955078125e-07,
+  "connected_output_max_abs": 5.960464477539063e-08,
+  "arena_bytes": 3469760
+}
