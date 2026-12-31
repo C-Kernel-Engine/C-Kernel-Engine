@@ -1,0 +1,112 @@
+{
+  "id": "moe_accumulate_expert_f32",
+  "op": "moe_accumulate",
+  "operation_interface": "moe_accumulate.vector.inplace.fp32.v1",
+  "variant": "moe_accumulate_expert_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "moe_accumulate_expert_f32",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "expert_output",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:output"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "moe_accumulate_expert_f32",
+    "c_declaration": "void moe_accumulate_expert_f32(float *output, const float *expert_output, float routing_weight, int hidden_dim);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "activation:output",
+        "ports": [
+          "input:output",
+          "output:result"
+        ]
+      },
+      {
+        "name": "expert_output",
+        "cast": "const float *",
+        "source": "activation:expert_output",
+        "ports": [
+          "input:expert_output"
+        ]
+      },
+      {
+        "name": "routing_weight",
+        "source": "runtime:routing_weight"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[moe_accumulate_expert_f32]"
+  }
+}

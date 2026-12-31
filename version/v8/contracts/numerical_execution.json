@@ -467,6 +467,45 @@
       "position_transform": null,
       "description": "Explicit frequency and position operands; phase=(position*scale)*frequency with two FP32 stores, followed by scalar libm sine/cosine and FP32 output. No implicit frequency construction."
     },
+    "rope_pairwise_explicit_tables_bf16_rne": {
+      "operator_family": "text_mrope",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "bf16_rne",
+        "weight": "none",
+        "accumulator": "bf16",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_input_and_trig_load_then_separate_bf16_products_then_bf16_add_or_subtract"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "weighted_product",
+          "pointwise_sum",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "bf16",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Pairwise rotation on BF16-representable FP32 inputs and tables. Round each product then each sum or difference to BF16 before widening to FP32."
+    },
     "rope_pairwise_explicit_tables_fp32": {
       "operator_family": "text_mrope",
       "status": "validated",

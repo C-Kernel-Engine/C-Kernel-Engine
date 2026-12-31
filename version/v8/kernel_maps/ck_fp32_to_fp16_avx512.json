@@ -1,0 +1,97 @@
+{
+  "id": "ck_fp32_to_fp16_avx512",
+  "op": "convert",
+  "operation_interface": "convert.ck_fp32_to_fp16_avx512.v1",
+  "variant": "ck_fp32_to_fp16_avx512",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_fp32_to_fp16_avx512",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp16"
+  },
+  "inputs": [
+    {
+      "name": "src",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dst",
+      "dtype": "fp16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "ck_fp32_to_fp16_avx512",
+    "c_declaration": "void ck_fp32_to_fp16_avx512(const float *src, uint16_t *dst, int n);",
+    "sources": [
+      "src/kernels/fp16_convert.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "cast": "const float *",
+        "source": "activation:src",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "uint16_t *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_spr_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_spr_leaf_replay.py::test_spr_leaf[ck_fp32_to_fp16_avx512]"
+  }
+}

@@ -766,7 +766,9 @@ size_t ck_rwkv7_time_mix_scratch_elems(int dim) {
         return 0;
     }
     return (size_t)dim * 7u;
-}int ck_rwkv7_time_mix_tail(const float *r,
+}
+
+int ck_rwkv7_time_mix_tail(const float *r,
                            const float *k_raw,
                            const float *v_in,
                            const float *v_first_in,

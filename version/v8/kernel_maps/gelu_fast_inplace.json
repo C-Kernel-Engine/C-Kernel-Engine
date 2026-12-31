@@ -11,7 +11,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "Input/output buffer (in-place)"
     }
   ],
@@ -20,18 +22,46 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "desc": "GELU output (same buffer as input)"
     }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "gelu_fast_inplace",
     "c_declaration": "void gelu_fast_inplace(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_gelu.py"]
+    "unit": [
+      "unittest/test_gelu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Fast in-place GELU used by the first v8 Qwen3-VL projector footer."
+  "notes": "Fast in-place GELU used by the first v8 Qwen3-VL projector footer.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "data",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "n",
+        "source": "dim:gelu_elems"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

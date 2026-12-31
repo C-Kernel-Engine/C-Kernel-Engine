@@ -1,0 +1,248 @@
+{
+  "id": "attention_gqa_ring_append_f32",
+  "op": "attention_ring",
+  "operation_interface": "attention_ring.attention_gqa_ring_append_f32.v1",
+  "variant": "attention_gqa_ring_append_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_gqa_ring_append_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "heads",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "kv_heads",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "kv_heads",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "keys",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "capacity",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "values",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "capacity",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_keys",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "capacity",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:keys"
+    },
+    {
+      "name": "new_values",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "capacity",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:values"
+    },
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "heads",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "heads",
+    "kv_heads",
+    "dim",
+    "pos",
+    "capacity"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_gqa_ring_append_f32",
+    "c_declaration": "void attention_gqa_ring_append_f32(const float *q, const float *k, const float *v, float *keys, float *values, float *out, int rows, int heads, int kv_heads, int dim, int pos, int capacity);",
+    "sources": [
+      "src/kernels/attention_gqa_ring.c",
+      "src/kernels/attention_flash_true.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float *",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "keys",
+        "cast": "float *",
+        "source": "activation:keys",
+        "ports": [
+          "input:keys",
+          "output:new_keys"
+        ]
+      },
+      {
+        "name": "values",
+        "cast": "float *",
+        "source": "activation:values",
+        "ports": [
+          "input:values",
+          "output:new_values"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "kv_heads",
+        "source": "dim:kv_heads"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "pos",
+        "source": "dim:pos"
+      },
+      {
+        "name": "capacity",
+        "source": "dim:capacity"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[attention_gqa_ring_append_f32]"
+  }
+}

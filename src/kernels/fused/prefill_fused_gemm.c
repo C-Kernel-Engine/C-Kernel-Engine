@@ -324,57 +324,6 @@ static void add_bias_tile(float *out,
 }
 
 /**
- * @brief Fused RMSNorm + single GEMM with 2D tiling (weight reuse)
- *
- * Tiles along N (weights) OUTER, M (tokens) INNER.
- * Weight tiles are reused across all token tiles.
- */
-static void fused_rmsnorm_gemm_2d_tiled(
-    const float *x,           /* [seq_len × hidden] input */
-    const float *gamma,       /* [hidden] RMSNorm weights */
-    const float *W,           /* [out_dim × hidden] weight matrix (transposed) */
-    float *output,            /* [seq_len × out_dim] output */
-    int seq_len,
-    int hidden,
-    int out_dim,
-    float eps,
-    float *x_norm_scratch)    /* [TILE_M × hidden] scratch for normalized tile */
-{
-    /* Outer loop: tile along output dimension (N) - weight tiles */
-    for (int n_start = 0; n_start < out_dim; n_start += PREFILL_TILE_N) {
-        int tile_n = (n_start + PREFILL_TILE_N <= out_dim)
-                         ? PREFILL_TILE_N
-                         : (out_dim - n_start);
-
-        /* Weight tile pointer - this tile stays in L3 cache */
-        const float *W_tile = W + (size_t)n_start * hidden;
-
-        /* Inner loop: tile along token dimension (M) */
-        for (int m_start = 0; m_start < seq_len; m_start += PREFILL_TILE_M) {
-            int tile_m = (m_start + PREFILL_TILE_M <= seq_len)
-                             ? PREFILL_TILE_M
-                             : (seq_len - m_start);
-
-            const float *x_tile = x + (size_t)m_start * hidden;
-            float *out_tile = output + (size_t)m_start * out_dim + n_start;
-
-            /* Compute RMSNorm for this token tile (only on first weight tile) */
-            if (n_start == 0) {
-                rmsnorm_tile(x_tile, gamma, x_norm_scratch, tile_m, hidden, hidden, eps);
-            } else {
-                /* Recompute x_norm for this tile (we can't cache all of it) */
-                /* TODO: For very large N, consider caching x_norm chunks */
-                rmsnorm_tile(x_tile, gamma, x_norm_scratch, tile_m, hidden, hidden, eps);
-            }
-
-            /* GEMM: x_norm_tile × W_tile^T → output tile */
-            gemm_tile_nt_strided(x_norm_scratch, W_tile, out_tile,
-                                  tile_m, tile_n, hidden, out_dim);
-        }
-    }
-}
-
-/**
  * @brief Fused RMSNorm + QKV projection for prefill (v3 optimized)
  *
  * KEY INSIGHT: For Qwen2-0.5B, all QKV weights fit in L3:
@@ -896,6 +845,7 @@ void fused_mlp_swiglu_prefill(
  * @brief Get scratch size for fused MLP
  */
 size_t fused_mlp_swiglu_scratch_size(int intermediate) {
+    (void)intermediate;  /* The scratch allocation holds one fixed-width tile. */
     const int TILE_N_INTER = 512;
     /* gate_tile + up_tile */
     return 2 * (size_t)PREFILL_TILE_M * TILE_N_INTER * sizeof(float);

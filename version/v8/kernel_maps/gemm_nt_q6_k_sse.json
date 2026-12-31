@@ -1,0 +1,154 @@
+{
+  "id": "gemm_nt_q6_k_sse",
+  "op": "gemm",
+  "operation_interface": "gemm.q6_k.fp32.nt_a.v1",
+  "variant": "gemm_nt_q6_k_sse",
+  "description": "Q6_K projection. Packed row width must be divisible by 256.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_q6_k_sse",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q6_k",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "q6_k",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_nt_q6_k_sse",
+    "c_declaration": "void gemm_nt_q6_k_sse(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q6k_sse.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q6k.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "cast": "const float *",
+        "source": "activation:A",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "cast": "const void *",
+        "source": "weight:B",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemm_nt_q6_k_sse]"
+  }
+}

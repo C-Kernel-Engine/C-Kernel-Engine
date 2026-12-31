@@ -1,0 +1,148 @@
+{
+  "id": "ck_q80_contract_four_rows",
+  "op": "gemm",
+  "operation_interface": "gemm.ck_q80_contract_four_rows.v1",
+  "variant": "ck_q80_contract_four_rows",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_q80_contract_four_rows",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q8_0",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "4",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "4",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "q8_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "ck_q80_contract_four_rows",
+    "c_declaration": "void ck_q80_contract_four_rows(const float *A, const void *B, const float *bias, float *C, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0_q8_0_contract.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "cast": "const float *",
+        "source": "activation:A",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "cast": "const void *",
+        "source": "weight:B",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "activation:bias",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_panel_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_panel_leaf_replay.py::test_panel_leaf[ck_q80_contract_four_rows]"
+  }
+}

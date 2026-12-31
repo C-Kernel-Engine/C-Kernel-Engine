@@ -1,0 +1,157 @@
+{
+  "id": "ck_gemm_nt_head_major_q5_0",
+  "op": "head_major_projection",
+  "operation_interface": "head_major_projection.ck_gemm_nt_head_major_q5_0.v1",
+  "variant": "ck_gemm_nt_head_major_q5_0",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_gemm_nt_head_major_q5_0",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "attn_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "tokens",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "wo",
+      "dtype": "q5_0",
+      "shape": [
+        "embed_dim",
+        "num_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "embed_dim",
+    "num_heads",
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_gemm_nt_head_major_q5_0",
+    "c_declaration": "void ck_gemm_nt_head_major_q5_0(const float *attn_out, const void *wo, const float *bias, float *output, int tokens, int embed_dim, int num_heads, int head_dim);",
+    "sources": [
+      "src/kernels/gemm_head_major_output.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "attn_out",
+        "cast": "const float *",
+        "source": "activation:attn_out",
+        "ports": [
+          "input:attn_out"
+        ]
+      },
+      {
+        "name": "wo",
+        "cast": "const void *",
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_packing_leaf_replay.py"
+    ],
+    "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[ck_gemm_nt_head_major_q5_0]"
+  }
+}

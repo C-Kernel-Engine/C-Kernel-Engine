@@ -1,0 +1,111 @@
+{
+  "id": "dequant_q4_0_block_avx512",
+  "op": "dequantize",
+  "operation_interface": "dequantize.dequant_q4_0_block_avx512.v1",
+  "variant": "dequant_q4_0_block_avx512",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dequant_q4_0_block_avx512",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_0",
+    "activation": "int32",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "out_lo",
+      "dtype": "fp32",
+      "shape": [
+        "16"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "out_hi",
+      "dtype": "fp32",
+      "shape": [
+        "16"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "block",
+      "dtype": "q4_0",
+      "shape": [
+        "32"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "dequant_q4_0_block_avx512",
+    "c_declaration": "void dequant_q4_0_block_avx512(const block_q4_0 *block, __m512 *out_lo, __m512 *out_hi);",
+    "sources": [
+      "src/kernels/dequant_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "block",
+        "cast": "const block_q4_0 *",
+        "source": "weight:block",
+        "ports": [
+          "weight:block"
+        ]
+      },
+      {
+        "name": "out_lo",
+        "cast": "__m512 *",
+        "source": "output:out_lo",
+        "ports": [
+          "output:out_lo"
+        ]
+      },
+      {
+        "name": "out_hi",
+        "cast": "__m512 *",
+        "source": "output:out_hi",
+        "ports": [
+          "output:out_hi"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_panel_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_panel_leaf_replay.py::test_panel_leaf[dequant_q4_0_block_avx512]"
+  }
+}

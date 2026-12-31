@@ -19,7 +19,12 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "hidden",
@@ -27,7 +32,12 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "indices",
@@ -35,7 +45,12 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "routing_weights",
@@ -43,7 +58,12 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [
@@ -54,7 +74,12 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "expert_up",
@@ -63,7 +88,12 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "expert_down",
@@ -72,7 +102,12 @@
         "E",
         "H",
         "I"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     }
   ],
   "outputs": [
@@ -82,7 +117,12 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_routing_weights",
@@ -90,7 +130,12 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_expert_gate",
@@ -99,7 +144,12 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_expert_up",
@@ -108,7 +158,12 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_expert_down",
@@ -117,7 +172,12 @@
         "E",
         "H",
         "I"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "dims": [
@@ -139,7 +199,7 @@
       }
     ],
     "function": "moe_swiglu_expert_backward_f32",
-    "c_declaration": "void moe_swiglu_expert_backward_f32(const float *d_output, const float *hidden, const int *indices, const float *routing_weights, const float *expert_gate, const float *expert_up, const float *expert_down, float *d_hidden, float *d_routing_weights, float *d_expert_gate, float *d_expert_up, float *d_expert_down, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);"
+    "c_declaration": "void moe_swiglu_expert_backward_f32(const float *d_output, const float *hidden, const int32_t *indices, const float *routing_weights, const float *expert_gate, const float *expert_up, const float *expert_down, float *d_hidden, float *d_routing_weights, float *d_expert_gate, float *d_expert_up, float *d_expert_down, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);"
   },
   "tests": {
     "unit": [
@@ -154,5 +214,258 @@
       }
     ]
   },
-  "notes": "Backward pass for routed SwiGLU MoE expert reference kernel."
+  "notes": "Backward pass for routed SwiGLU MoE expert reference kernel.",
+  "operation_interface": "moe_swiglu_expert_backward_f32.v1",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "const float *",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int32_t *",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "routing_weights",
+        "source": "activation:routing_weights",
+        "cast": "const float *",
+        "ports": [
+          "input:routing_weights"
+        ]
+      },
+      {
+        "name": "expert_gate",
+        "source": "weight:expert_gate",
+        "cast": "const float *",
+        "ports": [
+          "weight:expert_gate"
+        ]
+      },
+      {
+        "name": "expert_up",
+        "source": "weight:expert_up",
+        "cast": "const float *",
+        "ports": [
+          "weight:expert_up"
+        ]
+      },
+      {
+        "name": "expert_down",
+        "source": "weight:expert_down",
+        "cast": "const float *",
+        "ports": [
+          "weight:expert_down"
+        ]
+      },
+      {
+        "name": "d_hidden",
+        "source": "output:d_hidden",
+        "cast": "float *",
+        "ports": [
+          "output:d_hidden"
+        ]
+      },
+      {
+        "name": "d_routing_weights",
+        "source": "output:d_routing_weights",
+        "cast": "float *",
+        "ports": [
+          "output:d_routing_weights"
+        ]
+      },
+      {
+        "name": "d_expert_gate",
+        "source": "output:d_expert_gate",
+        "cast": "float *",
+        "ports": [
+          "output:d_expert_gate"
+        ]
+      },
+      {
+        "name": "d_expert_up",
+        "source": "output:d_expert_up",
+        "cast": "float *",
+        "ports": [
+          "output:d_expert_up"
+        ]
+      },
+      {
+        "name": "d_expert_down",
+        "source": "output:d_expert_down",
+        "cast": "float *",
+        "ports": [
+          "output:d_expert_down"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "runtime:hidden_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "runtime:intermediate_dim"
+      },
+      {
+        "name": "n_experts",
+        "source": "runtime:n_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "runtime:top_k"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "buffer_spans": [
+      {
+        "pointer": "d_output",
+        "rows": "rows",
+        "width": "hidden_dim"
+      },
+      {
+        "pointer": "hidden",
+        "rows": "rows",
+        "width": "hidden_dim"
+      },
+      {
+        "pointer": "indices",
+        "rows": "rows",
+        "width": "top_k"
+      },
+      {
+        "pointer": "routing_weights",
+        "rows": "rows",
+        "width": "top_k"
+      },
+      {
+        "pointer": "expert_gate",
+        "rows": [
+          "n_experts",
+          "intermediate_dim"
+        ],
+        "width": "hidden_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "intermediate_dim",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "expert_up",
+        "rows": [
+          "n_experts",
+          "intermediate_dim"
+        ],
+        "width": "hidden_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "intermediate_dim",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "expert_down",
+        "rows": [
+          "n_experts",
+          "hidden_dim"
+        ],
+        "width": "intermediate_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "hidden_dim",
+          "intermediate_dim"
+        ]
+      },
+      {
+        "pointer": "d_hidden",
+        "rows": "rows",
+        "width": "hidden_dim"
+      },
+      {
+        "pointer": "d_routing_weights",
+        "rows": "rows",
+        "width": "top_k"
+      },
+      {
+        "pointer": "d_expert_gate",
+        "rows": [
+          "n_experts",
+          "intermediate_dim"
+        ],
+        "width": "hidden_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "intermediate_dim",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "d_expert_up",
+        "rows": [
+          "n_experts",
+          "intermediate_dim"
+        ],
+        "width": "hidden_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "intermediate_dim",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "d_expert_down",
+        "rows": [
+          "n_experts",
+          "hidden_dim"
+        ],
+        "width": "intermediate_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "hidden_dim",
+          "intermediate_dim"
+        ]
+      }
+    ],
+    "scalar_bounds": {
+      "hidden_dim": {
+        "min": 1,
+        "max": 16384
+      },
+      "intermediate_dim": {
+        "min": 1,
+        "max": 16384
+      }
+    }
+  }
 }
