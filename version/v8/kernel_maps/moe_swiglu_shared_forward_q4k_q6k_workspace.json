@@ -1,0 +1,217 @@
+{
+  "id": "moe_swiglu_shared_forward_q4k_q6k_workspace",
+  "op": "moe_swiglu_shared_mlp",
+  "operation_interface": "moe_swiglu_shared_mlp.shared_forward_q4k_q6k_workspace.v1",
+  "variant": "shared_forward_q4k_q6k_workspace",
+  "description": "Diagnostic expert replay. H is hidden width, I is intermediate width and R is the token count. Packed widths must be multiples of 256 for K-block weights or 32 for Q8_0 and Q5_0.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "moe_swiglu_shared_forward_q4k_q6k_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routed",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "shared_gate",
+      "dtype": "q4_k",
+      "shape": [
+        "I",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "shared_up",
+      "dtype": "q4_k",
+      "shape": [
+        "I",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "shared_down",
+      "dtype": "q6_k",
+      "shape": [
+        "H",
+        "I"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "workspace",
+      "dtype": "u8",
+      "alignment": 64,
+      "lifetime": "kernel_call",
+      "size_resolution": "required",
+      "size_bytes": "align64(q8_k_row_bytes(H)) + align64(2 * I * 4) + align64(q8_k_row_bytes(I)) + align64(H * 4)"
+    }
+  ],
+  "dims": [
+    "R",
+    "H",
+    "I"
+  ],
+  "params": [],
+  "impl": {
+    "function": "moe_swiglu_shared_forward_q4k_q6k_workspace",
+    "c_declaration": "int moe_swiglu_shared_forward_q4k_q6k_workspace(const float *hidden, const float *routed, const void *shared_gate, const void *shared_up, const void *shared_down, float *output, int rows, int hidden_dim, int intermediate_dim, void *workspace, size_t workspace_bytes);",
+    "sources": [
+      "src/kernels/axpy_kernels.c",
+      "src/kernels/swiglu_kernels.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "cast": "const float *",
+        "source": "activation:hidden",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "routed",
+        "cast": "const float *",
+        "source": "activation:routed",
+        "ports": [
+          "input:routed"
+        ]
+      },
+      {
+        "name": "shared_gate",
+        "cast": "const void *",
+        "source": "weight:shared_gate",
+        "ports": [
+          "weight:shared_gate"
+        ]
+      },
+      {
+        "name": "shared_up",
+        "cast": "const void *",
+        "source": "weight:shared_up",
+        "ports": [
+          "weight:shared_up"
+        ]
+      },
+      {
+        "name": "shared_down",
+        "cast": "const void *",
+        "source": "weight:shared_down",
+        "ports": [
+          "weight:shared_down"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:R"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:H"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:I"
+      },
+      {
+        "name": "workspace",
+        "cast": "void *",
+        "source": "scratch:workspace"
+      },
+      {
+        "name": "workspace_bytes",
+        "source": "scratch_size:workspace"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_expert_leaf_replay.py"
+    ],
+    "oracle": "Dense routed SwiGLU in tests/test_v8_expert_leaf_replay.py::test_expert_leaf[moe_swiglu_shared_forward_q4k_q6k_workspace]"
+  }
+}

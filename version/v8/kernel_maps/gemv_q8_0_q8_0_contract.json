@@ -1,7 +1,14 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ]
+  },
   "id": "gemv_q8_0_q8_0_contract",
-  "batch_decode_two_rows": {"provider_id": "gemm_nt_q8_0_q8_0_contract"},
+  "batch_decode_two_rows": {
+    "provider_id": "gemm_nt_q8_0_q8_0_contract"
+  },
   "op": "gemv",
   "variant": "q8_0_w_fp32_a_fp32_out_contract",
   "quant": {
@@ -10,38 +17,75 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["K"], "desc": "Input vector [K] (FP32)"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "desc": "Input vector [K] (FP32)"
+    }
   ],
   "weights": [
-    {"name": "W", "dtype": "q8_0", "shape": ["M", "K"], "desc": "Weight matrix [rows, cols] Q8_0 quantized"}
+    {
+      "name": "W",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Weight matrix [rows, cols] Q8_0 quantized"
+    }
   ],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["M"], "desc": "Output vector [M] = W @ x"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "desc": "Output vector [M] = W @ x"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "K"],
+  "dims": [
+    "M",
+    "K"
+  ],
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q8_0 uses 32-value blocks; K should be a multiple of 32."
   },
   "impl": {
     "function": "gemv_q8_0_q8_0_contract",
     "c_declaration": "void gemv_q8_0_q8_0_contract(float *y, const void *W, const float *x, int M, int K);",
-    "sources": ["src/kernels/gemm_kernels_q8_0_q8_0_contract.c", "src/kernels/gemm_kernels_q8_0.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0_q8_0_contract.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
       "status": "validated",
-      "phases": ["decode"],
+      "phases": [
+        "decode"
+      ],
       "function": "gemv_q8_0_q8_0_contract",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -57,12 +101,34 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "y", "source": "output:y", "cast": "float*"},
-      {"name": "W", "source": "weight:_first_weight"},
-      {"name": "x", "source": "activation:x", "cast": "const float*"},
-      {"name": "M", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float*"
+      },
+      {
+        "name": "W",
+        "source": "weight:_first_weight"
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*"
+      },
+      {
+        "name": "M",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
   },
-  "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute."
+  "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

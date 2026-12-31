@@ -1,0 +1,97 @@
+{
+  "id": "dequant_q4_0_row",
+  "op": "dequantize",
+  "operation_interface": "dequantize.row.q4_0.fp32.v1",
+  "variant": "dequant_q4_0_row",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dequant_q4_0_row",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_0",
+    "activation": "none",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "consumption": "required",
+      "name": "dst",
+      "dtype": "fp32",
+      "access": "write",
+      "storage_class": "activation"
+    }
+  ],
+  "weights": [
+    {
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "consumption": "required",
+      "name": "src",
+      "dtype": "q4_0",
+      "access": "read",
+      "storage_class": "weight",
+      "placement": "local"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n_elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "dequant_q4_0_row",
+    "c_declaration": "void dequant_q4_0_row(const void *src, float *dst, size_t n_elements);",
+    "sources": [
+      "src/kernels/dequant_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "cast": "const void *",
+        "source": "weight:src",
+        "ports": [
+          "weight:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "float *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "n_elements",
+        "source": "dim:n_elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q4_0]"
+  },
+  "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length."
+}

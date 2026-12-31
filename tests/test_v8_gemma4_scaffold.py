@@ -920,9 +920,8 @@ class V8Gemma4ScaffoldTests(unittest.TestCase):
             self.assertLess(ops.index("v_proj"), ops.index("v_norm"))
             self.assertLess(ops.index("v_norm"), ops.index("qk_norm"))
 
-        overlay_path = REPO_ROOT / "version" / "v8" / "kernel_maps" / "kernel_bindings.overlay.json"
-        overlay = json.loads(overlay_path.read_text(encoding="utf-8"))
-        binding = overlay["bindings"]["rmsnorm_forward_no_weight"]
+        path = REPO_ROOT / "version/v8/kernel_maps/rmsnorm_forward_no_weight.json"
+        binding = json.loads(path.read_text(encoding="utf-8"))["call_abi"]
         self.assertNotIn("gamma", {param["name"] for param in binding["params"]})
         self.assertNotIn("v_norm_gamma", json.dumps(binding))
 

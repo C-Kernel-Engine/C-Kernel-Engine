@@ -1,0 +1,127 @@
+{
+  "id": "ck_q80_four_rows_strided",
+  "op": "gemm",
+  "operation_interface": "gemm.ck_q80_four_rows_strided.v1",
+  "variant": "ck_q80_four_rows_strided",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_q80_four_rows_strided",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q8_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A_q8",
+      "dtype": "q8_0",
+      "shape": [
+        "4",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "4",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q8_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "ck_q80_four_rows_strided",
+    "c_declaration": "void ck_q80_four_rows_strided(float *C, const void *W, const void *A_q8, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "W",
+        "cast": "const void *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "A_q8",
+        "cast": "const void *",
+        "source": "activation:A_q8",
+        "ports": [
+          "input:A_q8"
+        ]
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_panel_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_panel_leaf_replay.py::test_panel_leaf[ck_q80_four_rows_strided]"
+  }
+}

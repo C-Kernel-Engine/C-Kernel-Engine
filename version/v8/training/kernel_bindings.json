@@ -1299,26 +1299,6 @@
         {"name": "v_dim", "source": "dim:v_dim"}
       ]
     },
-    "recurrent_conv_state_update_backward": {
-      "note": "Backward pass for recurrent convolution state window construction.",
-      "params": [
-        {"name": "d_conv_x", "source": "activation:d_conv_x", "cast": "const float*"},
-        {"name": "state_in", "source": "activation:state_in", "cast": "const float*"},
-        {"name": "q", "source": "activation:q", "cast": "const float*"},
-        {"name": "k", "source": "activation:k", "cast": "const float*"},
-        {"name": "v", "source": "activation:v", "cast": "const float*"},
-        {"name": "d_state_in", "source": "output:d_state_in", "cast": "float*"},
-        {"name": "d_q", "source": "output:d_q", "cast": "float*"},
-        {"name": "d_k", "source": "output:d_k", "cast": "float*"},
-        {"name": "d_v", "source": "output:d_v", "cast": "float*"},
-        {"name": "history_len", "source": "dim:ssm_conv_history"},
-        {"name": "num_seqs", "source": "dim:num_seqs"},
-        {"name": "num_tokens", "source": "runtime:seq_len"},
-        {"name": "q_dim", "source": "dim:q_dim"},
-        {"name": "k_dim", "source": "dim:k_dim"},
-        {"name": "v_dim", "source": "dim:v_dim"}
-      ]
-    },
     "recurrent_conv_state_update_backward_f32": {
       "note": "Backward pass for recurrent convolution state window construction.",
       "params": [
@@ -2727,33 +2707,6 @@
         }
       ]
     },
-    "gemv_q5_1": {
-      "params": [
-        {
-          "name": "y",
-          "source": "output:y",
-          "cast": "float*"
-        },
-        {
-          "name": "W",
-          "source": "weight:_first_weight"
-        },
-        {
-          "name": "x",
-          "source": "activation:x",
-          "cast": "const float*"
-        },
-        {
-          "name": "M",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "K",
-          "source": "dim:_input_dim"
-        }
-      ],
-      "notes": "FP32 activation version - no quantization needed. Q5_1 uses minimum value (m) for better precision."
-    },
     "gemv_q5_1_q8_1": {
       "params": [
         {
@@ -3467,68 +3420,6 @@
         }
       ],
       "notes": "Q8_0 contract path with internal activation quantization."
-    },
-    "gemv_q4_0": {
-      "params": [
-        {
-          "name": "y",
-          "source": "output:y",
-          "cast": "float*"
-        },
-        {
-          "name": "W",
-          "source": "weight:_first_weight"
-        },
-        {
-          "name": "x",
-          "source": "activation:x",
-          "cast": "const float*"
-        },
-        {
-          "name": "M",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "K",
-          "source": "dim:_input_dim"
-        }
-      ],
-      "notes": "FP32 activation with Q4_0 weight - no quantization needed"
-    },
-    "gemm_nt_q4_0": {
-      "params": [
-        {
-          "name": "A",
-          "source": "activation:a",
-          "cast": "const float*"
-        },
-        {
-          "name": "B",
-          "source": "weight:_first_weight"
-        },
-        {
-          "name": "bias",
-          "source": "weight_f:_bias"
-        },
-        {
-          "name": "C",
-          "source": "output:c",
-          "cast": "float*"
-        },
-        {
-          "name": "M",
-          "source": "dim:_m"
-        },
-        {
-          "name": "N",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "K",
-          "source": "dim:_input_dim"
-        }
-      ],
-      "notes": "FP32 activation with Q4_0 weight - no quantization needed"
     },
     "dense_embedding_lookup": {
       "params": [

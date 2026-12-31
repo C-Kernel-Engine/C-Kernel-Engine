@@ -1,0 +1,104 @@
+{
+  "id": "causal_softmax_head_major",
+  "op": "causal_softmax",
+  "operation_interface": "causal_softmax.causal_softmax_head_major.v1",
+  "variant": "causal_softmax_head_major",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "causal_softmax_head_major",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:scores"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "aligned_context_window"
+  ],
+  "params": [],
+  "impl": {
+    "function": "causal_softmax_head_major",
+    "c_declaration": "void causal_softmax_head_major(float *scores, int num_heads, int num_tokens, int aligned_context_window);",
+    "sources": [
+      "src/kernels/softmax_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "scores",
+        "cast": "float *",
+        "source": "activation:scores",
+        "ports": [
+          "input:scores",
+          "output:new_scores"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "dim:aligned_context_window"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[causal_softmax_head_major]"
+  }
+}
