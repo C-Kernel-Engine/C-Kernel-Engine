@@ -9,6 +9,13 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
 
 
 class CheckedBundlePolicy(unittest.TestCase):
+    def test_x86_baseline_is_explicit(self):
+        from version.v8.scripts import checked_bundle_evidence_v8 as evidence
+        with patch.object(evidence.platform, "machine", return_value="x86_64"):
+            self.assertEqual(evidence.checked_target_flags("portable"), ("-march=x86-64",))
+        with patch.object(evidence.platform, "machine", return_value="aarch64"):
+            self.assertEqual(evidence.checked_target_flags("portable"), ())
+
     def test_invalid_policy_rejected_before_lowering(self):
         source = {"template": {"native_entry": {"function": "checked_entry"}}}
         invalid = [

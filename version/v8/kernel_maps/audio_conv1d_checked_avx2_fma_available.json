@@ -1,0 +1,61 @@
+{
+  "id": "audio_conv1d_checked_avx2_fma_available",
+  "op": "provider_capability",
+  "operation_interface": "provider_capability.audio_conv1d_checked_avx2_fma_available.v1",
+  "variant": "audio_conv1d_checked_avx2_fma_available",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_conv1d_checked_avx2_fma_available",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "int32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "audio_conv1d_checked_avx2_fma_available",
+    "c_declaration": "int audio_conv1d_checked_avx2_fma_available(void);",
+    "sources": [
+      "src/kernels/audio_conv1d_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_discovery_leaf_replay.py"
+    ],
+    "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[audio_conv1d_checked_avx2_fma_available]"
+  }
+}

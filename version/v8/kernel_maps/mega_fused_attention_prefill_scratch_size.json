@@ -1,0 +1,84 @@
+{
+  "id": "mega_fused_attention_prefill_scratch_size",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.mega_fused_attention_prefill_scratch_size.v1",
+  "variant": "mega_fused_attention_prefill_scratch_size",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mega_fused_attention_prefill_scratch_size",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "aligned_embed_dim",
+    "num_heads",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mega_fused_attention_prefill_scratch_size",
+    "c_declaration": "size_t mega_fused_attention_prefill_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/fused/mega_fused_attention_prefill.c",
+      "src/kernels/fused/prefill_fused_gemm.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[mega_fused_attention_prefill_scratch_size]"
+  }
+}

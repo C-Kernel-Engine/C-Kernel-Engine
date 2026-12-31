@@ -1,0 +1,356 @@
+{
+  "id": "fused_rmsnorm_qkv_prefill_head_major",
+  "op": "rmsnorm_qkv",
+  "operation_interface": "rmsnorm_qkv.fused_rmsnorm_qkv_prefill_head_major.v1",
+  "variant": "fused_rmsnorm_qkv_prefill_head_major",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fused_rmsnorm_qkv_prefill_head_major",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "seq_len",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "K",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "kv_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "V",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "kv_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Wq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Bq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Wk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Bk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Wv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Bv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "64",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * ((64) * (aligned_embed_dim))",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "seq_len",
+    "embed_dim",
+    "aligned_embed_dim",
+    "num_heads",
+    "num_kv_heads",
+    "head_dim",
+    "aligned_head_dim",
+    "kv_stride_tokens"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fused_rmsnorm_qkv_prefill_head_major",
+    "c_declaration": "void fused_rmsnorm_qkv_prefill_head_major(const float *x, const float *gamma, const float *Wq, const float *Bq, const float *Wk, const float *Bk, const float *Wv, const float *Bv, float *Q, float *K, float *V, int seq_len, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int kv_stride_tokens, float eps, float *scratch);",
+    "sources": [
+      "src/kernels/fused/prefill_fused_gemm.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "gamma",
+        "cast": "const float *",
+        "source": "weight:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "Wq",
+        "cast": "const float *",
+        "source": "weight:Wq",
+        "ports": [
+          "weight:Wq"
+        ]
+      },
+      {
+        "name": "Bq",
+        "cast": "const float *",
+        "source": "weight:Bq",
+        "ports": [
+          "weight:Bq"
+        ]
+      },
+      {
+        "name": "Wk",
+        "cast": "const float *",
+        "source": "weight:Wk",
+        "ports": [
+          "weight:Wk"
+        ]
+      },
+      {
+        "name": "Bk",
+        "cast": "const float *",
+        "source": "weight:Bk",
+        "ports": [
+          "weight:Bk"
+        ]
+      },
+      {
+        "name": "Wv",
+        "cast": "const float *",
+        "source": "weight:Wv",
+        "ports": [
+          "weight:Wv"
+        ]
+      },
+      {
+        "name": "Bv",
+        "cast": "const float *",
+        "source": "weight:Bv",
+        "ports": [
+          "weight:Bv"
+        ]
+      },
+      {
+        "name": "Q",
+        "cast": "float *",
+        "source": "output:Q",
+        "ports": [
+          "output:Q"
+        ]
+      },
+      {
+        "name": "K",
+        "cast": "float *",
+        "source": "output:K",
+        "ports": [
+          "output:K"
+        ]
+      },
+      {
+        "name": "V",
+        "cast": "float *",
+        "source": "output:V",
+        "ports": [
+          "output:V"
+        ]
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:kv_stride_tokens"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_fusion_leaf_replay.py"
+    ],
+    "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[fused_rmsnorm_qkv_prefill_head_major]"
+  }
+}

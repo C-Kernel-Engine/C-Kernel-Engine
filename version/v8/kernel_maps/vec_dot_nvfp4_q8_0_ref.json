@@ -1,0 +1,121 @@
+{
+  "id": "vec_dot_nvfp4_q8_0_ref",
+  "op": "dot",
+  "operation_interface": "dot.vec_dot_nvfp4_q8_0_ref.v1",
+  "variant": "vec_dot_nvfp4_q8_0_ref",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "vec_dot_nvfp4_q8_0_ref",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "nvfp4",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "activations",
+      "dtype": "q8_0",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "nvfp4",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "vec_dot_nvfp4_q8_0_ref",
+    "c_declaration": "void vec_dot_nvfp4_q8_0_ref(int n, float *output, const void *weights, const void *activations, float weight_scale);",
+    "sources": [
+      "src/kernels/gemm_kernels_nvfp4.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "n",
+        "source": "dim:n"
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "activations",
+        "cast": "const void *",
+        "source": "activation:activations",
+        "ports": [
+          "input:activations"
+        ]
+      },
+      {
+        "name": "weight_scale",
+        "source": "runtime:weight_scale"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lowbit_leaf_replay.py"
+    ],
+    "oracle": "Independent low-bit reference in tests/test_v8_lowbit_leaf_replay.py::test_lowbit_leaf[vec_dot_nvfp4_q8_0_ref]"
+  }
+}

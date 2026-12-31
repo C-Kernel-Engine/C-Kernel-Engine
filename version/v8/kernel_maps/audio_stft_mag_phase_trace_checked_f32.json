@@ -1,0 +1,247 @@
+{
+  "id": "audio_stft_mag_phase_trace_checked_f32",
+  "op": "stft",
+  "operation_interface": "stft.audio_stft_mag_phase_trace_checked_f32.v1",
+  "variant": "audio_stft_mag_phase_trace_checked_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_stft_mag_phase_trace_checked_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "samples",
+      "dtype": "fp32",
+      "shape": [
+        "samples_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "window",
+      "dtype": "fp32",
+      "shape": [
+        "window_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cos_table",
+      "dtype": "fp32",
+      "shape": [
+        "table_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "sin_table",
+      "dtype": "fp32",
+      "shape": [
+        "table_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "output_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "complex_trace",
+      "dtype": "fp64",
+      "shape": [
+        "complex_trace_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "scratch_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * scratch_capacity",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "samples_capacity",
+    "window_capacity",
+    "table_capacity",
+    "output_capacity",
+    "output_stride",
+    "scratch_capacity",
+    "samples_count",
+    "n_fft",
+    "hop",
+    "frames",
+    "complex_trace_capacity"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_stft_mag_phase_trace_checked_f32",
+    "c_declaration": "int audio_stft_mag_phase_trace_checked_f32(const float *samples, size_t samples_capacity, const float *window, size_t window_capacity, const float *cos_table, const float *sin_table, size_t table_capacity, float *output, size_t output_capacity, size_t output_stride, float *scratch, size_t scratch_capacity, size_t samples_count, size_t n_fft, size_t hop, size_t frames, double *complex_trace, size_t complex_trace_capacity);",
+    "sources": [
+      "src/kernels/audio_stft_mag_phase_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "samples",
+        "cast": "const float *",
+        "source": "activation:samples",
+        "ports": [
+          "input:samples"
+        ]
+      },
+      {
+        "name": "samples_capacity",
+        "source": "dim:samples_capacity"
+      },
+      {
+        "name": "window",
+        "cast": "const float *",
+        "source": "activation:window",
+        "ports": [
+          "input:window"
+        ]
+      },
+      {
+        "name": "window_capacity",
+        "source": "dim:window_capacity"
+      },
+      {
+        "name": "cos_table",
+        "cast": "const float *",
+        "source": "activation:cos_table",
+        "ports": [
+          "input:cos_table"
+        ]
+      },
+      {
+        "name": "sin_table",
+        "cast": "const float *",
+        "source": "activation:sin_table",
+        "ports": [
+          "input:sin_table"
+        ]
+      },
+      {
+        "name": "table_capacity",
+        "source": "dim:table_capacity"
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_capacity",
+        "source": "dim:output_capacity"
+      },
+      {
+        "name": "output_stride",
+        "source": "dim:output_stride"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      },
+      {
+        "name": "scratch_capacity",
+        "source": "dim:scratch_capacity"
+      },
+      {
+        "name": "samples_count",
+        "source": "dim:samples_count"
+      },
+      {
+        "name": "n_fft",
+        "source": "dim:n_fft"
+      },
+      {
+        "name": "hop",
+        "source": "dim:hop"
+      },
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      },
+      {
+        "name": "complex_trace",
+        "cast": "double *",
+        "source": "output:complex_trace",
+        "ports": [
+          "output:complex_trace"
+        ]
+      },
+      {
+        "name": "complex_trace_capacity",
+        "source": "dim:complex_trace_capacity"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_stft_mag_phase_trace_checked_f32]"
+  }
+}

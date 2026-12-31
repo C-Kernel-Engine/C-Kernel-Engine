@@ -1,0 +1,104 @@
+{
+  "id": "pack_q4_k_to_packed_vnni_x16",
+  "op": "weight_pack",
+  "operation_interface": "weight_pack.pack_q4_k_to_packed_vnni_x16.v1",
+  "variant": "pack_q4_k_to_packed_vnni_x16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "pack_q4_k_to_packed_vnni_x16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "int32",
+    "output": "u8"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "dst",
+      "dtype": "u8",
+      "shape": [
+        "(N + 15) / 16",
+        "K / 256",
+        "2384"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "src",
+      "dtype": "q4_k",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "pack_q4_k_to_packed_vnni_x16",
+    "c_declaration": "void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "cast": "const void *",
+        "source": "weight:src",
+        "ports": [
+          "weight:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "void *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_tiles_leaf_replay.py"
+    ],
+    "oracle": "Independent tile reference in tests/test_v8_tiles_leaf_replay.py::test_tiles_leaf[pack_q4_k_to_packed_vnni_x16]"
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "id": "fused_mlp_swiglu_prefill_w1w2_quant",
+  "op": "fused_mlp",
+  "operation_interface": "fused_mlp.fused_mlp_swiglu_prefill_w1w2_quant.v1",
+  "variant": "fused_mlp_swiglu_prefill_w1w2_quant",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fused_mlp_swiglu_prefill_w1w2_quant",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q8_0",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W1",
+      "dtype": "q8_0",
+      "shape": [
+        "2",
+        "aligned_intermediate_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "B1",
+      "dtype": "fp32",
+      "shape": [
+        "2",
+        "aligned_intermediate_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "W2",
+      "dtype": "q4_k",
+      "shape": [
+        "aligned_embed_dim",
+        "aligned_intermediate_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "B2",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "64",
+        "aligned_embed_dim + 3 * aligned_intermediate_dim + 48"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * ((64) * (aligned_embed_dim + 3 * aligned_intermediate_dim + 48))",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "seq_len",
+    "embed_dim",
+    "aligned_embed_dim",
+    "intermediate_dim",
+    "aligned_intermediate_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fused_mlp_swiglu_prefill_w1w2_quant",
+    "c_declaration": "void fused_mlp_swiglu_prefill_w1w2_quant(const float *x, const void *W1, const float *B1, CKDataType w1_dt, const void *W2, const float *B2, CKDataType w2_dt, float *output, int seq_len, int embed_dim, int aligned_embed_dim, int intermediate_dim, int aligned_intermediate_dim, void *scratch);",
+    "sources": [
+      "src/kernels/fused/prefill_fused_gemm.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_batch_int8.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "W1",
+        "cast": "const void *",
+        "source": "weight:W1",
+        "ports": [
+          "weight:W1"
+        ]
+      },
+      {
+        "name": "B1",
+        "cast": "const float *",
+        "source": "weight:B1",
+        "ports": [
+          "weight:B1"
+        ]
+      },
+      {
+        "name": "w1_dt",
+        "source": "const:9"
+      },
+      {
+        "name": "W2",
+        "cast": "const void *",
+        "source": "weight:W2",
+        "ports": [
+          "weight:W2"
+        ]
+      },
+      {
+        "name": "B2",
+        "cast": "const float *",
+        "source": "weight:B2",
+        "ports": [
+          "weight:B2"
+        ]
+      },
+      {
+        "name": "w2_dt",
+        "source": "const:7"
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_dim"
+      },
+      {
+        "name": "aligned_intermediate_dim",
+        "source": "dim:aligned_intermediate_dim"
+      },
+      {
+        "name": "scratch",
+        "cast": "void *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_fusion_leaf_replay.py"
+    ],
+    "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[fused_mlp_swiglu_prefill_w1w2_quant]"
+  }
+}

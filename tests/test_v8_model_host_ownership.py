@@ -1,8 +1,6 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -60,10 +58,7 @@ class OwnershipReportTests(unittest.TestCase):
             for name, recipe in exports.catalog().items():
                 with self.subTest(name=name):
                     self.assertFalse((exports.CIRCUITS / f"{name}.json").exists())
-                    subprocess.run(
-                        [sys.executable, str(exports.V8 / recipe["builder"]), "--output", str(path)],
-                        check=True,
-                    )
+                    exports.export_recipe(name, recipe, path)
                     self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), recipe["sha256"])
                     graph = json.loads(path.read_bytes())
                     self.assertEqual(set(explicit_kernels(graph["block_types"])) - mapped, set())

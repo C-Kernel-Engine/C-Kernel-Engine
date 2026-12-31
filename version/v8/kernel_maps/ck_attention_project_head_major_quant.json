@@ -8,46 +8,143 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "attn_out", "dtype": "fp32", "shape": ["H", "T", "AD"], "desc": "Attention output [heads, tokens, aligned_head_dim]"},
-    {"name": "wo", "dtype": "mixed", "shape": ["H", "AE", "AD"], "desc": "Output projection weights [heads, aligned_embed_dim, aligned_head_dim]"},
-    {"name": "bo", "dtype": "fp32", "shape": ["AE"], "optional": true, "desc": "Output bias [aligned_embed_dim] (or NULL)"},
-    {"name": "scratch", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Scratch buffer for head flattening"}
+    {
+      "name": "attn_out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "AD"
+      ],
+      "desc": "Attention output [heads, tokens, aligned_head_dim]"
+    },
+    {
+      "name": "wo",
+      "dtype": "mixed",
+      "shape": [
+        "H",
+        "AE",
+        "AD"
+      ],
+      "desc": "Output projection weights [heads, aligned_embed_dim, aligned_head_dim]"
+    },
+    {
+      "name": "bo",
+      "dtype": "fp32",
+      "shape": [
+        "AE"
+      ],
+      "optional": true,
+      "desc": "Output bias [aligned_embed_dim] (or NULL)"
+    },
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Scratch buffer for head flattening"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Projected output [tokens, aligned_embed_dim]"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Projected output [tokens, aligned_embed_dim]"
+    }
   ],
   "scratch": [],
-  "dims": ["T", "E", "AE", "H", "D", "AD"],
+  "dims": [
+    "T",
+    "E",
+    "AE",
+    "H",
+    "D",
+    "AD"
+  ],
   "params": [
-    {"name": "wo_dtype", "dtype": "int32", "desc": "CKDataType for Wo"}
+    {
+      "name": "wo_dtype",
+      "dtype": "int32",
+      "desc": "CKDataType for Wo"
+    }
   ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": "token"},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "token"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "T",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Split by tokens; each thread handles a range of rows."
       }
     ]
   },
   "constraints": {
-    "alignment": {"AE": 64, "AD": 64},
+    "alignment": {
+      "AE": 64,
+      "AD": 64
+    },
     "notes": "Supports mixed quant Wo via ck_attention_project_head_major_quant."
   },
   "impl": {
+    "linkage": "internal",
     "function": "ck_attention_project_head_major_quant",
-    "sources": ["src/ckernel_orchestration.c"],
+    "c_declaration": "void ck_attention_project_head_major_quant(const float *attn_out, const void *wo, const float *bo, float *out, float *scratch, int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim, CKDataType wo_dtype);",
+    "sources": [
+      "src/ckernel_orchestration.c",
+      "src/kernels/gemm_kernels.c",
+      "src/kernels/gemm_kernels_q4_0.c",
+      "src/kernels/gemm_kernels_q4_1.c",
+      "src/kernels/gemm_kernels_q4k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q5_1.c",
+      "src/kernels/gemm_kernels_q6k.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_microkernel.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/cpu_features.c",
+      "src/kernels/quantize_row_q8_k_avx2.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c"
+    ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
-    ]
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      }
+    ],
+    "replay_phase": "prefill"
   },
   "tests": {
-    "unit": ["unittest/test_provider_matrix.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_provider_matrix.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -57,5 +154,54 @@
       }
     ]
   },
-  "notes": "Head-major attention output projection with mixed quant weights."
+  "notes": "Head-major attention output projection with mixed quant weights.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "attn_out",
+        "source": "activation:attn_out",
+        "cast": "const float*"
+      },
+      {
+        "name": "wo",
+        "source": "weight:wo"
+      },
+      {
+        "name": "bo",
+        "source": "weight_f:bo",
+        "cast": "const float*"
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "scratch",
+        "source": "activation:scratch",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "wo_dtype",
+        "source": "dtype_weight:wo"
+      }
+    ]
+  }
 }

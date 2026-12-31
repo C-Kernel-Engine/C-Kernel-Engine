@@ -132,7 +132,9 @@
     "function": "adamw_update_f32",
     "c_declaration": "void adamw_update_f32(const float *grad, float *weight, float *m, float *v, size_t numel, float lr, float beta1, float beta2, float eps, float weight_decay, int step);",
     "sources": [
-      "src/kernels/optimizer_kernels.c"
+      "src/kernels/optimizer_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
     ],
     "variants": [
       {
@@ -143,7 +145,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"],
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -153,6 +158,58 @@
       }
     ]
   },
-  "notes": "FP32 AdamW parameter update kernel."
+  "notes": "FP32 AdamW parameter update kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "source": "activation:grad",
+        "cast": "const float*"
+      },
+      {
+        "name": "weight",
+        "source": "output:weight",
+        "cast": "float*"
+      },
+      {
+        "name": "m",
+        "source": "output:m",
+        "cast": "float*"
+      },
+      {
+        "name": "v",
+        "source": "output:v",
+        "cast": "float*"
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "lr",
+        "source": "runtime:lr"
+      },
+      {
+        "name": "beta1",
+        "source": "runtime:beta1"
+      },
+      {
+        "name": "beta2",
+        "source": "runtime:beta2"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "weight_decay",
+        "source": "runtime:weight_decay"
+      },
+      {
+        "name": "step",
+        "source": "runtime:optimizer_step"
+      }
+    ]
+  }
 }
-
