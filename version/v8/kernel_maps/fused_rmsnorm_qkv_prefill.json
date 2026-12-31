@@ -1,0 +1,265 @@
+{
+  "id": "fused_rmsnorm_qkv_prefill",
+  "op": "rmsnorm_qkv",
+  "operation_interface": "rmsnorm_qkv.fused_rmsnorm_qkv_prefill.v1",
+  "variant": "fused_rmsnorm_qkv_prefill",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fused_rmsnorm_qkv_prefill",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Q",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "q_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "K",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "kv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "V",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "kv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Wq",
+      "dtype": "fp32",
+      "shape": [
+        "q_dim",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Wk",
+      "dtype": "fp32",
+      "shape": [
+        "kv_dim",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "Wv",
+      "dtype": "fp32",
+      "shape": [
+        "kv_dim",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "64",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * 64 * hidden",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "seq_len",
+    "hidden",
+    "q_dim",
+    "kv_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fused_rmsnorm_qkv_prefill",
+    "c_declaration": "void fused_rmsnorm_qkv_prefill(const float *x, const float *gamma, const float *Wq, const float *Wk, const float *Wv, float *Q, float *K, float *V, int seq_len, int hidden, int q_dim, int kv_dim, float eps, float *scratch);",
+    "sources": [
+      "src/kernels/fused/prefill_fused_gemm.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "gamma",
+        "cast": "const float *",
+        "source": "weight:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "Wq",
+        "cast": "const float *",
+        "source": "weight:Wq",
+        "ports": [
+          "weight:Wq"
+        ]
+      },
+      {
+        "name": "Wk",
+        "cast": "const float *",
+        "source": "weight:Wk",
+        "ports": [
+          "weight:Wk"
+        ]
+      },
+      {
+        "name": "Wv",
+        "cast": "const float *",
+        "source": "weight:Wv",
+        "ports": [
+          "weight:Wv"
+        ]
+      },
+      {
+        "name": "Q",
+        "cast": "float *",
+        "source": "output:Q",
+        "ports": [
+          "output:Q"
+        ]
+      },
+      {
+        "name": "K",
+        "cast": "float *",
+        "source": "output:K",
+        "ports": [
+          "output:K"
+        ]
+      },
+      {
+        "name": "V",
+        "cast": "float *",
+        "source": "output:V",
+        "ports": [
+          "output:V"
+        ]
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "hidden",
+        "source": "dim:hidden"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "kv_dim",
+        "source": "dim:kv_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[fused_rmsnorm_qkv_prefill]"
+  }
+}

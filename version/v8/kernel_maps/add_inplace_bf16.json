@@ -1,0 +1,108 @@
+{
+  "id": "add_inplace_bf16",
+  "op": "add",
+  "operation_interface": "add.vector.inplace.bf16.v1",
+  "variant": "add_inplace_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "add_inplace_bf16",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "b",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "bf16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:a"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "add_inplace_bf16",
+    "c_declaration": "void add_inplace_bf16(uint16_t *a, const uint16_t *b, size_t n);",
+    "sources": [
+      "src/kernels/add_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "cast": "uint16_t *",
+        "source": "activation:a",
+        "ports": [
+          "input:a",
+          "output:result"
+        ]
+      },
+      {
+        "name": "b",
+        "cast": "const uint16_t *",
+        "source": "activation:b",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[add_inplace_bf16]"
+  }
+}

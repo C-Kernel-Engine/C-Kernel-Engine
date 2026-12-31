@@ -1,0 +1,66 @@
+{
+  "id": "ck_ue4m3_to_fp32",
+  "op": "convert",
+  "operation_interface": "convert.ck_ue4m3_to_fp32.v1",
+  "variant": "ck_ue4m3_to_fp32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_ue4m3_to_fp32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "ck_ue4m3_to_fp32",
+    "c_declaration": "float ck_ue4m3_to_fp32(uint8_t value);",
+    "sources": [
+      "src/kernels/gemm_kernels_nvfp4.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "value",
+        "source": "runtime:value"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_ue4m3_to_fp32]"
+  }
+}

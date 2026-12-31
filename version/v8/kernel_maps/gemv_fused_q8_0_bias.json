@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ]
+  },
   "id": "gemv_fused_q8_0_bias",
   "op": "fused_linear_bias",
   "variant": "q8_0_w_fp32_a_bias",
@@ -9,14 +14,47 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["K"], "desc": "Input vector [K] (FP32, quantized internally)"},
-    {"name": "W", "dtype": "q8_0", "shape": ["M", "K"], "desc": "Weight matrix [M, K] in Q8_0 format"},
-    {"name": "bias", "dtype": "fp32", "shape": ["M"], "optional": true, "desc": "Bias vector [M] (FP32), can be NULL"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "desc": "Input vector [K] (FP32, quantized internally)"
+    },
+    {
+      "name": "W",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Weight matrix [M, K] in Q8_0 format"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "optional": true,
+      "desc": "Bias vector [M] (FP32), can be NULL"
+    }
   ],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["M"], "desc": "Output vector [M] (FP32)"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "desc": "Output vector [M] (FP32)"
+    }
   ],
-  "dims": ["M", "K"],
+  "dims": [
+    "M",
+    "K"
+  ],
   "fuses": [
     "quantize_row_q8_0",
     "gemv_q8_0_q8_0",
@@ -24,8 +62,47 @@
   ],
   "impl": {
     "function": "gemv_fused_q8_0_bias_dispatch",
+    "c_declaration": "void gemv_fused_q8_0_bias_dispatch(float *y, const void *W, const float *x, const float *bias, int M, int K);",
     "header": "gemv_fused_quant_bias.h",
-    "sources": ["src/kernels/fused/gemv_fused_quant_bias.c"]
+    "sources": [
+      "src/kernels/fused/gemv_fused_quant_bias.c"
+    ]
   },
-  "notes": "Fused quantize + GEMV (Q8_0 weights) + bias."
+  "notes": "Fused quantize + GEMV (Q8_0 weights) + bias.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float*"
+      },
+      {
+        "name": "W",
+        "source": "weight:_first_weight"
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*"
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias"
+      },
+      {
+        "name": "M",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

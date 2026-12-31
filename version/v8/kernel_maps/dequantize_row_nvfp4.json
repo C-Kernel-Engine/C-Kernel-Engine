@@ -1,0 +1,100 @@
+{
+  "id": "dequantize_row_nvfp4",
+  "op": "dequantize",
+  "operation_interface": "dequantize.dequantize_row_nvfp4.v1",
+  "variant": "dequantize_row_nvfp4",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dequantize_row_nvfp4",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "nvfp4",
+    "activation": "int32",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "nvfp4",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "dequantize_row_nvfp4",
+    "c_declaration": "void dequantize_row_nvfp4(const void *weights, float *output, int k, float weight_scale);",
+    "sources": [
+      "src/kernels/gemm_kernels_nvfp4.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      },
+      {
+        "name": "weight_scale",
+        "source": "runtime:weight_scale"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lowbit_leaf_replay.py"
+    ],
+    "oracle": "Independent low-bit reference in tests/test_v8_lowbit_leaf_replay.py::test_lowbit_leaf[dequantize_row_nvfp4]"
+  }
+}

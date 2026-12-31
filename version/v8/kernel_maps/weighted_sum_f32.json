@@ -1,0 +1,123 @@
+{
+  "id": "weighted_sum_f32",
+  "op": "weighted_sum",
+  "operation_interface": "weighted_sum.weighted_sum_f32.v1",
+  "variant": "weighted_sum_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "weighted_sum_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "vectors",
+      "dtype": "fp32",
+      "shape": [
+        "k",
+        "n"
+      ],
+      "layout": "pointer_array",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "One pointer per vector, length n"
+    },
+    {
+      "name": "weights",
+      "dtype": "fp32",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "k",
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "weighted_sum_f32",
+    "c_declaration": "void weighted_sum_f32(float *y, const float **vectors, const float *weights, int k, int n);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "vectors",
+        "cast": "const float **",
+        "source": "activation:vectors",
+        "ports": [
+          "input:vectors"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const float *",
+        "source": "activation:weights",
+        "ports": [
+          "input:weights"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_buffers_leaf_replay.py"
+    ],
+    "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[weighted_sum_f32]"
+  }
+}

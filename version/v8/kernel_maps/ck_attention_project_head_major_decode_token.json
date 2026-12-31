@@ -1,0 +1,155 @@
+{
+  "id": "ck_attention_project_head_major_decode_token",
+  "op": "attention_output_projection",
+  "operation_interface": "attention_output_projection.ck_attention_project_head_major_decode_token.v1",
+  "variant": "ck_attention_project_head_major_decode_token",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_attention_project_head_major_decode_token",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "attn_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out_token",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "wo",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_embed_dim",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bo",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "embed_dim",
+    "aligned_embed_dim",
+    "num_heads",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_attention_project_head_major_decode_token",
+    "c_declaration": "void ck_attention_project_head_major_decode_token(const float *attn_token, const float *wo, const float *bo, float *out_token, int embed_dim, int aligned_embed_dim, int num_heads, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/attention_decode_fused.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "attn_token",
+        "cast": "const float *",
+        "source": "activation:attn_token",
+        "ports": [
+          "input:attn_token"
+        ]
+      },
+      {
+        "name": "wo",
+        "cast": "const float *",
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
+      },
+      {
+        "name": "bo",
+        "cast": "const float *",
+        "source": "weight:bo",
+        "ports": [
+          "weight:bo"
+        ]
+      },
+      {
+        "name": "out_token",
+        "cast": "float *",
+        "source": "output:out_token",
+        "ports": [
+          "output:out_token"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[ck_attention_project_head_major_decode_token]"
+  }
+}

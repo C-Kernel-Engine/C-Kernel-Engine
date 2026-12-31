@@ -1,0 +1,147 @@
+{
+  "id": "rope_forward_q_split_direct_f32",
+  "op": "rope_split_direct",
+  "operation_interface": "rope_split_direct.q.fp32.v1",
+  "variant": "rope_forward_q_split_direct_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "rope_forward_q_split_direct_f32",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "freq_factors",
+      "dtype": "fp32",
+      "shape": [
+        "rotary_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:q"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "rotary_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "rope_forward_q_split_direct_f32",
+    "c_declaration": "void rope_forward_q_split_direct_f32(float *q, const float *freq_factors, int use_freq_factors, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim, float freq_base);",
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q",
+          "output:new_q"
+        ]
+      },
+      {
+        "name": "freq_factors",
+        "cast": "const float *",
+        "source": "activation:freq_factors",
+        "ports": [
+          "input:freq_factors"
+        ]
+      },
+      {
+        "name": "use_freq_factors",
+        "source": "runtime:use_freq_factors"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos_offset"
+      },
+      {
+        "name": "rotary_dim",
+        "source": "dim:rotary_dim"
+      },
+      {
+        "name": "freq_base",
+        "source": "runtime:freq_base"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent rotation reference in tests/test_v8_provider_leaf_parity.py::test_generated_rotary_positions[rope_forward_q_split_direct_f32]"
+  }
+}

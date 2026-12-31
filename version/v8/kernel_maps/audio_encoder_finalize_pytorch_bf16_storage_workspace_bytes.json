@@ -1,0 +1,78 @@
+{
+  "id": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes.v1",
+  "variant": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "frames",
+    "hidden_size",
+    "output_size"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+    "c_declaration": "size_t audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(int frames, int hidden_size, int output_size);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      },
+      {
+        "name": "hidden_size",
+        "source": "dim:hidden_size"
+      },
+      {
+        "name": "output_size",
+        "source": "dim:output_size"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes]"
+  }
+}

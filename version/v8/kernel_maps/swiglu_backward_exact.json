@@ -85,7 +85,11 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py", "unittest/test_swiglu.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "unittest/test_swiglu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -95,6 +99,33 @@
       }
     ]
   },
-  "notes": "Exact SwiGLU backward kernel for v7 training IR."
+  "notes": "Exact SwiGLU backward kernel for v7 training IR.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_dim"
+      }
+    ]
+  }
 }
-
