@@ -1761,6 +1761,7 @@ typedef struct ck_q6_k_prepared_cache_entry {
 static pthread_mutex_t ck_q6_k_prepared_cache_mu = PTHREAD_MUTEX_INITIALIZER;
 static ck_q6_k_prepared_cache_entry_t *ck_q6_k_prepared_cache_head = NULL;
 
+#if defined(__AVX2__)
 static void ck_q5_0_expand_exact_q8_0(
         const block_q5_0 *src, block_q8_0 *dst, size_t blocks)
 {
@@ -1777,6 +1778,7 @@ static void ck_q5_0_expand_exact_q8_0(
         }
     }
 }
+#endif
 
 static block_q8_0 *ck_find_prepared_q5_0_q8_0(
         const void *B, int N, int K)
@@ -2908,6 +2910,7 @@ static void work_gemm_nt_q5_0_q8_0(int ith, int nth, void *args)
     );
 }
 
+#if defined(__AVX2__)
 static void work_gemm_nt_q5_0_q8_0_m4n2_range(int begin, int end, void *args)
 {
     const gemm_args_t *a = (const gemm_args_t *)args;
@@ -2959,6 +2962,7 @@ static void work_gemm_nt_q5_0_q8_0_m4n2_tiles(
             ck_min_int(a->N - n0, a->tile_n), a->K, a->N);
     }
 }
+#endif
 
 static void work_gemm_nt_q8_0_q8_0(int ith, int nth, void *args)
 {

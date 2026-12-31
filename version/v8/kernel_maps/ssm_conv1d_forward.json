@@ -8,27 +8,78 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "conv_x", "dtype": "fp32", "shape": ["S", "C", "K-1+T"], "desc": "Packed convolution history + new tokens [num_seqs, num_channels, kernel_size - 1 + num_tokens]"}
+    {
+      "name": "conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "C",
+        "K-1+T"
+      ],
+      "desc": "Packed convolution history + new tokens [num_seqs, num_channels, kernel_size - 1 + num_tokens]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "kernel", "dtype": "fp32", "shape": ["C", "K"], "desc": "Per-channel causal depthwise SSM convolution weights"}
+    {
+      "name": "kernel",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "K"
+      ],
+      "desc": "Per-channel causal depthwise SSM convolution weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["S", "T", "C"], "desc": "Convolved per-token recurrent inputs [num_seqs, num_tokens, num_channels]"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "T",
+        "C"
+      ],
+      "desc": "Convolved per-token recurrent inputs [num_seqs, num_tokens, num_channels]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["K", "C", "T", "S"],
+  "dims": [
+    "K",
+    "C",
+    "T",
+    "S"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["channel", "sequence"],
-    "preferred": {"prefill": "channel", "decode": "channel"},
+    "supported": [
+      "channel",
+      "sequence"
+    ],
+    "preferred": {
+      "prefill": "channel",
+      "decode": "channel"
+    },
     "strategies": [
       {
         "name": "channel",
         "partition_dim": "C",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Each channel is independent for the causal depthwise convolution."
       }
     ]
@@ -39,13 +90,22 @@
   "impl": {
     "function": "ssm_conv1d_forward",
     "c_declaration": "void ssm_conv1d_forward(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
-    "sources": ["src/kernels/ssm_kernels.c"],
+    "sources": [
+      "src/kernels/ssm_kernels.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_ssm_conv.py"],
+    "unit": [
+      "unittest/test_ssm_conv.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -61,5 +121,56 @@
       }
     ]
   },
-  "notes": "SSM causal depthwise convolution used by qwen3next/Qwen3.5 recurrent blocks."
+  "notes": "SSM causal depthwise convolution used by qwen3next/Qwen3.5 recurrent blocks.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "conv_x",
+        "source": "activation:conv_x",
+        "cast": "const float*",
+        "ports": [
+          "input:conv_x"
+        ]
+      },
+      {
+        "name": "kernel",
+        "source": "weight:ssm_conv1d",
+        "cast": "const float*",
+        "ports": [
+          "weight:kernel"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:ssm_conv_kernel"
+      },
+      {
+        "name": "num_channels",
+        "source": "dim:ssm_conv_channels"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "ssm_conv1d.ssm_conv1d_forward.v1"
 }

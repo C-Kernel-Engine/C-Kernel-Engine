@@ -1,72 +1,125 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "tokenizer_bpe_trie",
   "kernel": "tokenizer_bpe_trie",
   "op": "tokenizer",
   "description": "BPE tokenizer using trie data structure for UTF-8 text to token ID conversion",
   "category": "tokenizer",
   "section": "header",
-
   "signature": {
     "init_function": "ck_tokenizer_load_binary",
     "init_params": [
-      {"name": "tok", "type": "CKTokenizer*", "description": "Tokenizer instance"},
-      {"name": "vocab_size", "type": "int", "description": "Number of tokens in vocabulary"},
-      {"name": "offsets", "type": "const int32_t*", "description": "vocab_offsets from bump"},
-      {"name": "strings", "type": "const char*", "description": "vocab_strings from bump"},
-      {"name": "num_merges", "type": "int", "description": "Number of merge rules"},
-      {"name": "merges", "type": "const int32_t*", "description": "vocab_merges from bump"}
+      {
+        "name": "tok",
+        "type": "CKTokenizer*",
+        "description": "Tokenizer instance"
+      },
+      {
+        "name": "vocab_size",
+        "type": "int",
+        "description": "Number of tokens in vocabulary"
+      },
+      {
+        "name": "offsets",
+        "type": "const int32_t*",
+        "description": "vocab_offsets from bump"
+      },
+      {
+        "name": "strings",
+        "type": "const char*",
+        "description": "vocab_strings from bump"
+      },
+      {
+        "name": "num_merges",
+        "type": "int",
+        "description": "Number of merge rules"
+      },
+      {
+        "name": "merges",
+        "type": "const int32_t*",
+        "description": "vocab_merges from bump"
+      }
     ],
     "encode_function": "ck_tokenizer_encode",
     "encode_params": [
-      {"name": "tok", "type": "const CKTokenizer*", "description": "Tokenizer instance"},
-      {"name": "text", "type": "const char*", "description": "UTF-8 input text"},
-      {"name": "text_len", "type": "int", "description": "Length of input text in bytes (-1 for strlen)"},
-      {"name": "ids", "type": "int32_t*", "description": "Output token IDs buffer"},
-      {"name": "max_ids", "type": "int", "description": "Maximum tokens to output (context_len)"}
+      {
+        "name": "tok",
+        "type": "const CKTokenizer*",
+        "description": "Tokenizer instance"
+      },
+      {
+        "name": "text",
+        "type": "const char*",
+        "description": "UTF-8 input text"
+      },
+      {
+        "name": "text_len",
+        "type": "int",
+        "description": "Length of input text in bytes (-1 for strlen)"
+      },
+      {
+        "name": "ids",
+        "type": "int32_t*",
+        "description": "Output token IDs buffer"
+      },
+      {
+        "name": "max_ids",
+        "type": "int",
+        "description": "Maximum tokens to output (context_len)"
+      }
     ],
-    "return": {"type": "int", "description": "Number of tokens produced"}
+    "return": {
+      "type": "int",
+      "description": "Number of tokens produced"
+    }
   },
-
-  "inputs": {
-    "text_input": {
+  "inputs": [
+    {
+      "name": "text_input",
       "type": "activation",
       "dtype": "u8",
-      "shape": ["text_len"],
-      "description": "UTF-8 encoded input text"
-    }
-  },
-
-  "weights": {
-    "vocab_offsets": {
-      "type": "weight",
-      "dtype": "i32",
-      "shape": ["vocab_size"],
-      "description": "Offset into vocab_strings for each token"
+      "shape": [
+        "text_len"
+      ],
+      "description": "UTF-8 encoded input text",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
-    "vocab_strings": {
-      "type": "weight",
-      "dtype": "u8",
-      "shape": ["total_vocab_bytes"],
-      "description": "Packed vocabulary token strings"
-    },
-    "vocab_merges": {
-      "type": "weight",
-      "dtype": "i32",
-      "shape": ["num_merges", 3],
-      "description": "BPE merge rules: [token_a, token_b, merged_token]"
+    {
+      "name": "tok",
+      "dtype": "CKTokenizer",
+      "shape": [
+        1
+      ],
+      "layout": "opaque",
+      "storage_class": "state",
+      "access": "read",
+      "consumption": "required"
     }
-  },
-
-  "outputs": {
-    "token_ids": {
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "token_ids",
       "type": "activation",
       "dtype": "i32",
-      "shape": ["num_tokens"],
-      "description": "Output token IDs (num_tokens <= max_tokens)"
+      "shape": [
+        "num_tokens"
+      ],
+      "description": "Output token IDs (num_tokens <= max_tokens)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
-  },
-
+  ],
   "algorithm": {
     "description": "Trie-based BPE tokenization",
     "steps": [
@@ -79,17 +132,107 @@
     ],
     "complexity": "O(text_len * max_token_len)"
   },
-
   "implementation_notes": [
     "Trie can be prebuilt at model load time from vocab_offsets/vocab_strings",
     "BPE merges needed for handling out-of-vocabulary subwords",
     "Special tokens: <pad>, <unk>, <bos>, <eos> typically at fixed IDs",
     "UTF-8 aware: must handle multi-byte characters correctly"
   ],
-
   "source": {
     "file": "src/tokenizer/tokenizer.c",
     "header": "include/tokenizer/tokenizer.h",
-    "dependencies": ["hash_table.c", "murmurhash3.c", "utf8.c"]
-  }
+    "dependencies": [
+      "hash_table.c",
+      "murmurhash3.c",
+      "utf8.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "tok",
+        "source": "runtime:tok",
+        "cast": "const CKTokenizer*",
+        "ports": [
+          "input:tok"
+        ]
+      },
+      {
+        "name": "text",
+        "source": "activation:text_input",
+        "cast": "const char*",
+        "ports": [
+          "input:text_input"
+        ]
+      },
+      {
+        "name": "text_len",
+        "source": "dim:text_len"
+      },
+      {
+        "name": "ids",
+        "source": "output:token_ids",
+        "cast": "int32_t*",
+        "ports": [
+          "output:token_ids"
+        ]
+      },
+      {
+        "name": "max_ids",
+        "source": "dim:max_ids"
+      }
+    ]
+  },
+  "impl": {
+    "function": "ck_tokenizer_encode",
+    "sources": [
+      "src/tokenizer/tokenizer.c",
+      "src/tokenizer/murmurhash3.c",
+      "src/tokenizer/hash_table.c",
+      "src/tokenizer/memory_pool.c",
+      "src/tokenizer/utf8.c",
+      "src/tokenizer/tokenizer_spm.c",
+      "src/tokenizer/true_bpe.c",
+      "src/data_structures/tries/trie.c"
+    ],
+    "c_declaration": "int ck_tokenizer_encode(const CKTokenizer* tok, const char* text, int text_len, int32_t* ids, int max_ids);",
+    "replay_return": "int"
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "tokenizer.tokenizer_bpe_trie.v1",
+  "assets": [
+    {
+      "name": "vocab_offsets",
+      "type": "weight",
+      "dtype": "i32",
+      "shape": [
+        "vocab_size"
+      ],
+      "description": "Offset into vocab_strings for each token"
+    },
+    {
+      "name": "vocab_strings",
+      "type": "weight",
+      "dtype": "u8",
+      "shape": [
+        "total_vocab_bytes"
+      ],
+      "description": "Packed vocabulary token strings"
+    },
+    {
+      "name": "vocab_merges",
+      "type": "weight",
+      "dtype": "i32",
+      "shape": [
+        "num_merges",
+        3
+      ],
+      "description": "BPE merge rules: [token_a, token_b, merged_token]"
+    }
+  ]
 }

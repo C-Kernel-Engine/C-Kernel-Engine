@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "add_stream_inplace",
   "op": "add_stream",
   "variant": "fp32_flat_inplace",
@@ -12,29 +17,85 @@
     {
       "name": "a",
       "dtype": "fp32",
-      "shape": ["N"],
-      "desc": "Primary stream (updated in-place)"
+      "shape": [
+        "N"
+      ],
+      "desc": "Primary stream (updated in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "b",
       "dtype": "fp32",
-      "shape": ["N"],
-      "desc": "Secondary stream to add"
+      "shape": [
+        "N"
+      ],
+      "desc": "Secondary stream to add",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
-      "desc": "Updated primary stream"
+      "shape": [
+        "N"
+      ],
+      "desc": "Updated primary stream",
+      "alias_of": "input:a",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
-  "dims": ["stream_elems"],
+  "dims": [
+    "stream_elems"
+  ],
   "impl": {
     "function": "add_stream_inplace",
     "c_declaration": "void add_stream_inplace(float *a, const float *b, size_t n);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
-  "notes": "In-place stream combine for dual patch projections before header bias/position application."
+  "notes": "In-place stream combine for dual patch projections before header bias/position application.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "input:a",
+          "output:out"
+        ]
+      },
+      {
+        "name": "b",
+        "source": "activation:b",
+        "cast": "const float*",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:stream_elems"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "add_stream.add_stream_inplace.v1",
+  "weights": []
 }

@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "gemma4_final_logit_softcap_forward",
   "op": "final_logit_softcap",
   "variant": "gemma4_scalar_correctness",
@@ -9,7 +14,10 @@
     "backward": false
   },
   "parallelization": {
-    "preferred": {"prefill": "logit_channel", "decode": "logit_channel"},
+    "preferred": {
+      "prefill": "logit_channel",
+      "decode": "logit_channel"
+    },
     "strategies": [
       {
         "name": "logit_channel",
@@ -33,7 +41,11 @@
         "T",
         "V"
       ],
-      "desc": "Logits buffer updated in-place"
+      "desc": "Logits buffer updated in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -45,7 +57,12 @@
         "T",
         "V"
       ],
-      "desc": "Softcapped logits"
+      "desc": "Softcapped logits",
+      "alias_of": "input:logits",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -64,8 +81,37 @@
     "function": "gemma4_final_logit_softcap_forward",
     "c_declaration": "void gemma4_final_logit_softcap_forward(float *logits, int tokens, int vocab_size, float cap);",
     "sources": [
-      "src/kernels/gemma4_per_layer_embed.c"
+      "src/kernels/gemma4_per_layer_embed.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
-  "notes": "Gemma4 final logit softcapping matching llama.cpp: tanh(logit / cap) * cap."
+  "notes": "Gemma4 final logit softcapping matching llama.cpp: tanh(logit / cap) * cap.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "logits",
+        "source": "activation:logits",
+        "ports": [
+          "input:logits",
+          "output:logits"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "cap",
+        "source": "dim:final_logit_softcapping"
+      }
+    ]
+  },
+  "operation_interface": "final_logit_softcap.gemma4_final_logit_softcap_forward.v1"
 }

@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "bias_add",
   "op": "bias_add",
   "variant": "fp32_inplace",
@@ -9,19 +14,89 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["N"], "desc": "Input/output vector [N]"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "desc": "Input/output vector [N]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "desc": "Bias vector [N]"}
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "desc": "Bias vector [N]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["N"], "desc": "Output vector [N] (in-place)"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "desc": "Output vector [N] (in-place)",
+      "alias_of": "input:y",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "add_inplace_f32",
     "c_declaration": "void add_inplace_f32(float *a, const float *b, size_t n);",
-    "sources": ["src/kernels/add_kernels_bf16.c"]
+    "sources": [
+      "src/kernels/add_kernels_bf16.c"
+    ]
   },
-  "notes": "In-place bias add: y += bias"
+  "notes": "In-place bias add: y += bias",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "output:y",
+        "cast": "float*",
+        "ports": [
+          "input:y",
+          "output:y"
+        ]
+      },
+      {
+        "name": "b",
+        "source": "weight_f:_bias",
+        "cast": "const float*",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:_output_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "bias_add.bias_add.v1"
 }

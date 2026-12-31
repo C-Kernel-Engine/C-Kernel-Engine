@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ]
+  },
   "id": "gemv_q6_k",
   "op": "gemv",
   "variant": "q6_k_w_fp32_a_fp32_out",
@@ -9,25 +14,108 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["K"], "desc": "Input vector [K] (FP32)"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "desc": "Input vector [K] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "W", "dtype": "q6_k", "shape": ["M", "K"], "desc": "Weight matrix [rows, cols] Q6_K quantized"}
+    {
+      "name": "W",
+      "dtype": "q6_k",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Weight matrix [rows, cols] Q6_K quantized",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["M"], "desc": "Output vector [M] = W @ x"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "K"],
+  "dims": [
+    "M",
+    "K"
+  ],
   "constraints": {
-    "alignment": {"K": 256},
+    "alignment": {
+      "K": 256
+    },
     "notes": "Q6_K uses 256-value super-blocks; K should be a multiple of 256."
   },
   "impl": {
     "function": "gemv_q6_k",
     "c_declaration": "void gemv_q6_k(float *y, const void *W, const float *x, int M, int K);",
-    "sources": ["src/kernels/gemm_kernels_q6k.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_q6k.c"
+    ]
   },
-  "notes": "GEMV for Q6_K weights with FP32 activation input. No activation quantization needed."
+  "notes": "GEMV for Q6_K weights with FP32 activation input. No activation quantization needed.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "W",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "gemv.gemv_q6_k.v1"
 }

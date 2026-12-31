@@ -11,14 +11,29 @@
     {
       "name": "main_input",
       "dtype": "fp32",
-      "shape": ["rows", "main_dim"],
-      "desc": "Main output rows"
+      "shape": [
+        "rows",
+        "main_dim"
+      ],
+      "desc": "Main output rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "branch_input",
       "dtype": "fp32",
-      "shape": ["num_branch_slices", "rows", "branch_slice_dim"],
-      "desc": "Collected branch slices laid out as contiguous [slice][row][feature] blocks"
+      "shape": [
+        "num_branch_slices",
+        "rows",
+        "branch_slice_dim"
+      ],
+      "desc": "Collected branch slices laid out as contiguous [slice][row][feature] blocks",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -27,12 +42,24 @@
     {
       "name": "output",
       "dtype": "fp32",
-      "shape": ["rows", "main_dim + num_branch_slices * branch_slice_dim"],
-      "desc": "Final stitched output"
+      "shape": [
+        "rows",
+        "main_dim + num_branch_slices * branch_slice_dim"
+      ],
+      "desc": "Final stitched output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
-  "dims": ["rows", "main_dim", "branch_slice_dim", "num_branch_slices"],
+  "dims": [
+    "rows",
+    "main_dim",
+    "branch_slice_dim",
+    "num_branch_slices"
+  ],
   "params": [],
   "constraints": {
     "notes": "Concatenates main rows with collected fixed-width branch slices along the feature axis."
@@ -40,10 +67,66 @@
   "impl": {
     "function": "feature_concat",
     "c_declaration": "void feature_concat(const float *main_input, const float *branch_input, float *output, int rows, int main_dim, int branch_slice_dim, int num_branch_slices);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Generic feature-axis concat for fixed branch collections."
+  "notes": "Generic feature-axis concat for fixed branch collections.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "main_input",
+        "source": "activation:main_input",
+        "ports": [
+          "input:main_input"
+        ]
+      },
+      {
+        "cast": "const float*",
+        "name": "branch_input",
+        "source": "activation:branch_input",
+        "ports": [
+          "input:branch_input"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "main_dim",
+        "source": "dim:main_dim"
+      },
+      {
+        "name": "branch_slice_dim",
+        "source": "dim:branch_slice_dim"
+      },
+      {
+        "name": "num_branch_slices",
+        "source": "dim:num_branch_slices"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "feature_concat.feature_concat.v1"
 }

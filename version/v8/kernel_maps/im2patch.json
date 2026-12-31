@@ -8,16 +8,47 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "image", "dtype": "fp32", "shape": ["C", "H", "W"], "desc": "Input image tensor [C, H, W]"},
-    {"name": "patches", "dtype": "fp32", "shape": ["N", "K"], "desc": "Flattened patches [num_patches, C*P*P]"}
+    {
+      "name": "image",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "H",
+        "W"
+      ],
+      "desc": "Input image tensor [C, H, W]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "outputs": [
-    {"name": "patches", "dtype": "fp32", "shape": ["N", "K"], "desc": "Flattened patches [num_patches, C*P*P]"}
+    {
+      "name": "patches",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Flattened patches [num_patches, C*P*P]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
-  "dims": ["C", "H", "W", "P"],
+  "dims": [
+    "C",
+    "H",
+    "W",
+    "P"
+  ],
   "impl": {
     "function": "im2patch",
-    "sources": ["src/kernels/vision_kernels.c"],
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ],
     "c_declaration": "void im2patch(const float *image, float *patches, int C, int H, int W, int P);"
   },
   "modes": {
@@ -26,7 +57,49 @@
     "backward": false
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Vision frontend patch extraction. Produces flattened patches before linear patch projection."
+  "notes": "Vision frontend patch extraction. Produces flattened patches before linear patch projection.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "image",
+        "source": "activation:image",
+        "ports": [
+          "input:image"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "patches",
+        "source": "output:patches",
+        "ports": [
+          "output:patches"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "dim:vision_channels"
+      },
+      {
+        "name": "H",
+        "source": "dim:image_height"
+      },
+      {
+        "name": "W",
+        "source": "dim:image_width"
+      },
+      {
+        "name": "P",
+        "source": "dim:patch_size"
+      }
+    ]
+  },
+  "operation_interface": "vision_patchify.im2patch.v1",
+  "weights": []
 }

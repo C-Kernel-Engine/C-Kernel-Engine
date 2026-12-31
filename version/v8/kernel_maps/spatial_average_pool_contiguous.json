@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "spatial_average_pool_contiguous",
   "op": "spatial_merge",
   "variant": "fp32_spatial_average_pool",
@@ -16,7 +21,11 @@
         "T",
         "E"
       ],
-      "desc": "Token-major activation stream arranged as a dense HxW patch grid"
+      "desc": "Token-major activation stream arranged as a dense HxW patch grid",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -27,7 +36,11 @@
         "T/(M*M)",
         "E"
       ],
-      "desc": "Pooled stream formed by averaging each merge_size x merge_size patch tile"
+      "desc": "Pooled stream formed by averaging each merge_size x merge_size patch tile",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -44,5 +57,49 @@
     ]
   },
   "notes": "Average-pool merge_size x merge_size spatial tiles while preserving embedding width; used by Gemma4V before the projector.",
-  "name": "spatial_average_pool_contiguous"
+  "name": "spatial_average_pool_contiguous",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "input",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "merge_size",
+        "source": "dim:merge_size"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "spatial_merge.spatial_average_pool_contiguous.v1",
+  "weights": []
 }

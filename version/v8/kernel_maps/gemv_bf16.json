@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_dense_leaf_replay.py"
+    ]
+  },
   "id": "gemv_bf16",
   "op": "gemv",
   "variant": "bf16_w_fp32_a_fp32_out",
@@ -9,36 +14,89 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["K"], "desc": "Input vector [K] (FP32, rounded to BF16 inside kernel)"}
+    {
+      "name": "x",
+      "circuit_port": "A",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "desc": "Input vector [K] (FP32, rounded to BF16 inside kernel)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "W", "dtype": "bf16", "shape": ["M", "K"], "desc": "Weight matrix [rows, cols] BF16"}
+    {
+      "name": "W",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Weight matrix [rows, cols] BF16",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["M"], "desc": "Output vector [M] = W @ x"}
+    {
+      "name": "y",
+      "circuit_port": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "K"],
+  "dims": [
+    "M",
+    "K"
+  ],
   "constraints": {},
   "impl": {
     "function": "gemv_bf16_parallel_dispatch",
     "c_declaration": "void gemv_bf16_parallel_dispatch(float *y, const void *W, const float *x, int M, int K);",
-    "sources": ["src/kernels/gemm_kernels_bf16.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "bf16_weight_bf16_input_fp32_dot_fp32_output",
       "status": "observed",
-      "phases": ["decode"],
+      "phases": [
+        "decode"
+      ],
       "function": "gemv_bf16_parallel_dispatch",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -57,16 +115,25 @@
       {
         "name": "y",
         "source": "output:y",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
       },
       {
         "name": "W",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "M",
@@ -78,5 +145,6 @@
       }
     ]
   },
-  "notes": "Exact safetensors/BUMP BF16 weight inference path for decode. Activation is rounded to BF16 before multiply."
+  "notes": "Exact safetensors/BUMP BF16 weight inference path for decode. Activation is rounded to BF16 before multiply.",
+  "operation_interface": "gemv.gemv_bf16.v1"
 }

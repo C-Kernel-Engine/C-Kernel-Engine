@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Gradient tensor"
+      "desc": "Gradient tensor",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weight",
@@ -27,7 +31,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Weights (updated in-place)"
+      "desc": "Weights (updated in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "m",
@@ -35,7 +43,11 @@
       "shape": [
         "N"
       ],
-      "desc": "First moment buffer (in-place)"
+      "desc": "First moment buffer (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -43,7 +55,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Second moment buffer (in-place)"
+      "desc": "Second moment buffer (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -53,7 +69,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated weights"
+      "desc": "Updated weights",
+      "alias_of": "input:weight",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "m",
@@ -61,7 +82,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated first moment"
+      "desc": "Updated first moment",
+      "alias_of": "input:m",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -69,7 +95,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated second moment"
+      "desc": "Updated second moment",
+      "alias_of": "input:v",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -132,7 +163,9 @@
     "function": "adamw_update_f32",
     "c_declaration": "void adamw_update_f32(const float *grad, float *weight, float *m, float *v, size_t numel, float lr, float beta1, float beta2, float eps, float weight_decay, int step);",
     "sources": [
-      "src/kernels/optimizer_kernels.c"
+      "src/kernels/optimizer_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
     ],
     "variants": [
       {
@@ -143,7 +176,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"],
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -153,6 +189,75 @@
       }
     ]
   },
-  "notes": "FP32 AdamW parameter update kernel."
+  "notes": "FP32 AdamW parameter update kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "source": "activation:grad",
+        "cast": "const float*",
+        "ports": [
+          "input:grad"
+        ]
+      },
+      {
+        "name": "weight",
+        "source": "output:weight",
+        "cast": "float*",
+        "ports": [
+          "input:weight",
+          "output:weight"
+        ]
+      },
+      {
+        "name": "m",
+        "source": "output:m",
+        "cast": "float*",
+        "ports": [
+          "input:m",
+          "output:m"
+        ]
+      },
+      {
+        "name": "v",
+        "source": "output:v",
+        "cast": "float*",
+        "ports": [
+          "input:v",
+          "output:v"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "lr",
+        "source": "runtime:lr"
+      },
+      {
+        "name": "beta1",
+        "source": "runtime:beta1"
+      },
+      {
+        "name": "beta2",
+        "source": "runtime:beta2"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "weight_decay",
+        "source": "runtime:weight_decay"
+      },
+      {
+        "name": "step",
+        "source": "runtime:optimizer_step"
+      }
+    ]
+  },
+  "operation_interface": "optimizer.adamw_update_f32.v1",
+  "weights": []
 }
-

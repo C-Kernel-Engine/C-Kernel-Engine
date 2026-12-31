@@ -104,6 +104,15 @@ def generate_ir_lower_2(
     # Build weight offset lookup from layout
     weight_offsets = {}
     memory = layout.get("memory", {})
+    # Physical parameter names and circuit-edge names can differ. The map
+    # explicitly owns this relationship for both reads and writes.
+    circuit_ports = {
+        (row["id"], field, port["name"]): port["circuit_port"]
+        for row in registry.get("kernels", [])
+        for field in ("inputs", "outputs")
+        for port in row.get(field, [])
+        if isinstance(port, dict) and "circuit_port" in port
+    }
     weight_entries = memory.get("weights", {}).get("entries", [])
     for entry in weight_entries:
         weight_offsets[entry["name"]] = {
@@ -1201,10 +1210,10 @@ def generate_ir_lower_2(
                     "q_token": "q",
                     "k_cache": "k",
                     "v_cache": "v",
-                    "kv_a_packed": "k_pe",
                 }
+                circuit_name = circuit_ports.get((ir_op.get("kernel"), "inputs", input_name))
                 dataflow_name = _resolve_planner_io_name(
-                    input_name,
+                    circuit_name or input_name,
                     using_dataflow_inputs,
                     ir_op,
                     "inputs",
@@ -1332,8 +1341,9 @@ def generate_ir_lower_2(
                     "out_token": "out",
                     "out": "out",
                 }
+                circuit_name = circuit_ports.get((ir_op.get("kernel"), "outputs", output_name))
                 dataflow_name = _resolve_planner_io_name(
-                    output_name,
+                    circuit_name or output_name,
                     using_dataflow_outputs,
                     ir_op,
                     "outputs",
@@ -1373,7 +1383,7 @@ def generate_ir_lower_2(
                     activation_offset = scoped_activation_offset(
                         output_buf_name, buf["offset"], ir_op
                     )
-                    if output_view is not None and dataflow_name == view_output_name:
+                    if output_view is not None and view_output_name in (dataflow_name, circuit_name):
                         view_offset = int(output_view.get("offset_bytes", -1))
                         view_size = int(output_view.get("size_bytes", -1))
                         if view_offset < 0 or view_size <= 0 or view_offset + view_size > int(buf["size"]):
@@ -1393,7 +1403,7 @@ def generate_ir_lower_2(
             if output_view is not None and not view_applied:
                 raise RuntimeError(
                     f"HARD CIRCUIT VIEW FAULT: op {ir_op.get('op_id')} view output "
-                    f"{view_output_name!r} did not resolve to a physical output"
+                    f"{view_output_name!r} did not resolve to a physical output for {ir_op.get('kernel')}"
                 )
             if lowered_op["outputs"]:
                 last_output_buffer = next(iter(lowered_op["outputs"].values())).get("buffer", last_output_buffer)
@@ -2448,8 +2458,8 @@ _CALL_ABI_SOURCE_KINDS = {
 
 
 def _validate_kernel_call_abi(kernel_id: str, function: str, call_abi: Dict, source: Path) -> None:
-    if set(call_abi) - {"version", "params", "last_token_dispatch"}:
-        unknown = sorted(set(call_abi) - {"version", "params", "last_token_dispatch"})
+    if set(call_abi) - {"version", "params", "last_token_dispatch", "scalar_result"}:
+        unknown = sorted(set(call_abi) - {"version", "params", "last_token_dispatch", "scalar_result"})
         raise RuntimeError(
             f"HARD CALL ABI FAULT: kernel {kernel_id!r} in {source.name} has unknown "
             f"call_abi fields {unknown}. Fix the kernel map; do not add compiler defaults."
@@ -2565,7 +2575,7 @@ def load_kernel_call_abis(
     maps_dir = kernel_maps_dir or (V8_ROOT / "kernel_maps")
     legacy = load_kernel_bindings() if legacy_bindings is None else legacy_bindings
     result: Dict[str, Dict] = {}
-    excluded = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
+    excluded = {"KERNEL_REGISTRY.json", "KERNEL_SOURCES.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
     for path in sorted(maps_dir.glob("*.json")):
         if path.name in excluded:
             continue
@@ -2573,14 +2583,22 @@ def load_kernel_call_abis(
             doc = json.load(handle)
         call_abi = doc.get("call_abi")
         if call_abi is None:
-            continue
+            raise ValueError(f"{path.name}: missing map-owned call_abi")
         kernel_id = str(doc.get("id", "") or "").strip()
         function = str((doc.get("impl") or {}).get("function", "") or "").strip()
+        if not function and not doc.get("impl"):
+            # A logical signature keeps dtype-specific training dispatch intact.
+            function = str((doc.get("signature") or {}).get("function") or "").strip()
         if not kernel_id:
             raise RuntimeError(f"HARD CALL ABI FAULT: {path.name} declares call_abi without id.")
         if kernel_id in result:
             raise RuntimeError(f"HARD CALL ABI FAULT: duplicate call ABI owner for {kernel_id!r}.")
         _validate_kernel_call_abi(kernel_id, function, call_abi, path)
+        if "scalar_result" in call_abi:
+            from version.v8.scripts.scalar_result_v8 import valid_scalar_result
+            if not valid_scalar_result(doc):
+                raise RuntimeError(f"HARD CALL ABI FAULT: {kernel_id!r} has an invalid scalar result.")
+
         prefill_history_scope = doc.get("prefill_history_scope")
         if prefill_history_scope not in {None, "current_chunk", "prior_cache"}:
             raise RuntimeError(
@@ -2772,7 +2790,7 @@ def load_kernel_weight_preparations(
     """Load model-load weight preparation owned by kernel maps."""
     maps_dir = kernel_maps_dir or (V8_ROOT / "kernel_maps")
     result: Dict[str, Dict] = {}
-    excluded = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
+    excluded = {"KERNEL_REGISTRY.json", "KERNEL_SOURCES.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
     for path in sorted(maps_dir.glob("*.json")):
         if path.name in excluded:
             continue

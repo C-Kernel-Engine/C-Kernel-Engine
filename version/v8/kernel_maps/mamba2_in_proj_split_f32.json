@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "P"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -31,7 +35,11 @@
       "shape": [
         "R",
         "I"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "hidden_bc",
@@ -39,7 +47,11 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "dt",
@@ -47,7 +59,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -94,7 +110,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -109,5 +126,63 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "projected",
+        "source": "activation:projected",
+        "cast": "const float*",
+        "ports": [
+          "input:projected"
+        ]
+      },
+      {
+        "name": "gate",
+        "source": "output:gate",
+        "cast": "float*",
+        "ports": [
+          "output:gate"
+        ]
+      },
+      {
+        "name": "hidden_bc",
+        "source": "output:hidden_bc",
+        "cast": "float*",
+        "ports": [
+          "output:hidden_bc"
+        ]
+      },
+      {
+        "name": "dt",
+        "source": "output:dt",
+        "cast": "float*",
+        "ports": [
+          "output:dt"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "d_mlp",
+        "source": "const:0"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:ssm_inner_size"
+      },
+      {
+        "name": "conv_dim",
+        "source": "dim:mamba_conv_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:mamba_num_heads"
+      }
+    ]
+  },
+  "operation_interface": "mamba_in_proj_split.mamba2_in_proj_split_f32.v1"
 }

@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ]
+  },
   "id": "gemm_nt_q5_0",
   "op": "gemm",
   "variant": "q5_0_w_fp32_a_fp32_out",
@@ -9,23 +14,136 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "fp32", "shape": ["M", "K"], "desc": "Activation matrix [rows, cols] (FP32)"},
-    {"name": "B", "dtype": "q5_0", "shape": ["N", "K"], "desc": "Weight matrix [cols, cols] (Q5_0 quantized)"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "optional": true, "desc": "Bias [N] (optional)"}
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Activation matrix [rows, cols] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "x"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "desc": "Result [M, N]"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "desc": "Result [M, N]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "y"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q5_0 uses 32-value blocks; K should be a multiple of 32."
   },
   "impl": {
     "function": "gemm_nt_q5_0",
     "c_declaration": "void gemm_nt_q5_0(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
-    "sources": ["src/kernels/gemm_kernels_q5_0.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_q5_0.c"
+    ]
   },
-  "notes": "GEMM for Q5_0 weights with FP32 activation input. No activation quantization needed."
+  "notes": "GEMM for Q5_0 weights with FP32 activation input. No activation quantization needed.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "gemm.gemm_nt_q5_0.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "q5_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [cols, cols] (Q5_0 quantized)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias [N] (optional)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
+  ]
 }

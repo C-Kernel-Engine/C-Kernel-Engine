@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_moe_bf16_stage_storage.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_moe_bf16_stage_storage.py",
+      "tests/test_v8_expert_leaf_replay.py"
+    ]
+  },
   "id": "moe_swiglu_expert_forward_pytorch_bf16_storage",
   "op": "moe_swiglu_expert_mlp",
   "variant": "bf16_weight_bf16_stage_storage_fp32_route",
@@ -20,7 +25,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "indices",
@@ -28,7 +37,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "routing_weights",
@@ -36,7 +49,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -47,7 +64,11 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "expert_up",
@@ -56,7 +77,11 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "expert_down",
@@ -65,7 +90,11 @@
         "E",
         "H",
         "I"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -75,7 +104,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -89,7 +122,8 @@
     "function": "moe_swiglu_expert_forward_pytorch_bf16_storage",
     "c_declaration": "void moe_swiglu_expert_forward_pytorch_bf16_storage(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
     "sources": [
-      "src/kernels/axpy_kernels.c"
+      "src/kernels/axpy_kernels.c",
+      "src/kernels/swiglu_kernels.c"
     ]
   },
   "call_abi": {
@@ -98,37 +132,58 @@
       {
         "name": "hidden",
         "source": "activation:hidden",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:hidden"
+        ]
       },
       {
         "name": "indices",
         "source": "activation:indices",
-        "cast": "const int*"
+        "cast": "const int*",
+        "ports": [
+          "input:indices"
+        ]
       },
       {
         "name": "routing_weights",
         "source": "activation:routing_weights",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:routing_weights"
+        ]
       },
       {
         "name": "expert_gate",
         "source": "weight:moe_expert_gate",
-        "cast": "const uint16_t*"
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:expert_gate"
+        ]
       },
       {
         "name": "expert_up",
         "source": "weight:moe_expert_up",
-        "cast": "const uint16_t*"
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:expert_up"
+        ]
       },
       {
         "name": "expert_down",
         "source": "weight:moe_expert_down",
-        "cast": "const uint16_t*"
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:expert_down"
+        ]
       },
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "rows",
@@ -153,5 +208,6 @@
     ]
   },
   "notes": "Publisher BF16 stage storage: BF16 input/projection/SwiGLU/down, FP32 routing weights, BF16 weighted result and expert-major BF16 accumulation.",
-  "numerical_contract": "moe_expert_pytorch_bf16_stages_fp32_route_bf16_accum"
+  "numerical_contract": "moe_expert_pytorch_bf16_stages_fp32_route_bf16_accum",
+  "operation_interface": "moe_swiglu_expert_mlp.moe_swiglu_expert_forward_pytorch_bf16_storage.v1"
 }

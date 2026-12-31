@@ -19,7 +19,11 @@
       "shape": [
         "C",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -37,14 +45,22 @@
       "shape": [
         "C",
         "K"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bias",
       "dtype": "fp32",
       "shape": [
         "C"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -55,7 +71,11 @@
       "shape": [
         "R",
         "C"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "state_out",
@@ -63,7 +83,11 @@
       "shape": [
         "C",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -97,7 +121,9 @@
     "c_declaration": "void mamba2_conv1d_f32_parallel_dispatch(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size);",
     "sources": [
       "src/kernels/mamba2_kernels.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -119,32 +145,50 @@
       {
         "name": "state_in",
         "source": "activation:state_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_in"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "weight",
         "source": "weight:mamba_conv1d",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
       },
       {
         "name": "bias",
         "source": "weight_f:mamba_conv1d_bias",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "name": "conv_out",
         "source": "output:conv_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:conv_out"
+        ]
       },
       {
         "name": "state_out",
         "source": "output:state_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:state_out"
+        ]
       },
       {
         "name": "rows",
@@ -162,7 +206,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_state_leaf_replay.py"
     ],
     "parity": [
       {
@@ -177,5 +222,6 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "operation_interface": "mamba_conv1d_state_update.mamba2_conv1d_decode_f32.v1"
 }

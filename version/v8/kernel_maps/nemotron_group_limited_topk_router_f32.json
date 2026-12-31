@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "E"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "correction_bias",
@@ -27,7 +31,11 @@
       "shape": [
         "E"
       ],
-      "optional": true
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -39,7 +47,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weights",
@@ -47,7 +59,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -103,7 +119,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_nemotron_router.py"
+      "unittest/test_nemotron_router.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -118,5 +135,71 @@
         "command": "make test-nemotron-router-perf"
       }
     ]
-  }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "scores",
+        "source": "activation:scores",
+        "cast": "const float*",
+        "ports": [
+          "input:scores"
+        ]
+      },
+      {
+        "name": "correction_bias",
+        "source": "weight:moe_router_bias",
+        "cast": "const float*",
+        "ports": [
+          "input:correction_bias"
+        ]
+      },
+      {
+        "name": "indices",
+        "source": "output:indices",
+        "cast": "int*",
+        "ports": [
+          "output:indices"
+        ]
+      },
+      {
+        "name": "weights",
+        "source": "output:weights",
+        "cast": "float*",
+        "ports": [
+          "output:weights"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:n_routed_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:num_experts_per_tok"
+      },
+      {
+        "name": "n_group",
+        "source": "dim:router_num_groups"
+      },
+      {
+        "name": "topk_group",
+        "source": "dim:router_topk_group"
+      },
+      {
+        "name": "norm_topk_prob",
+        "source": "dim:router_norm_topk_prob"
+      },
+      {
+        "name": "routed_scaling_factor",
+        "source": "dim:routed_scaling_factor"
+      }
+    ]
+  },
+  "operation_interface": "group_limited_topk_router.nemotron_group_limited_topk_router_f32.v1"
 }

@@ -10,61 +10,113 @@
     {
       "name": "accepted",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Acceptance flag produced by speculative_verify_greedy_f32."
+      "shape": [
+        1
+      ],
+      "desc": "Acceptance flag produced by speculative_verify_greedy_f32.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "verified_token",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Token to emit: accepted draft token or authoritative target token."
+      "shape": [
+        1
+      ],
+      "desc": "Token to emit: accepted draft token or authoritative target token.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "token_buffer",
       "dtype": "i32",
-      "shape": ["max_tokens"],
-      "desc": "Output token buffer updated in-place when capacity allows."
+      "shape": [
+        "max_tokens"
+      ],
+      "desc": "Output token buffer updated in-place when capacity allows.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "token_count",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Number of committed output tokens, updated in-place."
+      "shape": [
+        1
+      ],
+      "desc": "Number of committed output tokens, updated in-place.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "target_position",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Authoritative target decode position, advanced by one."
+      "shape": [
+        1
+      ],
+      "desc": "Authoritative target decode position, advanced by one.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "draft_position",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Draft position synchronized to target position for the one-token milestone."
+      "shape": [
+        1
+      ],
+      "desc": "Draft position synchronized to target position for the one-token milestone.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
     {
       "name": "accepted_count",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Number of accepted draft tokens, updated in-place."
+      "shape": [
+        1
+      ],
+      "desc": "Number of accepted draft tokens, updated in-place.",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "rejected_count",
       "dtype": "i32",
-      "shape": [1],
-      "desc": "Number of rejected draft tokens, updated in-place."
+      "shape": [
+        1
+      ],
+      "desc": "Number of rejected draft tokens, updated in-place.",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
-  "dims": ["max_tokens"],
+  "dims": [
+    "max_tokens"
+  ],
   "params": [],
   "impl": {
     "function": "speculative_commit_one_i32",
     "c_declaration": "void speculative_commit_one_i32(int accepted, int verified_token, int *token_buffer, int *token_count, int max_tokens, int *target_position, int *draft_position, int *accepted_count, int *rejected_count);",
-    "sources": ["src/kernels/topk_kernels.c"]
+    "sources": [
+      "src/kernels/topk_kernels.c"
+    ]
   },
   "tests": {
     "parity": [
@@ -73,7 +125,88 @@
         "command": ".venv/bin/python unittest/test_topk.py",
         "tolerance": "0"
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "First-stage speculative decode commit kernel. It commits exactly one verified token and keeps draft/target positions synchronized. Multi-token acceptance and KV rollback should be introduced as a separate widened contract."
+  "notes": "First-stage speculative decode commit kernel. It commits exactly one verified token and keeps draft/target positions synchronized. Multi-token acceptance and KV rollback should be introduced as a separate widened contract.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "accepted",
+        "source": "activation:accepted",
+        "ports": [
+          "input:accepted"
+        ]
+      },
+      {
+        "name": "verified_token",
+        "source": "activation:verified_token",
+        "ports": [
+          "input:verified_token"
+        ]
+      },
+      {
+        "name": "token_buffer",
+        "source": "activation:token_buffer",
+        "cast": "int *",
+        "ports": [
+          "input:token_buffer"
+        ]
+      },
+      {
+        "name": "token_count",
+        "source": "activation:token_count",
+        "cast": "int *",
+        "ports": [
+          "input:token_count"
+        ]
+      },
+      {
+        "name": "max_tokens",
+        "source": "dim:max_tokens"
+      },
+      {
+        "name": "target_position",
+        "source": "activation:target_position",
+        "cast": "int *",
+        "ports": [
+          "input:target_position"
+        ]
+      },
+      {
+        "name": "draft_position",
+        "source": "activation:draft_position",
+        "cast": "int *",
+        "ports": [
+          "input:draft_position"
+        ]
+      },
+      {
+        "name": "accepted_count",
+        "source": "output:accepted_count",
+        "cast": "int *",
+        "ports": [
+          "output:accepted_count"
+        ]
+      },
+      {
+        "name": "rejected_count",
+        "source": "output:rejected_count",
+        "cast": "int *",
+        "ports": [
+          "output:rejected_count"
+        ]
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "speculative_commit_or_reject.speculative_commit_one_i32.v1",
+  "weights": []
 }

@@ -2,6 +2,7 @@
 
 import ctypes as ct
 import os
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +26,6 @@ def engine():
 @pytest.fixture(scope="module")
 def pointwise_runtime(engine, tmp_path_factory):
     """Build the BF16 test providers against the loaded CKE engine once per module."""
-    import subprocess
 
     tmp_path = tmp_path_factory.mktemp("bf16-pointwise")
     root = Path(__file__).resolve().parents[1]
@@ -68,3 +68,48 @@ def values(*shape, seed=1):
 
 def bf16_bits(tensor):
     return tensor.bfloat16().view(torch.int16).numpy()
+
+
+def require_mkl_symbols(monkeypatch, *symbols):
+    """Preflight runtime primitives before entering a fail-fast generated provider."""
+    default = Path(torch.__file__).parent / "lib/libtorch_cpu.so"
+    path = os.environ.get("CK_MKL_LIBRARY", str(default))
+    library = ct.CDLL(path)
+    for symbol in symbols:
+        if not hasattr(library, symbol):
+            pytest.fail(f"{path} does not export required MKL primitive {symbol}")
+    monkeypatch.setenv("CK_MKL_LIBRARY", path)
+
+
+@pytest.fixture
+def last_logits_runtime(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(root / "version/v8/scripts"))
+    from codegen_prefill_v8 import emit_prefill_op
+
+    code = emit_prefill_op({"op": "copy_last_logits", "function": "memmove"},
+                           0, {"vocab_size": 37})
+    src = tmp_path / "copy.c"
+    src.write_text("""
+#include <string.h>
+#define A_LOGITS 16
+void run(unsigned char *base, int num_tokens) {
+    struct Model { unsigned char *bump; } m = {base}, *model = &m;
+""" + code + "\n}\n")
+    lib = tmp_path / "copy.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-O2", str(src), "-o", str(lib)], check=True)
+    return ct.CDLL(str(lib))
+
+
+@pytest.fixture
+def tokenizer_runtime():
+    root = Path(__file__).resolve().parents[1]
+    lib = ct.CDLL(str(root / "build/libckernel_tokenizer.so"))
+    ptr, integer = ct.c_void_p, ct.c_int
+    lib.ck_tokenizer_create.argtypes = [integer]
+    lib.ck_tokenizer_create.restype = ptr
+    lib.ck_tokenizer_free.argtypes = [ptr]
+    lib.ck_tokenizer_free.restype = None
+    lib.ck_tokenizer_load_binary.argtypes = [ptr, integer, ptr, ct.c_char_p, integer, ptr]
+    lib.ck_tokenizer_encode.argtypes = [ptr, ct.c_char_p, integer, ptr, integer]
+    return lib

@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ]
+  },
   "id": "gemm_nt_q8_0_q8_0_contract",
   "numerical_contract": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
   "batch_decode_two_rows": {
@@ -19,37 +24,77 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "fp32", "shape": ["M", "K"], "desc": "Activation matrix [rows, cols] (FP32)"},
-    {"name": "B", "dtype": "q8_0", "shape": ["N", "K"], "desc": "Weight matrix [cols, cols] (Q8_0 quantized)"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "optional": true, "desc": "Bias [N] (optional)"}
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Activation matrix [rows, cols] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "x"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "desc": "Result [M, N]"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "desc": "Result [M, N]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "y"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q8_0 uses 32-value blocks; K should be a multiple of 32."
   },
   "impl": {
     "function": "gemm_nt_q8_0_q8_0_contract",
     "c_declaration": "void gemm_nt_q8_0_q8_0_contract(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
-    "sources": ["src/kernels/gemm_kernels_q8_0_q8_0_contract.c", "src/kernels/gemm_kernels_q8_0.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0_q8_0_contract.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gemm_nt_q8_0_q8_0_contract",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "openmp",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -66,14 +111,83 @@
     "version": 1,
     "last_token_dispatch": "preserve_provider",
     "params": [
-      {"name": "A", "source": "activation:a", "cast": "const float*"},
-      {"name": "B", "source": "weight:_first_weight"},
-      {"name": "bias", "source": "weight_f:_bias"},
-      {"name": "C", "source": "output:c", "cast": "float*"},
-      {"name": "M", "source": "dim:_m"},
-      {"name": "N", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
   },
-  "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute."
+  "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "gemm.gemm_nt_q8_0_q8_0_contract.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "q8_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [cols, cols] (Q8_0 quantized)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias [N] (optional)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
+  ]
 }

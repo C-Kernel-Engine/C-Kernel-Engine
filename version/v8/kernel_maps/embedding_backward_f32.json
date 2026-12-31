@@ -19,7 +19,11 @@
       "shape": [
         "T"
       ],
-      "desc": "Input token ids"
+      "desc": "Input token ids",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_output",
@@ -28,7 +32,11 @@
         "T",
         "E"
       ],
-      "desc": "Gradient on embedding output"
+      "desc": "Gradient on embedding output",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -39,7 +47,11 @@
         "V",
         "E"
       ],
-      "desc": "Gradient accumulation for token embedding table"
+      "desc": "Gradient accumulation for token embedding table",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_pos_embeddings",
@@ -48,7 +60,11 @@
         "T",
         "E"
       ],
-      "desc": "Optional positional embedding gradients"
+      "desc": "Optional positional embedding gradients",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -99,7 +115,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -109,5 +128,68 @@
       }
     ]
   },
-  "notes": "Embedding backward kernel map for v7 training IR."
+  "notes": "Embedding backward kernel map for v7 training IR.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token_ids",
+        "source": "activation:token_ids",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:token_ids"
+        ]
+      },
+      {
+        "name": "token_count",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_token_embeddings",
+        "source": "output:d_token_embeddings",
+        "cast": "float*",
+        "ports": [
+          "output:d_token_embeddings"
+        ]
+      },
+      {
+        "name": "d_pos_embeddings",
+        "source": "output:d_pos_embeddings",
+        "cast": "float*",
+        "ports": [
+          "output:d_pos_embeddings"
+        ]
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "context_window",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "add_pos",
+        "source": "const:0"
+      }
+    ]
+  },
+  "operation_interface": "embedding_backward.embedding_backward_f32.v1",
+  "weights": []
 }

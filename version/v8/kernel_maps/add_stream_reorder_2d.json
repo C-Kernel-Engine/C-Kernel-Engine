@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "add_stream_reorder_2d",
   "op": "add_stream",
   "variant": "fp32_tile_reorder_2d",
@@ -12,29 +17,103 @@
     {
       "name": "main_inout",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Primary stream buffer updated in-place after tile-order sum"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Primary stream buffer updated in-place after tile-order sum",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "aux_scratch",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Secondary stream reused as temporary storage"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Secondary stream reused as temporary storage",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Tile-ordered sum written back to the primary stream"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Tile-ordered sum written back to the primary stream",
+      "alias_of": "input:main_inout",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
-  "dims": ["grid_h", "grid_w", "embed_dim", "merge_size"],
+  "dims": [
+    "grid_h",
+    "grid_w",
+    "embed_dim",
+    "merge_size"
+  ],
   "impl": {
     "function": "add_stream_reorder_2d",
     "c_declaration": "void add_stream_reorder_2d(float *main_inout, float *aux_scratch, int grid_h, int grid_w, int embed_dim, int merge_size);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
-  "notes": "Sum two token-major streams and reorder them into merged-tile traversal using the auxiliary stream as scratch."
+  "notes": "Sum two token-major streams and reorder them into merged-tile traversal using the auxiliary stream as scratch.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "main_inout",
+        "source": "output:out",
+        "ports": [
+          "input:main_inout",
+          "output:out"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "aux_scratch",
+        "source": "activation:b",
+        "ports": [
+          "input:aux_scratch"
+        ]
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "merge_size",
+        "source": "dim:merge_size"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "add_stream.add_stream_reorder_2d.v1",
+  "weights": []
 }

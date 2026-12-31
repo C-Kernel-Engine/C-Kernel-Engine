@@ -1,0 +1,144 @@
+{
+  "id": "softmax_cross_entropy_loss_ptref",
+  "op": "softmax_cross_entropy",
+  "operation_interface": "softmax_cross_entropy.softmax_cross_entropy_loss_ptref.v1",
+  "variant": "softmax_cross_entropy_loss_ptref",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "softmax_cross_entropy_loss_ptref",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "logits",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "vocab_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "targets",
+      "dtype": "int32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_logits",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "vocab_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "loss_out",
+      "dtype": "fp32",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "vocab_size"
+  ],
+  "params": [],
+  "impl": {
+    "function": "softmax_cross_entropy_loss_ptref",
+    "c_declaration": "void softmax_cross_entropy_loss_ptref(const float *logits, const int32_t *targets, int tokens, int vocab_size, float *d_logits, float *loss_out);",
+    "sources": [
+      "src/kernels/loss_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "cast": "const float *",
+        "source": "activation:logits",
+        "ports": [
+          "input:logits"
+        ]
+      },
+      {
+        "name": "targets",
+        "cast": "const int32_t *",
+        "source": "activation:targets",
+        "ports": [
+          "input:targets"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "d_logits",
+        "cast": "float *",
+        "source": "output:d_logits",
+        "ports": [
+          "output:d_logits"
+        ]
+      },
+      {
+        "name": "loss_out",
+        "cast": "float *",
+        "source": "output:loss_out",
+        "ports": [
+          "output:loss_out"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[softmax_cross_entropy_loss_ptref]"
+  }
+}

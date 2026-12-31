@@ -100,13 +100,13 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     )
 
 
-def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", provider_warnings="error"):
+def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", provider_warnings="error", target_isa="portable"):
     """Compile an explicitly borrowed-buffer replay of canonical checked providers."""
-    from codegen_checked_calls_v8 import emit_checked_calls
+    from codegen_checked_calls_v8 import emit_checked_calls, _kernel_map
 
     root = Path(root)
-    registry = build_ir_v8.load_kernel_registry()
-    providers = {k["id"]: k for k in registry["kernels"]}
+    providers = {key: _kernel_map(ROOT, key, replay=True)
+                 for key in {op["call_abi"]["kernel_id"] for op in operations}}
     circuit = {"name": entry["function"], "native_entry": entry}
     plan = {"entry": entry, "mode": mode, "operations": operations,
             "runtime_extent_contract": {"version": 1, "runtime_lengths": {}}}
@@ -116,10 +116,15 @@ def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", 
     generated = root / "generated.c"
     generated.write_text(emit_checked_calls(plan, ROOT, provider_replay=True))
     policy = {"openmp": False, "fp_contract": "off", "provider_warnings": provider_warnings,
-              "c_standard": "gnu11", "target_isa": "portable", "provider_replay": True}
+              "c_standard": "gnu11", "target_isa": target_isa, "provider_replay": True}
+    exports = {entry["function"], IDENTITY_SYMBOL}
+    # Pool lifetime belongs to the replay caller, using the same runtime as the kernel.
+    if any(arg["source"] == "param:conv_worker_pool"
+           for op in operations for arg in op["args"]):
+        exports.update(("ck_threadpool_create", "ck_threadpool_destroy"))
     return _compile_checked_plan(
         root, {"template": circuit}, circuit, layout, plan, providers,
-        {entry["function"], IDENTITY_SYMBOL}, set(), generated, policy,
+        exports, set(), generated, policy,
     )
 
 
@@ -140,25 +145,53 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     execution_exports=resolve_exports(source['template'],layout,call_ir,providers,exported)
     if execution_exports is not None:
         (root/'execution-bindings.json').write_text(json.dumps(execution_exports,indent=2)+'\n')
+    internal = set()
     sources = set()
     selected = {}
     provider_defines = set()
     for op in call_ir['operations']:
         provider = providers[op['call_abi']['kernel_id']]
+        # Reject ISA-specific providers before compiling an unsupported implementation.
+        for flag in provider['impl'].get('requires_flags', []):
+            if flag.startswith('-m') and flag not in target_flags:
+                raise ValueError(f"{provider['id']} requires target flag {flag}")
         sources.update(provider['impl']['sources'])
+        if policy.get('provider_replay') and provider['impl'].get('linkage') == 'internal':
+            internal.add(provider['impl']['sources'][0])
         for variant in provider["impl"].get("variants", []):
             provider_defines.update(CHECKED_PROVIDER_DEFINES.intersection(variant.get("compile_flags", [])))
         selected[provider['id']] = hashlib.sha256(json.dumps(provider, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if internal:
+        # Compile the call and its private callee in the same translation unit.
+        includes = "".join(f'#include "{(ROOT / name).resolve()}"\n' for name in sorted(internal))
+        generated.write_text(includes + generated.read_text())
     if not policy["openmp"] and "src/kernels/attention_kernels.c" in sources:
         provider_defines.add("-DCK_SERIAL_ATTENTION")
     if provider_defines:
         policy = {**policy, "provider_defines": sorted(provider_defines)}
+    oracle_flags = []
+    if policy.get("provider_replay"):
+        dependencies = {providers[key]["impl"]["replay_dependency"] for key in selected
+                        if "replay_dependency" in providers[key]["impl"]}
+        if dependencies:
+            catalog = json.loads((ROOT / "version/v8/contracts/diagnostic_dependencies.json").read_text())
+            hashes = {}
+            for name in sorted(dependencies):
+                item = catalog[name]
+                directory = (ROOT / item["include"]).resolve()
+                if (not directory.is_relative_to(ROOT / "third_party/oracles")
+                        or not (directory / item["required_header"]).is_file()):
+                    raise RuntimeError(f"Initialize the pinned oracle submodule for {name}")
+                hashes.update({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+                               for path in sorted(directory.glob("*.h"))})
+                oracle_flags.extend(["-I", str(directory)])
+            policy = {**policy, "oracle_headers": hashes}
     # Generated code remains ISO C checked. Legacy dependencies include POSIX
     # dlsym conversions; compile/link them under their established conventions.
     compiler_env = dict(os.environ, LC_ALL="C", LANG="C")
     syntax = subprocess.run(
         ['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-pedantic',
-         '-fsyntax-only', str(generated), '-I', str(ROOT / 'include')],
+         *pragma_flags, '-fsyntax-only', str(generated), '-I', str(ROOT / 'include')],
         capture_output=True, text=True, env=compiler_env)
     (root / 'generated-diagnostics.txt').write_text(syntax.stdout + syntax.stderr)
     if syntax.returncode:
@@ -166,6 +199,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     compiler = subprocess.check_output(['cc', '--version'], text=True, env=compiler_env).splitlines()[0]
     identity_inputs = dict(
         schema="cke.checked-native-build.v1", compiler=compiler, build_policy=policy,
+        target_flags=list(target_flags),
         compiler_executable_sha256=hashlib.sha256(Path(shutil.which("cc")).resolve().read_bytes()).hexdigest(),
         builder_source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         selected_provider_sha256=selected,
@@ -193,11 +227,11 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     object_build = None
     try:
         compile_flags = [
-            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *target_flags, *pragma_flags, *sorted(provider_defines),
+            'cc', '-std=' + policy["c_standard"], '-O2', '-Wall', '-Wextra', *oracle_flags, *target_flags, *pragma_flags, *sorted(provider_defines),
             *(['-Werror'] if provider_warnings == 'error' else []), '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
         ]
-        inputs = [str(generated), str(identity_source), *[str(ROOT / name) for name in sorted(sources | support)],
+        inputs = [str(generated), str(identity_source), *[str(ROOT / name) for name in sorted((sources | support) - internal)],
                   '-I', str(ROOT / 'include')]
         if policy.get("emit_object"):
             # Link both executable and verified shared library from these exact objects.
@@ -255,10 +289,32 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     identity['embedded_runtime_build_identity'] = 'VERIFIED'
     (root / 'build-identity.json').write_text(json.dumps(identity, indent=2))
     fn = getattr(loaded, function)
-    scalar_types = {"float": ctypes.c_float, "int32_t": ctypes.c_int32,
+    scalar_types = {"uint64_t": ctypes.c_uint64, "int64_t": ctypes.c_int64, "int16_t": ctypes.c_int16, "ck_attention_reduction_t": ctypes.c_int, "CKDataType": ctypes.c_int, "float": ctypes.c_float, "int32_t": ctypes.c_int32,
                     "size_t": ctypes.c_size_t, "int8_t": ctypes.c_int8, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
+    from codegen_checked_calls_v8 import PACKED_BLOCK_POINTER
+    from diagnostic_records_v8 import CALLBACK_HEADERS, RECORD_HEADERS, callback_type
+
     def parameter_type(parameter):
+        if policy.get("provider_replay"):
+            if parameter["c_type"] == "const CKTokenizer*":
+                return ctypes.c_void_p
+            if parameter["c_type"] in ("const char*", "const char *"):
+                return ctypes.c_char_p
+            if parameter["c_type"] in CALLBACK_HEADERS:
+                return callback_type(parameter["c_type"])
+            if parameter["c_type"] in RECORD_HEADERS:
+                return ctypes.c_void_p
+            if parameter["c_type"] == "const void *const *":
+                return ctypes.POINTER(ctypes.c_void_p)
+            diagnostic = {"uint64_t *": ctypes.c_uint64, "double *": ctypes.c_double, "bool *": ctypes.c_bool,
+                          "const char **": ctypes.c_char_p}
+            if parameter["c_type"] in diagnostic:
+                return ctypes.POINTER(diagnostic[parameter["c_type"]])
+        if policy.get("provider_replay") and PACKED_BLOCK_POINTER.fullmatch(parameter["c_type"]):
+            # The compiled entry keeps the exact block pointer. Python only
+            # passes an address and never interprets the packed layout.
+            return ctypes.c_void_p
         declared = parameter["c_type"].replace("const ", "").strip()
         pointers = declared.count("*")
         base = declared.replace("*", "").strip()

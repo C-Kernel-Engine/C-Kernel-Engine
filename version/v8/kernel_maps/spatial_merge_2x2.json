@@ -11,8 +11,15 @@
     {
       "name": "input",
       "dtype": "fp32",
-      "shape": ["H*W", "E"],
-      "desc": "Token-major grid activations [grid_h * grid_w, embed_dim]"
+      "shape": [
+        "H*W",
+        "E"
+      ],
+      "desc": "Token-major grid activations [grid_h * grid_w, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -20,18 +27,73 @@
     {
       "name": "output",
       "dtype": "fp32",
-      "shape": ["(H/2)*(W/2)", "4*E"],
-      "desc": "Merged token-major activations"
+      "shape": [
+        "(H/2)*(W/2)",
+        "4*E"
+      ],
+      "desc": "Merged token-major activations",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
-  "dims": ["grid_h", "grid_w", "embed_dim"],
+  "dims": [
+    "grid_h",
+    "grid_w",
+    "embed_dim"
+  ],
   "impl": {
     "function": "spatial_merge_2x2",
     "c_declaration": "void spatial_merge_2x2(const float *input, float *output, int grid_h, int grid_w, int embed_dim);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Merge neighboring 2x2 spatial tokens into a wider token. Matches the first v8 Qwen3-VL merger path."
+  "notes": "Merge neighboring 2x2 spatial tokens into a wider token. Matches the first v8 Qwen3-VL merger path.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "spatial_merge.spatial_merge_2x2.v1"
 }

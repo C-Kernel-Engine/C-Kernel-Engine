@@ -8,26 +8,74 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "packed_qg", "dtype": "fp32", "shape": ["R", "Q+G"], "desc": "Packed full-attention Q+gate rows"}
+    {
+      "name": "packed_qg",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q+G"
+      ],
+      "desc": "Packed full-attention Q+gate rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["R", "Q"], "desc": "Split query rows"},
-    {"name": "gate", "dtype": "fp32", "shape": ["R", "G"], "desc": "Split gate rows"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q"
+      ],
+      "desc": "Split query rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "G"
+      ],
+      "desc": "Split gate rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["R", "Q", "G", "D"],
+  "dims": [
+    "R",
+    "Q",
+    "G",
+    "D"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
     "strategies": [
       {
         "name": "row",
         "partition_dim": "R",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Each Q+gate row can be split independently."
       }
     ]
@@ -38,13 +86,24 @@
   "impl": {
     "function": "split_q_gate_forward",
     "c_declaration": "void split_q_gate_forward(const float *packed_qg, float *q, float *gate, int rows, int q_dim, int gate_dim, int group_dim);",
-    "sources": ["src/kernels/hybrid_attention_kernels.c"],
+    "sources": [
+      "src/kernels/hybrid_attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_split_q_gate.py"],
+    "unit": [
+      "unittest/test_split_q_gate.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -60,5 +119,56 @@
       }
     ]
   },
-  "notes": "Explicit split kernel for qwen3.5 full-attention joint Q+gate projections."
+  "notes": "Explicit split kernel for qwen3.5 full-attention joint Q+gate projections.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "packed_qg",
+        "source": "activation:packed_qg",
+        "cast": "const float*",
+        "ports": [
+          "input:packed_qg"
+        ]
+      },
+      {
+        "name": "q",
+        "source": "output:q",
+        "cast": "float*",
+        "ports": [
+          "output:q"
+        ]
+      },
+      {
+        "name": "gate",
+        "source": "output:gate",
+        "cast": "float*",
+        "ports": [
+          "output:gate"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:attn_out_dim"
+      },
+      {
+        "name": "gate_dim",
+        "source": "dim:attn_gate_dim"
+      },
+      {
+        "name": "group_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "split_q_gate.split_q_gate_forward.v1"
 }

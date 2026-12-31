@@ -7,7 +7,9 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "q4_k_x_q8_k_repacked_matmul_fp32",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "physical_contract_version": 1,
   "variant": "q4_k_w_q8_k_a",
@@ -19,10 +21,22 @@
     "adapter": "direct",
     "validation": {
       "status": "validated",
-      "tests": ["unittest/test_q4_k_q8_k_matvec.py", "unittest/test_q4k_q8k_llama_packed.cpp", "tests/test_threadpool_parity.c"],
+      "tests": [
+        "unittest/test_q4_k_q8_k_matvec.py",
+        "unittest/test_q4k_q8k_llama_packed.cpp",
+        "tests/test_threadpool_parity.c"
+      ],
       "external_oracles": [
-        {"backend": "numpy_dequantized_fp32", "status": "observed", "evidence": "unittest/test_q4_k_q8_k_matvec.py"},
-        {"backend": "llama.cpp_ggml_cpu_graph", "status": "validated", "evidence": "unittest/test_q4k_q8k_llama_packed.cpp"}
+        {
+          "backend": "numpy_dequantized_fp32",
+          "status": "observed",
+          "evidence": "unittest/test_q4_k_q8_k_matvec.py"
+        },
+        {
+          "backend": "llama.cpp_ggml_cpu_graph",
+          "status": "validated",
+          "evidence": "unittest/test_q4k_q8k_llama_packed.cpp"
+        }
       ]
     }
   },
@@ -33,14 +47,27 @@
       "requirement": "bit_exact",
       "absolute_tolerance": 0.0,
       "relative_tolerance": 0.0,
-      "tests": ["unittest/test_q4k_q8k_llama_packed.cpp", "tests/test_threadpool_parity.c"]
+      "tests": [
+        "unittest/test_q4k_q8k_llama_packed.cpp",
+        "tests/test_threadpool_parity.c"
+      ]
     }
   },
   "implementation": {
     "isa_dispatch": "runtime",
-    "weight_storage": {"format": "q4_k", "block_elements": 256, "block_bytes": 144},
-    "activation_storage": {"format": "q8_k", "block_elements": 256},
-    "diagnostic_providers": {"fp32_activation": "gemm_nt_q4_k", "row_quantized": "gemv_q4_k_q8_k"},
+    "weight_storage": {
+      "format": "q4_k",
+      "block_elements": 256,
+      "block_bytes": 144
+    },
+    "activation_storage": {
+      "format": "q8_k",
+      "block_elements": 256
+    },
+    "diagnostic_providers": {
+      "fp32_activation": "gemm_nt_q4_k",
+      "row_quantized": "gemv_q4_k_q8_k"
+    },
     "segmented_row_provider": {
       "function": "gemm_nt_q4_k_q8_k_segmented_pairwise_split_min_parallel_dispatch",
       "singleton_tail_function": "gemm_nt_q4_k_q8_k_segmented_singleton_tail_parallel_dispatch",
@@ -53,35 +80,104 @@
       "policies": {
         "avx512_vnni_x16_prefill": {
           "status": "candidate",
-          "requires": ["avx512_vnni", "avx512_bw", "prepared_weight_layout"],
+          "requires": [
+            "avx512_vnni",
+            "avx512_bw",
+            "prepared_weight_layout"
+          ],
           "routes": [
-            {"min_m": 16, "n": 1024, "k": 5120},
-            {"min_m": 16, "n": 6144, "k": 5120, "flags": ["batched_tail"]},
-            {"min_m": 16, "n": 12288, "k": 5120},
-            {"min_m": 16, "n": 34816, "k": 5120, "max_threads": 20},
-            {"min_m": 16, "n": 5120, "k": 6144},
-            {"min_m": 16, "n": 5120, "k": 17408}
+            {
+              "min_m": 16,
+              "n": 1024,
+              "k": 5120
+            },
+            {
+              "min_m": 16,
+              "n": 6144,
+              "k": 5120,
+              "flags": [
+                "batched_tail"
+              ]
+            },
+            {
+              "min_m": 16,
+              "n": 12288,
+              "k": 5120
+            },
+            {
+              "min_m": 16,
+              "n": 34816,
+              "k": 5120,
+              "max_threads": 20
+            },
+            {
+              "min_m": 16,
+              "n": 5120,
+              "k": 6144
+            },
+            {
+              "min_m": 16,
+              "n": 5120,
+              "k": 17408
+            }
           ],
           "notes": "Candidate shape regions measured for the x16 AVX-512/VNNI provider. Promotion remains opt-in until the complete hybrid graph retains its certified trajectory."
         },
         "avx512_vnni_direct_decode": {
           "status": "candidate",
-          "requires": ["avx512_vnni", "avx512_bw", "avx512_vl", "fma"],
+          "requires": [
+            "avx512_vnni",
+            "avx512_bw",
+            "avx512_vl",
+            "fma"
+          ],
           "routes": [
-            {"m": 1, "n": 17408, "k": 5120},
-            {"m": 1, "n": 5120, "k": 17408}
+            {
+              "m": 1,
+              "n": 17408,
+              "k": 5120
+            },
+            {
+              "m": 1,
+              "n": 5120,
+              "k": 17408
+            }
           ],
           "notes": "Opt-in raw Q4_K weights with separate x8-order value and minimum accumulators. Prepared x16 takes precedence."
         },
         "avx512_vnni_x16_decode_prepared": {
           "status": "production_when_prepared",
-          "requires": ["avx512_vnni", "avx512_bw", "prepared_weight_layout"],
+          "requires": [
+            "avx512_vnni",
+            "avx512_bw",
+            "prepared_weight_layout"
+          ],
           "routes": [
-            {"m": 1, "n": 6144, "k": 5120},
-            {"m": 1, "n": 12288, "k": 5120},
-            {"m": 1, "n": 17408, "k": 5120},
-            {"m": 1, "n": 5120, "k": 6144},
-            {"m": 1, "n": 5120, "k": 17408}
+            {
+              "m": 1,
+              "n": 6144,
+              "k": 5120
+            },
+            {
+              "m": 1,
+              "n": 12288,
+              "k": 5120
+            },
+            {
+              "m": 1,
+              "n": 17408,
+              "k": 5120
+            },
+            {
+              "m": 1,
+              "n": 5120,
+              "k": 6144
+            },
+            {
+              "m": 1,
+              "n": 5120,
+              "k": 17408
+            }
           ],
           "notes": "Decode may reuse x16 weights only when model initialization prepared the exact view."
         }
@@ -89,8 +185,17 @@
     },
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["serial", "independent_rows", "independent_columns", "output_tiles"],
-      "dispatch": ["inline", "ck_threadpool_dispatch_n", "internal_threaded"],
+      "work_partition": [
+        "serial",
+        "independent_rows",
+        "independent_columns",
+        "output_tiles"
+      ],
+      "dispatch": [
+        "inline",
+        "ck_threadpool_dispatch_n",
+        "internal_threaded"
+      ],
       "reduction_order_effect": "none"
     }
   },
@@ -104,12 +209,38 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "q8_k", "shape": ["M", "K"], "layout": "token_major_contiguous", "placement": "local", "desc": "Activation matrix [rows, cols] (Q8_K quantized)"},
-    {"name": "B", "dtype": "q4_k", "shape": ["N", "K"], "layout": "opaque_packed", "placement": "local", "desc": "Weight matrix [cols, cols] (Q4_K quantized)"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "layout": "token_major_contiguous", "placement": "local", "optional": true, "desc": "Bias [N] (optional)"}
+    {
+      "name": "A",
+      "dtype": "q8_k",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "desc": "Activation matrix [rows, cols] (Q8_K quantized)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "circuit_port": "x"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "layout": "token_major_contiguous", "placement": "local", "desc": "Result [M, N]"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "desc": "Result [M, N]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "circuit_port": "y"
+    }
   ],
   "scratch": [
     {
@@ -127,24 +258,40 @@
       "desc": "Shape-scoped Qwen3.6 AVX-512 VNNI sixteen-output layout; never allocated on unsupported CPUs or unrelated shapes"
     }
   ],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["token", "feature"],
-    "preferred": {"prefill": "token", "decode": "feature"},
+    "supported": [
+      "token",
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "M",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Split by rows (tokens); good for prefill with many tokens."
       },
       {
         "name": "feature",
         "partition_dim": "N",
         "param_style": "range",
-        "range": {"min_chunk": 16, "align_bytes": 64, "allow_tail": true},
+        "range": {
+          "min_chunk": 16,
+          "align_bytes": 64,
+          "allow_tail": true
+        },
         "notes": "Split by output features; good for decode."
       }
     ]
@@ -178,28 +325,42 @@
           "function": "gemm_nt_q4_k_packed_meta_q8_k_threaded",
           "layout": "q4_k_packed_meta",
           "promotion": "sweep_gated",
-          "requires": ["packed_weight_layout", "prefill_phase"]
+          "requires": [
+            "packed_weight_layout",
+            "prefill_phase"
+          ]
         },
         {
           "name": "packed_meta_nsplit",
           "function": "gemm_nt_q4_k_packed_meta_q8_k_threaded_nsplit",
           "layout": "q4_k_packed_meta",
           "promotion": "sweep_gated",
-          "requires": ["packed_weight_layout", "prefill_phase"]
+          "requires": [
+            "packed_weight_layout",
+            "prefill_phase"
+          ]
         },
         {
           "name": "packed_meta_x8_split_min_4m8n",
           "function": "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_4m",
           "layout": "q4_k_packed_meta_x8",
           "promotion": "parity_and_roofline_gated",
-          "requires": ["packed_weight_layout", "prefill_phase", "pairwise_split_min_reduction"]
+          "requires": [
+            "packed_weight_layout",
+            "prefill_phase",
+            "pairwise_split_min_reduction"
+          ]
         },
         {
           "name": "packed_meta_x8_split_min_8m8n",
           "function": "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_8m",
           "layout": "q4_k_packed_meta_x8",
           "promotion": "parity_and_roofline_gated",
-          "requires": ["packed_weight_layout", "prefill_phase", "pairwise_split_min_reduction"]
+          "requires": [
+            "packed_weight_layout",
+            "prefill_phase",
+            "pairwise_split_min_reduction"
+          ]
         },
         {
           "name": "packed_vnni_x8_split_min_4m8n",
@@ -210,7 +371,11 @@
             "default_concurrency": "physical_cores",
             "capacity": "physical_cores_plus_half_available_smt",
             "smt_extension": "half_available_siblings",
-            "shape_minimum": {"M": 512, "N": 4096, "K": 4096},
+            "shape_minimum": {
+              "M": 512,
+              "N": 4096,
+              "K": 4096
+            },
             "reduction_order_effect": "none"
           },
           "promotion": "production_same_host_llama_ratio_gated",
@@ -228,7 +393,10 @@
           "activation_layout": "canonical_q8_k",
           "threading": {
             "default_concurrency": "physical_cores",
-            "tile": {"M": 16, "N": 16},
+            "tile": {
+              "M": 16,
+              "N": 16
+            },
             "internal_row_register_group": 8,
             "reduction_order_effect": "none"
           },
@@ -248,7 +416,11 @@
   },
   "weight_preparation": {
     "function": "ck_q4k_prepare_vnni_x8_weight",
-    "arguments": {"B": "B", "N": "N", "K": "K"},
+    "arguments": {
+      "B": "B",
+      "N": "N",
+      "K": "K"
+    },
     "prepared_format": "q4_k_packed_vnni_x8",
     "prepared_bytes": "(N / 8) * (K / 256) * 1192",
     "max_total_bytes": 2147483648,
@@ -256,25 +428,72 @@
     "notes": "Prepare the AVX-VNNI x8 layout at model load so first-request prefill does not include weight repacking. The representation is selected only on supported CPUs and only when all resolved Q4_K prefill weights fit within the 2 GiB aggregate budget; larger models retain lazy packing and existing fallbacks."
   },
   "constraints": {
-    "alignment": {"K": 256},
+    "alignment": {
+      "K": 256
+    },
     "notes": "Q4_K requires K dimension multiple of 256 for dequantization. Most aggressive quantization for W2 (down) projection."
   },
   "impl": {
     "function": "gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch",
+    "c_declaration": "void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(const void *A, const void *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
       "src/kernels/gemm_kernels_q4k.c",
       "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "avx_vnni", "requires": ["avx2", "avx_vnni", "fma"], "compile_flags": ["-mavx2", "-mavxvnni", "-mfma"]},
-      {"name": "avx512_vnni", "requires": ["avx512f", "avx512bw", "avx512_vnni", "fma"], "compile_flags": ["-mavx512f", "-mavx512bw", "-mavx512vnni", "-mfma"]}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx_vnni",
+        "requires": [
+          "avx2",
+          "avx_vnni",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mavxvnni",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx512_vnni",
+        "requires": [
+          "avx512f",
+          "avx512bw",
+          "avx512_vnni",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mavx512bw",
+          "-mavx512vnni",
+          "-mfma"
+        ]
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_q4k_q8k_llama_packed.cpp"],
-    "bench": ["unittest/test_provider_matrix.py", "benchmarks/bench_q4k_exact_prefill.c"],
+    "unit": [
+      "unittest/test_q4k_q8k_llama_packed.cpp",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py",
+      "benchmarks/bench_q4k_exact_prefill.c"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -290,8 +509,7 @@
       }
     ]
   },
-  "notes": "General matrix multiplication with Q4_K weights and Q8_K activations. The production dispatcher preserves llama.cpp pairwise split-min arithmetic. AVX-VNNI prefill interleaves Q4 bytes across eight outputs so each vpdpbusd lane advances one output column without a horizontal reduction. The experimental AVX-512 provider widens this to sixteen outputs and schedules sixteen token rows while retaining eight-row register groups. It is available to sweeps and opt-in batched-graph tests but is not selected by default: Qwen3.6's certified chat policy uses sequential decode because the complete hybrid batched graph still has a different numerical trajectory and was slower end to end despite faster Q4 GEMMs. The persistent production weight cache removes steady-state x8 repacking; forced AVX2 retains the exact 8M provider, and residual rows retain the distinct repacked GEMV contract."
-,
+  "notes": "General matrix multiplication with Q4_K weights and Q8_K activations. The production dispatcher preserves llama.cpp pairwise split-min arithmetic. AVX-VNNI prefill interleaves Q4 bytes across eight outputs so each vpdpbusd lane advances one output column without a horizontal reduction. The experimental AVX-512 provider widens this to sixteen outputs and schedules sixteen token rows while retaining eight-row register groups. It is available to sweeps and opt-in batched-graph tests but is not selected by default: Qwen3.6's certified chat policy uses sequential decode because the complete hybrid batched graph still has a different numerical trajectory and was slower end to end despite faster Q4 GEMMs. The persistent production weight cache removes steady-state x8 repacking; forced AVX2 retains the exact 8M provider, and residual rows retain the distinct repacked GEMV contract.",
   "call_abi": {
     "version": 1,
     "last_token_dispatch": "final_chunk_row_provider",
@@ -299,20 +517,32 @@
       {
         "name": "A",
         "source": "activation:a",
-        "cast": "const void*"
+        "cast": "const void*",
+        "ports": [
+          "input:A"
+        ]
       },
       {
         "name": "B",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "name": "C",
         "source": "output:c",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
       },
       {
         "name": "M",
@@ -327,5 +557,41 @@
         "source": "dim:_input_dim"
       }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "gemm.gemm_nt_q4_k_q8_k.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "q4_k",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "opaque_packed",
+      "placement": "local",
+      "desc": "Weight matrix [cols, cols] (Q4_K quantized)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "optional": true,
+      "desc": "Bias [N] (optional)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional"
+    }
+  ]
 }

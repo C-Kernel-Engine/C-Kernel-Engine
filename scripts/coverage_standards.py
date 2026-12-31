@@ -43,9 +43,20 @@ def map_row(doc, oracle, reduction, validator):
     interface = bool(doc.get("operation_interface"))
     if interface and not interfaces._has_complete_interface_abi(doc):
         raise ValueError(f"{name}: interface ports and ABI disagree")
+    impl = doc.get("impl", {})
+    modes = doc.get("modes", {})
+    if not isinstance(modes, dict) or any(type(flag) is not bool for flag in modes.values()):
+        raise ValueError(f"{name}: execution modes must be boolean flags")
+    enabled = [key for key in ("inference", "training", "backward") if modes.get(key)]
+    if impl.get("linkage") == "internal":
+        if (modes or doc.get("selection") or doc.get("execution_mode") != "replay_only"
+                or impl.get("replay_phase") not in ("prefill", "decode", "init", "training", "backward")):
+            raise ValueError(f"{name}: private helpers require an explicit replay-only phase")
+        enabled = ["replay_only"]
+    elif "execution_mode" in doc:
+        raise ValueError(f"{name}: replay-only mode is reserved for private helpers")
     return dict(id=name, operation=doc["op"], source=doc["_source_file"],
-                modes=",".join(k for k in ("inference", "training", "backward")
-                               if doc.get("modes", {}).get(k) is True),
+                modes=",".join(enabled),
                 owned_abi=bool(abi), parameters=len((abi or {}).get("params", [])),
                 interface=interface, reduction=reduction,
                 oracle=(oracle or {}).get("oracle", ""), requires=(oracle or {}).get("requires", []))
@@ -72,6 +83,10 @@ def scan(errors):
     providers = registry["kernels"]
     maps = [map_row(d, evidence[d["id"]], rules.get(d["id"], "outside inventory"), validator)
             for d in providers]
+    consumers = load_unique_json(V8 / "regression/provider_consumers.json")
+    registered = {source for sources in consumers.values() for source in sources}
+    for row in maps:
+        row["replay"] = row["source"] in registered
     bindings = snapshot(coverage(), "v8_numerical_coverage.tsv", errors)
     circuits = []
     for path in sorted((V8 / "circuits").glob("*.json")):
@@ -110,6 +125,19 @@ def check(report, baseline, strict=False):
     known = Counter(baseline)
     errors = [f"New gap {key}" for key in (found - known).elements()]
     errors.extend(f"Remove resolved baseline entry {key}" for key in (known - found).elements())
+    for row in report["maps"]:
+        if row["reduction"] == "undeclared":
+            errors.append(f"{row['id']}: missing reduction declaration")
+        if not row["modes"]:
+            errors.append(f"{row['id']}: explicit execution mode required")
+        if not row["interface"]:
+            errors.append(f"{row['id']}: interface with ABI port owners required")
+        if not row["oracle"]:
+            errors.append(f"{row['id']}: registered numerical comparison required")
+        if not row["replay"]:
+            errors.append(f"{row['id']}: indexed generated replay required")
+        if not row["owned_abi"]:
+            errors.append(f"{row['id']}: map-owned call ABI required even on the baseline")
     if strict and (found or any(m["reduction"] == "undeclared" for m in report["maps"])
                    or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
         errors.append("Strict mode requires closing all tracked gaps")
@@ -133,10 +161,13 @@ def markdown(report, errors):
         ("Explicit execution modes", maps, "modes"),
         ("Map-owned call ABI", maps, "owned_abi"), ("Interface with matching ABI ports", maps, "interface"),
         ("Declared reduction or explicit none in tracked families", governed, "reduction"),
-        ("Reviewed comparison registered", maps, "oracle")]:
+        ("Indexed generated replay", maps, "replay"),
+        ("Numerical comparison registered", maps, "oracle")]:
         n = sum(bool(r[key]) and r[key] != "undeclared" for r in rows)
         lines.append(f"| {label} | {n} | {len(rows)-n} | {len(rows)} |")
-    lines.extend(["", "Selections count operation and phase pairs. Composite (*) provider counts include "
+    logical = sum(r["reduction"].startswith("logical_only:") for r in governed)
+    lines.extend(["", f"{logical} declarations describe logical sites only. "
+                  "These grant no numerical execution capability.", "", "Selections count operation and phase pairs. Composite (*) provider counts include "
                   "components and bridges. Selection counts are local to each circuit. "
                   "Edges cover ports checked by the template audit.", "",
                   "| Circuit | Providers | Unreviewed | Production | Bring-up | Explicit edges | Missing edges | Missing reductions |",

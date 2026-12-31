@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Accumulation destination (in-place)"
+      "desc": "Accumulation destination (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "src",
@@ -27,7 +31,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Source gradient to add"
+      "desc": "Source gradient to add",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -37,7 +45,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated destination gradient buffer"
+      "desc": "Updated destination gradient buffer",
+      "alias_of": "input:dst",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -69,7 +82,9 @@
     "function": "gradient_accumulate_f32",
     "c_declaration": "void gradient_accumulate_f32(float *dst, const float *src, size_t numel);",
     "sources": [
-      "src/kernels/optimizer_kernels.c"
+      "src/kernels/optimizer_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -87,8 +102,38 @@
         "tolerance": "1e-6",
         "notes": "Vector accumulation correctness."
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "FP32 in-place gradient accumulation kernel."
+  "notes": "FP32 in-place gradient accumulation kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dst",
+        "source": "output:dst",
+        "cast": "float*",
+        "ports": [
+          "input:dst",
+          "output:dst"
+        ]
+      },
+      {
+        "name": "src",
+        "source": "activation:src",
+        "cast": "const float*",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      }
+    ]
+  },
+  "operation_interface": "optimizer.gradient_accumulate_f32.v1",
+  "weights": []
 }
-

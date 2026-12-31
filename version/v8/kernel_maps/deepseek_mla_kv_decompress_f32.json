@@ -19,7 +19,11 @@
       "shape": [
         "T",
         "R"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -29,7 +33,11 @@
       "shape": [
         "H*(Dk+Dv)",
         "R"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -40,7 +48,11 @@
         "T",
         "H",
         "Dk"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "value",
@@ -49,7 +61,11 @@
         "T",
         "H",
         "Dv"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -75,7 +91,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_deepseek_reference_kernels.py"
+      "unittest/test_deepseek_reference_kernels.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -85,5 +102,63 @@
       }
     ]
   },
-  "notes": "Scalar reference for DeepSeek/Kimi MLA KV LoRA decompress after kv_a_layernorm: kv_b_proj expands compressed KV, then splits into k_nope and value heads."
+  "notes": "Scalar reference for DeepSeek/Kimi MLA KV LoRA decompress after kv_a_layernorm: kv_b_proj expands compressed KV, then splits into k_nope and value heads.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "compressed_kv",
+        "source": "activation:compressed_kv",
+        "cast": "const float*",
+        "ports": [
+          "input:compressed_kv"
+        ]
+      },
+      {
+        "name": "kv_b_proj",
+        "source": "weight:mla_kv_b_proj",
+        "cast": "const float*",
+        "ports": [
+          "weight:kv_b_proj"
+        ]
+      },
+      {
+        "name": "k_nope",
+        "source": "output:k_nope",
+        "cast": "float*",
+        "ports": [
+          "output:k_nope"
+        ]
+      },
+      {
+        "name": "value",
+        "source": "output:value",
+        "cast": "float*",
+        "ports": [
+          "output:value"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:_m"
+      },
+      {
+        "name": "heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "kv_lora_rank",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_head_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_head_dim"
+      }
+    ]
+  },
+  "operation_interface": "kv_lora_decompress.deepseek_mla_kv_decompress_f32.v1"
 }

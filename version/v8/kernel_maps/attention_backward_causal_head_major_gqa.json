@@ -21,7 +21,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient from output projection path"
+      "desc": "Gradient from output projection path",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "q",
@@ -31,7 +35,11 @@
         "T",
         "D"
       ],
-      "desc": "Forward query tensor"
+      "desc": "Forward query tensor",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -41,7 +49,11 @@
         "T",
         "D"
       ],
-      "desc": "Forward key tensor"
+      "desc": "Forward key tensor",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -51,7 +63,11 @@
         "T",
         "D"
       ],
-      "desc": "Forward value tensor"
+      "desc": "Forward value tensor",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "attn_weights",
@@ -61,7 +77,11 @@
         "T",
         "S"
       ],
-      "desc": "Saved attention weights from forward"
+      "desc": "Saved attention weights from forward",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -73,7 +93,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient w.r.t. q"
+      "desc": "Gradient w.r.t. q",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k",
@@ -83,7 +107,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient w.r.t. k"
+      "desc": "Gradient w.r.t. k",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_v",
@@ -93,7 +121,11 @@
         "T",
         "D"
       ],
-      "desc": "Gradient w.r.t. v"
+      "desc": "Gradient w.r.t. v",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_scores",
@@ -103,7 +135,11 @@
         "T",
         "S"
       ],
-      "desc": "Gradient in attention score domain"
+      "desc": "Gradient in attention score domain",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -140,7 +176,9 @@
     "function": "attention_backward_causal_head_major_gqa",
     "c_declaration": "void attention_backward_causal_head_major_gqa(const float *d_output, const float *q, const float *k, const float *v, const float *attn_weights, float *d_q, float *d_k, float *d_v, float *d_scores, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);",
     "sources": [
-      "src/kernels/attention_kernels.c"
+      "src/kernels/attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -151,7 +189,11 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py", "unittest/test_attention_backward.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "unittest/test_attention_backward.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -161,6 +203,108 @@
       }
     ]
   },
-  "notes": "GQA-aware causal attention backward reference kernel."
+  "notes": "GQA-aware causal attention backward reference kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "source": "activation:v",
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "attn_weights",
+        "source": "activation:attn_weights",
+        "cast": "const float*",
+        "ports": [
+          "input:attn_weights"
+        ]
+      },
+      {
+        "name": "d_q",
+        "source": "output:d_q",
+        "cast": "float*",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "source": "output:d_k",
+        "cast": "float*",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "d_v",
+        "source": "output:d_v",
+        "cast": "float*",
+        "ports": [
+          "output:d_v"
+        ]
+      },
+      {
+        "name": "d_scores",
+        "source": "output:d_scores",
+        "cast": "float*",
+        "ports": [
+          "output:d_scores"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "dim:aligned_context_window"
+      }
+    ]
+  },
+  "operation_interface": "attention.attention_backward_causal_head_major_gqa.v1",
+  "weights": []
 }
-

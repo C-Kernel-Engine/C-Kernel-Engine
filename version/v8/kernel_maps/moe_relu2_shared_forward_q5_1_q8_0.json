@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "routed",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -37,7 +45,11 @@
       "shape": [
         "I",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
     {
       "name": "shared_down",
@@ -45,7 +57,11 @@
       "shape": [
         "H",
         "I"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "outputs": [
@@ -55,7 +71,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -67,7 +87,8 @@
     "function": "moe_relu2_shared_forward_q5_1_q8_0",
     "c_declaration": "void moe_relu2_shared_forward_q5_1_q8_0(const float *hidden, const float *routed, const void *shared_up, const void *shared_down, float *output, int rows, int hidden_dim, int intermediate_dim);",
     "sources": [
-      "src/kernels/axpy_kernels.c"
+      "src/kernels/axpy_kernels.c",
+      "src/kernels/dequant_kernels.c"
     ],
     "variants": [
       {
@@ -79,7 +100,66 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_moe_relu2_expert.py"
+      "unittest/test_moe_relu2_expert.py",
+      "tests/test_v8_expert_leaf_replay.py"
     ]
-  }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "const float*",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "routed",
+        "source": "activation:routed",
+        "cast": "const float*",
+        "ports": [
+          "input:routed"
+        ]
+      },
+      {
+        "name": "shared_up",
+        "source": "weight:moe_shared_up",
+        "cast": "const void*",
+        "ports": [
+          "weight:shared_up"
+        ]
+      },
+      {
+        "name": "shared_down",
+        "source": "weight:moe_shared_down",
+        "cast": "const void*",
+        "ports": [
+          "weight:shared_down"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:moe_shared_expert_intermediate_size"
+      }
+    ]
+  },
+  "operation_interface": "shared_relu2_expert_mlp.moe_relu2_shared_forward_q5_1_q8_0.v1"
 }

@@ -8,32 +8,178 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "attn_out", "dtype": "fp32", "shape": ["H", "T", "D"], "desc": "Attention output [heads, tokens, head_dim] (head-major)"},
-    {"name": "residual", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Residual input [tokens, aligned_embed_dim]"}
+    {
+      "name": "attn_out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Attention output [heads, tokens, head_dim] (head-major)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "residual",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Residual input [tokens, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "ln2_gamma", "dtype": "fp32", "shape": ["E"], "desc": "RMSNorm gamma [embed_dim]"},
-    {"name": "wo", "dtype": "q5_0", "shape": ["H", "AE", "D"], "desc": "Output projection weights [heads, aligned_embed, head_dim]"},
-    {"name": "bo", "dtype": "fp32", "shape": ["AE"], "optional": true, "desc": "Output bias [aligned_embed] (or NULL)"},
-    {"name": "w1", "dtype": "q5_0", "shape": ["AI", 2, "AE"], "desc": "MLP gate weights [2*intermediate, aligned_embed] (concatenated w1+w3)"},
-    {"name": "b1", "dtype": "fp32", "shape": ["AI", 2], "optional": true, "desc": "MLP gate biases [2*intermediate] (or NULL)"},
-    {"name": "w2", "dtype": "q4_k|q6_k", "shape": ["AE", "AI"], "desc": "MLP down weights [aligned_embed, intermediate]"},
-    {"name": "b2", "dtype": "fp32", "shape": ["AE"], "optional": true, "desc": "MLP down bias [aligned_embed] (or NULL)"}
+    {
+      "name": "ln2_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "E"
+      ],
+      "desc": "RMSNorm gamma [embed_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "wo",
+      "dtype": "q5_0",
+      "shape": [
+        "H",
+        "AE",
+        "D"
+      ],
+      "desc": "Output projection weights [heads, aligned_embed, head_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    },
+    {
+      "name": "bo",
+      "dtype": "fp32",
+      "shape": [
+        "AE"
+      ],
+      "optional": true,
+      "desc": "Output bias [aligned_embed] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    },
+    {
+      "name": "w1",
+      "dtype": "q5_0",
+      "shape": [
+        "AI",
+        2,
+        "AE"
+      ],
+      "desc": "MLP gate weights [2*intermediate, aligned_embed] (concatenated w1+w3)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    },
+    {
+      "name": "b1",
+      "dtype": "fp32",
+      "shape": [
+        "AI",
+        2
+      ],
+      "optional": true,
+      "desc": "MLP gate biases [2*intermediate] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    },
+    {
+      "name": "w2",
+      "dtype": "q4_k|q6_k",
+      "shape": [
+        "AE",
+        "AI"
+      ],
+      "desc": "MLP down weights [aligned_embed, intermediate]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    },
+    {
+      "name": "b2",
+      "dtype": "fp32",
+      "shape": [
+        "AE"
+      ],
+      "optional": true,
+      "desc": "MLP down bias [aligned_embed] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Final output [tokens, aligned_embed_dim] (includes residual add)"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Final output [tokens, aligned_embed_dim] (includes residual add)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [
-    {"name": "scratch", "dtype": "fp32", "size_bytes": "mega_fused_outproj_mlp_prefill_scratch_size()", "desc": "Scratch buffer for fused computation"}
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "size_bytes": "mega_fused_outproj_mlp_prefill_scratch_size()",
+      "desc": "Scratch buffer for fused computation"
+    }
   ],
-  "dims": ["T", "E", "AE", "H", "D", "AD", "I", "AI"],
+  "dims": [
+    "T",
+    "E",
+    "AE",
+    "H",
+    "D",
+    "AD",
+    "I",
+    "AI"
+  ],
   "params": [
-    {"name": "eps", "dtype": "float32", "desc": "RMSNorm epsilon (typically 1e-5)"}
+    {
+      "name": "eps",
+      "dtype": "float32",
+      "desc": "RMSNorm epsilon (typically 1e-5)"
+    }
   ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": "none"},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "none"
+    },
     "strategies": [
       {
         "name": "token",
@@ -44,7 +190,11 @@
     ]
   },
   "constraints": {
-    "alignment": {"AE": 64, "AD": 64, "AI": 64},
+    "alignment": {
+      "AE": 64,
+      "AD": 64,
+      "AI": 64
+    },
     "notes": "Q5_0 uses 32-value blocks; AE should be multiple of 32 for correct layout."
   },
   "fuses": [
@@ -61,15 +211,35 @@
     "c_declaration": "void mega_fused_outproj_mlp_prefill(float *output, const float *attn_out, const float *residual, const float *ln2_gamma, const void *wo, const float *bo, CKDataType wo_dt, const void *w1, const float *b1, CKDataType w1_dt, const void *w2, const float *b2, CKDataType w2_dt, int tokens, int embed_dim, int aligned_embed_dim, int num_heads, int aligned_head_dim, int intermediate_dim, int aligned_intermediate_dim, float eps, void *scratch);",
     "sources": [
       "src/kernels/fused/mega_fused_outproj_mlp_prefill.c",
-      "src/kernels/fused/prefill_fused_gemm.c"
+      "src/kernels/fused/prefill_fused_gemm.c",
+      "src/kernels/add_kernels_bf16.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_batch_int8.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
     ],
     "variants": [
-      {"name": "default", "requires": [], "compile_flags": []}
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/fusion/test_mega_fused_outproj_mlp_prefill.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -79,5 +249,138 @@
       }
     ]
   },
-  "notes": "Mega-fused OutProj + MLP: Quantize attn_out → OutProj → Residual → RMSNorm → MLP (w1*w3→SwiGLU→w2) → Residual. Fuses 8 operations into 1."
+  "notes": "Mega-fused OutProj + MLP: Quantize attn_out \u2192 OutProj \u2192 Residual \u2192 RMSNorm \u2192 MLP (w1*w3\u2192SwiGLU\u2192w2) \u2192 Residual. Fuses 8 operations into 1.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "attn_out",
+        "source": "activation:attn_out",
+        "cast": "const float*",
+        "ports": [
+          "input:attn_out"
+        ]
+      },
+      {
+        "name": "residual",
+        "source": "activation:residual",
+        "cast": "const float*",
+        "ports": [
+          "input:residual"
+        ]
+      },
+      {
+        "name": "ln2_gamma",
+        "source": "weight_f:ln2_gamma",
+        "ports": [
+          "weight:ln2_gamma"
+        ]
+      },
+      {
+        "name": "wo",
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
+      },
+      {
+        "name": "bo",
+        "source": "weight_f:bo",
+        "ports": [
+          "weight:bo"
+        ]
+      },
+      {
+        "name": "wo_dt",
+        "source": "dtype:q5_0"
+      },
+      {
+        "name": "w1",
+        "source": "weight:w1",
+        "ports": [
+          "weight:w1"
+        ]
+      },
+      {
+        "name": "b1",
+        "source": "weight_f:b1",
+        "ports": [
+          "weight:b1"
+        ]
+      },
+      {
+        "name": "w1_dt",
+        "source": "dtype:q5_0"
+      },
+      {
+        "name": "w2",
+        "source": "weight:w2",
+        "ports": [
+          "weight:w2"
+        ]
+      },
+      {
+        "name": "b2",
+        "source": "weight_f:b2",
+        "ports": [
+          "weight:b2"
+        ]
+      },
+      {
+        "name": "w2_dt",
+        "source": "dtype:q6_k"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_size"
+      },
+      {
+        "name": "aligned_intermediate_dim",
+        "source": "dim:intermediate_size"
+      },
+      {
+        "name": "eps",
+        "source": "const:1e-5f"
+      },
+      {
+        "name": "scratch",
+        "source": "scratch:mlp_scratch",
+        "cast": "void*"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "fused_mlp_block.mega_fused_outproj_mlp_prefill.v1"
 }

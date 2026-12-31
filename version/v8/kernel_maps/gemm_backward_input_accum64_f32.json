@@ -63,7 +63,9 @@
     "function": "ck_gemm_backward_input_accum64_f32",
     "c_declaration": "int ck_gemm_backward_input_accum64_f32(const float * d_output, const float * weight, float * d_input, int tokens, int input_width, int output_width);",
     "sources": [
-      "src/ck_parallel_train.c"
+      "src/ck_parallel_train.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "call_abi": {
@@ -132,7 +134,8 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_wide_frozen_adjoint.py"
+      "tests/test_v8_wide_frozen_adjoint.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ],
     "oracle": "Independent FP64 matrix product on identical FP32 operands with cancellation-sensitive tails."
   },

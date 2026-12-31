@@ -253,29 +253,38 @@
       }
     ]
   },
-  "numerical_capabilities": [{
-    "contract_id": "routed_relu2_iq4_nl_fp64_dot_fp32_route_ordered",
-    "status": "validated",
-    "phases": ["prefill", "decode"],
-    "function": "routed_relu2_experts_checked_iq4_nl",
-    "explicit_selector": true,
-    "implementation": {
-      "isa_dispatch": "scalar",
-      "threading": {
-        "runtime": "serial",
-        "work_partition": ["serial"],
-        "dispatch": ["inline"],
-        "reduction_order_effect": "contract_defined"
+  "numerical_capabilities": [
+    {
+      "contract_id": "routed_relu2_iq4_nl_fp64_dot_fp32_route_ordered",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "routed_relu2_experts_checked_iq4_nl",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
       }
-    },
-    "arithmetic": {
-      "partial_accumulator": "fp64",
-      "merge_order": "none",
-      "deterministic": true,
-      "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "serial"
     }
-  }],
+  ],
   "call_constant_contract": {
     "shape_symbols": {
       "R": "rows",
@@ -286,17 +295,56 @@
       "W": "work_elements"
     },
     "buffer_spans": [
-      {"pointer": "hidden", "elements": "hidden_elements", "rows": "rows", "width": "width", "element_bytes": 4},
-      {"pointer": "ids", "elements": "id_elements", "rows": "rows", "width": "top_k", "element_bytes": 4},
-      {"pointer": "route_weights", "elements": "route_elements", "rows": "rows", "width": "top_k", "element_bytes": 4},
-      {"pointer": "output", "elements": "output_elements", "rows": "rows", "width": "width", "element_bytes": 4},
-      {"pointer": "up", "elements": "up_bytes", "rows": 1, "width": "up_bytes", "element_bytes": 1, "storage_dtype": "iq4_nl"},
-      {"pointer": "down", "elements": "down_bytes", "rows": 1, "width": "down_bytes", "element_bytes": 1, "storage_dtype": "iq4_nl"}
+      {
+        "pointer": "hidden",
+        "elements": "hidden_elements",
+        "rows": "rows",
+        "width": "width",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "ids",
+        "elements": "id_elements",
+        "rows": "rows",
+        "width": "top_k",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "route_weights",
+        "elements": "route_elements",
+        "rows": "rows",
+        "width": "top_k",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "rows",
+        "width": "width",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "up",
+        "elements": "up_bytes",
+        "rows": 1,
+        "width": "up_bytes",
+        "element_bytes": 1,
+        "storage_dtype": "iq4_nl"
+      },
+      {
+        "pointer": "down",
+        "elements": "down_bytes",
+        "rows": 1,
+        "width": "down_bytes",
+        "element_bytes": 1,
+        "storage_dtype": "iq4_nl"
+      }
     ]
   },
   "tests": {
     "unit": [
-      "tests/test_v8_routed_relu2_iq4_nl.py"
+      "tests/test_v8_routed_relu2_iq4_nl.py",
+      "tests/test_v8_nemotron_iq4_moe_block.py"
     ]
   },
   "notes": "Packed GGML IQ4_NL blocks for both matrices, FP32 activations, ordered FP64 dots rounded to FP32, ReLU-squared, and ordered FP32 route reduction. Scalar compatibility baseline; no activation quantization or weight materialization."

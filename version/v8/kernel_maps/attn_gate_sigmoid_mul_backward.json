@@ -8,28 +8,98 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "d_out", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gradient of gated attention output"},
-    {"name": "x", "dtype": "fp32", "shape": ["R", "D"], "desc": "Attention output rows"},
-    {"name": "gate", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gate rows"}
+    {
+      "name": "d_out",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gradient of gated attention output",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Attention output rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gate rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "d_x", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gradient wrt attention output"},
-    {"name": "d_gate", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gradient wrt gate rows"}
+    {
+      "name": "d_x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gradient wrt attention output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "d_gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gradient wrt gate rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["R", "D"],
+  "dims": [
+    "R",
+    "D"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
     "strategies": [
       {
         "name": "row",
         "partition_dim": "R",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Each token row gradient can be computed independently."
       }
     ]
@@ -37,17 +107,32 @@
   "constraints": {
     "notes": "Backward for the fused qwen3.5 full-attention gate."
   },
-  "modes": {"inference": false, "training": true, "backward": true},
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
   "impl": {
     "function": "attn_gate_sigmoid_mul_backward",
     "c_declaration": "void attn_gate_sigmoid_mul_backward(const float *d_out, const float *x, const float *gate, float *d_x, float *d_gate, int rows, int num_heads, int state_dim);",
-    "sources": ["src/kernels/hybrid_attention_kernels.c"],
+    "sources": [
+      "src/kernels/hybrid_attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_attn_gate_sigmoid_mul.py"],
+    "unit": [
+      "unittest/test_attn_gate_sigmoid_mul.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -57,5 +142,63 @@
       }
     ]
   },
-  "notes": "Backward kernel for qwen3.5 full-attention gate sigmoid multiply."
+  "notes": "Backward kernel for qwen3.5 full-attention gate sigmoid multiply.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_out",
+        "source": "activation:d_out",
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "d_x",
+        "source": "output:d_x",
+        "cast": "float*",
+        "ports": [
+          "output:d_x"
+        ]
+      },
+      {
+        "name": "d_gate",
+        "source": "output:d_gate",
+        "cast": "float*",
+        "ports": [
+          "output:d_gate"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "operation_interface": "attn_gate_sigmoid_mul_backward.attn_gate_sigmoid_mul_backward_f32.v1"
 }

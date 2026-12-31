@@ -11,28 +11,55 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
-      "desc": "Query tensor [num_heads, num_tokens, head_dim] to be normalized in-place"
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Query tensor [num_heads, num_tokens, head_dim] to be normalized in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
     {
       "name": "q_gamma",
       "dtype": "fp32",
-      "shape": ["D"],
-      "desc": "Q norm gamma weights [head_dim], shared across all heads"
+      "shape": [
+        "D"
+      ],
+      "desc": "Q norm gamma weights [head_dim], shared across all heads",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
-      "desc": "Query tensor after per-head RMSNorm (in-place)"
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "desc": "Query tensor after per-head RMSNorm (in-place)",
+      "alias_of": "input:q",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
-  "dims": ["H", "T", "D"],
+  "dims": [
+    "H",
+    "T",
+    "D"
+  ],
   "params": [
     {
       "name": "eps",
@@ -43,9 +70,16 @@
   "impl": {
     "function": "q_norm_forward",
     "c_declaration": "void q_norm_forward(float *q, const float *q_gamma, int num_heads, int num_tokens, int head_dim, float eps);",
-    "sources": ["src/kernels/qk_norm_kernels.c"],
+    "sources": [
+      "src/kernels/qk_norm_kernels.c",
+      "src/kernels/rmsnorm_kernels.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
@@ -55,7 +89,54 @@
         "command": ".venv/bin/python unittest/test_gemma4_assistant_kernels.py",
         "tolerance": "2e-6"
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "Gemma4 assistant q-only shared-KV attention normalizes Q without a separate K projection."
+  "notes": "Gemma4 assistant q-only shared-KV attention normalizes Q without a separate K projection.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "cast": "const float*",
+        "name": "q_gamma",
+        "source": "weight_f:q_norm",
+        "ports": [
+          "weight:q_gamma"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "q_norm.q_norm_forward.v1"
 }

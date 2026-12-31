@@ -360,6 +360,103 @@ def _audit_gradient_paths(forward, backward, trainability):
     return issues
 
 
+def validate_circuit_stitch(forward, backward, tensors, kernels):
+    """Trace checked training calls in execution order, including fan-out reductions."""
+    seeds = [op for op in backward if op.get("role") == "loss_seed" and op.get("map_call")]
+    if len(seeds) != 1 or seeds[0] is not backward[0]:
+        raise ValueError("checked training requires one leading loss seed")
+    ids = [op["op_id"] for op in forward + backward]
+    if any(type(i) is not int or i < 0 for i in ids) or ids != sorted(set(ids)):
+        raise ValueError("training call identities must be unique and ordered")
+    by_id = {op["op_id"]: op for op in forward}
+    trainable = {tid: meta.get("requires_grad", True) for tid, meta in tensors.items()
+                 if meta.get("kind") == "weight"}
+    issues = _audit_gradient_paths(forward, backward, trainable)
+    if issues:
+        raise ValueError("; ".join(issues))
+    producers = {}
+    for op in forward:
+        flow = op["dataflow"]
+        for ref in flow["inputs"].values():
+            tid = ref["tensor"]
+            if tid not in tensors or (tensors[tid]["kind"] == "activation" and tid not in producers):
+                raise ValueError(f"training read before producer: {tid}")
+            if any(ref.get(key) is not None and ref[key] != tensors[tid].get(key)
+                   for key in ("shape", "dtype", "numel", "requires_grad")):
+                raise ValueError(f"training input metadata mismatch: {tid}")
+        for ref in flow["outputs"].values():
+            tid = ref["tensor"]
+            if tid in producers or tid not in tensors or tensors[tid]["kind"] in ("input", "weight"):
+                raise ValueError(f"invalid training producer: {tid}")
+            producers[tid] = op["op_id"]
+
+    seed = seeds[0]
+    contract = kernels[seed["kernel_id"]]["training_contract"]["loss_seed"]
+    root = seed["dataflow"]["inputs"][contract["gradient_input"]]["tensor"]
+    root_grad = seed["dataflow"]["outputs"][contract["gradient_output"]]["tensor"]
+
+    def gradient(tid):
+        return "grad.act." + _sanitize_tensor_id(tid)
+
+    if producers.get(root) != seed["forward_ref"] or gradient(root) != root_grad:
+        raise ValueError("loss seed does not match its forward producer")
+    ready = {root_grad}
+    consumed = set()
+    contributions = {}
+    for op in backward[1:]:
+        fid = op["forward_ref"]
+        if fid not in by_id:
+            raise ValueError(f"unknown training forward reference {fid}")
+        fwd = by_id[fid]
+        inputs = op["dataflow"]["inputs"]
+        outputs = op["dataflow"]["outputs"]
+        if op["op"] == "grad_accumulate":
+            src = inputs["src"]["tensor"]
+            dst = outputs["dst"]["tensor"]
+            if (inputs["dst"]["tensor"] != dst or contributions.pop((fid, src), None) != dst
+                    or op["kernel_id"] != "gradient_accumulate_f32"):
+                raise ValueError(f"unexpected or duplicate gradient contribution {src} -> {dst}")
+            if dst in consumed:
+                raise ValueError(f"late gradient contribution after VJP read: {dst}")
+            if tensors[src]["numel"] != tensors[dst]["numel"]:
+                raise ValueError(f"gradient extent mismatch: {src} -> {dst}")
+            ready.add(dst)
+            continue
+        if not op.get("grad_rule"):
+            raise ValueError(f"missing reverse rule for op {fid}")
+        for ref in inputs.values():
+            tid = ref["tensor"]
+            if "from_forward_output" in ref or ref.get("kind") == "grad_activation":
+                port = ref.get("from_forward_output")
+                target = fwd["dataflow"]["outputs"].get(port, {}).get("tensor")
+                if not target or tid != gradient(target) or tid not in ready:
+                    raise ValueError(f"missing or misrouted output gradient at op {fid}: {tid}")
+                consumed.add(tid)
+            for key, pool in (("from_saved", "save_for_backward"), ("from_saved_weight", "weights")):
+                if key in ref and fwd.get(pool, {}).get(ref[key], {}).get("tensor") != tid:
+                    raise ValueError(f"misrouted saved operand at op {fid}: {tid}")
+        for ref in outputs.values():
+            if ref.get("kind") == "tmp_grad_activation":
+                target = fwd["dataflow"]["inputs"][ref["target_input"]]
+                if target.get("requires_grad") is False:
+                    continue
+                destination = gradient(target["tensor"])
+            elif ref.get("kind") == "tmp_grad_weight":
+                target = fwd["weights"][ref["target_weight"]]
+                destination = "grad.weight." + _sanitize_tensor_id(target.get("name", ref["target_weight"]))
+            else:
+                continue
+            contributions[fid, ref["tensor"]] = destination
+    if root_grad not in consumed:
+        raise ValueError("loss gradient never reaches a reverse operation")
+    if contributions:
+        raise ValueError(f"unconsumed gradient contributions: {sorted(contributions)}")
+    for tid, fid in producers.items():
+        if by_id[fid].get("requires_grad") and gradient(tid) in ready and gradient(tid) not in consumed:
+            raise ValueError(f"VJP never reads the accumulated gradient for {tid}")
+    return sorted(consumed)
+
+
 def synthesize_ir2_backward(
     ir1: Dict[str, Any],
     registry: Dict[str, Any],
@@ -1365,6 +1462,8 @@ def synthesize_ir2_backward(
         if semantic_properties:
             op["authored_semantic_properties"] = semantic_properties
 
+    if explicit_loss is not None and strict and not allow_partial and not issues:
+        validate_circuit_stitch(forward_ops, backward_ops, tensors, kernels)
     if strict and issues:
         raise RuntimeError("IR2 backward synthesis failed:\n- " + "\n- ".join(issues))
 

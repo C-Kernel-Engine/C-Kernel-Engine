@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -28,7 +32,11 @@
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -39,7 +47,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -83,7 +95,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -98,5 +111,51 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dt",
+        "source": "activation:dt",
+        "cast": "const float*",
+        "ports": [
+          "input:dt"
+        ]
+      },
+      {
+        "name": "dt_bias",
+        "source": "weight:mamba_dt_bias",
+        "cast": "const float*",
+        "ports": [
+          "weight:dt_bias"
+        ]
+      },
+      {
+        "name": "dt_out",
+        "source": "output:dt_out",
+        "cast": "float*",
+        "ports": [
+          "output:dt_out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:mamba_num_heads"
+      },
+      {
+        "name": "dt_min",
+        "source": "dim:mamba_dt_min"
+      },
+      {
+        "name": "dt_max",
+        "source": "dim:mamba_dt_max"
+      }
+    ]
+  },
+  "operation_interface": "mamba_dt_softplus.mamba2_dt_softplus_f32.v1"
 }

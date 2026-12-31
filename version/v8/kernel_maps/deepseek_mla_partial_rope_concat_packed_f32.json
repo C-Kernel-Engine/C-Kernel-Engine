@@ -20,7 +20,11 @@
         "T",
         "H",
         "Dk+Dr"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_nope",
@@ -29,7 +33,11 @@
         "T",
         "H",
         "Dk"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "kv_a_packed",
@@ -37,7 +45,11 @@
       "shape": [
         "T",
         "R+Dr"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "cos",
@@ -45,7 +57,11 @@
       "shape": [
         "T",
         "Dr/2"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "sin",
@@ -53,7 +69,11 @@
       "shape": [
         "T",
         "Dr/2"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -64,6 +84,13 @@
         "T",
         "H",
         "Dk+Dr"
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "may_alias": [
+        "input:q_packed"
       ]
     },
     {
@@ -73,7 +100,11 @@
         "T",
         "H",
         "Dk+Dr"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -99,7 +130,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_deepseek_reference_kernels.py"
+      "unittest/test_deepseek_reference_kernels.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -109,5 +141,88 @@
       }
     ]
   },
-  "notes": "Reusable scalar reference for interleaved DeepSeek-V3-style MLA partial RoPE assembly from packed q_proj [q_nope|q_pe] and packed kv_a_proj [compressed_kv|k_pe]. The generic partial_rope_concat op is shared by Kimi and Instella when their layout and arithmetic contracts match."
+  "notes": "Reusable scalar reference for interleaved DeepSeek-V3-style MLA partial RoPE assembly from packed q_proj [q_nope|q_pe] and packed kv_a_proj [compressed_kv|k_pe]. The generic partial_rope_concat op is shared by Kimi and Instella when their layout and arithmetic contracts match.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_packed",
+        "source": "activation:q_packed",
+        "cast": "const float*",
+        "ports": [
+          "input:q_packed"
+        ]
+      },
+      {
+        "name": "k_nope",
+        "source": "activation:k_nope",
+        "cast": "const float*",
+        "ports": [
+          "input:k_nope"
+        ]
+      },
+      {
+        "name": "kv_a_packed",
+        "source": "activation:kv_a_packed",
+        "cast": "const float*",
+        "ports": [
+          "input:kv_a_packed"
+        ]
+      },
+      {
+        "name": "cos",
+        "source": "runtime:rope_cos_mla_positioned",
+        "cast": "const float*",
+        "ports": [
+          "input:cos"
+        ]
+      },
+      {
+        "name": "sin",
+        "source": "runtime:rope_sin_mla_positioned",
+        "cast": "const float*",
+        "ports": [
+          "input:sin"
+        ]
+      },
+      {
+        "name": "query",
+        "source": "output:query",
+        "cast": "float*",
+        "ports": [
+          "output:query"
+        ]
+      },
+      {
+        "name": "key",
+        "source": "output:key",
+        "cast": "float*",
+        "ports": [
+          "output:key"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:_m"
+      },
+      {
+        "name": "heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "kv_lora_rank",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_head_dim"
+      },
+      {
+        "name": "qk_rope_dim",
+        "source": "dim:qk_rope_head_dim"
+      }
+    ]
+  },
+  "operation_interface": "partial_rope_concat.deepseek_mla_partial_rope_concat_packed_f32.v1",
+  "weights": []
 }

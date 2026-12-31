@@ -238,6 +238,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
       - name: Test documentation policy
         run: |
           python3 -m unittest discover -s tests -p test_documentation_policy.py
@@ -323,10 +327,13 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install Intel SDE for Sapphire Rapids replays
+        run: bash scripts/install_sde_replay.sh
+
       - name: Provide LP64 CBLAS for the checked TabPFN projection
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libblas3
+          sudo apt-get install -y libblas3 gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
           python -c "import ctypes, ctypes.util; ctypes.CDLL(ctypes.util.find_library('blas')).cblas_sgemm"
 
       - name: Install Python dependencies
@@ -367,6 +374,8 @@ jobs:
           echo ""
           echo "=== Built libraries ==="
           ls -la build/*.so 2>/dev/null || echo "No .so files"
+
+      - uses: ./.github/actions/onednn-replay
 
       - name: Check quantized projection panels and planner
         run: |
@@ -1217,6 +1226,22 @@ jobs:
         continue-on-error: true
         run: make coverage-report COVERAGE_REPORT=build/nightly_report.json
 
+      - name: Compile public bindings and publish the daily source inventory
+        id: kernel_sources
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libc6-dev-arm64-cross clang
+          headers=$(mktemp -d)
+          python -m pip install --no-deps --target "$headers" mkl-include==2026.0.0
+          python -m pytest -q tests/test_kernel_representation.py tests/test_nightly_kernel_coverage.py
+          python -I -S scripts/check_kernel_representation.py HEAD^ HEAD --out build/coverage/standards
+          C_INCLUDE_PATH="$headers/include" python -E -S scripts/check_kernel_source_abi.py
+          python scripts/nightly_kernel_coverage.py --report docs/site/site/nightly-results/latest.json | tee -a "$GITHUB_STEP_SUMMARY"
+          cp docs/site/site/nightly-results/latest.json build/nightly_report.json
+
       - name: Clean regression run artifacts
         if: always()
         run: |
@@ -1365,6 +1390,7 @@ jobs:
             --fast-regression-outcome "${REGRESSION_OUTCOME:-skipped}"
 
           test "${{ steps.kernel_oracles.outcome }}" = success
+          test "${{ steps.kernel_sources.outcome }}" = success
 
   whisper-long-audio:
     name: Whisper ${{ matrix.model }} five-minute E2E

@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Gradient buffer to clip in-place"
+      "desc": "Gradient buffer to clip in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -29,7 +33,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Clipped gradient buffer"
+      "desc": "Clipped gradient buffer",
+      "alias_of": "input:grad",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -67,7 +76,9 @@
     "function": "gradient_clip_norm_f32",
     "c_declaration": "float gradient_clip_norm_f32(float *grad, size_t numel, float max_norm);",
     "sources": [
-      "src/kernels/optimizer_kernels.c"
+      "src/kernels/optimizer_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -75,7 +86,8 @@
         "requires": [],
         "compile_flags": []
       }
-    ]
+    ],
+    "replay_return": "float"
   },
   "tests": {
     "parity": [
@@ -85,8 +97,34 @@
         "tolerance": "1e-5",
         "notes": "Clip norm behavior and returned norm."
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "FP32 gradient norm clip kernel."
+  "notes": "FP32 gradient norm clip kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "source": "output:grad",
+        "cast": "float*",
+        "ports": [
+          "input:grad",
+          "output:grad"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "max_norm",
+        "source": "runtime:max_grad_norm"
+      }
+    ]
+  },
+  "operation_interface": "optimizer.gradient_clip_norm_f32.v1",
+  "weights": []
 }
-

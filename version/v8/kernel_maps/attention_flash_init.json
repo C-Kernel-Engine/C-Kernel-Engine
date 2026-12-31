@@ -1,0 +1,68 @@
+{
+  "id": "attention_flash_init",
+  "op": "lifecycle",
+  "operation_interface": "lifecycle.attention_flash_init.v1",
+  "variant": "attention_flash_init",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_flash_init",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "none"
+  },
+  "inputs": [],
+  "outputs": [],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "max_context",
+    "max_heads",
+    "max_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_flash_init",
+    "c_declaration": "void attention_flash_init(int max_context, int max_heads, int max_head_dim);",
+    "sources": [
+      "src/kernels/attention_flash_true.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "max_context",
+        "source": "dim:max_context"
+      },
+      {
+        "name": "max_heads",
+        "source": "dim:max_heads"
+      },
+      {
+        "name": "max_head_dim",
+        "source": "dim:max_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lifecycle_leaf_replay.py"
+    ],
+    "oracle": "Lifecycle behavior in tests/test_v8_lifecycle_leaf_replay.py::test_lifecycle_leaf[attention_flash_init]"
+  },
+  "lifecycle": {
+    "action": "init",
+    "companion": "attention_flash_decode"
+  }
+}

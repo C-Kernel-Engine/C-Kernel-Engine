@@ -7,27 +7,129 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["tokens", "2*dim"], "desc": "Input tensor [tokens, 2*dim], split into [a, b] along last dim"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "2*dim"
+      ],
+      "desc": "Input tensor [tokens, 2*dim], split into [a, b] along last dim",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["tokens", "dim"], "desc": "Output tensor [tokens, dim], where out = GELU(a) * b"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "desc": "Output tensor [tokens, dim], where out = GELU(a) * b",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
-  "dims": ["tokens", "dim"],
+  "dims": [
+    "tokens",
+    "dim"
+  ],
   "params": [],
   "impl": {
     "function": "geglu_forward_fp32",
     "c_declaration": "void geglu_forward_fp32(const float *x, float *out, int tokens, int dim);",
-    "sources": ["src/kernels/geglu_kernels.c"],
+    "sources": [
+      "src/kernels/geglu_kernels.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gelu_kernels.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_geglu.py"],
+    "unit": [
+      "unittest/test_geglu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": []
   },
-  "notes": "GeGLU activation: out = GELU(a) * b where input is split along last dimension. Used in LLaMA, Mistral, and other modern LLMs."
+  "notes": "GeGLU activation: out = GELU(a) * b where input is split along last dimension. Used in LLaMA, Mistral, and other modern LLMs.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "geglu.geglu_forward_fp32.v1",
+  "weights": []
 }

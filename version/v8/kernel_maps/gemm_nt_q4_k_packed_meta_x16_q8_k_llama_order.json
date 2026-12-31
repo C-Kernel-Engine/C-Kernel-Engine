@@ -1,0 +1,154 @@
+{
+  "id": "gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order",
+  "op": "gemm",
+  "operation_interface": "gemm.gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order.v1",
+  "variant": "gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "u8",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A_q8",
+      "dtype": "q8_k",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B_packed_x8",
+      "dtype": "u8",
+      "shape": [
+        "(N + 7) / 8",
+        "K / 256",
+        "1192"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order",
+    "c_declaration": "void gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A_q8",
+        "cast": "const void *",
+        "source": "activation:A_q8",
+        "ports": [
+          "input:A_q8"
+        ]
+      },
+      {
+        "name": "B_packed_x8",
+        "cast": "const void *",
+        "source": "weight:B_packed_x8",
+        "ports": [
+          "weight:B_packed_x8"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "activation:bias",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_tiles_leaf_replay.py"
+    ],
+    "oracle": "Independent tile reference in tests/test_v8_tiles_leaf_replay.py::test_tiles_leaf[gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order]"
+  }
+}

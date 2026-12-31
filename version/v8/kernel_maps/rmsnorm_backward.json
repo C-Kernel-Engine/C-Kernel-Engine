@@ -20,7 +20,11 @@
         "T",
         "E"
       ],
-      "desc": "Gradient from next op [tokens, embed_dim]"
+      "desc": "Gradient from next op [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "input",
@@ -29,7 +33,11 @@
         "T",
         "E"
       ],
-      "desc": "Forward input activations [tokens, embed_dim]"
+      "desc": "Forward input activations [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "gamma",
@@ -37,7 +45,11 @@
       "shape": [
         "E"
       ],
-      "desc": "RMSNorm scale weights"
+      "desc": "RMSNorm scale weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "rstd_cache",
@@ -45,7 +57,11 @@
       "shape": [
         "T"
       ],
-      "desc": "Cached reciprocal std from forward"
+      "desc": "Cached reciprocal std from forward",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -56,7 +72,11 @@
         "T",
         "E"
       ],
-      "desc": "Gradient w.r.t. input"
+      "desc": "Gradient w.r.t. input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_gamma",
@@ -64,7 +84,11 @@
       "shape": [
         "E"
       ],
-      "desc": "Gradient w.r.t. gamma weights"
+      "desc": "Gradient w.r.t. gamma weights",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -99,7 +123,8 @@
     "function": "rmsnorm_backward",
     "c_declaration": "void rmsnorm_backward(const float *d_output, const float *input, const float *gamma, const float *rstd_cache, float *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim);",
     "sources": [
-      "src/kernels/rmsnorm_kernels.c"
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -110,7 +135,10 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_rmsnorm.py"],
+    "unit": [
+      "unittest/test_rmsnorm.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -120,6 +148,72 @@
       }
     ]
   },
-  "notes": "RMSNorm backward kernel for v7 training IR."
+  "notes": "RMSNorm backward kernel for v7 training IR.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "weight_f:gamma",
+        "cast": "const float*",
+        "ports": [
+          "input:gamma"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "source": "activation:rstd_cache",
+        "cast": "const float*",
+        "ports": [
+          "input:rstd_cache"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float*",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_gamma",
+        "source": "output:d_gamma",
+        "cast": "float*",
+        "ports": [
+          "output:d_gamma"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      }
+    ]
+  },
+  "operation_interface": "rmsnorm.rmsnorm_backward.v1",
+  "weights": []
 }
-

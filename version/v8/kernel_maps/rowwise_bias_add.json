@@ -11,34 +11,99 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Token-major activation stream [rows, dim] (in-place)"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Token-major activation stream [rows, dim] (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
     {
       "name": "bias",
       "dtype": "fp32",
-      "shape": ["E"],
-      "desc": "Bias vector [dim]"
+      "shape": [
+        "E"
+      ],
+      "desc": "Bias vector [dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Bias-added activation stream"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Bias-added activation stream",
+      "alias_of": "input:x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
-  "dims": ["rows", "dim"],
+  "dims": [
+    "rows",
+    "dim"
+  ],
   "impl": {
     "function": "rowwise_bias_add",
     "c_declaration": "void rowwise_bias_add(float *x, const float *bias, int rows, int dim);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Apply a single bias vector across each row of a token-major activation matrix."
+  "notes": "Apply a single bias vector across each row of a token-major activation matrix.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "x",
+        "source": "output:x",
+        "ports": [
+          "input:x",
+          "output:x"
+        ]
+      },
+      {
+        "cast": "const float*",
+        "name": "bias",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "rowwise_bias_add.rowwise_bias_add.v1"
 }

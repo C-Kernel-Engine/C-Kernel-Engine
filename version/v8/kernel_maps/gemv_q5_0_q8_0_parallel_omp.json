@@ -1,6 +1,11 @@
 {
   "numerical_contract": "q5_0_q8_0_block_dot_fp32_decode",
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "gemv_q5_0_q8_0_parallel_omp",
   "op": "gemv",
   "variant": "q5_0_w_q8_0_a_fp32_out_parallel_omp",
@@ -12,19 +17,58 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "q8_0", "shape": ["K"], "desc": "Input vector [K] (quantized q8_0)"}
+    {
+      "name": "x",
+      "dtype": "q8_0",
+      "shape": [
+        "K"
+      ],
+      "desc": "Input vector [K] (quantized q8_0)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    }
   ],
   "weights": [
-    {"name": "W", "dtype": "q5_0", "shape": ["M", "K"], "desc": "Weight matrix [M, K] row-major"}
+    {
+      "name": "W",
+      "dtype": "q5_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Weight matrix [M, K] row-major",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "y", "dtype": "fp32", "shape": ["M"], "desc": "Output vector [M] = W @ x"}
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "K"],
+  "dims": [
+    "M",
+    "K"
+  ],
   "parallelization": {
-    "supported": ["output"],
+    "supported": [
+      "output"
+    ],
     "strategies": [
       {
         "name": "openmp_rows",
@@ -34,14 +78,61 @@
     ]
   },
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q5_0 uses 32-value blocks; K should be a multiple of 32."
   },
   "impl": {
     "function": "gemv_q5_0_q8_0_parallel_omp",
     "c_declaration": "void gemv_q5_0_q8_0_parallel_omp(float *y, const void *W, const void *x_q8, int M, int K);",
-    "sources": ["src/kernels/gemv_omp.c"],
+    "sources": [
+      "src/kernels/gemv_omp.c",
+      "src/kernels/gemm_kernels_q5_0.c"
+    ],
     "requires_flags": ["-fopenmp"]
   },
-  "notes": "OpenMP-parallel version of gemv_q5_0_q8_0 for single-stream decode throughput."
+  "notes": "OpenMP-parallel version of gemv_q5_0_q8_0 for single-stream decode throughput.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "W",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "x_q8",
+        "source": "activation:x",
+        "cast": "const void *",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "gemv.gemv_q5_0_q8_0_parallel_omp.v1"
 }

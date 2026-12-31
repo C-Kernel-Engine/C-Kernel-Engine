@@ -15,7 +15,11 @@
         "T",
         "E"
       ],
-      "desc": "Assistant/MTP hidden stream, scaled in place."
+      "desc": "Assistant/MTP hidden stream, scaled in place.",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -25,7 +29,11 @@
       "shape": [
         1
       ],
-      "desc": "Per-layer assistant output scalar."
+      "desc": "Per-layer assistant output scalar.",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -36,7 +44,12 @@
         "T",
         "E"
       ],
-      "desc": "Scaled assistant/MTP hidden stream."
+      "desc": "Scaled assistant/MTP hidden stream.",
+      "alias_of": "input:hidden",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -59,7 +72,46 @@
         "command": ".venv/bin/python unittest/test_gemma4_assistant_kernels.py",
         "tolerance": "1e-7"
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "Gemma4 assistant/MTP drafter layer scalar. This is intentionally separate from the main Gemma4 per-layer embedding kernel because the assistant path bridges from/to the backbone hidden stream."
+  "notes": "Gemma4 assistant/MTP drafter layer scalar. This is intentionally separate from the main Gemma4 per-layer embedding kernel because the assistant path bridges from/to the backbone hidden stream.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "hidden",
+        "source": "activation:hidden",
+        "ports": [
+          "input:hidden",
+          "output:hidden"
+        ]
+      },
+      {
+        "cast": "const float*",
+        "name": "scale",
+        "source": "weight_f:layer_output_scale",
+        "ports": [
+          "weight:scale"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "assistant_layer_scale.assistant_layer_scale_forward.v1"
 }

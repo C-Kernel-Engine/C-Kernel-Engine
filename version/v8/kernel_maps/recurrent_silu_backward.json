@@ -7,30 +7,141 @@
     "training": true,
     "backward": true
   },
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "d_out", "dtype": "fp32", "shape": ["R", "D"]},
-    {"name": "x", "dtype": "fp32", "shape": ["R", "D"]}
+    {
+      "name": "d_out",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [],
   "activations": [],
-  "outputs": [{"name": "d_x", "dtype": "fp32", "shape": ["R", "D"]}],
+  "outputs": [
+    {
+      "name": "d_x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
+  ],
   "scratch": [],
-  "dims": ["R", "D"],
+  "dims": [
+    "R",
+    "D"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
-    "strategies": [{"name": "row", "partition_dim": "R", "param_style": "range", "range": {"min_chunk": 1}}]
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
+    "strategies": [
+      {
+        "name": "row",
+        "partition_dim": "R",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
+    ]
   },
   "impl": {
     "function": "recurrent_silu_backward",
     "c_declaration": "void recurrent_silu_backward(const float *d_out, const float *x, float *d_x, int rows, int dim);",
-    "sources": ["src/kernels/recurrent_gate_kernels.c"],
-    "variants": [{"name": "ref", "requires": [], "compile_flags": []}]
+    "sources": [
+      "src/kernels/recurrent_gate_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_recurrent_silu.py"],
-    "parity": [{"kind": "pytorch", "command": ".venv/bin/python unittest/test_recurrent_silu.py", "tolerance": "5e-5"}]
-  }
+    "unit": [
+      "unittest/test_recurrent_silu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
+    "parity": [
+      {
+        "kind": "pytorch",
+        "command": ".venv/bin/python unittest/test_recurrent_silu.py",
+        "tolerance": "5e-5"
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_out",
+        "source": "activation:d_out",
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "d_x",
+        "source": "output:d_x",
+        "cast": "float*",
+        "ports": [
+          "output:d_x"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:ssm_conv_channels"
+      }
+    ]
+  },
+  "operation_interface": "recurrent_silu.recurrent_silu_backward_f32.v1"
 }

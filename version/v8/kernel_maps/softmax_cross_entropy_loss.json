@@ -20,7 +20,11 @@
         "T",
         "V"
       ],
-      "desc": "Logits [tokens, vocab_size]"
+      "desc": "Logits [tokens, vocab_size]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "targets",
@@ -28,7 +32,11 @@
       "shape": [
         "T"
       ],
-      "desc": "Target token ids [tokens]; ignore_index = -100"
+      "desc": "Target token ids [tokens]; ignore_index = -100",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -39,7 +47,11 @@
         "T",
         "V"
       ],
-      "desc": "Gradient w.r.t. logits"
+      "desc": "Gradient w.r.t. logits",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "loss_out",
@@ -47,7 +59,11 @@
       "shape": [
         "1"
       ],
-      "desc": "Scalar mean loss output over non-ignored targets"
+      "desc": "Scalar mean loss output over non-ignored targets",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -80,7 +96,8 @@
     "function": "softmax_cross_entropy_loss",
     "c_declaration": "void softmax_cross_entropy_loss(const float *logits, const int32_t *targets, int tokens, int vocab_size, float *d_logits, float *loss_out);",
     "sources": [
-      "src/kernels/loss_kernels.c"
+      "src/kernels/loss_kernels.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -91,7 +108,10 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_cross_entropy.py"],
+    "unit": [
+      "unittest/test_cross_entropy.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -101,5 +121,52 @@
       }
     ]
   },
-  "notes": "Softmax cross-entropy forward + dlogits kernel for v7 training (index-target mean reduction aligned to PyTorch ignore_index semantics)."
+  "notes": "Softmax cross-entropy forward + dlogits kernel for v7 training (index-target mean reduction aligned to PyTorch ignore_index semantics).",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "source": "activation:logits",
+        "cast": "const float*",
+        "ports": [
+          "input:logits"
+        ]
+      },
+      {
+        "name": "targets",
+        "source": "activation:targets",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:targets"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "d_logits",
+        "source": "output:d_logits",
+        "cast": "float*",
+        "ports": [
+          "output:d_logits"
+        ]
+      },
+      {
+        "name": "loss_out",
+        "source": "output:loss_out",
+        "cast": "float*",
+        "ports": [
+          "output:loss_out"
+        ]
+      }
+    ]
+  },
+  "operation_interface": "softmax.softmax_cross_entropy_loss.v1",
+  "weights": []
 }

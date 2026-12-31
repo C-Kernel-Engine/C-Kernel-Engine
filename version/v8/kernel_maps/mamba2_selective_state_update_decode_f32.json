@@ -21,7 +21,11 @@
         "H",
         "D",
         "S"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -30,7 +34,11 @@
         "R",
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "dt",
@@ -38,7 +46,11 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "B",
@@ -47,7 +59,11 @@
         "R",
         "G",
         "S"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "C",
@@ -56,7 +72,11 @@
         "R",
         "G",
         "S"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -65,14 +85,22 @@
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "D",
       "dtype": "fp32",
       "shape": [
         "H"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -85,7 +113,11 @@
         "H",
         "D",
         "S"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "y",
@@ -94,7 +126,11 @@
         "R",
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -141,7 +177,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -156,5 +193,103 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "state_in",
+        "source": "activation:state_in",
+        "cast": "const float *",
+        "ports": [
+          "input:state_in"
+        ]
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float *",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "dt",
+        "source": "activation:dt",
+        "cast": "const float *",
+        "ports": [
+          "input:dt"
+        ]
+      },
+      {
+        "name": "a",
+        "source": "weight:A",
+        "cast": "const float *",
+        "ports": [
+          "weight:A"
+        ]
+      },
+      {
+        "name": "b",
+        "source": "activation:B",
+        "cast": "const float *",
+        "ports": [
+          "input:B"
+        ]
+      },
+      {
+        "name": "c",
+        "source": "activation:C",
+        "cast": "const float *",
+        "ports": [
+          "input:C"
+        ]
+      },
+      {
+        "name": "d",
+        "source": "weight:D",
+        "cast": "const float *",
+        "ports": [
+          "weight:D"
+        ]
+      },
+      {
+        "name": "state_out",
+        "source": "output:state_out",
+        "cast": "float *",
+        "ports": [
+          "output:state_out"
+        ]
+      },
+      {
+        "name": "y",
+        "source": "output:y",
+        "cast": "float *",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:state_dim"
+      },
+      {
+        "name": "num_groups",
+        "source": "dim:num_groups"
+      }
+    ]
+  },
+  "operation_interface": "mamba_selective_state_update_decode.mamba2_selective_state_update_decode_f32.v1"
 }

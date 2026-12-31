@@ -66,6 +66,7 @@ from .circuits import (
 )
 from .providers import (
     CIRCUIT_BOUND_PROVIDER_OPS,
+    EXACT_TEMPLATE_PROVIDER_OPS,
     _attention_contract_is_causal,
     _require_circuit_kernel_mapping,
     _validate_circuit_bound_provider,
@@ -992,7 +993,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         # Contract-bearing operations are selected before GraphIR is built.
         # Legacy template overrides and heuristic dispatch are not consulted.
         resolved_plan = numerical_contract_by_template_op.get(op)
-        if op in CIRCUIT_BOUND_PROVIDER_OPS:
+        if op in CIRCUIT_BOUND_PROVIDER_OPS + EXACT_TEMPLATE_PROVIDER_OPS:
             kernel_id = _require_circuit_kernel_mapping(
                 template_kernels,
                 op,
@@ -1021,28 +1022,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         # Template-specified kernel overrides (keeps IR dumb and data-driven)
         if op == "rope_qk":
             return [_resolve_rope_qk_kernel(config, template_kernels, mode)]
-        if op == "rope_q":
-            override = str(template_kernels.get("rope_q", "") or "").strip()
-            if not override:
-                raise RuntimeError("HARD KERNEL RESOLUTION FAULT: rope_q requires an exact circuit kernel mapping.")
-            return [override]
-        if op == "mrope_qk":
-            override = str(template_kernels.get("mrope_qk", "") or "").strip()
-            if not override:
-                raise RuntimeError("HARD KERNEL RESOLUTION FAULT: mrope_qk requires an exact circuit kernel mapping.")
-            return [override]
         if op == "position_embeddings":
             return [_resolve_position_embeddings_kernel(config, template_kernels)]
-        if op == "kv_cache_store_shared_q":
-            override = str(template_kernels.get(op, "") or "").strip()
-            if not override:
-                raise RuntimeError(f"HARD KERNEL RESOLUTION FAULT: {op} requires an exact circuit kernel mapping.")
-            return [override]
-        if op == "assistant_layer_scale":
-            override = str(template_kernels.get(op, "") or "").strip()
-            if not override:
-                raise RuntimeError(f"HARD KERNEL RESOLUTION FAULT: {op} requires an exact circuit kernel mapping.")
-            return [override]
+
 
         if op in ("attn_shared_kv", "attn_sliding_shared_kv"):
             if op == "attn_sliding_shared_kv":
@@ -1729,7 +1711,8 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                             )
                                             if projection_input:
                                                 quant_arranged["graph_slots"] = {
-                                                    "inputs": {"input": projection_input}
+                                                    "inputs": {"input": projection_input},
+                                                    "outputs": {"output": "main_stream_q8"},
                                                 }
                                             arranged_kernels.append(quant_arranged)
                                             # Projection-input quantizers share the
@@ -1817,6 +1800,16 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                 ),
                             }
                             graph_slots = _template_graph_slots(op_item, mode)
+                            # Legacy input-only overrides retain the declared dataflow output.
+                            # Phase-specific contracts still require every edge explicitly.
+                            if (split_op == "mlp_down" and set(graph_slots) == {"inputs"}
+                                    and "graph_slots_by_phase" not in op_item
+                                    and "outputs" not in op_item.get("graph_slots", {})):
+                                from .dataflow import OP_DATAFLOW
+                                graph_slots["outputs"] = {
+                                    port: spec["slot"]
+                                    for port, spec in OP_DATAFLOW[split_op]["outputs"].items()
+                                }
                             if graph_slots:
                                 arranged["graph_slots"] = graph_slots
                             _copy_template_runtime_annotations(op_item, arranged)
@@ -1904,11 +1897,13 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                                     normalized_slot = norm_outputs.get("output")
                                                     if isinstance(normalized_slot, str) and normalized_slot:
                                                         quant_arranged["graph_slots"] = {
-                                                            "inputs": {"input": normalized_slot}
+                                                            "inputs": {"input": normalized_slot},
+                                                            "outputs": {"output": "main_stream_q8"},
                                                         }
                                                 elif op == "block_rmsnorm":
                                                     quant_arranged["graph_slots"] = {
-                                                        "inputs": {"input": "layer_input"}
+                                                        "inputs": {"input": "layer_input"},
+                                                        "outputs": {"output": "main_stream_q8"},
                                                     }
                                                 arranged_kernels.append(quant_arranged)
                                                 active_pre_norm_quant_contract = quant_contract

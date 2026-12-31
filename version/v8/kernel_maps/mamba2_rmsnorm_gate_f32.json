@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "I"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "gate",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "I"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -36,7 +44,11 @@
       "dtype": "fp32",
       "shape": [
         "I"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -47,7 +59,11 @@
       "shape": [
         "R",
         "I"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -80,7 +96,9 @@
     "function": "mamba2_rmsnorm_gate_f32",
     "c_declaration": "void mamba2_rmsnorm_gate_f32(const float *x, const float *gate, const float *weight, float *out, int rows, int inner_dim, int group_size, float eps);",
     "sources": [
-      "src/kernels/mamba2_kernels.c"
+      "src/kernels/mamba2_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
     ],
     "variants": [
       {
@@ -92,7 +110,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -107,5 +126,59 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
-  }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "weight",
+        "source": "weight:mamba_norm",
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "inner_dim",
+        "source": "dim:ssm_inner_size"
+      },
+      {
+        "name": "group_size",
+        "source": "dim:mamba_norm_group_size"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_norm_eps"
+      }
+    ]
+  },
+  "operation_interface": "mamba_rmsnorm_gate.mamba2_rmsnorm_gate_f32.v1"
 }

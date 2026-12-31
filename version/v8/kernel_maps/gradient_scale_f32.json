@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Gradient buffer to scale (in-place)"
+      "desc": "Gradient buffer to scale (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -29,7 +33,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Scaled gradient buffer"
+      "desc": "Scaled gradient buffer",
+      "alias_of": "input:grad",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -67,7 +76,9 @@
     "function": "gradient_scale_f32",
     "c_declaration": "void gradient_scale_f32(float *grad, size_t numel, float scale);",
     "sources": [
-      "src/kernels/optimizer_kernels.c"
+      "src/kernels/optimizer_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -85,8 +96,34 @@
         "tolerance": "1e-6",
         "notes": "Vector scaling correctness."
       }
+    ],
+    "unit": [
+      "tests/test_v8_migrated_leaf_replay.py"
     ]
   },
-  "notes": "FP32 in-place gradient scale kernel."
+  "notes": "FP32 in-place gradient scale kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "source": "output:grad",
+        "cast": "float*",
+        "ports": [
+          "input:grad",
+          "output:grad"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "scale",
+        "source": "runtime:grad_scale"
+      }
+    ]
+  },
+  "operation_interface": "optimizer.gradient_scale_f32.v1",
+  "weights": []
 }
-
