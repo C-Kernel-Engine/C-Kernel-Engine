@@ -1040,6 +1040,9 @@ def _op_io(
         t = _resolve_ref_tensor(ref, op_by_id)
         if isinstance(t, str):
             io_inputs[key] = t
+            if (op.get("map_call") and isinstance(ref, dict)
+                    and ref.get("kind") == "weight" and ref.get("from_saved_weight") == key):
+                io_weights[key] = t
     for key, ref in (df.get("outputs") or {}).items():
         if not isinstance(key, str) or not isinstance(ref, dict):
             continue
@@ -1237,6 +1240,15 @@ def _declared_training_call(op, kernel, args, pools, tensors, tensor_numel, vari
     for (ctype, name), binding in zip(args, params):
         source = binding.get("source", "")
         category, _, key = source.partition(":")
+        if category == "dim":
+            # Use the circuit's bounded dimensions for a shared inference ABI.
+            key = kernel.get("training_contract", {}).get("dimension_bindings", {}).get(key)
+            if key != name:
+                raise ValueError("missing training dimension binding: " + source)
+            category = "runtime"
+        if category == "weight" and binding.get("ports") == ["weight:" + name]:
+            # Inference may use a model-wide weight name. Training owns the local port.
+            key = name
         if category == "entry":
             binding_type = (native_contexts or {}).get(key)
             if (binding.get("cast") or binding_type is None
@@ -1314,6 +1326,10 @@ def _declared_training_call(op, kernel, args, pools, tensors, tensor_numel, vari
             if not rows * width <= capacity <= tensor_numel[tid]:
                 raise ValueError("training map advertised capacity invalid: " + tid)
         shape = tensors[tid].get("shape")
+        if "exact_shape" in span:
+            required = [extent(dim) for dim in span["exact_shape"]]
+            if shape != required or math.prod(required) != rows * width:
+                raise ValueError("training map requires exact tensor shape: " + tid)
         flatten = span.get("flatten", False)
         if type(flatten) is not bool:
             raise ValueError("training map flatten must be boolean")

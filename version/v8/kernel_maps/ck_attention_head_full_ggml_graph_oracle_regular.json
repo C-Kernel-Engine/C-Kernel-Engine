@@ -1,0 +1,157 @@
+{
+  "id": "ck_attention_head_full_ggml_graph_oracle_regular",
+  "op": "attention_oracle",
+  "operation_interface": "attention_oracle.ck_attention_head_full_ggml_graph_oracle_regular.v1",
+  "variant": "ck_attention_head_full_ggml_graph_oracle_regular",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_attention_head_full_ggml_graph_oracle_regular",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q_head",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_head",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_head",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out_head",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_attention_head_full_ggml_graph_oracle_regular",
+    "c_declaration": "int ck_attention_head_full_ggml_graph_oracle_regular(const float *q_head, const float *k_head, const float *v_head, float *out_head, int num_tokens, int head_dim, int aligned_head_dim, float scale);",
+    "sources": [
+      "src/kernels/attention_oracle_ggml.c",
+      "src/ckernel_strict.c"
+    ],
+    "replay_dependency": "ggml"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_head",
+        "cast": "const float *",
+        "source": "activation:q_head",
+        "ports": [
+          "input:q_head"
+        ]
+      },
+      {
+        "name": "k_head",
+        "cast": "const float *",
+        "source": "activation:k_head",
+        "ports": [
+          "input:k_head"
+        ]
+      },
+      {
+        "name": "v_head",
+        "cast": "const float *",
+        "source": "activation:v_head",
+        "ports": [
+          "input:v_head"
+        ]
+      },
+      {
+        "name": "out_head",
+        "cast": "float *",
+        "source": "output:out_head",
+        "ports": [
+          "output:out_head"
+        ]
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "scale",
+        "source": "runtime:scale"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_ggml_leaf_replay.py"
+    ],
+    "oracle": "Independent dense reference in tests/test_v8_ggml_leaf_replay.py::test_ggml_leaf[ck_attention_head_full_ggml_graph_oracle_regular]"
+  },
+  "description": "Single-call parity diagnostic using the pinned GGML graph library. A return value of one indicates completion."
+}

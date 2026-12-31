@@ -140,7 +140,9 @@
     "function": "attention_backward_causal_head_major_gqa",
     "c_declaration": "void attention_backward_causal_head_major_gqa(const float *d_output, const float *q, const float *k, const float *v, const float *attn_weights, float *d_q, float *d_k, float *d_v, float *d_scores, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);",
     "sources": [
-      "src/kernels/attention_kernels.c"
+      "src/kernels/attention_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -151,7 +153,11 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py", "unittest/test_attention_backward.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "unittest/test_attention_backward.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -161,6 +167,79 @@
       }
     ]
   },
-  "notes": "GQA-aware causal attention backward reference kernel."
+  "notes": "GQA-aware causal attention backward reference kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "const float*"
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "const float*"
+      },
+      {
+        "name": "v",
+        "source": "activation:v",
+        "cast": "const float*"
+      },
+      {
+        "name": "attn_weights",
+        "source": "activation:attn_weights",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_q",
+        "source": "output:d_q",
+        "cast": "float*"
+      },
+      {
+        "name": "d_k",
+        "source": "output:d_k",
+        "cast": "float*"
+      },
+      {
+        "name": "d_v",
+        "source": "output:d_v",
+        "cast": "float*"
+      },
+      {
+        "name": "d_scores",
+        "source": "output:d_scores",
+        "cast": "float*"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "dim:aligned_context_window"
+      }
+    ]
+  }
 }
-

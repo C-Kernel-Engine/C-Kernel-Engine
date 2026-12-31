@@ -1,0 +1,194 @@
+{
+  "id": "layernorm_forward_rolled_slice",
+  "op": "layernorm",
+  "operation_interface": "layernorm.layernorm_forward_rolled_slice.v1",
+  "variant": "layernorm_forward_rolled_slice",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "layernorm_forward_rolled_slice",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input_slice_base",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens_in_slice",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output_slice_base",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens_in_slice",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "mean_cache_slice",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens_in_slice"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd_cache_slice",
+      "dtype": "fp32",
+      "shape": [
+        "num_tokens_in_slice"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "num_tokens_in_slice",
+    "d_model",
+    "aligned_embed_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "layernorm_forward_rolled_slice",
+    "c_declaration": "void layernorm_forward_rolled_slice(const float *input_slice_base, const float *gamma, const float *beta, float *output_slice_base, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, int aligned_embed_dim, float eps);",
+    "sources": [
+      "src/kernels/layernorm_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input_slice_base",
+        "cast": "const float *",
+        "source": "activation:input_slice_base",
+        "ports": [
+          "input:input_slice_base"
+        ]
+      },
+      {
+        "name": "gamma",
+        "cast": "const float *",
+        "source": "weight:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "beta",
+        "cast": "const float *",
+        "source": "weight:beta",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "output_slice_base",
+        "cast": "float *",
+        "source": "output:output_slice_base",
+        "ports": [
+          "output:output_slice_base"
+        ]
+      },
+      {
+        "name": "mean_cache_slice",
+        "cast": "float *",
+        "source": "output:mean_cache_slice",
+        "ports": [
+          "output:mean_cache_slice"
+        ]
+      },
+      {
+        "name": "rstd_cache_slice",
+        "cast": "float *",
+        "source": "output:rstd_cache_slice",
+        "ports": [
+          "output:rstd_cache_slice"
+        ]
+      },
+      {
+        "name": "num_tokens_in_slice",
+        "source": "dim:num_tokens_in_slice"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:d_model"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[layernorm_forward_rolled_slice]"
+  }
+}

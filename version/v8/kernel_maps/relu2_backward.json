@@ -18,14 +18,24 @@
       "dtype": "fp32",
       "shape": [
         "N"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "d_out",
       "dtype": "fp32",
       "shape": [
         "N"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [],
@@ -36,7 +46,12 @@
       "dtype": "fp32",
       "shape": [
         "N"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "scratch": [],
@@ -87,6 +102,65 @@
         "kind": "pytorch",
         "command": ".venv/bin/python unittest/test_relu2.py",
         "tolerance": "1e-6"
+      }
+    ]
+  },
+  "operation_interface": "relu2_backward_f32.v1",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:x",
+        "cast": "const float *",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_out",
+        "cast": "const float *",
+        "ports": [
+          "input:d_out"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_x",
+        "cast": "float *",
+        "ports": [
+          "output:d_x"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "d_output",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "d_input",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
       }
     ]
   }

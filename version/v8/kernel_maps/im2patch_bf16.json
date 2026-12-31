@@ -1,0 +1,117 @@
+{
+  "id": "im2patch_bf16",
+  "op": "im2patch",
+  "operation_interface": "im2patch.im2patch_bf16.v1",
+  "variant": "im2patch_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "im2patch_bf16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "image",
+      "dtype": "bf16",
+      "shape": [
+        "C",
+        "H",
+        "W"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "patches",
+      "dtype": "bf16",
+      "shape": [
+        "H / P",
+        "W / P",
+        "C",
+        "P",
+        "P"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "C",
+    "H",
+    "W",
+    "P"
+  ],
+  "params": [],
+  "impl": {
+    "function": "im2patch_bf16",
+    "c_declaration": "void im2patch_bf16(const uint16_t *image, uint16_t *patches, int C, int H, int W, int P);",
+    "sources": [
+      "src/kernels/vision_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "image",
+        "cast": "const uint16_t *",
+        "source": "activation:image",
+        "ports": [
+          "input:image"
+        ]
+      },
+      {
+        "name": "patches",
+        "cast": "uint16_t *",
+        "source": "output:patches",
+        "ports": [
+          "output:patches"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "dim:C"
+      },
+      {
+        "name": "H",
+        "source": "dim:H"
+      },
+      {
+        "name": "W",
+        "source": "dim:W"
+      },
+      {
+        "name": "P",
+        "source": "dim:P"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[im2patch_bf16]"
+  }
+}

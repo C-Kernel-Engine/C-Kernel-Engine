@@ -77,7 +77,7 @@ typedef struct __tile_config {
  * Must be called before using tile instructions.
  * Tiles:
  *   - TILE_A: M x K bytes (activations, INT8)
- *   - TILE_B: K x N bytes (weights, INT8, must be K rows for TDPB*)
+ *   - TILE_B: K/4 x 4N bytes (groups of four signed bytes)
  *   - TILE_C: M x (N*4) bytes (accumulator, INT32)
  */
 static void configure_tiles_gemm(int M, int N, int K) {
@@ -94,8 +94,8 @@ static void configure_tiles_gemm(int M, int N, int K) {
     config.rows[TILE_A] = tile_m;
     config.colsb[TILE_A] = tile_k;
 
-    /* TILE_B: Weights (INT8) - note: for TDPBSSD, B has K rows, N cols */
-    config.rows[TILE_B] = tile_k;
+    /* TILE_B: Weights (INT8) - note: for TDPBSSD, B has K/4 rows, 4*N bytes per row */
+    config.rows[TILE_B] = tile_k / 4;
     config.colsb[TILE_B] = tile_n * 4;  /* N int32 outputs = N*4 bytes */
 
     /* TILE_C: Accumulator (INT32) */
@@ -113,7 +113,7 @@ static void release_tiles(void) {
 }
 
 /**
- * @brief AMX INT8 GEMM: C[M,N] += A[M,K] @ B[K,N]
+ * @brief AMX INT8 GEMM: C[M,N] = A[M,K] @ B[K,N]
  *
  * Uses TDPBSSD (signed int8 x signed int8 -> int32 accumulate)
  *
@@ -130,39 +130,34 @@ void gemm_amx_int8_core(
     int32_t *C,
     int M, int N, int K)
 {
-    /* Configure tiles for this GEMM size */
-    configure_tiles_gemm(M, N, K);
-
-    /* Process in tiles */
+    if (!A || !B || !C || M <= 0 || N <= 0 || K <= 0) return;
     for (int m = 0; m < M; m += AMX_TILE_M) {
-        int tile_m = (m + AMX_TILE_M <= M) ? AMX_TILE_M : (M - m);
-
+        const int rows = M - m < AMX_TILE_M ? M - m : AMX_TILE_M;
         for (int n = 0; n < N; n += AMX_TILE_N) {
-            int tile_n = (n + AMX_TILE_N <= N) ? AMX_TILE_N : (N - n);
-
-            /* Zero accumulator tile */
-            _tile_zero(TILE_C);
-
-            /* Accumulate over K dimension */
+            const int cols = N - n < AMX_TILE_N ? N - n : AMX_TILE_N;
+            configure_tiles_gemm(rows, cols, AMX_TILE_K);
+            _tile_zero(2);
             for (int k = 0; k < K; k += AMX_TILE_K) {
-                int tile_k = (k + AMX_TILE_K <= K) ? AMX_TILE_K : (K - k);
-
-                /* Load A tile: A[m:m+tile_m, k:k+tile_k] */
-                _tile_loadd(TILE_A, A + m * K + k, K);
-
-                /* Load B tile: B[k:k+tile_k, n:n+tile_n]
-                 * Note: B is stored column-major for efficient AMX access */
-                _tile_loadd(TILE_B, B + k * N + n, N * 4);
-
-                /* TDPBSSD: C += A @ B (signed int8 dot product) */
-                _tile_dpbssd(TILE_C, TILE_A, TILE_B);
+                const int depth = K - k < AMX_TILE_K ? K - k : AMX_TILE_K;
+                /* Keep K fixed while accumulating. Zero pad the last group so
+                 * neither load can cross an input row or the allocation. */
+                int8_t a[AMX_TILE_M][AMX_TILE_K] = {0};
+                int8_t b[AMX_TILE_K / 4][AMX_TILE_N][4] = {0};
+                for (int r = 0; r < rows; ++r)
+                    memcpy(a[r], A + (size_t)(m + r) * K + k, depth);
+                for (int c = 0; c < cols; ++c)
+                    for (int t = 0; t < depth; ++t)
+                        b[t / 4][c][t % 4] = B[(size_t)(n + c) * K + k + t];
+                /* GCC tile loads take register operands for the addresses. */
+                __asm__ volatile("" : : "m"(a), "m"(b) : "memory");
+                _tile_loadd(0, a, sizeof a[0]);
+                _tile_loadd(1, b, sizeof b[0]);
+                _tile_dpbssd(2, 0, 1);
             }
-
-            /* Store C tile: C[m:m+tile_m, n:n+tile_n] */
-            _tile_stored(TILE_C, C + m * N + n, N * 4);
+            _tile_stored(2, C + (size_t)m * N + n, (size_t)N * sizeof(*C));
+            __asm__ volatile("" : : : "memory");
         }
     }
-
     release_tiles();
 }
 

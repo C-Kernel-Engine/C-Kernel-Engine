@@ -6,7 +6,9 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "q5_0_weight_q8_0_input_fp32_output",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "variant": "q5_0_w_q8_0_a",
   "quant": {
@@ -15,34 +17,87 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "q8_0", "shape": ["M", "K"], "desc": "Activation matrix [rows, cols] (Q8_0 quantized)"},
-    {"name": "B", "dtype": "q5_0", "shape": ["N", "K"], "desc": "Weight matrix [cols, cols] (Q5_0 quantized)"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "optional": true, "desc": "Bias [N] (optional)"}
+    {
+      "name": "A",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Activation matrix [rows, cols] (Q8_0 quantized)"
+    },
+    {
+      "name": "B",
+      "dtype": "q5_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [cols, cols] (Q5_0 quantized)"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias [N] (optional)"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "desc": "Result [M, N]"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "desc": "Result [M, N]"
+    }
   ],
   "scratch": [
-    {"name": "temp", "dtype": "fp32", "size_bytes": "M * N * 4", "desc": "Temporary accumulation buffer"}
+    {
+      "name": "temp",
+      "dtype": "fp32",
+      "size_bytes": "M * N * 4",
+      "desc": "Temporary accumulation buffer"
+    }
   ],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["token", "feature"],
-    "preferred": {"prefill": "token", "decode": "feature"},
+    "supported": [
+      "token",
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "M",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Split by rows (tokens); good for prefill with many tokens."
       },
       {
         "name": "feature",
         "partition_dim": "N",
         "param_style": "range",
-        "range": {"min_chunk": 16, "align_bytes": 64, "allow_tail": true},
+        "range": {
+          "min_chunk": 16,
+          "align_bytes": 64,
+          "allow_tail": true
+        },
         "notes": "Split by output features; good for decode."
       }
     ]
@@ -63,7 +118,11 @@
   },
   "weight_preparation": {
     "function": "ck_q5_0_prepare_q8_0_weight",
-    "arguments": {"B": "B", "N": "N", "K": "K"},
+    "arguments": {
+      "B": "B",
+      "N": "N",
+      "K": "K"
+    },
     "prepared_format": "q8_0_exact",
     "prepared_bytes": "N * (K / 32) * 34",
     "max_total_bytes": 536870912,
@@ -71,27 +130,56 @@
     "notes": "Expand Q5_0 blocks once at model load into an exact signed-int8 view with the original FP16 scale. The prepared provider is selected only when every model-owned Q5_0 prefill weight fits under the declared 512 MiB budget."
   },
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q5_0 requires K to be a multiple of its 32-value block width. B is transposed (nt = A * B^T)."
   },
   "impl": {
     "function": "gemm_nt_q5_0_q8_0",
-    "sources": ["src/kernels/gemm_kernels_q5_0.c", "version/v8/src/ck_parallel_prefill_v8.c"],
+    "c_declaration": "void gemm_nt_q5_0_q8_0(const void *A_q8, const void *B_q5, const float *bias, float *C, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_0.c",
+      "version/v8/src/ck_parallel_prefill_v8.c"
+    ],
     "variants": [
       {
         "name": "avx2_m4n2",
         "function": "gemm_nt_q5_0_q8_0_m4n2",
         "priority": 240,
-        "requires": ["avx2", "fma"],
-        "shape_constraints": {"M_min": 4, "K_multiple": 32},
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "shape_constraints": {
+          "M_min": 4,
+          "K_multiple": 32
+        },
         "work_partition": "output_tiles"
       },
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_gemm.py", "unittest/test_q5_0_q8_0_prefill_tiles.py"],
-    "bench": ["unittest/test_provider_matrix.py", "tests/test_head_major_q5_llama_bench.cpp"],
+    "unit": [
+      "unittest/test_gemm.py",
+      "unittest/test_q5_0_q8_0_prefill_tiles.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py",
+      "tests/test_head_major_q5_llama_bench.cpp"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -107,5 +195,45 @@
       }
     ]
   },
-  "notes": "General matrix multiplication with Q5_0 weights and Q8_0 activations. AVX2 prefill reconstructs each Q5 block once for four token rows and dynamically distributes cache-line-disjoint output tiles. The provider preserves an independent certified reduction for every output."
+  "notes": "General matrix multiplication with Q5_0 weights and Q8_0 activations. AVX2 prefill reconstructs each Q5 block once for four token rows and dynamically distributes cache-line-disjoint output tiles. The provider preserves an independent certified reduction for every output.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A_q8",
+        "source": "activation:a",
+        "cast": "const void*"
+      },
+      {
+        "name": "B_q5",
+        "source": "weight:_first_weight"
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias"
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*"
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

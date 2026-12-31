@@ -1,0 +1,136 @@
+{
+  "id": "audio_istft_complex_window_plan",
+  "op": "audio_extent",
+  "operation_interface": "audio_extent.audio_istft_complex_window_plan.v1",
+  "variant": "audio_istft_complex_window_plan",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_istft_complex_window_plan",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "spectrum",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "samples",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * scratch_capacity",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "frames",
+    "n_fft",
+    "hop",
+    "left_crop",
+    "right_crop"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_istft_complex_window_plan",
+    "c_declaration": "int audio_istft_complex_window_plan(size_t frames, size_t n_fft, size_t hop, size_t left_crop, size_t right_crop, size_t *spectrum, size_t *samples, size_t *scratch);",
+    "sources": [
+      "src/kernels/audio_istft_complex_window_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      },
+      {
+        "name": "n_fft",
+        "source": "dim:n_fft"
+      },
+      {
+        "name": "hop",
+        "source": "dim:hop"
+      },
+      {
+        "name": "left_crop",
+        "source": "dim:left_crop"
+      },
+      {
+        "name": "right_crop",
+        "source": "dim:right_crop"
+      },
+      {
+        "name": "spectrum",
+        "cast": "size_t *",
+        "source": "output:spectrum",
+        "ports": [
+          "output:spectrum"
+        ]
+      },
+      {
+        "name": "samples",
+        "cast": "size_t *",
+        "source": "output:samples",
+        "ports": [
+          "output:samples"
+        ]
+      },
+      {
+        "name": "scratch",
+        "cast": "size_t *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_istft_complex_window_plan]"
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "id": "ck_fp32_to_fp16_2d",
+  "op": "cast",
+  "operation_interface": "cast.strided.fp32.fp16.v1",
+  "variant": "ck_fp32_to_fp16_2d",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_fp32_to_fp16_2d",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp16"
+  },
+  "inputs": [
+    {
+      "name": "src",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "layout": "strided",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp16",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "layout": "strided",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "cols",
+    "src_stride",
+    "dst_stride"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_fp32_to_fp16_2d",
+    "c_declaration": "void ck_fp32_to_fp16_2d(const float *src, uint16_t *dst, int rows, int cols, int src_stride, int dst_stride);",
+    "sources": [
+      "src/kernels/fp16_convert.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "cast": "const float *",
+        "source": "activation:src",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "uint16_t *",
+        "source": "output:result",
+        "ports": [
+          "output:result"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "cols",
+        "source": "dim:cols"
+      },
+      {
+        "name": "src_stride",
+        "source": "dim:src_stride"
+      },
+      {
+        "name": "dst_stride",
+        "source": "dim:dst_stride"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fp32_to_fp16_2d]"
+  }
+}
