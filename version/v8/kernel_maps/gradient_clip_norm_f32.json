@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Gradient buffer to clip in-place"
+      "desc": "Gradient buffer to clip in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -29,7 +33,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Clipped gradient buffer"
+      "desc": "Clipped gradient buffer",
+      "alias_of": "input:grad",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -100,7 +109,11 @@
       {
         "name": "grad",
         "source": "output:grad",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:grad",
+          "output:grad"
+        ]
       },
       {
         "name": "numel",
@@ -111,5 +124,7 @@
         "source": "runtime:max_grad_norm"
       }
     ]
-  }
+  },
+  "operation_interface": "optimizer.gradient_clip_norm_f32.v1",
+  "weights": []
 }

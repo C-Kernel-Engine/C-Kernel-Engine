@@ -2,7 +2,15 @@
   "id": "embedding_forward_bf16_fp32",
   "op": "embedding",
   "operation_interface": "embedding.bf16_weight_fp32_output.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "embedding.bf16_weight_fp32_output.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "embedding.bf16_weight_fp32_output.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "bf16_weight_fp32_output",
   "quant": {
     "weight": "bf16",
@@ -101,21 +109,76 @@
       }
     ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "token_ids", "source": "activation:tokens", "cast": "int32_t*", "ports": ["input:tokens"]},
-    {"name": "token_count", "source": "dim:seq_len"}, {"name": "vocab_size", "source": "dim:vocab_size"},
-    {"name": "token_embeddings", "source": "weight:token_emb", "cast": "const uint16_t*", "ports": ["weight:weight"]}, {"name": "pos_embeddings", "source": "null"},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "embed_dim", "source": "dim:embed_dim"}, {"name": "aligned_embed_dim", "source": "dim:embed_dim"},
-    {"name": "context_window", "source": "dim:seq_len"}, {"name": "add_pos", "source": "const:0"}
-  ]},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token_ids",
+        "source": "activation:tokens",
+        "cast": "int32_t*",
+        "ports": [
+          "input:tokens"
+        ]
+      },
+      {
+        "name": "token_count",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "token_embeddings",
+        "source": "weight:token_emb",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "pos_embeddings",
+        "source": "null"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "context_window",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "add_pos",
+        "source": "const:0"
+      }
+    ]
+  },
   "tests": {
     "unit": [
-      "unittest/bf16/test_embedding_bf16_fp32.py"
+      "unittest/bf16/test_embedding_bf16_fp32.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
     ]
   },
-  "notes": "Token embedding lookup with BF16 weights and FP32 output for v8 inference streams."
+  "notes": "Token embedding lookup with BF16 weights and FP32 output for v8 inference streams.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

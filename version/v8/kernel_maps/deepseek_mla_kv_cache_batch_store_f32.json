@@ -21,7 +21,11 @@
         "T",
         "KV",
         "QK"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -30,7 +34,11 @@
         "T",
         "KV",
         "V"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -41,7 +49,11 @@
         "KV",
         "MAX_T",
         "S"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v_cache",
@@ -50,7 +62,11 @@
         "KV",
         "MAX_T",
         "S"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -102,22 +118,34 @@
       {
         "name": "k_cache",
         "source": "runtime:kv_cache_k_layer",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:k_cache"
+        ]
       },
       {
         "name": "v_cache",
         "source": "runtime:kv_cache_v_layer",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:v_cache"
+        ]
       },
       {
         "name": "k",
         "source": "scratch:k_scratch",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
       },
       {
         "name": "v",
         "source": "scratch:v_scratch",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
       },
       {
         "name": "num_tokens",
@@ -149,5 +177,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "mla_kv_cache_batch_store.deepseek_mla_kv_cache_batch_store_f32.v1",
+  "weights": []
 }

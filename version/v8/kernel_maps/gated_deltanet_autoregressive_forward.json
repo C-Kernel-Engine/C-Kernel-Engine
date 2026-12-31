@@ -15,7 +15,11 @@
         "H",
         "D"
       ],
-      "desc": "Normalized query vectors [num_heads, state_dim]"
+      "desc": "Normalized query vectors [num_heads, state_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -24,7 +28,11 @@
         "H",
         "D"
       ],
-      "desc": "Normalized key vectors [num_heads, state_dim]"
+      "desc": "Normalized key vectors [num_heads, state_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -33,7 +41,11 @@
         "H",
         "D"
       ],
-      "desc": "Value vectors [num_heads, state_dim]"
+      "desc": "Value vectors [num_heads, state_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "g",
@@ -41,7 +53,11 @@
       "shape": [
         "H"
       ],
-      "desc": "Gate values per DeltaNet head"
+      "desc": "Gate values per DeltaNet head",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "beta",
@@ -49,7 +65,11 @@
       "shape": [
         "H"
       ],
-      "desc": "Beta/update values per DeltaNet head"
+      "desc": "Beta/update values per DeltaNet head",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "state_in",
@@ -59,7 +79,11 @@
         "D",
         "D"
       ],
-      "desc": "Input recurrent state [num_heads, state_dim, state_dim]"
+      "desc": "Input recurrent state [num_heads, state_dim, state_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -73,7 +97,11 @@
         "D",
         "D"
       ],
-      "desc": "Updated recurrent state [num_heads, state_dim, state_dim]"
+      "desc": "Updated recurrent state [num_heads, state_dim, state_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "out",
@@ -82,7 +110,11 @@
         "H",
         "D"
       ],
-      "desc": "DeltaNet output vectors [num_heads, state_dim]"
+      "desc": "DeltaNet output vectors [num_heads, state_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -184,42 +216,66 @@
       {
         "name": "q",
         "source": "activation:q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
         "source": "activation:k",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
       },
       {
         "name": "v",
         "source": "activation:v",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
       },
       {
         "name": "g",
         "source": "activation:g",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:g"
+        ]
       },
       {
         "name": "beta",
         "source": "activation:beta",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:beta"
+        ]
       },
       {
         "name": "state_in",
         "source": "activation:state_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_in"
+        ]
       },
       {
         "name": "state_out",
         "source": "output:state_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:state_out"
+        ]
       },
       {
         "name": "out",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "num_heads",
@@ -239,5 +295,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_forward.v1"
 }

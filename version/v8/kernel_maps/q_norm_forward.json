@@ -16,7 +16,11 @@
         "T",
         "D"
       ],
-      "desc": "Query tensor [num_heads, num_tokens, head_dim] to be normalized in-place"
+      "desc": "Query tensor [num_heads, num_tokens, head_dim] to be normalized in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -26,7 +30,11 @@
       "shape": [
         "D"
       ],
-      "desc": "Q norm gamma weights [head_dim], shared across all heads"
+      "desc": "Q norm gamma weights [head_dim], shared across all heads",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -38,7 +46,12 @@
         "T",
         "D"
       ],
-      "desc": "Query tensor after per-head RMSNorm (in-place)"
+      "desc": "Query tensor after per-head RMSNorm (in-place)",
+      "alias_of": "input:q",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -88,12 +101,19 @@
       {
         "cast": "float*",
         "name": "q",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
       },
       {
         "cast": "const float*",
         "name": "q_gamma",
-        "source": "weight_f:q_norm"
+        "source": "weight_f:q_norm",
+        "ports": [
+          "weight:q_gamma"
+        ]
       },
       {
         "name": "num_heads",
@@ -117,5 +137,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "q_norm.q_norm_forward.v1"
 }

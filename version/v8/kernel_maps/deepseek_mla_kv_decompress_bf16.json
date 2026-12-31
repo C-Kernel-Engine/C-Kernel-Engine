@@ -6,19 +6,33 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "mla_kv_decompress_bf16_weight_bf16_input_bf16_output",
-    "phases": ["prefill", "decode"]
+    "phases": [
+      "prefill",
+      "decode"
+    ]
   },
   "physical_contract_version": 1,
   "contract_schema_version": 1,
   "numerical_contract": "mla_kv_decompress_bf16_weight_bf16_input_bf16_output",
   "variant": "bf16_weight_bf16_values_fp32_carrier",
-  "modes": {"inference": true, "training": false, "backward": false},
-  "quant": {"weight": "bf16", "activation": "fp32", "output": "fp32"},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
     {
       "name": "compressed_kv",
       "dtype": "fp32",
-      "shape": ["T", "R"],
+      "shape": [
+        "T",
+        "R"
+      ],
       "layout": "token_major_contiguous",
       "placement": "local",
       "access": "read",
@@ -31,7 +45,10 @@
     {
       "name": "kv_b_proj",
       "dtype": "bf16",
-      "shape": ["H*(Dk+Dv)", "R"],
+      "shape": [
+        "H*(Dk+Dv)",
+        "R"
+      ],
       "layout": "feature_major_contiguous",
       "placement": "local",
       "access": "read",
@@ -43,7 +60,11 @@
     {
       "name": "k_nope",
       "dtype": "fp32",
-      "shape": ["T", "H", "Dk"],
+      "shape": [
+        "T",
+        "H",
+        "Dk"
+      ],
       "layout": "token_head_feature_contiguous",
       "placement": "local",
       "access": "write",
@@ -54,7 +75,11 @@
     {
       "name": "value",
       "dtype": "fp32",
-      "shape": ["T", "H", "Dv"],
+      "shape": [
+        "T",
+        "H",
+        "Dv"
+      ],
       "layout": "token_head_feature_contiguous",
       "placement": "local",
       "access": "write",
@@ -64,44 +89,81 @@
     }
   ],
   "scratch": [],
-  "dims": ["T", "H", "R", "Dk", "Dv"],
+  "dims": [
+    "T",
+    "H",
+    "R",
+    "Dk",
+    "Dv"
+  ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": "serial"},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "serial"
+    },
     "strategies": [
-      {"name": "token", "partition_dim": "T", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "token",
+        "partition_dim": "T",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "implementation": {
     "isa_dispatch": "scalar",
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_rows"],
-      "dispatch": ["ck_threadpool_parallel_for_n"],
+      "work_partition": [
+        "independent_rows"
+      ],
+      "dispatch": [
+        "ck_threadpool_parallel_for_n"
+      ],
       "reduction_order_effect": "none"
     }
   },
   "impl": {
     "function": "deepseek_mla_kv_decompress_bf16_parallel_dispatch",
     "c_declaration": "void deepseek_mla_kv_decompress_bf16_parallel_dispatch(const float *compressed_kv, const uint16_t *kv_b_proj, float *k_nope, float *value, int tokens, int heads, int kv_lora_rank, int qk_nope_dim, int v_dim);",
-    "sources": ["src/kernels/deepseek_kernels.c"],
+    "sources": [
+      "src/kernels/deepseek_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "scalar_ref", "requires": [], "compile_flags": []}
+      {
+        "name": "scalar_ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "mla_kv_decompress_bf16_weight_bf16_input_bf16_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "deepseek_mla_kv_decompress_bf16_parallel_dispatch",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -117,19 +179,65 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "compressed_kv", "source": "activation:compressed_kv", "cast": "const float*", "ports": ["input:compressed_kv"]},
-      {"name": "kv_b_proj", "source": "weight:mla_kv_b_proj", "cast": "const uint16_t*", "ports": ["weight:kv_b_proj"]},
-      {"name": "k_nope", "source": "output:k_nope", "cast": "float*", "ports": ["output:k_nope"]},
-      {"name": "value", "source": "output:value", "cast": "float*", "ports": ["output:value"]},
-      {"name": "tokens", "source": "dim:_m"},
-      {"name": "heads", "source": "dim:num_heads"},
-      {"name": "kv_lora_rank", "source": "dim:kv_lora_rank"},
-      {"name": "qk_nope_dim", "source": "dim:qk_nope_head_dim"},
-      {"name": "v_dim", "source": "dim:v_head_dim"}
+      {
+        "name": "compressed_kv",
+        "source": "activation:compressed_kv",
+        "cast": "const float*",
+        "ports": [
+          "input:compressed_kv"
+        ]
+      },
+      {
+        "name": "kv_b_proj",
+        "source": "weight:mla_kv_b_proj",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:kv_b_proj"
+        ]
+      },
+      {
+        "name": "k_nope",
+        "source": "output:k_nope",
+        "cast": "float*",
+        "ports": [
+          "output:k_nope"
+        ]
+      },
+      {
+        "name": "value",
+        "source": "output:value",
+        "cast": "float*",
+        "ports": [
+          "output:value"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:_m"
+      },
+      {
+        "name": "heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "kv_lora_rank",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_head_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_head_dim"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_deepseek_reference_kernels.py"],
+    "unit": [
+      "unittest/test_deepseek_reference_kernels.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",

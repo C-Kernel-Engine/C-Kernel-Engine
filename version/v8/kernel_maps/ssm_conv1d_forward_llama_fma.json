@@ -9,44 +9,117 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "conv_x", "dtype": "fp32", "shape": ["S", "C", "K-1+T"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "C",
+        "K-1+T"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [
-    {"name": "kernel", "dtype": "fp32", "shape": ["C", "K"], "layout": "contiguous", "access": "read", "storage_class": "weight", "consumption": "required"}
+    {
+      "name": "kernel",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "K"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
   ],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["S", "T", "C"], "layout": "contiguous", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "T",
+        "C"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
-  "dims": ["K", "C", "T", "S"],
+  "dims": [
+    "K",
+    "C",
+    "T",
+    "S"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["channel", "sequence"],
-    "preferred": {"prefill": "channel", "decode": "channel"},
+    "supported": [
+      "channel",
+      "sequence"
+    ],
+    "preferred": {
+      "prefill": "channel",
+      "decode": "channel"
+    },
     "strategies": [
-      {"name": "channel", "partition_dim": "C", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "channel",
+        "partition_dim": "C",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "ssm_conv1d_forward_llama_fma",
     "c_declaration": "void ssm_conv1d_forward_llama_fma(const float *conv_x, const float *kernel, float *out, int kernel_size, int num_channels, int num_tokens, int num_seqs);",
-    "sources": ["src/kernels/ssm_kernels.c"],
+    "sources": [
+      "src/kernels/ssm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "llama_scalar_fma_parallel_channels", "requires": ["fma"], "compile_flags": ["-mfma"]}
+      {
+        "name": "llama_scalar_fma_parallel_channels",
+        "requires": [
+          "fma"
+        ],
+        "compile_flags": [
+          "-mfma"
+        ]
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "ssm_conv1d_llama_fma_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "ssm_conv1d_forward_llama_fma",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline", "ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -62,17 +135,53 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "conv_x", "source": "activation:conv_x", "cast": "const float*", "ports": ["input:conv_x"]},
-      {"name": "kernel", "source": "weight:ssm_conv1d", "cast": "const float*", "ports": ["weight:kernel"]},
-      {"name": "out", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "kernel_size", "source": "dim:ssm_conv_kernel"},
-      {"name": "num_channels", "source": "dim:ssm_conv_channels"},
-      {"name": "num_tokens", "source": "runtime:seq_len"},
-      {"name": "num_seqs", "source": "dim:num_seqs"}
+      {
+        "name": "conv_x",
+        "source": "activation:conv_x",
+        "cast": "const float*",
+        "ports": [
+          "input:conv_x"
+        ]
+      },
+      {
+        "name": "kernel",
+        "source": "weight:ssm_conv1d",
+        "cast": "const float*",
+        "ports": [
+          "weight:kernel"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:ssm_conv_kernel"
+      },
+      {
+        "name": "num_channels",
+        "source": "dim:ssm_conv_channels"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_ssm_conv_llama_production.cpp"],
+    "unit": [
+      "unittest/test_ssm_conv_llama_production.cpp",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "llamacpp",
@@ -82,5 +191,10 @@
       }
     ]
   },
-  "notes": "Explicit fmaf candidate for contracted llama.cpp SSM convolution builds. Compiler flags and target ISA determine whether a given llama.cpp binary contracts the source expression; the source revision alone does not. This provider is not selected by the Qwen3.6 circuit because promotion moves the real OCR trajectory divergence from step 80 to step 8; the separated provider remains production until the compensating downstream deviation is resolved."
+  "notes": "Explicit fmaf candidate for contracted llama.cpp SSM convolution builds. Compiler flags and target ISA determine whether a given llama.cpp binary contracts the source expression; the source revision alone does not. This provider is not selected by the Qwen3.6 circuit because promotion moves the real OCR trajectory divergence from step 80 to step 8; the separated provider remains production until the compensating downstream deviation is resolved.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }
