@@ -1216,6 +1216,7 @@ sha256sum -c SHA256SUMS
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
 <h3 id="python-serving-freeze">Python serving is frozen for decommissioning</h3>
+<p>The ASR, Whisper and Kokoro launchers print a fixed startup notice before loading dependencies. The freeze verifies its exact text and location, then checks every remaining byte against the original inventory. Moving, duplicating or editing the warning fails the gate. For generated speech packages use <code>./worker --server --port PORT</code>.</p>
 <p>Implement all new request handling, fixes and security hardening in the native C worker and its native dependencies. Keep Python for compilation, control, packaging and verification. Existing compatibility deployments can continue until their native acceptance checks pass.</p>
 <p>Run <code>make server-discover</code> for contributor commands. The repository scan checks Python files even in tests and tools for new server imports and listener calls. Existing fixture and tooling allowances can only shrink.</p>
 <p>Run <code>make test-python-server-freeze</code> before submitting a change. The <code>python_server_freeze</code> nightly suite checks the same inventory. Delete an entry only when retiring the corresponding Python file. Do not regenerate checksums to accept edits.</p>

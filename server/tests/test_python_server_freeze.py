@@ -36,6 +36,28 @@ def previous_inventory(base, ledger):
     return json.loads(data)
 
 
+# The speech worker migration added exactly one startup message before imports.
+# Compare every other byte against the original, immutable inventory. The
+# offsets prevent moving the message into a request handler.
+NOTICE_AT = {'server/asr_http.py': 78, 'server/whisper_http.py': 273, 'server/kokoro_http.py': 347}
+NOTICE = b'''if __name__ == "__main__":
+    import sys
+    print("DEPRECATED Python speech server. For generated speech packages use "
+          "./worker --server --port PORT. See docs/site/serving.html#speech-retirement.",
+          file=sys.stderr)
+
+'''
+
+
+def frozen_digest(name, data):
+    if name in NOTICE_AT:
+        start = NOTICE_AT[name]
+        if not data.startswith(NOTICE, start):
+            raise AssertionError(f"Missing or modified retirement notice in {name}")
+        data = data[:start] + data[start + len(NOTICE):]
+    return hashlib.sha256(data).hexdigest()
+
+
 def inventory(root):
     paths = []
     for path in (root / "server").rglob("*.py"):
@@ -50,7 +72,7 @@ def inventory(root):
     scripts = root / "version/v8/scripts"
     for pattern in ("ck_serve*.py", "ck_chat_completions*.py"):
         paths.extend(p for p in scripts.glob(pattern) if p.name != "ck_serve_runtime_v8.py")
-    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+    return {p.relative_to(root).as_posix(): frozen_digest(p.relative_to(root).as_posix(), p.read_bytes())
             for p in paths}
 
 
@@ -72,6 +94,14 @@ class PythonServingFreeze(unittest.TestCase):
             baseline = previous_inventory(base, LEDGER)
             self.assertEqual(changes(baseline, baseline | expected), [],
                              "Only deletion of retired entries is allowed")
+
+    def test_retirement_notice_cannot_hide_other_edits(self):
+        for name, start in NOTICE_AT.items():
+            data = (ROOT / name).read_bytes()
+            with self.assertRaises(AssertionError):
+                frozen_digest(name, data[:start] + b"#" + data[start:])
+            for edit in (NOTICE, b"\nprint('server changed')\n"):
+                self.assertNotEqual(frozen_digest(name, data), frozen_digest(name, data + edit))
 
     def test_initial_freeze_rejects_edited_inventories(self):
         from unittest.mock import patch
