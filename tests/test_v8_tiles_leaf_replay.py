@@ -49,6 +49,7 @@ def _weights_and_tiles(rng, n, width, interleave):
     "gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4",
     "pack_q4_k_to_packed_vnni_x16",
     "pack_q4_k_to_packed_vnni_x8",
+    "ck_q4_vnni_x8_decode",
     "gemm_q5_k_q8_k_compact_rows4",
 ])
 def test_tiles_leaf(tmp_path, provider):
@@ -62,8 +63,9 @@ def test_tiles_leaf(tmp_path, provider):
     gate = "gateup" in name
     pack = name.startswith("pack_")
     compact = "compact" in name
-    m, n, k = 4 if compact else 7, 19, 512
-    dims = dict(M=m, N=n, K=k, D=n, rows=m, output_dim=n, input_dim=k,
+    decode = name == "ck_q4_vnni_x8_decode"
+    m, n, k = (1 if decode else 4 if compact else 7), 19, 512
+    dims = dict(M=m, N=n, K=k, n=n, k=k, D=n, rows=m, output_dim=n, input_dim=k,
                 active_threads=2, tile_m=3, output_stride=n+3)
     width = 16 if gate or name.endswith("x16") else 8
     raw, packed, w = _weights_and_tiles(rng, n, width, "meta" not in name)
@@ -81,7 +83,7 @@ def test_tiles_leaf(tmp_path, provider):
         out = np.full_like(packed, 255)
     else:
         expected = x.astype("f8") @ w.T
-        if not compact:
+        if not compact and not decode:
             expected += bias
         if gate:
             a, b = np.split(expected, 2, axis=1)
@@ -96,9 +98,11 @@ def test_tiles_leaf(tmp_path, provider):
             bindings[key] = "int", dims[key]
             continue
         typ = param["cast"]
-        if key == "input_rows":
+        if decode and key in ("input", "weights"):
+            value = (xq if key == "input" else packed).ctypes.data
+        elif key == "input_rows":
             value = (ct.c_void_p * 4)(*(row.ctypes.data for row in xq.reshape(m, -1)))
-        elif key in ("C", "output", "bias"):
+        elif key in ("C", "output", "out", "bias"):
             value = bias if key == "bias" else out
         else:
             value = {"src": raw, "dst": out, "weights": raw,
@@ -111,6 +115,8 @@ def test_tiles_leaf(tmp_path, provider):
         from tests.cross_provider_replay_v8 import replay_vnni
         buffers = dict(A_q8=xq, input_q8=xq, B_packed_vnni_x8=packed,
                        weights_packed=packed, C=out, output=out, bias=bias)
+        if decode:
+            buffers.update(input=xq, weights=packed, out=out)
         replay_vnni(tmp_path, entry, call, args, buffers)
     else:
         *_, run = compile_checked_provider_replay(

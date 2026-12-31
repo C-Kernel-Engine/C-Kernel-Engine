@@ -18,6 +18,12 @@ def replay_aarch64(directory, entry, operation, values):
     return replay_cross(directory, entry, operation, values, "armv8.2-dotprod")
 
 
+def _provider_mode(provider):
+    if provider["modes"].get("backward"):
+        return "backward"
+    return "decode" if provider.get("selection", {}).get("phases") == ["decode"] else "prefill"
+
+
 def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_workspace=False):
     """Keep the native check on capable hosts and use the same generated call under SDE elsewhere."""
     from checked_bundle_evidence_v8 import checked_target_flags
@@ -29,8 +35,11 @@ def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_work
             if "unavailable on this host" not in str(exc):
                 raise
         else:
+            key = operation["call_abi"]["kernel_id"]
+            provider = next(row for row in build_ir_v8.load_kernel_registry()["kernels"] if row["id"] == key)
             *_, run = compile_checked_provider_replay(
-                directory, entry, [operation], target_isa="avx_vnni", provider_warnings="report")
+                directory, entry, [operation], mode=_provider_mode(provider),
+                target_isa="avx_vnni", provider_warnings="report")
             if reject_short_workspace:
                 before = buffers["output"].tobytes()
                 assert run(*args[:-1], 1) != 0
@@ -59,15 +68,11 @@ def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_work
 def replay_cross(directory, entry, operation, values, target, *, reject_short_workspace=False):
     """Pass fixed-width arguments via stdin and return every writable buffer."""
     directory = Path(directory)
-    plan = dict(entry=entry, mode="prefill", operations=[operation],
-                runtime_extent_contract=dict(version=1, runtime_lengths={}))
     key = operation["call_abi"]["kernel_id"]
     providers = {row["id"]: row for row in build_ir_v8.load_kernel_registry()["kernels"]}
     provider = providers[key]
-    if provider["modes"].get("backward"):
-        plan["mode"] = "backward"
-    elif provider.get("selection", {}).get("phases") == ["decode"]:
-        plan["mode"] = "decode"
+    plan = dict(entry=entry, mode=_provider_mode(provider), operations=[operation],
+                runtime_extent_contract=dict(version=1, runtime_lengths={}))
     generated = emit_checked_calls(plan, ROOT, provider_replay=True)
     # A dispatch wrapper may also have a separate emulated test target.
     # This never changes the host ABI, resolver status or production selection.

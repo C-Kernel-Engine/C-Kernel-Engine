@@ -24,6 +24,15 @@ def _reference(name, rng, dims, given):
         weights[:, np.arange(9) > np.arange(6, 9)[:, None]] = -np.inf
         return {"out": np.einsum("hts,shd->thd", _probability(weights), v)}
 
+    if name == "ck_attention_decode_f16kv_fp32_partitioned":
+        dims.update(heads=4, kv_heads=2, live=37, stride=48, dim=32, total=529)
+        q = rng.normal(0, .2, (4, 32)).astype("f4")
+        k, v = rng.normal(0, .2, (2, 2, 48, 32)).astype("f2").astype("f4")
+        given.update(query=q, keys=k, values=v)
+        keys, values = np.repeat([k[:, :37], v[:, :37]], 2, axis=1)
+        scores = q[:, None].astype("f8") @ keys.transpose(0, 2, 1)
+        return {"out": (_probability(scores / np.sqrt(32)) @ values)[:, 0]}
+
     heads, width, tokens = 4, 32, 9
     kv = 2 if "_gqa" in name else heads
     decode = "_decode_" in name
@@ -63,6 +72,9 @@ def _reference(name, rng, dims, given):
         if "mixed_visual" in name:
             limits[2:6] = 6
         logits[:, np.arange(tokens) >= limits[:, None]] = -np.inf
+        if name.endswith("_qtile64_window"):
+            dims["window"] = 17
+            logits[:, np.arange(tokens) < limits[:, None] - dims["window"]] = -np.inf
     if "noscale" in name:
         logits[:, :, :-dims["sliding_window"]] = -np.inf
     probs = _probability(logits)
@@ -84,6 +96,8 @@ def _reference(name, rng, dims, given):
 
 
 @pytest.mark.parametrize("provider", [
+    "ck_attention_decode_f16kv_fp32_partitioned",
+    "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
     "attention_flash_decode",
     "attention_backward_causal_head_major",
     "attention_forward_causal_head_major",
@@ -149,7 +163,7 @@ def test_attention_leaf(tmp_path, provider):
         bindings[key] = (typ, array)
     params = []
     call, args = _provider_call("leaf", provider, bindings, params)
-    if spec["impl"]["c_declaration"].startswith("ck_attention_status_t "):
+    if spec["impl"]["c_declaration"].startswith(("ck_attention_status_t ", "int ")):
         call["returns_status"] = True
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_attention_leaf", "params": params}, [call],
