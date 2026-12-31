@@ -41,7 +41,11 @@
         "T",
         "V"
       ],
-      "desc": "Logits buffer updated in-place"
+      "desc": "Logits buffer updated in-place",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -53,7 +57,12 @@
         "T",
         "V"
       ],
-      "desc": "Softcapped logits"
+      "desc": "Softcapped logits",
+      "alias_of": "input:logits",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -84,7 +93,11 @@
       {
         "cast": "float*",
         "name": "logits",
-        "source": "activation:logits"
+        "source": "activation:logits",
+        "ports": [
+          "input:logits",
+          "output:logits"
+        ]
       },
       {
         "name": "tokens",
@@ -99,5 +112,6 @@
         "source": "dim:final_logit_softcapping"
       }
     ]
-  }
+  },
+  "operation_interface": "final_logit_softcap.gemma4_final_logit_softcap_forward.v1"
 }

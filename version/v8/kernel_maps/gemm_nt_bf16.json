@@ -21,25 +21,12 @@
         "M",
         "K"
       ],
-      "desc": "Activation matrix [rows, cols] (FP32, rounded to BF16 inside kernel)"
-    },
-    {
-      "name": "B",
-      "dtype": "bf16",
-      "shape": [
-        "N",
-        "K"
-      ],
-      "desc": "Weight matrix [output rows, input cols] BF16"
-    },
-    {
-      "name": "bias",
-      "dtype": "fp32",
-      "shape": [
-        "N"
-      ],
-      "optional": true,
-      "desc": "Bias [N] (optional)"
+      "desc": "Activation matrix [rows, cols] (FP32, rounded to BF16 inside kernel)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "x"
     }
   ],
   "outputs": [
@@ -50,7 +37,12 @@
         "M",
         "N"
       ],
-      "desc": "Result [M, N]"
+      "desc": "Result [M, N]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "y"
     }
   ],
   "scratch": [],
@@ -132,20 +124,32 @@
       {
         "cast": "const float*",
         "name": "A",
-        "source": "activation:a"
+        "source": "activation:a",
+        "ports": [
+          "input:A"
+        ]
       },
       {
         "name": "B",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "cast": "float*",
         "name": "C",
-        "source": "output:c"
+        "source": "output:c",
+        "ports": [
+          "output:C"
+        ]
       },
       {
         "name": "M",
@@ -160,5 +164,34 @@
         "source": "dim:_input_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "gemm.gemm_nt_bf16.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [output rows, input cols] BF16",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias [N] (optional)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
+  ]
 }

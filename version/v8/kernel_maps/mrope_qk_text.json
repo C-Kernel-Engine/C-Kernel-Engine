@@ -1,9 +1,22 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "mrope_qk_text",
   "op": "rope",
   "operation_interface": "mrope.text.fp32.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "mrope.text.fp32.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "mrope.text.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "fp32_head_major_text_mrope",
   "quant": {
     "weight": "none",
@@ -14,7 +27,11 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "read",
       "storage_class": "scratch",
@@ -24,7 +41,11 @@
     {
       "name": "k",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "read",
       "storage_class": "scratch",
@@ -38,7 +59,11 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "write",
       "storage_class": "scratch",
@@ -49,7 +74,11 @@
     {
       "name": "k",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "layout": "head_major_contiguous",
       "access": "write",
       "storage_class": "scratch",
@@ -59,7 +88,13 @@
     }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "D", "n_dims"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "D",
+    "n_dims"
+  ],
   "params": [
     {
       "name": "aligned_head_dim",
@@ -135,22 +170,31 @@
   "impl": {
     "function": "mrope_qk_text",
     "c_declaration": "void mrope_qk_text(float *q, float *k, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int n_dims, int section_0, int section_1, int section_2, int section_3, int n_ctx_orig, float freq_base, float freq_scale, float ext_factor, float attn_factor, float beta_fast, float beta_slow);",
-    "sources": ["src/kernels/rope_kernels.c"]
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ]
   },
   "notes": "Text multi-section RoPE for Q/K using implicit 1D positions expanded to the four-stream GGML contract.",
   "numerical_capabilities": [
     {
       "contract_id": "text_mrope_fp32_input_fp32_compute_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "mrope_qk_text",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -166,26 +210,101 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "float*", "name": "q", "source": "output:q", "ports": ["input:q", "output:q"]},
-      {"cast": "float*", "name": "k", "source": "output:k", "ports": ["input:k", "output:k"]},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "num_tokens", "source": "dim:seq_len"},
-      {"name": "head_dim", "source": "dim:head_dim"},
-      {"name": "aligned_head_dim", "source": "dim:head_dim"},
-      {"name": "pos_offset", "source": "runtime:pos"},
-      {"name": "n_dims", "source": "dim:n_dims"},
-      {"name": "section_0", "source": "dim:section_0"},
-      {"name": "section_1", "source": "dim:section_1"},
-      {"name": "section_2", "source": "dim:section_2"},
-      {"name": "section_3", "source": "dim:section_3"},
-      {"name": "n_ctx_orig", "source": "dim:n_ctx_orig"},
-      {"name": "freq_base", "source": "dim:freq_base"},
-      {"name": "freq_scale", "source": "dim:freq_scale"},
-      {"name": "ext_factor", "source": "dim:ext_factor"},
-      {"name": "attn_factor", "source": "dim:attn_factor"},
-      {"name": "beta_fast", "source": "dim:beta_fast"},
-      {"name": "beta_slow", "source": "dim:beta_slow"}
+      {
+        "cast": "float*",
+        "name": "q",
+        "source": "output:q",
+        "ports": [
+          "input:q",
+          "output:q"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "k",
+        "source": "output:k",
+        "ports": [
+          "input:k",
+          "output:k"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "n_dims",
+        "source": "dim:n_dims"
+      },
+      {
+        "name": "section_0",
+        "source": "dim:section_0"
+      },
+      {
+        "name": "section_1",
+        "source": "dim:section_1"
+      },
+      {
+        "name": "section_2",
+        "source": "dim:section_2"
+      },
+      {
+        "name": "section_3",
+        "source": "dim:section_3"
+      },
+      {
+        "name": "n_ctx_orig",
+        "source": "dim:n_ctx_orig"
+      },
+      {
+        "name": "freq_base",
+        "source": "dim:freq_base"
+      },
+      {
+        "name": "freq_scale",
+        "source": "dim:freq_scale"
+      },
+      {
+        "name": "ext_factor",
+        "source": "dim:ext_factor"
+      },
+      {
+        "name": "attn_factor",
+        "source": "dim:attn_factor"
+      },
+      {
+        "name": "beta_fast",
+        "source": "dim:beta_fast"
+      },
+      {
+        "name": "beta_slow",
+        "source": "dim:beta_slow"
+      }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

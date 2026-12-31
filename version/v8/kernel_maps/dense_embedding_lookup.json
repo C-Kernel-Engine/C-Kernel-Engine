@@ -75,27 +75,38 @@
       "type": "void"
     }
   },
-  "inputs": {
-    "token_ids": {
+  "inputs": [
+    {
+      "name": "token_ids",
       "type": "activation",
       "dtype": "i32",
       "shape": [
         "num_tokens"
       ],
-      "description": "Token IDs from tokenizer"
+      "description": "Token IDs from tokenizer",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
-  },
-  "weights": {
-    "token_emb": {
+  ],
+  "weights": [
+    {
+      "name": "token_emb",
       "type": "weight",
       "dtype": "quant",
       "shape": [
         "vocab_size",
         "embed_dim"
       ],
-      "description": "Token embedding matrix (may be quantized q8_0, q4_k, etc.)"
+      "description": "Token embedding matrix (may be quantized q8_0, q4_k, etc.)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     },
-    "pos_emb": {
+    {
+      "name": "pos_emb",
       "type": "weight",
       "dtype": "fp32",
       "shape": [
@@ -103,20 +114,29 @@
         "embed_dim"
       ],
       "optional": true,
-      "description": "Position embeddings (not used if model uses RoPE)"
+      "description": "Position embeddings (not used if model uses RoPE)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
-  },
-  "outputs": {
-    "output": {
+  ],
+  "outputs": [
+    {
+      "name": "output",
       "type": "activation",
       "dtype": "fp32",
       "shape": [
         "num_tokens",
         "embed_dim"
       ],
-      "description": "Dense embedding output"
+      "description": "Dense embedding output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
-  },
+  ],
   "algorithm": {
     "description": "Table lookup with optional dequantization",
     "steps": [
@@ -143,7 +163,10 @@
       {
         "name": "token_ids",
         "source": "activation:tokens",
-        "cast": "const int32_t*"
+        "cast": "const int32_t*",
+        "ports": [
+          "input:token_ids"
+        ]
       },
       {
         "name": "num_tokens",
@@ -155,16 +178,25 @@
       },
       {
         "name": "token_emb",
-        "source": "weight:token_emb"
+        "source": "weight:token_emb",
+        "ports": [
+          "weight:token_emb"
+        ]
       },
       {
         "name": "pos_emb",
-        "source": "null"
+        "source": "null",
+        "ports": [
+          "weight:pos_emb"
+        ]
       },
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "embed_dim",
@@ -188,5 +220,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "embedding.dense_embedding_lookup.v1"
 }
