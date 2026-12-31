@@ -1,0 +1,61 @@
+{
+  "id": "gemm_get_backend",
+  "op": "provider_label",
+  "operation_interface": "provider_label.gemm_get_backend.v1",
+  "variant": "gemm_get_backend",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_get_backend",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "cstring"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "cstring",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "gemm_get_backend",
+    "c_declaration": "const char * gemm_get_backend(void);",
+    "sources": [
+      "src/kernels/gemm_microkernel.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [],
+    "scalar_result": "const char *"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_discovery_leaf_replay.py"
+    ],
+    "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[gemm_get_backend]"
+  }
+}

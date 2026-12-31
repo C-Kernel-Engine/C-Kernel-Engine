@@ -1,0 +1,124 @@
+{
+  "id": "gemv_q5_0_q8_0_checked_cpu",
+  "op": "gemv",
+  "operation_interface": "gemv.q5_0.q8_0.checked.v1",
+  "variant": "gemv_q5_0_q8_0_checked_cpu",
+  "description": "Q5_0 weights with a reduction block width of 32. The packed row width must be divisible by 32.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_q5_0_q8_0_checked_cpu",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "q8_0",
+      "shape": [
+        "width"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "rows"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "q5_0",
+      "shape": [
+        "rows",
+        "width"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "width"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_q5_0_q8_0_checked_cpu",
+    "c_declaration": "void gemv_q5_0_q8_0_checked_cpu(float *out, const void *weights, const void *input, int rows, int width);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_0.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "input",
+        "cast": "const void *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "width",
+        "source": "dim:width"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_q5_projection[gemv_q5_0_q8_0_checked_cpu]"
+  }
+}

@@ -1,0 +1,719 @@
+{
+  "id": "audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace",
+  "op": "decoder_block",
+  "operation_interface": "decoder_block.audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace.v1",
+  "variant": "audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "encoder",
+      "dtype": "fp32",
+      "shape": [
+        "encoder_frames",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "self_key",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "self_capacity",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "self_value",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "self_capacity",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_key",
+      "dtype": "fp32",
+      "shape": [
+        "heads",
+        "encoder_frames",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_value",
+      "dtype": "fp32",
+      "shape": [
+        "heads",
+        "encoder_frames",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "new_self_key",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "self_capacity",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:self_key"
+    },
+    {
+      "name": "new_self_value",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "self_capacity",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:self_value"
+    },
+    {
+      "name": "new_cross_key",
+      "dtype": "fp32",
+      "shape": [
+        "heads",
+        "encoder_frames",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:cross_key"
+    },
+    {
+      "name": "new_cross_value",
+      "dtype": "fp32",
+      "shape": [
+        "heads",
+        "encoder_frames",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:cross_value"
+    }
+  ],
+  "weights": [
+    {
+      "name": "self_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "self_q_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "self_k_weight",
+      "dtype": "bf16",
+      "shape": [
+        "kv_heads * head_dim",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "self_v_weight",
+      "dtype": "bf16",
+      "shape": [
+        "kv_heads * head_dim",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "self_q_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "self_k_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "self_out_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_q_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_k_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_v_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_q_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_k_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "cross_out_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "ffn_norm_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "ffn_gate_weight",
+      "dtype": "bf16",
+      "shape": [
+        "intermediate_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "ffn_up_weight",
+      "dtype": "bf16",
+      "shape": [
+        "intermediate_size",
+        "hidden_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "ffn_down_weight",
+      "dtype": "bf16",
+      "shape": [
+        "hidden_size",
+        "intermediate_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "workspace",
+      "dtype": "u8",
+      "alignment": 64,
+      "lifetime": "kernel_call",
+      "size_resolution": "required",
+      "size_bytes": "workspace_bytes"
+    }
+  ],
+  "dims": [
+    "tokens",
+    "encoder_frames",
+    "hidden_size",
+    "intermediate_size",
+    "heads",
+    "kv_heads",
+    "head_dim",
+    "position_offset",
+    "self_capacity"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace",
+    "c_declaration": "int audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace(const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset, float *self_key, float *self_value, int self_capacity, float *cross_key, float *cross_value);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/kernels/swiglu_kernels.c",
+      "src/kernels/attention_kernels.c",
+      "src/kernels/rope_kernels.c",
+      "src/kernels/rmsnorm_kernels.c",
+      "src/kernels/qk_norm_kernels.c",
+      "src/kernels/add_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
+    "cross_runtime": "onednn312"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "encoder",
+        "cast": "const float *",
+        "source": "activation:encoder",
+        "ports": [
+          "input:encoder"
+        ]
+      },
+      {
+        "name": "self_norm_weight",
+        "cast": "const void *",
+        "source": "weight:self_norm_weight",
+        "ports": [
+          "weight:self_norm_weight"
+        ]
+      },
+      {
+        "name": "self_q_weight",
+        "cast": "const void *",
+        "source": "weight:self_q_weight",
+        "ports": [
+          "weight:self_q_weight"
+        ]
+      },
+      {
+        "name": "self_k_weight",
+        "cast": "const void *",
+        "source": "weight:self_k_weight",
+        "ports": [
+          "weight:self_k_weight"
+        ]
+      },
+      {
+        "name": "self_v_weight",
+        "cast": "const void *",
+        "source": "weight:self_v_weight",
+        "ports": [
+          "weight:self_v_weight"
+        ]
+      },
+      {
+        "name": "self_q_norm_weight",
+        "cast": "const void *",
+        "source": "weight:self_q_norm_weight",
+        "ports": [
+          "weight:self_q_norm_weight"
+        ]
+      },
+      {
+        "name": "self_k_norm_weight",
+        "cast": "const void *",
+        "source": "weight:self_k_norm_weight",
+        "ports": [
+          "weight:self_k_norm_weight"
+        ]
+      },
+      {
+        "name": "self_out_weight",
+        "cast": "const void *",
+        "source": "weight:self_out_weight",
+        "ports": [
+          "weight:self_out_weight"
+        ]
+      },
+      {
+        "name": "cross_norm_weight",
+        "cast": "const void *",
+        "source": "weight:cross_norm_weight",
+        "ports": [
+          "weight:cross_norm_weight"
+        ]
+      },
+      {
+        "name": "cross_q_weight",
+        "cast": "const void *",
+        "source": "weight:cross_q_weight",
+        "ports": [
+          "weight:cross_q_weight"
+        ]
+      },
+      {
+        "name": "cross_k_weight",
+        "cast": "const void *",
+        "source": "weight:cross_k_weight",
+        "ports": [
+          "weight:cross_k_weight"
+        ]
+      },
+      {
+        "name": "cross_v_weight",
+        "cast": "const void *",
+        "source": "weight:cross_v_weight",
+        "ports": [
+          "weight:cross_v_weight"
+        ]
+      },
+      {
+        "name": "cross_q_norm_weight",
+        "cast": "const void *",
+        "source": "weight:cross_q_norm_weight",
+        "ports": [
+          "weight:cross_q_norm_weight"
+        ]
+      },
+      {
+        "name": "cross_k_norm_weight",
+        "cast": "const void *",
+        "source": "weight:cross_k_norm_weight",
+        "ports": [
+          "weight:cross_k_norm_weight"
+        ]
+      },
+      {
+        "name": "cross_out_weight",
+        "cast": "const void *",
+        "source": "weight:cross_out_weight",
+        "ports": [
+          "weight:cross_out_weight"
+        ]
+      },
+      {
+        "name": "ffn_norm_weight",
+        "cast": "const void *",
+        "source": "weight:ffn_norm_weight",
+        "ports": [
+          "weight:ffn_norm_weight"
+        ]
+      },
+      {
+        "name": "ffn_gate_weight",
+        "cast": "const void *",
+        "source": "weight:ffn_gate_weight",
+        "ports": [
+          "weight:ffn_gate_weight"
+        ]
+      },
+      {
+        "name": "ffn_up_weight",
+        "cast": "const void *",
+        "source": "weight:ffn_up_weight",
+        "ports": [
+          "weight:ffn_up_weight"
+        ]
+      },
+      {
+        "name": "ffn_down_weight",
+        "cast": "const void *",
+        "source": "weight:ffn_down_weight",
+        "ports": [
+          "weight:ffn_down_weight"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "workspace",
+        "cast": "void *",
+        "source": "scratch:workspace"
+      },
+      {
+        "name": "workspace_bytes",
+        "source": "scratch_size:workspace"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "encoder_frames",
+        "source": "dim:encoder_frames"
+      },
+      {
+        "name": "hidden_size",
+        "source": "dim:hidden_size"
+      },
+      {
+        "name": "intermediate_size",
+        "source": "dim:intermediate_size"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "kv_heads",
+        "source": "dim:kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "rms_norm_epsilon",
+        "source": "runtime:rms_norm_epsilon"
+      },
+      {
+        "name": "rope_theta",
+        "source": "runtime:rope_theta"
+      },
+      {
+        "name": "position_offset",
+        "source": "dim:position_offset"
+      },
+      {
+        "name": "self_key",
+        "cast": "float *",
+        "source": "activation:self_key",
+        "ports": [
+          "input:self_key",
+          "output:new_self_key"
+        ]
+      },
+      {
+        "name": "self_value",
+        "cast": "float *",
+        "source": "activation:self_value",
+        "ports": [
+          "input:self_value",
+          "output:new_self_value"
+        ]
+      },
+      {
+        "name": "self_capacity",
+        "source": "dim:self_capacity"
+      },
+      {
+        "name": "cross_key",
+        "cast": "float *",
+        "source": "activation:cross_key",
+        "ports": [
+          "input:cross_key",
+          "output:new_cross_key"
+        ]
+      },
+      {
+        "name": "cross_value",
+        "cast": "float *",
+        "source": "activation:cross_value",
+        "ports": [
+          "input:cross_value",
+          "output:new_cross_value"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_bfserve_leaf_replay.py::test_bfserve_leaf[audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace]"
+  }
+}

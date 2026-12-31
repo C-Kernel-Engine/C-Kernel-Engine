@@ -1,0 +1,125 @@
+{
+  "id": "audio_istft_mag_phase_plan_f32",
+  "op": "audio_extent",
+  "operation_interface": "audio_extent.audio_istft_mag_phase_plan_f32.v1",
+  "variant": "audio_istft_mag_phase_plan_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_istft_mag_phase_plan_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "spectral_elements",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "output_samples",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "scratch_elements",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "frames",
+    "n_fft",
+    "hop"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_istft_mag_phase_plan_f32",
+    "c_declaration": "int audio_istft_mag_phase_plan_f32(size_t frames, size_t n_fft, size_t hop, size_t *spectral_elements, size_t *output_samples, size_t *scratch_elements);",
+    "sources": [
+      "src/kernels/audio_istft_mag_phase.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      },
+      {
+        "name": "n_fft",
+        "source": "dim:n_fft"
+      },
+      {
+        "name": "hop",
+        "source": "dim:hop"
+      },
+      {
+        "name": "spectral_elements",
+        "cast": "size_t *",
+        "source": "output:spectral_elements",
+        "ports": [
+          "output:spectral_elements"
+        ]
+      },
+      {
+        "name": "output_samples",
+        "cast": "size_t *",
+        "source": "output:output_samples",
+        "ports": [
+          "output:output_samples"
+        ]
+      },
+      {
+        "name": "scratch_elements",
+        "cast": "size_t *",
+        "source": "output:scratch_elements",
+        "ports": [
+          "output:scratch_elements"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_istft_mag_phase_plan_f32]"
+  }
+}

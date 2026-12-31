@@ -1,0 +1,236 @@
+{
+  "id": "farskip_swiglu_shared_combine_pytorch_bf16_storage_native",
+  "op": "farskip_swiglu_shared_combine",
+  "operation_interface": "farskip_swiglu_shared_combine.farskip_swiglu_shared_combine_pytorch_bf16_storage_native.v1",
+  "variant": "farskip_swiglu_shared_combine_pytorch_bf16_storage_native",
+  "description": "Diagnostic expert replay. H is hidden width, I is intermediate width and R is the token count.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "farskip_swiglu_shared_combine_pytorch_bf16_storage_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routed",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "post_attn_residual",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "main_output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routed_free_output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "shared_gate",
+      "dtype": "bf16",
+      "shape": [
+        "I",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "shared_up",
+      "dtype": "bf16",
+      "shape": [
+        "I",
+        "H"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "shared_down",
+      "dtype": "bf16",
+      "shape": [
+        "H",
+        "I"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "H",
+    "I"
+  ],
+  "params": [],
+  "impl": {
+    "function": "farskip_swiglu_shared_combine_pytorch_bf16_storage",
+    "c_declaration": "void farskip_swiglu_shared_combine_pytorch_bf16_storage(const float *hidden, const float *routed, const float *post_attn_residual, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, float *main_output, float *routed_free_output, int rows, int hidden_dim, int intermediate_dim);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "cast": "const float *",
+        "source": "activation:hidden",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "routed",
+        "cast": "const float *",
+        "source": "activation:routed",
+        "ports": [
+          "input:routed"
+        ]
+      },
+      {
+        "name": "post_attn_residual",
+        "cast": "const float *",
+        "source": "activation:post_attn_residual",
+        "ports": [
+          "input:post_attn_residual"
+        ]
+      },
+      {
+        "name": "shared_gate",
+        "cast": "const uint16_t *",
+        "source": "weight:shared_gate",
+        "ports": [
+          "weight:shared_gate"
+        ]
+      },
+      {
+        "name": "shared_up",
+        "cast": "const uint16_t *",
+        "source": "weight:shared_up",
+        "ports": [
+          "weight:shared_up"
+        ]
+      },
+      {
+        "name": "shared_down",
+        "cast": "const uint16_t *",
+        "source": "weight:shared_down",
+        "ports": [
+          "weight:shared_down"
+        ]
+      },
+      {
+        "name": "main_output",
+        "cast": "float *",
+        "source": "output:main_output",
+        "ports": [
+          "output:main_output"
+        ]
+      },
+      {
+        "name": "routed_free_output",
+        "cast": "float *",
+        "source": "output:routed_free_output",
+        "ports": [
+          "output:routed_free_output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:R"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:H"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:I"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_expert_leaf_replay.py"
+    ],
+    "oracle": "Dense routed SwiGLU in tests/test_v8_expert_leaf_replay.py::test_expert_leaf[farskip_swiglu_shared_combine_pytorch_bf16_storage_native]"
+  }
+}

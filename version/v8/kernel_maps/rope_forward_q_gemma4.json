@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "rope_forward_q_gemma4",
   "op": "rope",
   "variant": "fp32_head_major_q_only_recursive_cpu",
@@ -12,7 +17,11 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Query tensor [heads, tokens, head_dim] to be rotated in-place"
     }
   ],
@@ -20,7 +29,9 @@
     {
       "name": "rope_freqs",
       "dtype": "fp32",
-      "shape": ["rotary_dim/2"],
+      "shape": [
+        "rotary_dim/2"
+      ],
       "desc": "Gemma4 full-attention proportional RoPE frequency factors; ignored for sliding layers"
     }
   ],
@@ -28,25 +39,105 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Query tensor after RoPE application (in-place)"
     }
   ],
   "scratch": [],
-  "dims": ["H", "T", "D", "rotary_dim"],
+  "dims": [
+    "H",
+    "T",
+    "D",
+    "rotary_dim"
+  ],
   "params": [
-    {"name": "aligned_head_dim", "dtype": "int32"},
-    {"name": "pos_offset", "dtype": "int32"},
-    {"name": "rotary_dim", "dtype": "int32"},
-    {"name": "cache_rotary_dim", "dtype": "int32", "source": "dim:max_rotary_dim"}
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32"
+    },
+    {
+      "name": "pos_offset",
+      "dtype": "int32"
+    },
+    {
+      "name": "rotary_dim",
+      "dtype": "int32"
+    },
+    {
+      "name": "cache_rotary_dim",
+      "dtype": "int32",
+      "source": "dim:max_rotary_dim"
+    }
   ],
   "impl": {
     "function": "rope_forward_q_split_llama_f32",
     "c_declaration": "void rope_forward_q_split_llama_f32(float *q, const float *freq_factors, int use_freq_factors, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, int rotary_dim, float freq_base);",
-    "sources": ["src/kernels/rope_kernels.c"],
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
-  "notes": "Gemma4 shared-KV Q-only RoPE uses the ggml CPU frequency recurrence. The Q stream later acts as the shared K/V stream."
+  "notes": "Gemma4 shared-KV Q-only RoPE uses the ggml CPU frequency recurrence. The Q stream later acts as the shared K/V stream.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "q",
+        "source": "scratch:q_scratch"
+      },
+      {
+        "cast": "const float*",
+        "name": "freq_factors",
+        "source": "weight_f:rope_freqs"
+      },
+      {
+        "name": "use_freq_factors",
+        "source": "dim:use_rope_freq_factors"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "rotary_dim",
+        "source": "dim:rotary_dim"
+      },
+      {
+        "name": "freq_base",
+        "source": "dim:rope_freq_base"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

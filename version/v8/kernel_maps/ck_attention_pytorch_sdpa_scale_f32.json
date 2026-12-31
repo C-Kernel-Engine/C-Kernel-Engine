@@ -1,0 +1,68 @@
+{
+  "id": "ck_attention_pytorch_sdpa_scale_f32",
+  "op": "attention_scale",
+  "operation_interface": "attention_scale.ck_attention_pytorch_sdpa_scale_f32.v1",
+  "variant": "ck_attention_pytorch_sdpa_scale_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_attention_pytorch_sdpa_scale_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_attention_pytorch_sdpa_scale_f32",
+    "c_declaration": "float ck_attention_pytorch_sdpa_scale_f32(int head_dim);",
+    "sources": [
+      "src/kernels/attention_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_attention_pytorch_sdpa_scale_f32]"
+  }
+}

@@ -80,7 +80,8 @@
     "function": "softmax_cross_entropy_loss",
     "c_declaration": "void softmax_cross_entropy_loss(const float *logits, const int32_t *targets, int tokens, int vocab_size, float *d_logits, float *loss_out);",
     "sources": [
-      "src/kernels/loss_kernels.c"
+      "src/kernels/loss_kernels.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -91,7 +92,10 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_cross_entropy.py"],
+    "unit": [
+      "unittest/test_cross_entropy.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -101,5 +105,38 @@
       }
     ]
   },
-  "notes": "Softmax cross-entropy forward + dlogits kernel for v7 training (index-target mean reduction aligned to PyTorch ignore_index semantics)."
+  "notes": "Softmax cross-entropy forward + dlogits kernel for v7 training (index-target mean reduction aligned to PyTorch ignore_index semantics).",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "source": "activation:logits",
+        "cast": "const float*"
+      },
+      {
+        "name": "targets",
+        "source": "activation:targets",
+        "cast": "const int32_t*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "d_logits",
+        "source": "output:d_logits",
+        "cast": "float*"
+      },
+      {
+        "name": "loss_out",
+        "source": "output:loss_out",
+        "cast": "float*"
+      }
+    ]
+  }
 }
