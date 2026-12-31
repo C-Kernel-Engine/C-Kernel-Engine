@@ -20,7 +20,11 @@
         "T",
         "H",
         "Dk"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "q_pe",
@@ -29,7 +33,11 @@
         "T",
         "H",
         "Dr"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_nope",
@@ -38,7 +46,11 @@
         "T",
         "H",
         "Dk"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_pe",
@@ -46,7 +58,11 @@
       "shape": [
         "T",
         "Dr"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "cos",
@@ -54,7 +70,11 @@
       "shape": [
         "T",
         "Dr/2"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "sin",
@@ -62,7 +82,11 @@
       "shape": [
         "T",
         "Dr/2"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -73,7 +97,11 @@
         "T",
         "H",
         "Dk+Dr"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "key",
@@ -82,7 +110,11 @@
         "T",
         "H",
         "Dk+Dr"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -125,42 +157,66 @@
       {
         "name": "q_nope",
         "source": "activation:q_nope",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:q_nope"
+        ]
       },
       {
         "name": "q_pe",
         "source": "activation:q_pe",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:q_pe"
+        ]
       },
       {
         "name": "k_nope",
         "source": "activation:k_nope",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:k_nope"
+        ]
       },
       {
         "name": "k_pe",
         "source": "activation:k_pe",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:k_pe"
+        ]
       },
       {
         "name": "cos",
         "source": "activation:cos",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:cos"
+        ]
       },
       {
         "name": "sin",
         "source": "activation:sin",
-        "cast": "const float *"
+        "cast": "const float *",
+        "ports": [
+          "input:sin"
+        ]
       },
       {
         "name": "query",
         "source": "output:query",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:query"
+        ]
       },
       {
         "name": "key",
         "source": "output:key",
-        "cast": "float *"
+        "cast": "float *",
+        "ports": [
+          "output:key"
+        ]
       },
       {
         "name": "tokens",
@@ -179,5 +235,7 @@
         "source": "dim:qk_rope_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "partial_rope_concat.deepseek_mla_partial_rope_concat_f32.v1",
+  "weights": []
 }

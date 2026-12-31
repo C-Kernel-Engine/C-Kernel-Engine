@@ -59,7 +59,9 @@
       "access": "write",
       "storage_class": "activation",
       "consumption": "required",
-      "may_alias": ["input:a"],
+      "may_alias": [
+        "input:a"
+      ],
       "desc": "Output [tokens, aligned_embed_dim]"
     }
   ],
@@ -118,7 +120,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/bf16/test_residual_storage_contract_bf16.py"
+      "unittest/bf16/test_residual_storage_contract_bf16.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
   "notes": "Float-buffer residual add with exact BF16 input/output storage semantics.",
@@ -153,8 +156,7 @@
         "split_strategy": "independent_outputs"
       }
     }
-  ]
-,
+  ],
   "call_abi": {
     "version": 1,
     "params": [
@@ -191,5 +193,10 @@
         "source": "dim:embed_dim"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

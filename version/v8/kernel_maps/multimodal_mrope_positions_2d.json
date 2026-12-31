@@ -6,50 +6,143 @@
     "status": "production",
     "priority": 100,
     "equivalence_group": "multimodal_positions.mrope_2d.i32.v1",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "variant": "section_major_mrope_2d",
-  "quant": {"weight": "none", "activation": "i32", "output": "i32"},
+  "quant": {
+    "weight": "none",
+    "activation": "i32",
+    "output": "i32"
+  },
   "inputs": [],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "positions", "dtype": "i32", "shape": [4, "T"], "layout": "section_major", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "positions",
+      "dtype": "i32",
+      "shape": [
+        4,
+        "T"
+      ],
+      "layout": "section_major",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "scratch": [],
-  "dims": ["T", "P", "GX", "GY"],
+  "dims": [
+    "T",
+    "P",
+    "GX",
+    "GY"
+  ],
   "params": [
-    {"name": "prefix_start", "dtype": "i32"},
-    {"name": "position_base", "dtype": "i32"},
-    {"name": "text_pos", "dtype": "i32"}
+    {
+      "name": "prefix_start",
+      "dtype": "i32"
+    },
+    {
+      "name": "position_base",
+      "dtype": "i32"
+    },
+    {
+      "name": "text_pos",
+      "dtype": "i32"
+    }
   ],
   "impl": {
     "function": "ck_multimodal_mrope_positions_2d",
     "c_declaration": "int ck_multimodal_mrope_positions_2d(int32_t *positions, int total_tokens, int prefix_start, int position_base, int prefix_tokens, int grid_x, int grid_y, int text_pos);",
-    "sources": ["src/kernels/rope_kernels.c"]
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ]
   },
-  "numerical_capabilities": [{
-    "contract_id": "multimodal_mrope_positions_2d_int32",
-    "status": "validated",
-    "phases": ["prefill"],
-    "function": "ck_multimodal_mrope_positions_2d",
-    "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
-  }],
+  "numerical_capabilities": [
+    {
+      "contract_id": "multimodal_mrope_positions_2d_int32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_multimodal_mrope_positions_2d",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "positions", "source": "output:positions", "cast": "int32_t*", "ports": ["output:positions"]},
-      {"name": "total_tokens", "source": "dim:T"},
-      {"name": "prefix_start", "source": "param:prefix_start"},
-      {"name": "position_base", "source": "param:position_base"},
-      {"name": "prefix_tokens", "source": "dim:P"},
-      {"name": "grid_x", "source": "dim:GX"},
-      {"name": "grid_y", "source": "dim:GY"},
-      {"name": "text_pos", "source": "param:text_pos"}
+      {
+        "name": "positions",
+        "source": "output:positions",
+        "cast": "int32_t*",
+        "ports": [
+          "output:positions"
+        ]
+      },
+      {
+        "name": "total_tokens",
+        "source": "dim:T"
+      },
+      {
+        "name": "prefix_start",
+        "source": "param:prefix_start"
+      },
+      {
+        "name": "position_base",
+        "source": "param:position_base"
+      },
+      {
+        "name": "prefix_tokens",
+        "source": "dim:P"
+      },
+      {
+        "name": "grid_x",
+        "source": "dim:GX"
+      },
+      {
+        "name": "grid_y",
+        "source": "dim:GY"
+      },
+      {
+        "name": "text_pos",
+        "source": "param:text_pos"
+      }
     ]
   },
-  "tests": {"unit": ["unittest/test_multimodal_bridge_kernels.py"]},
-  "notes": "Model-agnostic constructor for section-major text-before/image-grid/text-after M-RoPE positions."
+  "tests": {
+    "unit": [
+      "unittest/test_multimodal_bridge_kernels.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
+  "notes": "Model-agnostic constructor for section-major text-before/image-grid/text-after M-RoPE positions.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

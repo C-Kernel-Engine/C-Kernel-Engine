@@ -118,7 +118,9 @@
       "name": "accumulator",
       "dtype": "fp64",
       "shape": [
-        "T", "H", "D"
+        "T",
+        "H",
+        "D"
       ],
       "size_bytes": "8 * T * H * D",
       "size_resolution": "required",
@@ -372,7 +374,9 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_inkling2_mini_relative_attention.py"
+      "tests/test_v8_inkling2_mini_relative_attention.py",
+      "tests/test_v8_inkling2_q4km_block.py",
+      "tests/test_v8_inkling2_text_loop.py"
     ],
     "oracle": "Independent dense masked softmax including zero-value sink"
   },
