@@ -1,0 +1,151 @@
+[
+  {
+    "circuit": "whisper_audio_frontend",
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "match": {
+      "encoder/config.json": {
+        "arch": "whisper_encoder",
+        "artifact_scope": "encoder_only",
+        "audio_sample_rate": 16000
+      },
+      "decoder/config.json": {
+        "arch": "whisper_decoder",
+        "artifact_scope": "decoder_only"
+      }
+    },
+    "equal": [
+      [
+        "encoder.context_length",
+        "decoder.encoder_memory_length"
+      ],
+      [
+        "encoder.embed_dim",
+        "decoder.embed_dim"
+      ]
+    ],
+    "unbound_default": true,
+    "unbound_no_prompt": {
+      "family": "audio_encoder_decoder",
+      "schema": "cke.asr.capabilities.v1"
+    },
+    "probe": [
+      "--repl"
+    ],
+    "reports": [
+      "encoder",
+      "decoder"
+    ],
+    "assets": [
+      "encoder/libmodel.so",
+      "encoder/libckernel_engine.so",
+      "encoder/weights.bump",
+      "encoder/weights_manifest.map",
+      "decoder/libmodel.so",
+      "decoder/libckernel_engine.so",
+      "decoder/weights.bump",
+      "decoder/weights_manifest.map"
+    ],
+    "files": {
+      "encoder_lib": "encoder/libmodel.so",
+      "encoder_weights": "encoder/weights.bump",
+      "encoder_manifest": "encoder/weights_manifest.map",
+      "decoder_lib": "decoder/libmodel.so",
+      "decoder_weights": "decoder/weights.bump",
+      "decoder_manifest": "decoder/weights_manifest.map"
+    },
+    "generation_config": "decoder/generation_config.json",
+    "provider": "audio_pair"
+  },
+  {
+    "circuit": "kokoro_runtime_waveform_bounded",
+    "serving": {
+      "family": "kokoro",
+      "schema": "cke.tts.capabilities.v1",
+      "stream_bytes": 8192,
+      "provider": "lexicon",
+      "post": "/v1/audio/speech",
+      "media": "application/json",
+      "stream": "/audio/speech",
+      "output_rate": 24000,
+      "max_text_bytes": 1024,
+      "max_bytes": 65536
+    },
+    "match": {
+      "frontend/frontend_manifest.json": {
+        "schema": "cke.kokoro.native_lexicon_text.v1"
+      },
+      "bundle/bundle_manifest.json": {
+        "schema": "cke.kokoro.native_dispatch_bundle.v1",
+        "runtime_lengths": true
+      }
+    },
+    "equal": [],
+    "identities": {
+      "bundle/bundle_identity.h": "bundle.bundle_identity_sha256",
+      "frontend/native-kokoro-text": "frontend.frontend_binary_sha256",
+      "frontend/us-gold.cklex": "frontend.exported_lexicon_sha256",
+      "bundle/native-kokoro-dispatch": "bundle.dispatcher_sha256",
+      "bundle/af_heart.ckvoice": "bundle.voice_sha256"
+    },
+    "unbound_default": true,
+    "probe": [
+      "--prompt",
+      "Hello there.",
+      "--output",
+      "probe.wav"
+    ],
+    "reports": [
+      "bundle/64"
+    ],
+    "assets": [
+      "frontend/native-kokoro-text",
+      "frontend/us-gold.cklex",
+      "bundle/af_heart.ckvoice",
+      "bundle/native-kokoro-dispatch",
+      "bundle/64/native-kokoro-wav",
+      "bundle/64/generated.so",
+      "bundle/64/request.cktts"
+    ],
+    "files": {
+      "frontend": "frontend/native-kokoro-text",
+      "lexicon": "frontend/us-gold.cklex",
+      "bundle": "bundle"
+    },
+    "stream_identity": "bundle/bundle_identity.h",
+    "provider": "lexicon"
+  },
+  {
+    "circuit": "zipformer_1s",
+    "provider": "audio_window",
+    "match": {
+      "window/config.json": {
+        "archive": "tzf3",
+        "circuit": "zipformer_1s"
+      }
+    },
+    "equal": [],
+    "files": {
+      "archive": "window/model.tzf"
+    },
+    "assets": [
+      "window/model.tzf"
+    ],
+    "reports": [],
+    "probe": [
+      "--repl",
+      "--language",
+      "en"
+    ],
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "variants": [
+      "stream",
+      "int8"
+    ]
+  }
+]

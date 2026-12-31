@@ -163,6 +163,10 @@ Execution: partial trained-mtp
 Use `partial` while any required computation still runs outside the generated
 path. Record the model, capability, required stages and remaining gap in
 [`version/v8/testing/execution/<stream>.json`](version/v8/testing/execution/trained-mtp.json).
+When a PR introduces several independent partial capabilities together, include
+one `Execution: partial <stream>` line per new record. The set must match the
+changed records exactly. Each must have a distinct capability and pass all
+partial checks. Keep updates to existing records and completion claims separate.
 Use `generated-e2e` with the same stream ID only when the
 [completion evidence](version/v8/testing/README.md#generated-c-completion)
 is present. For changes without a model capability, use

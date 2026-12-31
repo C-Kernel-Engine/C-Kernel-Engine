@@ -29,6 +29,7 @@ typedef struct SpeechStream {
     char id[65], digest[65];
     char *text, *record;
     size_t cursor, sent, length;
+    int source_end;
     uint64_t seed, samples, position;
     int started, done, index;
 } SpeechStream;
@@ -104,8 +105,10 @@ static int speech_chunk(SpeechStream *s, json_object *event, size_t start, size_
     json_object_object_add(event, "wav_sha256", json_object_new_string(hash));
     json_object_object_add(event, "index", json_object_new_int(s->index++));
     json_object_object_add(event, "source_text", json_object_new_string(text));
-    json_object_object_add(event, "source_start", json_object_new_int(ck_utf8_count_chars(s->text, start)));
-    json_object_object_add(event, "source_end", json_object_new_int(ck_utf8_count_chars(s->text, end)));
+    /* Include skipped separators in the caption interval, but keep them out of synthesis. */
+    json_object_object_add(event, "source_start", json_object_new_int(s->source_end));
+    s->source_end = ck_utf8_count_chars(s->text, end);
+    json_object_object_add(event, "source_end", json_object_new_int(s->source_end));
     json_object_object_add(event, "sample_rate_hz", json_object_new_int(s->host->rate));
     json_object_object_add(event, "samples", json_object_new_int((n-44)/2));
     json_object_object_add(event, "audio_start_sample", json_object_new_uint64(s->samples));
@@ -117,9 +120,9 @@ static int speech_chunk(SpeechStream *s, json_object *event, size_t start, size_
 }
 
 /* Split only at whitespace or sentence boundaries. Never split UTF-8. */
-static size_t speech_end(const char *text, size_t start) {
+static size_t speech_end(const char *text, size_t start, size_t limit) {
     size_t boundary = start;
-    for (size_t i = start; i <= start+1024; ++i) {
+    for (size_t i = start; i <= start+limit; ++i) {
         if (!text[i]) return i;
         if (strchr(" \t\r\n", text[i])) {
             if (text[i] == '\n' || (i > start && strchr(".!?", text[i-1]))) return i;
@@ -153,7 +156,7 @@ static ssize_t next_speech(void *ptr, uint64_t pos, char *buf, size_t max) {
             json_object_object_add(event, "samples", json_object_new_uint64(s->samples));
             json_object_object_add(event, "bundle_identity_sha256", json_object_new_string(s->host->speech_identity));
         } else {
-            size_t end = speech_end(s->text, s->cursor);
+            size_t end = speech_end(s->text, s->cursor, s->host->route->max_text_bytes);
             type = "chunk";
             if (!speech_chunk(s, event, s->cursor, end)) {
                 type = atomic_load(&s->cancel) ? "cancelled" : "error";
@@ -161,6 +164,7 @@ static ssize_t next_speech(void *ptr, uint64_t pos, char *buf, size_t max) {
             }
             s->cursor = end;
         }
+        json_object_object_add(event, "service_instance_id", json_object_new_string(s->host->instance));
         json_object_object_add(event, "type", json_object_new_string(type));
         json_object_object_add(event, "id", json_object_new_string(s->id));
         json_object_object_add(event, "source_sha256", json_object_new_string(s->digest));
@@ -198,13 +202,13 @@ static enum MHD_Result stream_speech(Host *h, struct MHD_Connection *c,
     }
     const char *text = string_field(obj, "text");
     const char *id = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Request-ID");
-    if (!text || strlen(text) > 8192 || (id && (!*id || strlen(id) > 64 ||
+    if (!text || strlen(text) > h->route->stream_bytes || (id && (!*id || strlen(id) > 64 ||
         id[strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")]))) goto invalid;
     unsigned chunks = 0;
     for (size_t i = 0; text[i];) {
         i += strspn(text+i, " \t\r\n");
         if (!text[i]) break;
-        size_t end = speech_end(text, i);
+        size_t end = speech_end(text, i, h->route->max_text_bytes);
         if (end == i || ++chunks > 512) goto invalid;
         i = end;
     }

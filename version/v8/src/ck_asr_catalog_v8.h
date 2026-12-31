@@ -21,7 +21,7 @@ static int catalog_paths(char paths[][4096], const char *base, json_object *item
     return 1;
 }
 
-static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, size_t index, const CKASRProfile *profile) {
+static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, size_t index, const CKWorkerRouteV8 *profile) {
     if (!json_object_is_type(spec, json_type_object) || json_object_object_length(spec) != 3)
         return 0;
     json_object *declared = json_object_object_get(spec, "family");
@@ -62,11 +62,11 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
     if (opt->eos_count <= 0 || opt->eos_count > CK_CLI_EOS_MAX || !dec->get_stop_tokens()) return 0;
     memcpy(opt->eos_ids, dec->get_stop_tokens(), opt->eos_count * sizeof(int32_t));
     if (dec->kv_enable && dec->get_context) dec->kv_enable(dec->get_context());
-    slot->pair = (AudioPair){ .encoder=enc, .decoder=dec, .options=opt };
+    slot->pair = (AudioPair){ .route=profile, .encoder=enc, .decoder=dec, .options=opt };
     return resolve_symbol(enc->handle, "audio_wav_parse_memory", (void **)&slot->pair.parse_wav, true);
 }
 
-static int catalog_server(const char *file, int port, const CKASRProfile *profile) {
+static int catalog_server(const char *file, int port, const CKWorkerRouteV8 *profile) {
     char base[4096];
     if (!realpath(file, base)) return 1;
     strrchr(base, '/')[1] = 0;

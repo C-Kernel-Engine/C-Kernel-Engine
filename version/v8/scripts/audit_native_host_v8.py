@@ -58,12 +58,6 @@ def check(root=ROOT):
         validate(profiles, circuits)
         if defaults.read_bytes() != compatibility_header(profiles, circuits).encode():
             raise ValueError("Regenerate the unbound service defaults from the worker contracts")
-    audio = root / "version/v8/src/ck_audio_defaults_v8.h"
-    if audio in paths:
-        from server.native.protocol_codegen import audio_defaults
-        if audio.read_text() != audio_defaults():
-            raise ValueError("Regenerate the audio defaults from the compatibility profile")
-        shared.discard(audio)
     templates = root / "version/v8/src/ck_http_tool_templates_v8.h"
     if templates in paths:
         from server.native.protocol_codegen import generate
@@ -87,7 +81,7 @@ def check(root=ROOT):
             for directory in search:
                 dep = (directory / name).resolve()
                 if dep in paths:
-                    if dep not in (defaults, templates, audio):
+                    if dep not in (defaults, templates):
                         shared.add(dep)
                     break
         source = re.sub(r'"\s*"', '', source)

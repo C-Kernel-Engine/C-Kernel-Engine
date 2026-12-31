@@ -44,6 +44,8 @@
 #include "ck_token_decoder_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
+#include "ck_worker_v8.h"
+#include "ck_worker_audio_input_v8.h"
 #if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
 #include "tokenizer/utf8.h"
@@ -142,7 +144,7 @@ static void print_runtime_capabilities(const ModelAPI *api) {
  * CLI Options
  * ============================================================================ */
 
-#include "ck_audio_defaults_v8.h"
+#include "ck_service_defaults_v8.h"
 typedef struct {
     const char *model_name;     /* Model name for auto-discovery */
     const char *lib_path;
@@ -616,20 +618,25 @@ static bool read_file_text(const char *path, char **out_buf, size_t *out_len) {
     return true;
 }
 
-static bool read_file_blob(const char *path, uint8_t **out_buf, size_t *out_len) {
+static bool read_file_blob_limit(const char *path, uint8_t **out_buf, size_t *out_len, size_t limit) {
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return false; }
     long sz = ftell(f);
-    if (sz < 0) { fclose(f); return false; }
+    if (sz < 0 || (uintmax_t)sz > limit) { fclose(f); return false; }
     if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); return false; }
     uint8_t *buf = (uint8_t*)malloc((size_t)sz);
     if (!buf) { fclose(f); return false; }
     size_t got = fread(buf, 1, (size_t)sz, f);
     fclose(f);
+    if (got != (size_t)sz) { free(buf); return false; }
     *out_buf = buf;
     if (out_len) *out_len = got;
     return true;
+}
+
+static bool read_file_blob(const char *path, uint8_t **out_buf, size_t *out_len) {
+    return read_file_blob_limit(path, out_buf, out_len, SIZE_MAX);
 }
 
 static int parse_json_tokens(const char *json, size_t len, jsmntok_t **out_tokens) {
@@ -2510,10 +2517,19 @@ typedef struct {
     ModelAPI *encoder;
     ModelAPI *decoder;
     CLIOptions *options;
+    const CKWorkerRouteV8 *route;
+    int (*run_window)(const uint8_t *, size_t, int, CKAudioWavInfo *);
+    int timestamp_begin;
     int (*parse_wav)(const uint8_t *, size_t, CKAudioWavInfo *);
+    CKResampleV8 resample;
 } AudioPair;
 
-static int run_audio_bytes(AudioPair *pair, CLIOptions *opt,
+static int prepare_audio(AudioPair *pair, const uint8_t *bytes, size_t *size,
+                         int full, int encoded, uint8_t **owned) {
+    return ck_prepare_audio(pair->route, pair->resample, bytes, size, full, encoded, owned);
+}
+
+static int run_audio_window(AudioPair *pair, CLIOptions *opt, int start,
                            const uint8_t *wav_bytes, size_t wav_size) {
     ModelAPI *encoder = pair->encoder;
     ModelAPI *decoder = pair->decoder;
@@ -2522,7 +2538,8 @@ static int run_audio_bytes(AudioPair *pair, CLIOptions *opt,
     int prefix_count = 0;
     CKAudioWavInfo audio_info;
     memset(&audio_info, 0, sizeof(audio_info));
-    if (encoder->run_audio_wav(wav_bytes, wav_size, &audio_info) != 0) {
+    if ((start < 0 ? encoder->run_audio_wav(wav_bytes, wav_size, &audio_info)
+                   : pair->run_window(wav_bytes, wav_size, start, &audio_info)) != 0) {
         fprintf(stderr, "Error: generated WAV encoder execution failed\n");
         goto cleanup;
     }
@@ -2602,18 +2619,22 @@ cleanup:
 static int run_audio_path(AudioPair *pair, const char *path) {
     uint8_t *bytes = NULL;
     size_t size = 0;
-    if (!read_file_blob(path, &bytes, &size)) {
-        fprintf(stderr, "Error: unable to read WAV input: %s\n", path);
+    size_t limit = pair->route && pair->route->resample_radius ? pair->route->max_bytes : SIZE_MAX;
+    if (!read_file_blob_limit(path, &bytes, &size, limit)) {
+        fprintf(stderr, "Error: unable to read audio input: %s\n", path);
         return -1;
     }
-    int rc = run_audio_bytes(pair, pair->options, bytes, size);
+    uint8_t *wav;
+    int encoded = pair->route && pair->route->decode_mono && size >= 4 && memcmp(bytes, "RIFF", 4);
+    int rc = prepare_audio(pair, bytes, &size, 0, encoded, &wav);
+    if (!rc) rc = run_audio_window(pair, pair->options, -1, wav ? wav : bytes, size);
+    else fprintf(stderr, "Invalid or oversized audio input\n");
+    free(wav);
     free(bytes);
     return rc;
 }
 
 #ifdef CK_NATIVE_HTTP
-/* Whisper previous-context prompting. Only ordinary IDs from this decoder
- * can precede its generated language/task sequence. Never truncate a hint. */
 static int audio_supports_hints(ModelAPI *decoder) {
     if (!decoder->lookup_token || !decoder->get_eos_token_id || !decoder->encode_text ||
         !decoder->get_token_buffer || !decoder->get_context || decoder->get_context() <= PREVIOUS_HINT_TOKENS)
@@ -2665,18 +2686,78 @@ static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, 
     return 1;
 }
 
-static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const char *hint, int *used,
+/* Timestamp policy mirrors run_whisper_v8.timestamp_seek_consumed_frames.
+ * Never feed timestamp IDs to the text sink. Each window sees the entire WAV
+ * through the generated global log-mel frontend, preserving boundary context. */
+typedef struct {
+    ck_session_token_callback_v8 emit;
+    void *data;
+    int first, previous_timestamp, last_pair, count, single_end;
+} AudioSeek;
+
+static int audio_seek_token(void *ctx, int32_t id, const char *text, size_t n, int32_t index) {
+    AudioSeek *seek = ctx;
+    ++seek->count;
+    seek->single_end = id >= seek->first && seek->previous_timestamp < 0 && seek->count >= 2;
+    if (id >= seek->first) {
+        if (seek->previous_timestamp >= 0) seek->last_pair = seek->previous_timestamp;
+        seek->previous_timestamp = id - seek->first;
+        return 0;
+    }
+    seek->previous_timestamp = -1;
+    return seek->emit(seek->data, id, text, n, index);
+}
+
+static int transcribe_file(AudioPair *source, const CLIOptions *initial, const uint8_t *bytes,
+                           size_t size, unsigned frames) {
+    AudioPair local = *source, *pair = &local;
+    CLIOptions copy = *initial, *options = &copy;
+    const CKWorkerRouteV8 *r = pair->route;
+    ModelAPI decoder = *source->decoder;
+    decoder.build_generation_prefix = r->prefix;
+    decoder.apply_generation_policy = r->policy;
+    pair->decoder = &decoder;
+    CKSessionGenerateResultV8 *result = options->session_result;
+    AudioSeek seek = { .emit = options->token_callback, .data = options->token_callback_user_data,
+                       .first = pair->timestamp_begin };
+    options->timestamps = frames > r->window_frames;
+    options->max_tokens = (int)r->file_tokens;
+    options->token_callback = audio_seek_token;
+    options->token_callback_user_data = &seek;
+    int total = 0;
+    unsigned start = 0;
+    for (unsigned window = 0; window < r->file_windows; ++window) {
+        seek.previous_timestamp = seek.last_pair = -1;
+        seek.count = seek.single_end = 0;
+        if (run_audio_window(pair, options, (int)start, bytes, size)) return CK_SESSION_V8_ERROR_RUNTIME;
+        total += result->generated_tokens;
+        result->generated_tokens = total;
+        if (result->stop_reason != CK_SESSION_STOP_EOS) return 0;
+        unsigned step = r->window_frames;
+        if (seek.last_pair > 0 && !seek.single_end) {
+            unsigned next = (unsigned)seek.last_pair * r->timestamp_frames;
+            if (next <= step) step = next;
+        }
+        if (step >= frames-start || frames-start-step <= r->sample_rate/10) return 0;
+        start += step;
+    }
+    return CK_SESSION_V8_ERROR_RUNTIME;
+}
+
+static int transcribe_wav(void *ctx, const uint8_t *bytes, size_t size, const char *hint, int *used, int full,
                              ck_session_token_callback_v8 callback, void *data,
                              CKSessionGenerateResultV8 *result) {
     AudioPair *pair = ctx;
     CKAudioWavInfo info;
+    if (full && (!pair->route || !pair->run_window || *hint)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     if (pair->parse_wav(bytes, size, &info) || info.channels != 1 ||
         info.format_tag != 1 || info.bits_per_sample != 16 ||
-        info.sample_rate != audio_profile.sample_rate_hz || info.frames <= 0 ||
-        info.frames > audio_profile.max_seconds * audio_profile.sample_rate_hz)
+        info.sample_rate != pair->route->sample_rate || info.frames <= 0 ||
+        info.frames > (full ? pair->route->file_frames : pair->route->max_frames))
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     CLIOptions options = *pair->options;
-    if (!audio_hint(pair->decoder, hint, &options, used)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (!audio_hint(pair->decoder, hint, &options, used) || (unsigned)*used > pair->route->hint_tokens)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     if (*used) {
         int32_t prefix[16];
         int n = pair->decoder->build_generation_prefix(options.language, options.task, 0, prefix, 16);
@@ -2689,7 +2770,20 @@ static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const
     options.token_callback = callback;
     options.token_callback_user_data = data;
     options.session_result = result;
-    return run_audio_bytes(pair, &options, bytes, size) ? CK_SESSION_V8_ERROR_RUNTIME : 0;
+    if (full) return transcribe_file(pair, &options, bytes, size, (unsigned)info.frames);
+    return run_audio_window(pair, &options, -1, bytes, size) ? CK_SESSION_V8_ERROR_RUNTIME : 0;
+}
+
+static int transcribe_upload(void *ctx, CKASRTrace *trace, const uint8_t *bytes, size_t size, const char *hint,
+                             int *used, int full, int encoded, ck_session_token_callback_v8 callback,
+                             void *data, CKSessionGenerateResultV8 *result) {
+    uint8_t *wav;
+    (void)trace;
+    if (prepare_audio(ctx, bytes, &size, full, encoded, &wav)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (wav) bytes = wav;
+    int rc = transcribe_wav(ctx, bytes, size, hint, used, full, callback, data, result);
+    free(wav);
+    return rc;
 }
 #endif
 
@@ -2697,9 +2791,12 @@ static int audio_repl(AudioPair *pair) {
     char *line = NULL;
     size_t capacity = 0;
     int rc = 0;
-    puts("Enter one WAV path per line. /reset clears decoder state. /exit quits.");
+    if (pair->route && pair->route->encoded_media)
+        printf("Additional input format: %s\n", pair->route->encoded_media);
+    puts(pair->resample ? "Enter one PCM16 or G.711 WAV path per line. /reset clears decoder state. /exit quits." :
+         "Enter one WAV path per line. /reset clears decoder state. /exit quits.");
     while (!g_exit_requested) {
-        printf("WAV> ");
+        printf("%s", pair->resample ? "Audio> " : "WAV> ");
         fflush(stdout);
         ssize_t n = getline(&line, &capacity, stdin);
         if (n < 0) break;
@@ -2717,7 +2814,7 @@ static int audio_repl(AudioPair *pair) {
     return rc;
 }
 
-static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
+static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port, const CKWorkerRouteV8 *route) {
     if (!decoder || !opt || (!opt->audio_path && !decoder->kv_reset)) return -1;
     if (!(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
         fprintf(stderr, "Error: decoder does not declare generated encoder-memory capability\n");
@@ -2745,21 +2842,35 @@ static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
         fprintf(stderr, "Error: incompatible audio pair or missing decoder policy\n");
         goto cleanup;
     }
-    AudioPair pair = { .encoder = &encoder, .decoder = decoder, .options = opt };
+    AudioPair pair = { .route = route, .encoder = &encoder, .decoder = decoder, .options = opt };
+    if (route && route->resample_radius &&
+        !resolve_symbol(encoder.handle, "audio_resample_windowed_sinc_f32", (void **)&pair.resample, true))
+        goto cleanup;
+    if (route && route->full_file) {
+        int32_t prefix[16];
+        int count = decoder->build_generation_prefix(opt->language, opt->task, 0, prefix, 16);
+        int32_t generated[16];
+        if (count < 1 || count > 16 || prefix[count-1] <= 0 ||
+            !route->prefix || !route->policy ||
+            route->prefix(opt->language, opt->task, 0, generated, 16) != count ||
+            memcmp(generated, prefix, count * sizeof(*prefix)) ||
+            route->prefix(opt->language, opt->task, CK_GENERATION_FLAG_TIMESTAMPS, generated, 16) != count-1 ||
+            !decoder->get_vocab_size || prefix[count-1] >= decoder->get_vocab_size()-1 ||
+            !resolve_symbol(encoder.handle, "ck_model_run_audio_wav_window",
+                            (void **)&pair.run_window, true)) goto cleanup;
+        pair.timestamp_begin = prefix[count-1] + 1;
+    }
     if (port) {
 #ifdef CK_NATIVE_HTTP
         if (!resolve_symbol(encoder.handle, "audio_wav_parse_memory", (void **)&pair.parse_wav, true))
             goto cleanup;
-        /* The legacy WAV ABI does not identify the model family. Advertise
-         * the Whisper interface only with the previous-token protocol. */
         int hints = audio_supports_hints(decoder);
-        CKASRProfile profile = audio_profile;
-        if (!hints) {
-            profile.family = "audio_encoder_decoder";
-            profile.schema = "cke.asr.capabilities.v1";
-            profile.hint_bytes = profile.hint_tokens = 0;
-        }
-        result = ck_http_asr_v8(&profile, &pair, hints, transcribe_upload, port);
+#ifndef CK_BOUND_WORKER
+        static const CKWorkerRouteV8 legacy = CK_DEFAULT_AUDIO_PAIR;
+        static const CKWorkerRouteV8 generic = CK_DEFAULT_NO_PROMPT;
+        if (!route) pair.route = hints ? &legacy : &generic;
+#endif
+        result = ck_http_asr_route_v8(&pair, hints, transcribe_upload, port, pair.route);
 #else
         fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
 #endif
@@ -6206,8 +6317,47 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
     return session ? session->last_error : "invalid session";
 }
 
+#ifdef CK_BOUND_WORKER
+/* Direct adapter to the session loader and the existing generated audio pair.
+ * The compiler has checked the command shape and bound all six asset slots. */
+int ck_worker_audio_pair(const CKWorkerPlanV8 *plan, const char *root, int port, int argc, char **argv) {
+    const char *files[] = {plan->encoder_lib, plan->encoder_weights, plan->encoder_manifest,
+                           plan->decoder_lib, plan->decoder_weights, plan->decoder_manifest};
+    char paths[6][4096];
+    for (int i = 0; i < 6; ++i) {
+        int n = snprintf(paths[i], sizeof paths[i], "%s/%s", root, files[i]);
+        if (n < 0 || (size_t)n >= sizeof paths[i]) return 1;
+    }
+    CKSessionConfigV8 config = {
+        .struct_size = sizeof(config), .abi_version = CK_SESSION_ABI_V8_VERSION,
+        .model_library_path = paths[3], .weights_path = paths[4], .manifest_path = paths[5],
+        .required_capabilities = CK_MODEL_CAP_ENCODER_MEMORY | CK_MODEL_CAP_GENERATION_POLICY |
+                                 CK_MODEL_CAP_STOP_TOKENS
+    };
+    CKSessionV8 *session = NULL;
+    if (ck_session_v8_open(&config, &session) != CK_SESSION_V8_OK) return 1;
+    CLIOptions opt = {
+        .encoder_lib_path = paths[0], .encoder_weights_path = paths[1], .encoder_manifest_path = paths[2],
+        .audio_path = argc == 2 ? argv[1] : NULL, .stream = true, .timing = true,
+        .max_tokens = CK_CLI_DEFAULT_MAX_TOKENS, .language = "en", .task = "transcribe"
+    };
+    ModelAPI *api = &session->api;
+    int count = api->get_num_stop_tokens ? api->get_num_stop_tokens() : 0;
+    const int32_t *ids = api->get_stop_tokens ? api->get_stop_tokens() : NULL;
+    int rc = -1;
+    if (ids && count > 0 && count <= CK_CLI_EOS_MAX) {
+        opt.eos_count = count;
+        for (int i = 0; i < count; ++i) opt.eos_ids[i] = ids[i];
+        rc = run_audio(api, &opt, port, &plan->route);
+    }
+    ck_session_v8_close(session);
+    return rc != 0;
+}
+#endif
+
 #ifndef CK_CLI_V8_NO_MAIN
 #ifdef CK_NATIVE_HTTP
+static const CKWorkerRouteV8 audio_profile = CK_DEFAULT_AUDIO_PAIR;
 #include "ck_asr_catalog_v8.h"
 #endif
 
@@ -6597,7 +6747,7 @@ int main(int argc, char **argv) {
 
     int run_rc = 0;
     if (asr || opt.audio_path) {
-        run_rc = run_audio(&api, &opt, port);
+        run_rc = run_audio(&api, &opt, port, NULL);
     } else if (opt.image_tensor_f32_path) {
         run_rc = run_image_tensor_file(&api, &opt);
     } else if (opt.bridge_report_path) {

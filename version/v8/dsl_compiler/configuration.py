@@ -1117,6 +1117,9 @@ def _load_builtin_template_doc(
     if not path.exists():
         return None
     doc = load_unique_json(path)
+    if "tensor_blocks_version" in doc:
+        from .tensor_blocks import expand
+        doc = expand(doc)[0]
     _raise_on_forbidden_template_metadata(doc, source=str(path))
     parent_name = str(doc.get("extends", "") or "").strip().lower()
     if parent_name:

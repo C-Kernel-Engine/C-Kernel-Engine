@@ -83,9 +83,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace libmicrohttpd-dev libjson-c-dev libssl-dev pkg-config libpng-dev libjpeg-dev
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg clang bubblewrap strace libmicrohttpd-dev libjson-c-dev libssl-dev pkg-config libpng-dev libjpeg-dev
       - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18' jinja2 'fastapi>=0.115' 'pydantic>=2'
       - name: Exercise the standalone C HTTP worker
+        env:
+          CK_TRACE_SPEECH: "1"
         run: make PYTHON=python test-native-responses-v8
       - name: Verify independent static deployment
         run: make PYTHON=python test-v8-independent-deployment

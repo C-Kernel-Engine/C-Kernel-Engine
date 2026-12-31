@@ -55,6 +55,30 @@
   <div class="contract-card"><h3>Contract Registry</h3><p><code>version/v8/contracts/attention_reductions.json</code> defines each semantic ID completely so two kernels cannot reuse a name for different mathematics.</p></div>
 </div>
 
+<h2 id="checked-composition">Header, body and footer are execution containers</h2>
+<p>In a static checked circuit the operation declares its input and output slots, provider, arithmetic and saved values. Moving that operation across a container boundary must preserve these properties. The declared block sequence and the order within each block determine the execution order. A boundary alone never freezes a weight, detaches a gradient, resets temporal state or chooses a different reduction.</p>
+<p>Use a checked prefix for a static, weight-free input transform. Declare its identity activation bindings and list every block once in <code>sequence</code>. Inside each block the compiler visits <code>header</code>, <code>body.ops</code> and <code>footer</code>. Individual containers may be empty. An imported block keeps its stage boundaries and receives a <code>prefix_</code> name. Tensor edges must have one producer and consumers must follow it. A conflicting numerical requirement stops composition. Dynamic branches, remapped buffers and imported weights require separate binding support.</p>
+<h3>Acceptance criteria for a change to composition</h3>
+<ul>
+<li>Partition an ordered chain across all three containers, including empty containers. Compare provider IDs, input and output edges, parameters and numerical contracts. Compile the same chain in each container and compare intermediate tensors against an independent formula and each other.</li>
+<li>For differentiable operations compare forward IR, saved tensors, backward IR and accumulation across every partition. Run generated native gradients and an optimizer update against an independent reference, including a frozen intermediate projection that still passes gradients upstream.</li>
+<li>Move a consumer before its producer, duplicate a writer or substitute an incompatible numerical contract. Require a compilation error. Reject unsupported backward providers explicitly. Successful inference alone does not establish training support.</li>
+<li>Keep provider selection in the compiler. The worker may manage requests and move state. It must invoke numerical code through generated bindings.</li>
+</ul>
+<p>The focused gate requires PyTorch for the independent gradient oracle. The existing sequence and generated composition training suites also run these tests in nightly CI.</p>
+<pre><code>make test-checked-composition-v8</code></pre>
+<p>These placement tests apply to single-execution dense blocks. Moving an operation inside a repeated layer, changing its causal position or changing its execution count changes the computation and requires a separate equivalence check.</p>
+
+<h3 id="composition-backlog">Deferred work for circuit composition and speech</h3>
+<p>These five items follow <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2026">PR #2026</a>. Each item requires a regression test. Keep model mathematics in declared circuits and registered kernel maps so shared C hosts can serve new models without family-specific branches.</p>
+<ol>
+<li><strong>Generalized weighted composition.</strong> Declare parameter ownership, sharing and freezing across imported blocks. Reject incompatible shapes, data types and numerical contracts. Verify shared weights are stored once and their gradients accumulate across all uses.</li>
+<li><strong>Recurrent backpropagation through time.</strong> Declare state edges, saved values and explicit gradient truncation boundaries. Compare whole-sequence and chunked outputs, final state, initial-state gradients and parameter gradients against an independent unrolled reference.</li>
+<li><strong>Silero voice activity detection.</strong> Compile a standalone stateful circuit. Pin the weights and reference implementation. Verify per-window speech probabilities, history, recurrent state, reset and session isolation before composing it with recognition.</li>
+<li><strong>TinyLID language identification.</strong> Reuse encoder components and declare the checkpoint-specific label inventory. Verify dequantization, logits, probabilities and language selection against a pinned reference, including unsupported languages.</li>
+<li><strong>Shared beam search.</strong> Register reusable scoring, selection and hypothesis-state reordering primitives. Test deterministic ties, blank and end tokens, final hypotheses and scores against exhaustive search on small fixtures. Preserve greedy decoding as a separate option.</li>
+</ol>
+
 <h2>Complete Reduction Semantics</h2>
 
 <p>A reduction ID is not a loose dtype such as <code>fp16</code> or <code>strict</code>. Those names are rejected as ambiguous. A registered contract includes:</p>

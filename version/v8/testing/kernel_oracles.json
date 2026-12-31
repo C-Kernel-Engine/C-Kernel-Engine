@@ -1541,6 +1541,13 @@
     "oracle": "numpy",
     "python": "audio_transformer_primitives"
   },
+  "audio_filterbank_project_f32": {
+    "cases": [
+      "tests/test_v8_audio_filterbank.py::Filterbank::test_projection_and_overlap"
+    ],
+    "oracle": "python_math",
+    "python": "audio_filterbank"
+  },
   "audio_glu_split_channel_major_f32": {
     "cases": [
       "audio_split_glu"
@@ -1605,6 +1612,13 @@
     "oracle": "numpy",
     "python": "v8_audio_leaf_replay"
   },
+  "audio_kaldi_fbank_16k_f32_checked": {
+    "cases": [
+      "tests/test_audio_kaldi_fbank.py::test_generated_filterbank"
+    ],
+    "oracle": "numpy",
+    "python": "audio_kaldi_fbank"
+  },
   "audio_log_mel_time_major_f32": {
     "cases": [
       "audio_log_mel_time_major"
@@ -1660,6 +1674,13 @@
     ],
     "oracle": "numpy",
     "python": "v8_numerical_leaf_replay"
+  },
+  "audio_overlap_add_f32": {
+    "cases": [
+      "tests/test_v8_audio_filterbank.py::Filterbank::test_projection_and_overlap"
+    ],
+    "oracle": "python_math",
+    "python": "audio_filterbank"
   },
   "audio_pad_or_truncate_f32": {
     "cases": [
@@ -10939,12 +10960,40 @@
     "oracle": "numpy",
     "python": "v8_indra_tiny"
   },
+  "tensor_biasnorm_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_biasnorm_poly_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
   "tensor_binary_f32_checked": {
     "cases": [
       "tests/test_v8_indra_tiny.py::test_tensor_provider[binary]"
     ],
     "oracle": "numpy",
     "python": "v8_indra_tiny"
+  },
+  "tensor_bypass_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_channel_copy_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
   },
   "tensor_constant_f32_checked": {
     "cases": [
@@ -10960,6 +11009,13 @@
     "oracle": "numpy",
     "python": "v8_indra_tiny"
   },
+  "tensor_edge_conv_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
   "tensor_expand_f32_checked": {
     "cases": [
       "tests/test_v8_indra_tiny.py::test_tensor_provider[expand]"
@@ -10967,12 +11023,33 @@
     "oracle": "numpy",
     "python": "v8_indra_tiny"
   },
+  "tensor_group4_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_head_mix_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
   "tensor_join_f32_checked": {
     "cases": [
       "tests/test_v8_indra_tiny.py::test_tensor_provider[join]"
     ],
     "oracle": "numpy",
     "python": "v8_indra_tiny"
+  },
+  "tensor_log_position_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
   },
   "tensor_mm_f32_checked": {
     "cases": [
@@ -10995,6 +11072,41 @@
     "oracle": "numpy",
     "python": "v8_indra_tiny"
   },
+  "tensor_pool_logits_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_pool_logits_poly_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_q4_a8_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_q8_a8_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_relative_probs_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
   "tensor_select_f32_checked": {
     "cases": [
       "tests/test_v8_indra_tiny.py::test_tensor_provider[select]"
@@ -11002,12 +11114,75 @@
     "oracle": "numpy",
     "python": "v8_indra_tiny"
   },
+  "tensor_split_gate_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_split_gate_poly_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_swoosh_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_swoosh_poly_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_tanh_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_tanh_poly_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_transducer_step_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_generated_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
   "tensor_unary_f32_checked": {
     "cases": [
       "tests/test_v8_indra_tiny.py::test_tensor_provider[unary]"
     ],
     "oracle": "numpy",
     "python": "v8_indra_tiny"
+  },
+  "tensor_window_probs_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
+  },
+  "tensor_window_probs_poly_f32_checked": {
+    "cases": [
+      "tests/test_sequence_tensors.py::test_streaming_sequence"
+    ],
+    "oracle": "numpy",
+    "python": "sequence_tensors"
   },
   "threshold_rows_checked_f32": {
     "cases": [

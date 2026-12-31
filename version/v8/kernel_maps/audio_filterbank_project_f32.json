@@ -1,0 +1,193 @@
+{
+  "id": "audio_filterbank_project_f32",
+  "op": "audio_filterbank_project",
+  "operation_interface": "audio.filterbank.project.fp32.v1",
+  "variant": "audio_filterbank_project_fp64_serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "audio_filterbank_project_fp64_serial",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "samples",
+      "dtype": "fp32",
+      "shape": [
+        "bins"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "basis",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "bins"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "rows"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "bins",
+    "coefficients",
+    "rows"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "Disjoint contiguous spans. Row major. coefficients >= rows*bins. Serial left fold in FP64 per output row."
+  },
+  "impl": {
+    "function": "audio_filterbank_project_f32",
+    "c_declaration": "int audio_filterbank_project_f32(const float *samples, size_t bins, const float *basis, size_t coefficients, float *output, size_t rows);",
+    "sources": [
+      "src/kernels/audio_filterbank.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_filterbank_project_fp64_serial",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_filterbank_project_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "samples",
+        "source": "activation:samples",
+        "ports": [
+          "input:samples"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "bins",
+        "source": "runtime:audio_filterbank_project_bins",
+        "value_type": "size_t"
+      },
+      {
+        "name": "basis",
+        "source": "activation:basis",
+        "ports": [
+          "input:basis"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "coefficients",
+        "source": "runtime:audio_filterbank_project_coefficients",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ],
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:audio_filterbank_project_rows",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_filterbank.py"
+    ],
+    "oracle": "Independent Python FP64 left fold and FP32 rounding"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "bins": "audio_filterbank_project_bins",
+      "rows": "audio_filterbank_project_rows"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "samples",
+        "elements": "audio_filterbank_project_bins",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_filterbank_project_bins"
+      },
+      {
+        "pointer": "basis",
+        "elements": "audio_filterbank_project_coefficients",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": "audio_filterbank_project_rows",
+        "width": "audio_filterbank_project_bins"
+      },
+      {
+        "pointer": "output",
+        "elements": "audio_filterbank_project_rows",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_filterbank_project_rows"
+      }
+    ]
+  }
+}
