@@ -10,6 +10,7 @@ ordering and dispatch hints so codegen can stay declarative.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -237,23 +238,28 @@ def _choose_dispatch(shape: Dict[str, int], threads: int) -> Dict[str, Any]:
 
 
 def _build_plan(ir2: Dict[str, Any], threads: int, mode: str) -> Dict[str, Any]:
+    if type(threads) is not int or threads < 1 or mode not in ("deterministic", "fast"):
+        raise ValueError("invalid training plan runtime")
     cfg = dict(ir2.get("config") or {})
     forward_ops = sorted(list(ir2.get("forward") or []), key=lambda o: int(o.get("op_id", 0)))
     backward_ops = sorted(list(ir2.get("backward") or []), key=lambda o: int(o.get("op_id", 0)))
     all_ops = forward_ops + backward_ops
+    ids = [op.get("op_id") for op in all_ops]
+    if any(type(i) is not int or i < 0 for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("missing or duplicate training operation identity")
     op_by_id = {int(op["op_id"]): op for op in all_ops if isinstance(op, dict) and "op_id" in op}
 
     out_ops: List[Dict[str, Any]] = []
     for phase, ops in (("forward", forward_ops), ("backward", backward_ops)):
         for op in ops:
-            op_id = int(op.get("op_id", -1) or -1)
+            op_id = op["op_id"]
             kid = str(op.get("kernel_id", "") or "")
             row: Dict[str, Any] = {
                 "op_id": op_id,
                 "phase": phase,
                 "op": str(op.get("op", "") or ""),
                 "kernel_id": kid,
-                "layer": int(op.get("layer", -1) or -1),
+                "layer": int(op.get("layer", -1)),
                 "role": str(op.get("role", "") or ""),
                 "dispatch": {
                     "strategy": "none",
@@ -283,6 +289,8 @@ def _build_plan(ir2: Dict[str, Any], threads: int, mode: str) -> Dict[str, Any]:
 
     return {
         "schema": "ck.train.exec.v1",
+        "ir_sha256": hashlib.sha256(json.dumps(
+            ir2, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest(),
         "generated_at": _utc_now_iso(),
         "runtime": {
             "threads": int(max(1, threads)),
@@ -301,6 +309,17 @@ def _build_plan(ir2: Dict[str, Any], threads: int, mode: str) -> Dict[str, Any]:
         },
         "ops": out_ops,
     }
+
+
+def validate_plan(ir2, plan):
+    """Reproduce dispatch and verify the exact forward and reverse IR."""
+    if not isinstance(plan, dict) or not isinstance(plan.get("runtime"), dict):
+        raise ValueError("invalid training execution plan")
+    runtime = plan["runtime"]
+    expected = _build_plan(ir2, runtime.get("threads"), runtime.get("mode"))
+    for field in expected.keys() - {"generated_at"}:
+        if json.dumps(plan.get(field), sort_keys=True) != json.dumps(expected[field], sort_keys=True):
+            raise ValueError(f"stale or invalid training execution plan: {field}")
 
 
 def main() -> int:
