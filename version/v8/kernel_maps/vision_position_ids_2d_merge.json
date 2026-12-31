@@ -18,7 +18,11 @@
         4,
         "T"
       ],
-      "desc": "Merged 2D position streams [y | x | y | x] flattened over tokens"
+      "desc": "Merged 2D position streams [y | x | y | x] flattened over tokens",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -66,7 +70,10 @@
       {
         "cast": "int32_t*",
         "name": "positions",
-        "source": "output:positions"
+        "source": "output:positions",
+        "ports": [
+          "output:positions"
+        ]
       },
       {
         "name": "grid_h",
@@ -86,5 +93,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "position_ids.vision_position_ids_2d_merge.v1"
 }

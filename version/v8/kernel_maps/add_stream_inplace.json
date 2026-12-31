@@ -20,7 +20,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Primary stream (updated in-place)"
+      "desc": "Primary stream (updated in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "b",
@@ -28,7 +32,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Secondary stream to add"
+      "desc": "Secondary stream to add",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -38,7 +46,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Updated primary stream"
+      "desc": "Updated primary stream",
+      "alias_of": "input:a",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -58,12 +71,19 @@
       {
         "name": "a",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:a",
+          "output:out"
+        ]
       },
       {
         "name": "b",
         "source": "activation:b",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:b"
+        ]
       },
       {
         "name": "n",
@@ -75,5 +95,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "add_stream.add_stream_inplace.v1",
+  "weights": []
 }

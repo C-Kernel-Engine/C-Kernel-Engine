@@ -12,7 +12,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -25,7 +27,9 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -34,25 +38,36 @@
       "desc": "PyTorch approximate=none GELU output"
     }
   ],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "impl": {
     "function": "gelu_erf_fp64_f32_inplace",
     "c_declaration": "void gelu_erf_fp64_f32_inplace(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "gelu_erf_fp64_scalar_fp32_storage",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "gelu_erf_fp64_f32_inplace",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -68,12 +83,31 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "float*", "name": "data", "source": "output:out", "ports": ["input:x", "output:out"]},
-      {"name": "n", "source": "dim:gelu_elems"}
+      {
+        "cast": "float*",
+        "name": "data",
+        "source": "output:out",
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:gelu_elems"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_audio_encoder.py"]
+    "unit": [
+      "unittest/test_audio_encoder.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
   },
-  "notes": "Standalone FP32 ERF GELU provider. The provider widens its ERF argument and final expression to FP64, then narrows once to FP32. Its byte-exact oracle is the same scalar FP64 formula; PyTorch vector GELU remains observed evidence because framework builds differ by ISA and transcendental library. Does not replace the historical tanh-based gelu_exact_inplace provider."
+  "notes": "Standalone FP32 ERF GELU provider. The provider widens its ERF argument and final expression to FP64, then narrows once to FP32. Its byte-exact oracle is the same scalar FP64 formula; PyTorch vector GELU remains observed evidence because framework builds differ by ISA and transcendental library. Does not replace the historical tanh-based gelu_exact_inplace provider.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

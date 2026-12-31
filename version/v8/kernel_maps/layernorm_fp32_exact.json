@@ -15,7 +15,11 @@
         "T",
         "E"
       ],
-      "desc": "Input activations [tokens, embed_dim]"
+      "desc": "Input activations [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -25,7 +29,11 @@
       "shape": [
         "E"
       ],
-      "desc": "LayerNorm scale weight"
+      "desc": "LayerNorm scale weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "beta",
@@ -33,7 +41,11 @@
       "shape": [
         "E"
       ],
-      "desc": "LayerNorm bias weight"
+      "desc": "LayerNorm bias weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -45,7 +57,11 @@
         "T",
         "E"
       ],
-      "desc": "Normalized output"
+      "desc": "Normalized output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -116,7 +132,10 @@
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "gamma",
@@ -126,6 +145,9 @@
           "ln2_gamma",
           "final_ln_weight",
           "branch_norm_gamma"
+        ],
+        "ports": [
+          "weight:gamma"
         ]
       },
       {
@@ -136,12 +158,18 @@
           "ln2_beta",
           "final_ln_bias",
           "branch_norm_beta"
+        ],
+        "ports": [
+          "weight:beta"
         ]
       },
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "mean_cache",
@@ -173,5 +201,6 @@
       "tests/test_v8_input_leaf_replay.py"
     ]
   },
-  "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged."
+  "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
+  "operation_interface": "layernorm.layernorm_fp32_exact.v1"
 }

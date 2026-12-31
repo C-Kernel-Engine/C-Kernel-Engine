@@ -218,7 +218,8 @@
   "notes": "Reuses existing native arithmetic. Forward caches the actual FP32 mean/rstd. Backward consumes these statistics, overwrites d_input, and accumulates d_gamma/d_beta into zeroed temporary gradient buffers; graph accumulation owns shared-parameter sums. Not BF16 or complete Clef training. Forward uses the existing GGML-matched sum/variance reductions: FP32 SIMD partials, FP64 sum of partials, FP32 mean/variance/rstd caches and affine stores. SIMD chunk width is compile-target dependent.",
   "tests": {
     "unit": [
-      "tests/test_v8_layernorm_training.py"
+      "tests/test_v8_layernorm_training.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ],
     "oracle": "Independent PyTorch FP32 autograd, full native optimizer trajectory and finite differences on a bounded nonzero normalization/projection composition."
   },

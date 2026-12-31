@@ -19,7 +19,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Gradient buffer to scale (in-place)"
+      "desc": "Gradient buffer to scale (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -29,7 +33,12 @@
       "shape": [
         "N"
       ],
-      "desc": "Scaled gradient buffer"
+      "desc": "Scaled gradient buffer",
+      "alias_of": "input:grad",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -99,7 +108,11 @@
       {
         "name": "grad",
         "source": "output:grad",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:grad",
+          "output:grad"
+        ]
       },
       {
         "name": "numel",
@@ -110,5 +123,7 @@
         "source": "runtime:grad_scale"
       }
     ]
-  }
+  },
+  "operation_interface": "optimizer.gradient_scale_f32.v1",
+  "weights": []
 }

@@ -16,7 +16,11 @@
         "T",
         "D"
       ],
-      "desc": "Query tensor [heads, tokens, head_dim] in head-major layout"
+      "desc": "Query tensor [heads, tokens, head_dim] in head-major layout",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -52,7 +56,11 @@
         "T",
         "D"
       ],
-      "desc": "Attention output [heads, tokens, head_dim] in head-major layout"
+      "desc": "Attention output [heads, tokens, head_dim] in head-major layout",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -164,7 +172,10 @@
       {
         "cast": "const float *",
         "name": "q",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "cast": "const float *",
@@ -179,7 +190,10 @@
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:out"
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "num_heads",
@@ -211,5 +225,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "attention.attention_forward_full_head_major_gqa_exact_strided.v1"
 }

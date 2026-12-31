@@ -1,6 +1,11 @@
 {
   "numerical_contract": "mla_scaled_dot_softmax_weighted_sum_fp32",
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "deepseek_mla_attention_decode_f32",
   "op": "mla_attention",
   "variant": "decode_cache_ref_f32",
@@ -17,7 +22,11 @@
         "H",
         "QK"
       ],
-      "desc": "Current-token MLA query"
+      "desc": "Current-token MLA query",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_cache",
@@ -27,7 +36,11 @@
         "T",
         "S"
       ],
-      "desc": "MLA key cache"
+      "desc": "MLA key cache",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v_cache",
@@ -37,7 +50,11 @@
         "T",
         "S"
       ],
-      "desc": "MLA value cache"
+      "desc": "MLA value cache",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -48,14 +65,20 @@
         "H",
         "V"
       ],
-      "desc": "Current-token MLA attention output"
+      "desc": "Current-token MLA attention output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [
     {
       "name": "scores",
       "dtype": "fp32",
-      "shape": ["S"],
+      "shape": [
+        "S"
+      ],
       "size_resolution": "required",
       "lifetime": "kernel_call",
       "desc": "Reusable decode score row sized for the configured KV-cache capacity."
@@ -110,22 +133,88 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "q", "source": "scratch:q_scratch", "cast": "const float*"},
-      {"name": "k_cache", "source": "runtime:kv_cache_k_layer", "cast": "const float*"},
-      {"name": "v_cache", "source": "runtime:kv_cache_v_layer", "cast": "const float*"},
-      {"name": "output", "source": "output:out", "cast": "float*"},
-      {"name": "num_heads", "source": "dim:num_heads"},
-      {"name": "num_kv_heads", "source": "dim:num_kv_heads"},
-      {"name": "cache_len", "source": "runtime:cache_len"},
-      {"name": "qk_head_dim", "source": "dim:head_dim"},
-      {"name": "v_head_dim", "source": "dim:v_head_dim"},
-      {"name": "max_seq_len", "source": "dim:max_seq_len"},
-      {"name": "cache_stride", "source": "dim:kv_cache_head_dim"},
-      {"name": "scale", "source": "dim:attention_scale"},
-      {"name": "scores", "source": "scratch:scores", "cast": "float*"},
-      {"name": "scores_bytes", "source": "scratch_size:scores"}
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "source": "runtime:kv_cache_k_layer",
+        "cast": "const float*",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "source": "runtime:kv_cache_v_layer",
+        "cast": "const float*",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "cache_len",
+        "source": "runtime:cache_len"
+      },
+      {
+        "name": "qk_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "v_head_dim",
+        "source": "dim:v_head_dim"
+      },
+      {
+        "name": "max_seq_len",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "cache_stride",
+        "source": "dim:kv_cache_head_dim"
+      },
+      {
+        "name": "scale",
+        "source": "dim:attention_scale"
+      },
+      {
+        "name": "scores",
+        "source": "scratch:scores",
+        "cast": "float*"
+      },
+      {
+        "name": "scores_bytes",
+        "source": "scratch_size:scores"
+      }
     ]
   },
   "notes": "Reference MLA decode attention over persistent K/V cache. K uses qk_head_dim; V uses v_head_dim; both use cache_stride. The model-derived softmax scale is explicit.",
-  "name": "deepseek_mla_attention_decode_f32"
+  "name": "deepseek_mla_attention_decode_f32",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "mla_attention.deepseek_mla_attention_decode_f32.v1",
+  "weights": []
 }
