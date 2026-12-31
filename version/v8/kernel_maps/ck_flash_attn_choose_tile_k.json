@@ -1,0 +1,68 @@
+{
+  "id": "ck_flash_attn_choose_tile_k",
+  "op": "provider_capability",
+  "operation_interface": "provider_capability.ck_flash_attn_choose_tile_k.v1",
+  "variant": "ck_flash_attn_choose_tile_k",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_flash_attn_choose_tile_k",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "int32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "D_h"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_flash_attn_choose_tile_k",
+    "c_declaration": "int ck_flash_attn_choose_tile_k(int D_h);",
+    "sources": [
+      "src/kernels/attention_flash_true.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "D_h",
+        "source": "dim:D_h"
+      }
+    ],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_discovery_leaf_replay.py"
+    ],
+    "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[ck_flash_attn_choose_tile_k]"
+  }
+}

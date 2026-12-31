@@ -29,9 +29,6 @@ void gemm_nt_q5_0_sse(const float *A,
     const block_q5_0 *blocks = (const block_q5_0 *)B;
     const int blocks_per_row = K / QK5_0;
 
-    const __m128i mask_lo = _mm_set1_epi8(0x0F);
-    const __m128i sixteen = _mm_set1_epi8(16);
-
     for (int m = 0; m < M; m++) {
         const float *a_row = &A[m * K];
 
@@ -41,55 +38,19 @@ void gemm_nt_q5_0_sse(const float *A,
             for (int b = 0; b < blocks_per_row; b++) {
                 const block_q5_0 *block = &blocks[n * blocks_per_row + b];
                 float d_val = CK_FP16_TO_FP32(block->d);
-                __m128 d = _mm_set1_ps(d_val);
                 const float *ap = &a_row[b * QK5_0];
 
                 uint32_t qh_val;
                 memcpy(&qh_val, block->qh, sizeof(qh_val));
 
-                // Load 16 bytes (32 weights compressed)
-                __m128i qs = _mm_loadu_si128((const __m128i *)block->qs);
-                
-                // Low nibbles (0-15)
-                __m128i lo = _mm_and_si128(qs, mask_lo);
-                // High nibbles (16-31) - shift right by 4
-                __m128i hi = _mm_and_si128(_mm_srli_epi16(qs, 4), mask_lo);
-
-                // Now we need to add the high bits from qh
-                // qh has 32 bits.
-                // For j=0..15: bit j of qh.
-                // For j=16..31: bit j-16+12 = j-4 of qh?
-                // Wait, ref code:
-                // j=0..15: qh >> j
-                // j=16..31: qh >> (j-16 + 12) = qh >> (j-4)
-                
-                // We will process in chunks of 16 weights (128-bit)? 
-                // No, converting int8 to float takes space.
-                // We need to unpack to 32-bit integers to convert to float.
-                
-                // Strategy: Extract 32 bytes of weights.
+                // Each nibble has a fifth bit at its logical index in qh.
                 uint8_t q_vals[32];
-                // Vectorized extraction is painful in SSE without AVX2 gathers.
-                // Scalar unpacking of 32 bytes is better than bit-level math inside the loop.
-                // Actually, let's use the SIMD for the float math (the heavy part) 
-                // and scalar for the unpacking if needed, OR try to vectorize unpacking.
-
-                // Vectorized unpacking:
-                // lo (16 bytes). We need to add (qh & (1<<j)) << 4.
-                // Construct a 16-byte mask from qh bits 0-15.
-                // Then another mask from qh bits 12-27.
-                
-                // Optimized bit extraction is hard in SSE. 
-                // Let's do a hybrid: unpack to stack buffer, then load as floats.
-                // Or just do scalar unpack since loop count is small (32).
-                // But the main cost is the 32 muls.
-                
                 for (int j = 0; j < 16; j++) {
                      uint8_t v = (block->qs[j] & 0x0F) | (((qh_val >> j) & 1) << 4);
                      q_vals[j] = v;
                 }
                 for (int j = 0; j < 16; j++) {
-                     uint8_t v = (block->qs[j] >> 4) | (((qh_val >> (j+12)) & 1) << 4);
+                     uint8_t v = (block->qs[j] >> 4) | (((qh_val >> (j+16)) & 1) << 4);
                      q_vals[j+16] = v;
                 }
 

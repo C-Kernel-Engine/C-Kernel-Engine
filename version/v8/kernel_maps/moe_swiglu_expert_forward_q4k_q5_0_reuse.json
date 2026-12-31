@@ -167,7 +167,11 @@
       "src/kernels/gemm_kernels_q4k_q8k.c",
       "src/kernels/gemm_kernels_q5_0.c",
       "src/kernels/swiglu_kernels.c",
-      "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+      "src/ck_threadpool.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c"
     ]
   },
   "execution_geometry": {
@@ -321,6 +325,9 @@
         "command": "python unittest/test_moe_q4k_expert_reuse.py",
         "tolerance": "bit_exact"
       }
+    ],
+    "unit": [
+      "tests/test_v8_expert_leaf_replay.py"
     ]
   },
   "notes": "Prefill provider: pack Q4_K gate/up once per selected expert and routing slot, preserve original weighted accumulation order, and fall back for sparse buckets or insufficient workspace."

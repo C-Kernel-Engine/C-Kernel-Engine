@@ -1,0 +1,124 @@
+{
+  "id": "gemv_q4_1_avx512",
+  "op": "gemv",
+  "operation_interface": "gemv.gemv_q4_1_avx512.v1",
+  "variant": "gemv_q4_1_avx512",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_q4_1_avx512",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_1",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q4_1",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "gemv_q4_1_avx512",
+    "c_declaration": "void gemv_q4_1_avx512(float *y, const void *W, const float *x, int M, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4_1.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "W",
+        "cast": "const void *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_spr_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_spr_leaf_replay.py::test_spr_leaf[gemv_q4_1_avx512]"
+  }
+}

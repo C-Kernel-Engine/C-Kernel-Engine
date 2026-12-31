@@ -107,7 +107,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_deepseek_reference_kernels.py"
+      "unittest/test_deepseek_reference_kernels.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -117,5 +118,66 @@
       }
     ]
   },
-  "notes": "Reusable scalar reference for interleaved DeepSeek-V3-style MLA partial RoPE assembly: copy q/k no-PE slices, rotate raw adjacent q_pe/shared-k_pe pairs into split-half output order, then concatenate. The function name records its origin; the generic partial_rope_concat op is reused by Kimi and Instella when their numerical contract matches."
+  "notes": "Reusable scalar reference for interleaved DeepSeek-V3-style MLA partial RoPE assembly: copy q/k no-PE slices, rotate raw adjacent q_pe/shared-k_pe pairs into split-half output order, then concatenate. The function name records its origin; the generic partial_rope_concat op is reused by Kimi and Instella when their numerical contract matches.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_nope",
+        "source": "activation:q_nope",
+        "cast": "const float *"
+      },
+      {
+        "name": "q_pe",
+        "source": "activation:q_pe",
+        "cast": "const float *"
+      },
+      {
+        "name": "k_nope",
+        "source": "activation:k_nope",
+        "cast": "const float *"
+      },
+      {
+        "name": "k_pe",
+        "source": "activation:k_pe",
+        "cast": "const float *"
+      },
+      {
+        "name": "cos",
+        "source": "activation:cos",
+        "cast": "const float *"
+      },
+      {
+        "name": "sin",
+        "source": "activation:sin",
+        "cast": "const float *"
+      },
+      {
+        "name": "query",
+        "source": "output:query",
+        "cast": "float *"
+      },
+      {
+        "name": "key",
+        "source": "output:key",
+        "cast": "float *"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_dim"
+      },
+      {
+        "name": "qk_rope_dim",
+        "source": "dim:qk_rope_dim"
+      }
+    ]
+  }
 }

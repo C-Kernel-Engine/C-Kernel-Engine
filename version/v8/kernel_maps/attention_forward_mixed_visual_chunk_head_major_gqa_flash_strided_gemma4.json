@@ -1,0 +1,182 @@
+{
+  "id": "attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4",
+  "op": "attention",
+  "operation_interface": "attention.attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4.v1",
+  "variant": "attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "kv_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "kv_stride_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "kv_stride_tokens",
+    "visual_start",
+    "visual_tokens"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4",
+    "c_declaration": "void attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, int visual_start, int visual_tokens);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float *",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:kv_stride_tokens"
+      },
+      {
+        "name": "visual_start",
+        "source": "dim:visual_start"
+      },
+      {
+        "name": "visual_tokens",
+        "source": "dim:visual_tokens"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_leaf_replay.py"
+    ],
+    "oracle": "Independent attention reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4]"
+  }
+}

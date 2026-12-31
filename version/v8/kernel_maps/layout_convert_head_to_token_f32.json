@@ -5,7 +5,9 @@
     "status": "production",
     "priority": 100,
     "equivalence_group": "layout_convert.fp32.head_to_token.v1",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "physical_contract_version": 1,
   "layout_conversion": {
@@ -15,16 +17,85 @@
     "value_semantics": "bit_exact_copy"
   },
   "inputs": [
-    {"name": "src", "dtype": "fp32", "shape": ["H", "T", "D"], "layout": "head_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "src",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "outputs": [
-    {"name": "dst", "dtype": "fp32", "shape": ["T", "H", "D"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "scratch", "consumption": "required"}
+    {
+      "name": "dst",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "H",
+        "D"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "required"
+    }
   ],
-  "dims": ["T", "H", "D"],
+  "dims": [
+    "T",
+    "H",
+    "D"
+  ],
   "impl": {
     "function": "ck_layout_head_to_token_f32",
     "c_declaration": "void ck_layout_head_to_token_f32(const float *src, float *dst, int heads, int tokens, int head_dim);",
-    "sources": ["src/kernels/layout_kernels.c"]
+    "sources": [
+      "src/kernels/layout_kernels.c"
+    ]
   },
-  "tests": {"unit": ["tests/test_v8_layout_provider_selection.py"]}
+  "tests": {
+    "unit": [
+      "tests/test_v8_layout_provider_selection.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "src",
+        "source": "activation:src",
+        "cast": "const float *"
+      },
+      {
+        "name": "dst",
+        "source": "output:dst",
+        "cast": "float *"
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

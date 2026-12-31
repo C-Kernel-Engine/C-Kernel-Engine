@@ -1,0 +1,164 @@
+{
+  "id": "gemv_q4_k_q8_k_pair_checked_cpu",
+  "op": "gemv",
+  "operation_interface": "gemv.gemv_q4_k_q8_k_pair_checked_cpu.v1",
+  "variant": "gemv_q4_k_q8_k_pair_checked_cpu",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_q4_k_q8_k_pair_checked_cpu",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x0",
+      "dtype": "q8_k",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "x1",
+      "dtype": "q8_k",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out0",
+      "dtype": "fp32",
+      "shape": [
+        "m"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "out1",
+      "dtype": "fp32",
+      "shape": [
+        "m"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "q4_k",
+      "shape": [
+        "m",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "m",
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_q4_k_q8_k_pair_checked_cpu",
+    "c_declaration": "void gemv_q4_k_q8_k_pair_checked_cpu(float *out0, float *out1, const void *weights, const void *x0, const void *x1, int m, int k);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "out0",
+        "cast": "float *",
+        "source": "output:out0",
+        "ports": [
+          "output:out0"
+        ]
+      },
+      {
+        "name": "out1",
+        "cast": "float *",
+        "source": "output:out1",
+        "ports": [
+          "output:out1"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "x0",
+        "cast": "const void *",
+        "source": "activation:x0",
+        "ports": [
+          "input:x0"
+        ]
+      },
+      {
+        "name": "x1",
+        "cast": "const void *",
+        "source": "activation:x1",
+        "ports": [
+          "input:x1"
+        ]
+      },
+      {
+        "name": "m",
+        "source": "dim:m"
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_packing_leaf_replay.py"
+    ],
+    "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_pair_checked_cpu]"
+  }
+}

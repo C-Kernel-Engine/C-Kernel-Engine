@@ -1,0 +1,78 @@
+{
+  "id": "audio_resampled_frame_count",
+  "op": "resampled_length",
+  "operation_interface": "resampled_length.audio_resampled_frame_count.v1",
+  "variant": "audio_resampled_frame_count",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_resampled_frame_count",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "int32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "input_frames",
+    "input_rate",
+    "output_rate"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_resampled_frame_count",
+    "c_declaration": "int audio_resampled_frame_count(int input_frames, int input_rate, int output_rate);",
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input_frames",
+        "source": "dim:input_frames"
+      },
+      {
+        "name": "input_rate",
+        "source": "dim:input_rate"
+      },
+      {
+        "name": "output_rate",
+        "source": "dim:output_rate"
+      }
+    ],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_resampled_frame_count]"
+  }
+}

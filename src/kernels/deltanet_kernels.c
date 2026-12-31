@@ -575,7 +575,7 @@ static void gated_deltanet_llama_chunk64_head(
 
 #endif
 
-static void gated_deltanet_llama_avx2_grouped_forward_impl(
+static inline void gated_deltanet_llama_avx2_grouped_forward_impl(
                                        const float *q,
                                        const float *k,
                                        const float *v,

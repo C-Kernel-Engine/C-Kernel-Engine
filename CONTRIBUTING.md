@@ -97,9 +97,54 @@ make coverage-standards
 ```
 
 The artifact lists new, resolved and existing gaps. Source scanning covers
-ordinary functions in kernel translation units before preprocessing. Macro
-expansions, inline implementations and platform-specific symbols still need
+ordinary functions and local provider macros that build a function name from
+their first argument. Use `kernel-symbols.json` to look up source signatures,
+direct registry IDs and one possible shortest chain of callers back to a
+mapped implementation. The chain is a source-level review aid. It cannot
+resolve indirect calls or prove runtime reachability and gives no mapping
+credit. Unmatched public definitions remain in the debt comparison even if
+a registered kernel may call them. Complex macros and ISA-specific code need
 compiled provider and ABI checks. A source match alone cannot prove parity.
+
+#### Closing historical kernel coverage gaps
+
+The v8 `kernel_maps/KERNEL_SOURCES.json` file pins one C prototype and one
+compile target for legacy public definitions still missing a direct provider.
+The separate `version/v8/contracts/backend_queries.json` table pins expected
+portable labels for string-returning backend queries.
+The target is a build witness, not a minimum ISA claim. These records confer
+no execution eligibility. New unmatched public functions still fail the
+base comparison even if they include a prototype here. Existing entries
+can only be removed. Changing an outstanding ABI requires a direct map.
+
+Run `python3 scripts/check_kernel_source_abi.py` from a clean checkout on
+x86 Linux with GCC, Clang, binutils, Arm64 cross headers, the pinned llama.cpp
+submodule and MKL headers. Use `--mkl-headers /path/to/include` for a custom
+installation. CI installs only the headers from `mkl-include==2026.0.0`.
+
+The check reads HEAD and the corresponding checkout. It compares every map
+with its generated registry entry, resolves the defining source and emits a
+typed C call for each binding. The compiler checks the declarations and
+`nm` verifies linkage and detects unexpected exports. Only the portable
+backend queries run. Cross-target objects are never executed.
+
+The artifact `native-bindings.json` lists argument types, return type,
+target, linkage and provider ID for each checked call. A null provider ID
+means the symbol still needs numerical ownership. The PR summary reports
+C binding coverage separately from direct provider coverage. Neither number
+measures model parity.
+
+For every new map, including aliases, and every newly covered public definition, the
+PR gate requires at least one direct map with a C declaration, operation
+interface, call ABI, registered oracle cases and a generated consumer.
+The provider integration job executes the registered replays. A registration
+on its own cannot establish numerical parity.
+
+To close a gap, register the exact provider and its numerical comparison,
+exercise a generated consumer and remove the matching source ABI entry in
+the same change. For a private helper, first check headers, generated callers,
+FFI and downstream users before changing linkage. CI rejects stale entries.
+No source ABI test establishes parity or a correct call from a generated model.
 
 ### Generated C execution boundary
 
@@ -143,11 +188,22 @@ cache publication, token selection and feedback through the shared request
 runtime. A generated single-step entry alone does not establish ownership of
 the request.
 
-Every added, edited or PR-claimed execution record, including partial work, must include
+Every execution record, including partial work, must include
 a `"circuit"` string. Use the stem of a tracked v8 declaration (for example
 `llama` or `vision/deit_tiny`) or a pinned builder name in
-`version/v8/reports/diagnostic_circuit_exports.json`. Follow the existing
-[`--output` export convention](version/v8/circuits/README.md). CI replays
+`version/v8/reports/diagnostic_circuit_exports.json`. List additional distinct circuit names in
+`related_circuits` for composite or multi-model work. The primary link names a
+specific inspectable graph. It may cover just one stage, such as the Indra
+recognition footer. Keep missing stages and independent verification in
+`remaining`. The gate checks the complete inventory even when only a circuit
+changes. Infrastructure may add links to previously unbound partial records
+once, preserving every existing field.
+
+Follow the existing [`--output` convention](version/v8/circuits/README.md)
+or pin an existing weight-free builder with its `entry` function, `kwargs`
+and SHA-256 of the exported JSON. For example, inspect an actual bounded
+decoder with `python3 version/v8/scripts/export_diagnostic_circuit_v8.py --name intellect4_iq2_xs`.
+CI replays
 each generator, compares the JSON hash, resolves explicit kernel IDs and
 runs DSL reduction preflight. Generators may author graphs. They may not
 take over execution. For genuinely new stitching, extend the shared

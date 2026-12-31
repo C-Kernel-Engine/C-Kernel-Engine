@@ -1,0 +1,73 @@
+{
+  "id": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.moe_swiglu_expert_q4k_q8_0_workspace_bytes.v1",
+  "variant": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "hidden_dim",
+    "intermediate_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+    "c_declaration": "size_t moe_swiglu_expert_q4k_q8_0_workspace_bytes(int hidden_dim, int intermediate_dim);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden_dim",
+        "source": "dim:hidden_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_dim"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_expert_q4k_q8_0_workspace_bytes]"
+  }
+}

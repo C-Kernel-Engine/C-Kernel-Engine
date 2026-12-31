@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from version.v8.scripts.logical_reductions_v8 import declarations
+
 from dsl_compiler.configuration import _load_builtin_template_doc, _expand_numerical_operations
 from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
 from version.v8.scripts import resolve_attention_contracts_v8 as attention
@@ -60,10 +62,12 @@ def reduction_maps():
         provider = resolver.load_json(path)
         if provider.get("id") and provider.get("op"):
             assert provider["id"] not in maps, path.name
-            maps[provider["id"]] = provider["op"]
-    governed = {maps[name] for name in registered}
+            maps[provider["id"]] = provider
+    logical = declarations(maps, registered.keys() | nonreducing.keys())
+    maps = {name: doc["op"] for name, doc in maps.items()}
+    governed = {maps[name] for name in registered.keys() | logical.keys()}
     yield "operation\tprovider\tcontract/phase/status"
     for name, op in sorted(maps.items(), key=lambda pair: (pair[1], pair[0])):
         if op in governed:
-            entries = registered.get(name, nonreducing.get(name, ["undeclared"]))
+            entries = registered.get(name, nonreducing.get(name, logical.get(name, ["undeclared"])))
             yield "\t".join([op, name, " ".join(sorted(entries))])

@@ -1,0 +1,90 @@
+{
+  "id": "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes.v1",
+  "variant": "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "hidden_dim",
+    "intermediate_dim",
+    "n_experts",
+    "top_k"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes",
+    "c_declaration": "size_t moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes(int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
+    "sources": [
+      "src/kernels/axpy_kernels.c",
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:hidden_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_dim"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:n_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:top_k"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_capacity_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_capacity_leaf_replay.py::test_capacity_leaf[moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes]"
+  }
+}

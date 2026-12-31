@@ -1,0 +1,131 @@
+{
+  "id": "gemm_nt_q5_0_q8_0_amx",
+  "op": "gemm_nt",
+  "operation_interface": "gemm_nt.gemm_nt_q5_0_q8_0_amx.v1",
+  "variant": "gemm_nt_q5_0_q8_0_amx",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_q5_0_q8_0_amx",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "q5_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "gemm_nt_q5_0_q8_0_amx",
+    "c_declaration": "void gemm_nt_q5_0_q8_0_amx(const void *A, const void *B, float *C, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_batch_int8.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "cast": "const void *",
+        "source": "activation:A",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "cast": "const void *",
+        "source": "weight:B",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_spr_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_spr_leaf_replay.py::test_spr_leaf[gemm_nt_q5_0_q8_0_amx]"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "layernorm_rows_checked_workspace",
+  "op": "audio_extent",
+  "operation_interface": "audio_extent.layernorm_rows_checked_workspace.v1",
+  "variant": "layernorm_rows_checked_workspace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "layernorm_rows_checked_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "elements",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "channels"
+  ],
+  "params": [],
+  "impl": {
+    "function": "layernorm_rows_checked_workspace",
+    "c_declaration": "int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements);",
+    "sources": [
+      "src/kernels/layernorm_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "channels",
+        "source": "dim:channels"
+      },
+      {
+        "name": "elements",
+        "cast": "size_t *",
+        "source": "output:elements",
+        "ports": [
+          "output:elements"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[layernorm_rows_checked_workspace]"
+  }
+}

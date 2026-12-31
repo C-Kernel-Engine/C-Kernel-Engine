@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["unittest/test_moe_swiglu_q4k_q5k.py"]},
+  "tests": {
+    "unit": [
+      "unittest/test_moe_swiglu_q4k_q5k.py",
+      "tests/test_v8_expert_leaf_replay.py"
+    ]
+  },
   "id": "moe_swiglu_expert_forward_q4k_q5k",
   "op": "moe_swiglu_expert_mlp",
   "operation_interface": "moe_swiglu_expert.q4_k_gate_up.q5_k_down.fp32_output.v1",
@@ -7,13 +12,20 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
-    "phases": ["prefill", "decode"]
+    "phases": [
+      "prefill",
+      "decode"
+    ]
   },
   "physical_contract_version": 1,
   "contract_schema_version": 1,
   "numerical_contract": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
   "variant": "compact_q4_k_gate_up_q5_k_down",
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "quant": {
     "gate_weight": "q4_k",
     "up_weight": "q4_k",
@@ -22,24 +34,128 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "hidden", "dtype": "fp32", "shape": ["R", "H"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"},
-    {"name": "indices", "dtype": "i32", "shape": ["R", "K"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"},
-    {"name": "routing_weights", "dtype": "fp32", "shape": ["R", "K"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "hidden",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routing_weights",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [
-    {"name": "moe_expert_gate", "dtype": "q4_k", "shape": ["E", "I", "H"], "layout": "expert_major_opaque_packed", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "required"},
-    {"name": "moe_expert_up", "dtype": "q4_k", "shape": ["E", "I", "H"], "layout": "expert_major_opaque_packed", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "required"},
-    {"name": "moe_expert_down", "dtype": "q5_k", "shape": ["E", "H", "I"], "layout": "expert_major_opaque_packed", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "required"}
+    {
+      "name": "moe_expert_gate",
+      "dtype": "q4_k",
+      "shape": [
+        "E",
+        "I",
+        "H"
+      ],
+      "layout": "expert_major_opaque_packed",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "moe_expert_up",
+      "dtype": "q4_k",
+      "shape": [
+        "E",
+        "I",
+        "H"
+      ],
+      "layout": "expert_major_opaque_packed",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "moe_expert_down",
+      "dtype": "q5_k",
+      "shape": [
+        "E",
+        "H",
+        "I"
+      ],
+      "layout": "expert_major_opaque_packed",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["R", "H"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "scratch": [
-    {"name": "workspace", "dtype": "u8", "alignment": 64, "lifetime": "kernel_call", "size_resolution": "required", "size_bytes": "64 * (align64(q8_k_row_bytes(H)) + align64(2 * I * 4) + align64(q8_k_row_bytes(I)) + align64(H * 4))", "desc": "Planner-owned per-worker compact activation quantization and one-expert result workspaces for at most 64 persistent-pool workers; no expert weights are expanded."}
+    {
+      "name": "workspace",
+      "dtype": "u8",
+      "alignment": 64,
+      "lifetime": "kernel_call",
+      "size_resolution": "required",
+      "size_bytes": "64 * (align64(q8_k_row_bytes(H)) + align64(2 * I * 4) + align64(q8_k_row_bytes(I)) + align64(H * 4))",
+      "desc": "Planner-owned per-worker compact activation quantization and one-expert result workspaces for at most 64 persistent-pool workers; no expert weights are expanded."
+    }
   ],
-  "dims": ["R", "H", "I", "E", "K"],
+  "dims": [
+    "R",
+    "H",
+    "I",
+    "E",
+    "K"
+  ],
   "constraints": {
-    "alignment": {"H": 256, "I": 256},
+    "alignment": {
+      "H": 256,
+      "I": 256
+    },
     "runtime_selection": {
       "single_row": "selected expert routes when worker_count >= top_k",
       "multiple_rows": "independent token rows",
@@ -50,35 +166,117 @@
   "impl": {
     "function": "moe_swiglu_expert_forward_q4k_q5k_parallel_workspace",
     "c_declaration": "int moe_swiglu_expert_forward_q4k_q5k_parallel_workspace(const float *hidden, const int *indices, const float *routing_weights, const void *expert_gate, const void *expert_up, const void *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);",
-    "sources": ["src/kernels/axpy_kernels.c", "src/kernels/gemm_kernels_q4k_q8k.c", "src/kernels/gemm_kernels_q5_k.c", "src/kernels/swiglu_kernels.c"]
+    "sources": [
+      "src/kernels/axpy_kernels.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q5_k.c",
+      "src/kernels/swiglu_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
   "implementation": {
     "isa_dispatch": "runtime",
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_rows", "independent_experts"],
-      "dispatch": ["ck_threadpool_dispatch_n"],
-      "barriers": ["selected_expert_routes_complete"],
+      "work_partition": [
+        "independent_rows",
+        "independent_experts"
+      ],
+      "dispatch": [
+        "ck_threadpool_dispatch_n"
+      ],
+      "barriers": [
+        "selected_expert_routes_complete"
+      ],
       "reduction_order_effect": "contract_defined"
     }
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "hidden", "source": "activation:hidden", "cast": "const float*", "ports": ["input:hidden"]},
-      {"name": "indices", "source": "activation:indices", "cast": "const int*", "ports": ["input:indices"]},
-      {"name": "routing_weights", "source": "activation:routing_weights", "cast": "const float*", "ports": ["input:routing_weights"]},
-      {"name": "expert_gate", "source": "weight:moe_expert_gate", "ports": ["weight:moe_expert_gate"]},
-      {"name": "expert_up", "source": "weight:moe_expert_up", "ports": ["weight:moe_expert_up"]},
-      {"name": "expert_down", "source": "weight:moe_expert_down", "ports": ["weight:moe_expert_down"]},
-      {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-      {"name": "rows", "source": "dim:R"},
-      {"name": "hidden_dim", "source": "dim:H"},
-      {"name": "intermediate_dim", "source": "dim:I"},
-      {"name": "n_experts", "source": "dim:E"},
-      {"name": "top_k", "source": "dim:K"},
-      {"name": "workspace", "source": "scratch:workspace", "cast": "void*"},
-      {"name": "workspace_bytes", "source": "scratch_size:workspace"}
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "const float*",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int*",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "routing_weights",
+        "source": "activation:routing_weights",
+        "cast": "const float*",
+        "ports": [
+          "input:routing_weights"
+        ]
+      },
+      {
+        "name": "expert_gate",
+        "source": "weight:moe_expert_gate",
+        "ports": [
+          "weight:moe_expert_gate"
+        ]
+      },
+      {
+        "name": "expert_up",
+        "source": "weight:moe_expert_up",
+        "ports": [
+          "weight:moe_expert_up"
+        ]
+      },
+      {
+        "name": "expert_down",
+        "source": "weight:moe_expert_down",
+        "ports": [
+          "weight:moe_expert_down"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:R"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:H"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:I"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:E"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:K"
+      },
+      {
+        "name": "workspace",
+        "source": "scratch:workspace",
+        "cast": "void*"
+      },
+      {
+        "name": "workspace_bytes",
+        "source": "scratch_size:workspace"
+      }
     ]
   },
   "reference": {
@@ -89,15 +287,23 @@
     {
       "contract_id": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
       "status": "observed",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "moe_swiglu_expert_forward_q4k_q5k_parallel_workspace",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "runtime",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows", "independent_experts"],
-          "dispatch": ["ck_threadpool_dispatch_n"],
+          "work_partition": [
+            "independent_rows",
+            "independent_experts"
+          ],
+          "dispatch": [
+            "ck_threadpool_dispatch_n"
+          ],
           "reduction_order_effect": "contract_defined"
         }
       },
