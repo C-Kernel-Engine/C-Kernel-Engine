@@ -290,6 +290,29 @@ class ExecutionTest(unittest.TestCase):
                 duplicate.write_text(json.dumps(dict(partial(), model="second")))
                 with self.assertRaisesRegex(ValueError, "continue unfinished"):
                     gate.check("Execution: partial other", base, commit())
+                # A direct comparison with main can add two independent partial streams.
+                extra = path.with_name("audio.json")
+                duplicate.write_text(json.dumps(dict(partial(), capability="speech")))
+                extra.write_text(json.dumps(dict(partial(), capability="translation")))
+                both = commit()
+                claims = "Execution: partial other\nExecution: partial audio"
+                self.assertIn("audio / example / partial", gate.check(claims, base, both))
+                for invalid in (
+                    "Execution: partial other",
+                    claims.replace("audio", "other"),
+                    claims.replace("audio", "caption"),
+                    claims.replace("partial audio", "generated-e2e audio"),
+                    claims + "\nExecution: infrastructure additional changes",
+                ):
+                    with self.subTest(body=invalid), self.assertRaises(ValueError):
+                        gate.check(invalid, base, both)
+                extra.write_text(json.dumps(dict(partial(), capability=" SPEECH ")))
+                with self.assertRaisesRegex(ValueError, "duplicate partial"):
+                    gate.check(claims, base, commit())
+                extra.write_text(json.dumps(dict(partial(), capability="translation", remaining="")))
+                with self.assertRaisesRegex(ValueError, "remaining execution gap"):
+                    gate.check(claims, base, commit())
+                extra.unlink()
                 duplicate.unlink()
                 final = complete()
                 final["evidence"]["source_commit"] = revision
