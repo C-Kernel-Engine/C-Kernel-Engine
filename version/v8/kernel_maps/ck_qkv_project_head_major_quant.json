@@ -8,30 +8,148 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Input activations [tokens, aligned_embed_dim]"},
-    {"name": "wq", "dtype": "mixed", "shape": ["H", "AD", "AE"], "desc": "Q weights [heads, aligned_head_dim, aligned_embed_dim]"},
-    {"name": "bq", "dtype": "fp32", "shape": ["H", "AD"], "optional": true, "desc": "Q bias [heads, aligned_head_dim] (or NULL)"},
-    {"name": "wk", "dtype": "mixed", "shape": ["KV", "AD", "AE"], "desc": "K weights [kv_heads, aligned_head_dim, aligned_embed_dim]"},
-    {"name": "bk", "dtype": "fp32", "shape": ["KV", "AD"], "optional": true, "desc": "K bias [kv_heads, aligned_head_dim] (or NULL)"},
-    {"name": "wv", "dtype": "mixed", "shape": ["KV", "AD", "AE"], "desc": "V weights [kv_heads, aligned_head_dim, aligned_embed_dim]"},
-    {"name": "bv", "dtype": "fp32", "shape": ["KV", "AD"], "optional": true, "desc": "V bias [kv_heads, aligned_head_dim] (or NULL)"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Input activations [tokens, aligned_embed_dim]"
+    },
+    {
+      "name": "wq",
+      "dtype": "mixed",
+      "shape": [
+        "H",
+        "AD",
+        "AE"
+      ],
+      "desc": "Q weights [heads, aligned_head_dim, aligned_embed_dim]"
+    },
+    {
+      "name": "bq",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "Q bias [heads, aligned_head_dim] (or NULL)"
+    },
+    {
+      "name": "wk",
+      "dtype": "mixed",
+      "shape": [
+        "KV",
+        "AD",
+        "AE"
+      ],
+      "desc": "K weights [kv_heads, aligned_head_dim, aligned_embed_dim]"
+    },
+    {
+      "name": "bk",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "K bias [kv_heads, aligned_head_dim] (or NULL)"
+    },
+    {
+      "name": "wv",
+      "dtype": "mixed",
+      "shape": [
+        "KV",
+        "AD",
+        "AE"
+      ],
+      "desc": "V weights [kv_heads, aligned_head_dim, aligned_embed_dim]"
+    },
+    {
+      "name": "bv",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "V bias [kv_heads, aligned_head_dim] (or NULL)"
+    }
   ],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "AD"], "desc": "Query output [heads, tokens, aligned_head_dim]"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "AD"], "desc": "Key output [kv_heads, tokens, aligned_head_dim]"},
-    {"name": "v", "dtype": "fp32", "shape": ["KV", "T", "AD"], "desc": "Value output [kv_heads, tokens, aligned_head_dim]"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "AD"
+      ],
+      "desc": "Query output [heads, tokens, aligned_head_dim]"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "AD"
+      ],
+      "desc": "Key output [kv_heads, tokens, aligned_head_dim]"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "AD"
+      ],
+      "desc": "Value output [kv_heads, tokens, aligned_head_dim]"
+    }
   ],
   "scratch": [],
-  "dims": ["T", "E", "AE", "H", "KV", "D", "AD"],
+  "dims": [
+    "T",
+    "E",
+    "AE",
+    "H",
+    "KV",
+    "D",
+    "AD"
+  ],
   "params": [
-    {"name": "wq_dtype", "dtype": "int32", "desc": "CKDataType for Wq"},
-    {"name": "wk_dtype", "dtype": "int32", "desc": "CKDataType for Wk"},
-    {"name": "wv_dtype", "dtype": "int32", "desc": "CKDataType for Wv"},
-    {"name": "kv_stride_tokens", "dtype": "int32", "desc": "Stride in tokens for KV cache layout"}
+    {
+      "name": "wq_dtype",
+      "dtype": "int32",
+      "desc": "CKDataType for Wq"
+    },
+    {
+      "name": "wk_dtype",
+      "dtype": "int32",
+      "desc": "CKDataType for Wk"
+    },
+    {
+      "name": "wv_dtype",
+      "dtype": "int32",
+      "desc": "CKDataType for Wv"
+    },
+    {
+      "name": "kv_stride_tokens",
+      "dtype": "int32",
+      "desc": "Stride in tokens for KV cache layout"
+    }
   ],
   "parallelization": {
-    "supported": ["head"],
-    "preferred": {"prefill": "head", "decode": "head"},
+    "supported": [
+      "head"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "head"
+    },
     "strategies": [
       {
         "name": "head",
@@ -42,19 +160,56 @@
     ]
   },
   "constraints": {
-    "alignment": {"AE": 64, "AD": 64},
+    "alignment": {
+      "AE": 64,
+      "AD": 64
+    },
     "notes": "Supports mixed quant weights; input/output are fp32. Weights are head-major."
   },
   "impl": {
+    "linkage": "internal",
     "function": "ck_qkv_project_head_major_quant",
-    "sources": ["src/ckernel_orchestration.c"],
+    "c_declaration": "void ck_qkv_project_head_major_quant(const float *input, const void *wq, const float *bq, CKDataType wq_dtype, const void *wk, const float *bk, CKDataType wk_dtype, const void *wv, const float *bv, CKDataType wv_dtype, float *q, float *k, float *v, int tokens, int kv_stride_tokens, int aligned_embed_dim, int num_heads, int num_kv_heads, int aligned_head_dim);",
+    "sources": [
+      "src/ckernel_orchestration.c",
+      "src/kernels/gemm_kernels.c",
+      "src/kernels/gemm_kernels_q4_0.c",
+      "src/kernels/gemm_kernels_q4_1.c",
+      "src/kernels/gemm_kernels_q4k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q5_1.c",
+      "src/kernels/gemm_kernels_q6k.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_microkernel.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/cpu_features.c",
+      "src/kernels/quantize_row_q8_k_avx2.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c"
+    ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
-    ]
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      }
+    ],
+    "replay_phase": "prefill"
   },
   "tests": {
-    "unit": ["unittest/test_fused_rmsnorm_qkv.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_fused_rmsnorm_qkv.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -64,5 +219,93 @@
       }
     ]
   },
-  "notes": "Head-major QKV projection with mixed quantized weights. Uses ck_qkv_project_head_major_quant with per-weight dtypes."
+  "notes": "Head-major QKV projection with mixed quantized weights. Uses ck_qkv_project_head_major_quant with per-weight dtypes.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "wq",
+        "source": "weight:wq"
+      },
+      {
+        "name": "bq",
+        "source": "weight_f:bq",
+        "cast": "const float*"
+      },
+      {
+        "name": "wq_dtype",
+        "source": "dtype_weight:wq"
+      },
+      {
+        "name": "wk",
+        "source": "weight:wk"
+      },
+      {
+        "name": "bk",
+        "source": "weight_f:bk",
+        "cast": "const float*"
+      },
+      {
+        "name": "wk_dtype",
+        "source": "dtype_weight:wk"
+      },
+      {
+        "name": "wv",
+        "source": "weight:wv"
+      },
+      {
+        "name": "bv",
+        "source": "weight_f:bv",
+        "cast": "const float*"
+      },
+      {
+        "name": "wv_dtype",
+        "source": "dtype_weight:wv"
+      },
+      {
+        "name": "q",
+        "source": "output:q",
+        "cast": "float*"
+      },
+      {
+        "name": "k",
+        "source": "output:k",
+        "cast": "float*"
+      },
+      {
+        "name": "v",
+        "source": "output:v",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  }
 }

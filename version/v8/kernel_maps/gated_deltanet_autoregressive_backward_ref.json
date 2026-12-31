@@ -1,0 +1,381 @@
+{
+  "id": "gated_deltanet_autoregressive_backward_ref",
+  "op": "gated_deltanet",
+  "operation_interface": "gated_deltanet.gated_deltanet_autoregressive_backward_ref.v1",
+  "variant": "gated_deltanet_autoregressive_backward_ref",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gated_deltanet_autoregressive_backward_ref",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_state_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "g",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state_in",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_g",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_beta",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_state_in",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "state_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gated_deltanet_autoregressive_backward_ref",
+    "c_declaration": "void gated_deltanet_autoregressive_backward_ref(const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps);",
+    "sources": [
+      "src/kernels/deltanet_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_out",
+        "cast": "const float *",
+        "source": "activation:d_out",
+        "ports": [
+          "input:d_out"
+        ]
+      },
+      {
+        "name": "d_state_out",
+        "cast": "const float *",
+        "source": "activation:d_state_out",
+        "ports": [
+          "input:d_state_out"
+        ]
+      },
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float *",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "g",
+        "cast": "const float *",
+        "source": "activation:g",
+        "ports": [
+          "input:g"
+        ]
+      },
+      {
+        "name": "beta",
+        "cast": "const float *",
+        "source": "weight:beta",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "name": "state_in",
+        "cast": "const float *",
+        "source": "activation:state_in",
+        "ports": [
+          "input:state_in"
+        ]
+      },
+      {
+        "name": "state_out",
+        "cast": "const float *",
+        "source": "activation:state_out",
+        "ports": [
+          "input:state_out"
+        ]
+      },
+      {
+        "name": "d_q",
+        "cast": "float *",
+        "source": "output:d_q",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "cast": "float *",
+        "source": "output:d_k",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "d_v",
+        "cast": "float *",
+        "source": "output:d_v",
+        "ports": [
+          "output:d_v"
+        ]
+      },
+      {
+        "name": "d_g",
+        "cast": "float *",
+        "source": "output:d_g",
+        "ports": [
+          "output:d_g"
+        ]
+      },
+      {
+        "name": "d_beta",
+        "cast": "float *",
+        "source": "output:d_beta",
+        "ports": [
+          "output:d_beta"
+        ]
+      },
+      {
+        "name": "d_state_in",
+        "cast": "float *",
+        "source": "output:d_state_in",
+        "ports": [
+          "output:d_state_in"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:state_dim"
+      },
+      {
+        "name": "norm_eps",
+        "source": "runtime:norm_eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_state_leaf_replay.py"
+    ],
+    "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[gated_deltanet_autoregressive_backward_ref]"
+  }
+}

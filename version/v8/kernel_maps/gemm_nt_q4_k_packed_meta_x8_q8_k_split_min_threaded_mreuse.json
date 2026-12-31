@@ -1,0 +1,164 @@
+{
+  "id": "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse",
+  "op": "gemm_nt",
+  "operation_interface": "gemm_nt.q4_k.meta_x8.q8_k.fp32.v1",
+  "variant": "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse",
+  "description": "Q4_K meta_x8 format, 8 rows per group, 1192 bytes per group per 256 columns. K must be divisible by 256.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A_q8",
+      "dtype": "q8_k",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B_packed_x8",
+      "dtype": "u8",
+      "shape": [
+        "(N + 7) / 8",
+        "K / 256",
+        "1192"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K",
+    "tile_m",
+    "active_threads"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse",
+    "c_declaration": "void gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A_q8",
+        "cast": "const void *",
+        "source": "activation:A_q8",
+        "ports": [
+          "input:A_q8"
+        ]
+      },
+      {
+        "name": "B_packed_x8",
+        "cast": "const void *",
+        "source": "weight:B_packed_x8",
+        "ports": [
+          "weight:B_packed_x8"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      },
+      {
+        "name": "tile_m",
+        "source": "dim:tile_m"
+      },
+      {
+        "name": "active_threads",
+        "source": "dim:active_threads"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent packed bytes and dense operands in tests/test_v8_provider_leaf_parity.py::test_generated_packed_projection[gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse]"
+  }
+}

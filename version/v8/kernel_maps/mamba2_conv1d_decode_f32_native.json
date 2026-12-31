@@ -1,0 +1,192 @@
+{
+  "id": "mamba2_conv1d_decode_f32_native",
+  "op": "causal_conv1d",
+  "operation_interface": "causal_conv1d.mamba2_conv1d_decode_f32_native.v1",
+  "variant": "mamba2_conv1d_decode_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mamba2_conv1d_decode_f32_native",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "state_in",
+      "dtype": "fp32",
+      "shape": [
+        "conv_dim",
+        "kernel_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "conv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "conv_out",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "conv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state_out",
+      "dtype": "fp32",
+      "shape": [
+        "conv_dim",
+        "kernel_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weight",
+      "dtype": "fp32",
+      "shape": [
+        "conv_dim",
+        "kernel_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "conv_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "conv_dim",
+    "kernel_size"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mamba2_conv1d_decode_f32",
+    "c_declaration": "void mamba2_conv1d_decode_f32(const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size);",
+    "sources": [
+      "src/kernels/mamba2_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "state_in",
+        "cast": "const float *",
+        "source": "activation:state_in",
+        "ports": [
+          "input:state_in"
+        ]
+      },
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "weight",
+        "cast": "const float *",
+        "source": "weight:weight",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "conv_out",
+        "cast": "float *",
+        "source": "output:conv_out",
+        "ports": [
+          "output:conv_out"
+        ]
+      },
+      {
+        "name": "state_out",
+        "cast": "float *",
+        "source": "output:state_out",
+        "ports": [
+          "output:state_out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "conv_dim",
+        "source": "dim:conv_dim"
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:kernel_size"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_state_leaf_replay.py"
+    ],
+    "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_conv1d_decode_f32_native]"
+  }
+}

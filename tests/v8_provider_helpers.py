@@ -68,3 +68,14 @@ def values(*shape, seed=1):
 
 def bf16_bits(tensor):
     return tensor.bfloat16().view(torch.int16).numpy()
+
+
+def require_mkl_symbols(monkeypatch, *symbols):
+    """Preflight runtime primitives before entering a fail-fast generated provider."""
+    default = Path(torch.__file__).parent / "lib/libtorch_cpu.so"
+    path = os.environ.get("CK_MKL_LIBRARY", str(default))
+    library = ct.CDLL(path)
+    for symbol in symbols:
+        if not hasattr(library, symbol):
+            pytest.fail(f"{path} does not export required MKL primitive {symbol}")
+    monkeypatch.setenv("CK_MKL_LIBRARY", path)

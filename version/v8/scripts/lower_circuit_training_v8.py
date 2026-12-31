@@ -446,9 +446,10 @@ def lower_circuit_training(
                 }:
                     raise ValueError("training output ports disagree with provider")
                 rule, bound_constants, saved = binding
-                emit(
+                op = emit(
                     name, kernel, inputs, out, bound_constants, rule, ws=ws, saved=saved
                 )
+                op["dataflow"]["outputs"] = {next(iter(outnames)): out}
                 continue
             if kernel == "layernorm_rows_checked_param_epsilon_f32":
                 rows = c["norm_rows"]

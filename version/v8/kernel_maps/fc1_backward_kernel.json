@@ -1,0 +1,213 @@
+{
+  "id": "fc1_backward_kernel",
+  "op": "linear",
+  "operation_interface": "linear.fc1_backward_kernel.v1",
+  "variant": "fc1_backward_kernel",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fc1_backward_kernel",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "aligned_out"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "fc1_input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "aligned_in"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_b_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_out"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "aligned_in"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_W_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_out",
+        "aligned_in"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "new_d_b_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_out"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:d_b_fc1"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_out",
+        "aligned_in"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "T",
+    "aligned_in",
+    "aligned_out",
+    "num_threads"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fc1_backward_kernel",
+    "c_declaration": "void fc1_backward_kernel(const float *d_output, const float *fc1_input, const float *W_fc1, float *d_input, float *d_W_fc1, float *d_b_fc1, int T, int aligned_in, int aligned_out, int num_threads);",
+    "sources": [
+      "src/kernels/mlp_kernels.c",
+      "src/kernels/gemm_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "cast": "const float *",
+        "source": "activation:d_output",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "fc1_input",
+        "cast": "const float *",
+        "source": "activation:fc1_input",
+        "ports": [
+          "input:fc1_input"
+        ]
+      },
+      {
+        "name": "W_fc1",
+        "cast": "const float *",
+        "source": "weight:W_fc1",
+        "ports": [
+          "weight:W_fc1"
+        ]
+      },
+      {
+        "name": "d_input",
+        "cast": "float *",
+        "source": "output:d_input",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_W_fc1",
+        "cast": "float *",
+        "source": "output:d_W_fc1",
+        "ports": [
+          "output:d_W_fc1"
+        ]
+      },
+      {
+        "name": "d_b_fc1",
+        "cast": "float *",
+        "source": "activation:d_b_fc1",
+        "ports": [
+          "input:d_b_fc1",
+          "output:new_d_b_fc1"
+        ]
+      },
+      {
+        "name": "T",
+        "source": "dim:T"
+      },
+      {
+        "name": "aligned_in",
+        "source": "dim:aligned_in"
+      },
+      {
+        "name": "aligned_out",
+        "source": "dim:aligned_out"
+      },
+      {
+        "name": "num_threads",
+        "source": "dim:num_threads"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_feedforward_leaf_replay.py"
+    ],
+    "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fc1_backward_kernel]"
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "id": "gemm_swiglu_fused",
+  "op": "gemm_swiglu",
+  "operation_interface": "gemm_swiglu.fp32.fp32.fp32.nt.v1",
+  "variant": "gemm_swiglu_fused",
+  "description": "Diagnostic generated replay.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_swiglu_fused",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W_gate",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "W_up",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "b_gate",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "b_up",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_swiglu_fused",
+    "c_declaration": "void gemm_swiglu_fused(const float *x, const float *W_gate, const float *W_up, const float *b_gate, const float *b_up, float *output, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_fused_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "W_gate",
+        "cast": "const float *",
+        "source": "weight:W_gate",
+        "ports": [
+          "weight:W_gate"
+        ]
+      },
+      {
+        "name": "W_up",
+        "cast": "const float *",
+        "source": "weight:W_up",
+        "ports": [
+          "weight:W_up"
+        ]
+      },
+      {
+        "name": "b_gate",
+        "cast": "const float *",
+        "source": "weight:b_gate",
+        "ports": [
+          "weight:b_gate"
+        ]
+      },
+      {
+        "name": "b_up",
+        "cast": "const float *",
+        "source": "weight:b_up",
+        "ports": [
+          "weight:b_up"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_dense_leaf_replay.py"
+    ],
+    "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_swiglu_fused]"
+  }
+}

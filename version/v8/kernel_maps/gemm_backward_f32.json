@@ -107,7 +107,9 @@
     "function": "fc2_backward_kernel",
     "c_declaration": "void fc2_backward_kernel(const float *d_output, const float *fc2_input, const float *W_fc2, float *d_input, float *d_W_fc2, float *d_b_fc2, int T, int aligned_in, int aligned_out, int num_threads);",
     "sources": [
-      "src/kernels/mlp_kernels.c"
+      "src/kernels/mlp_kernels.c",
+      "src/kernels/gemm_kernels.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -118,7 +120,12 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py", "tests/check_gemm_backward_parity_v8.py", "unittest/test_mlp.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "tests/check_gemm_backward_parity_v8.py",
+      "unittest/test_mlp.py",
+      "tests/test_v8_input_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -128,5 +135,56 @@
       }
     ]
   },
-  "notes": "Generic fp32 GEMM backward binding used by v7 matmul grad-rule."
+  "notes": "Generic fp32 GEMM backward binding used by v7 matmul grad-rule.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "fc2_input",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "W_fc2",
+        "source": "weight_f:W",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float*"
+      },
+      {
+        "name": "d_W_fc2",
+        "source": "output:d_weight",
+        "cast": "float*"
+      },
+      {
+        "name": "d_b_fc2",
+        "source": "output:d_bias",
+        "cast": "float*"
+      },
+      {
+        "name": "T",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "aligned_in",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_out",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_threads",
+        "source": "runtime:num_threads"
+      }
+    ]
+  }
 }

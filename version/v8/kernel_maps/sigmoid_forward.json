@@ -1,0 +1,95 @@
+{
+  "id": "sigmoid_forward",
+  "op": "sigmoid",
+  "operation_interface": "sigmoid.vector.fp32.v1",
+  "variant": "sigmoid_forward",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "sigmoid_forward",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "sigmoid_forward",
+    "c_declaration": "void sigmoid_forward(const float *input, float *output, size_t n);",
+    "sources": [
+      "src/kernels/sigmoid_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:result",
+        "ports": [
+          "output:result"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:elements"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[sigmoid_forward]"
+  }
+}

@@ -12,7 +12,10 @@
     {
       "name": "A",
       "dtype": "fp32",
-      "shape": ["M", "K"],
+      "shape": [
+        "M",
+        "K"
+      ],
       "layout": "token_major_contiguous",
       "placement": "local",
       "access": "read",
@@ -25,7 +28,10 @@
     {
       "name": "B",
       "dtype": "fp32",
-      "shape": ["N", "K"],
+      "shape": [
+        "N",
+        "K"
+      ],
       "layout": "output_feature_major_contiguous",
       "placement": "local",
       "access": "read",
@@ -36,7 +42,9 @@
     {
       "name": "bias",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "optional": true,
       "layout": "feature_contiguous",
       "placement": "local",
@@ -50,7 +58,10 @@
     {
       "name": "C",
       "dtype": "fp32",
-      "shape": ["M", "N"],
+      "shape": [
+        "M",
+        "N"
+      ],
       "layout": "token_major_contiguous",
       "placement": "local",
       "access": "write",
@@ -60,12 +71,20 @@
     }
   ],
   "scratch": [],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "constraints": {
     "schedule": "independent_token_rows",
     "notes": "Exact FP32 NT GEMM. Persistent-pool workers own disjoint token rows while preserving each output element's scalar accumulation order."
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
@@ -101,23 +120,68 @@
   "impl": {
     "function": "gemm_nt_fp32_exact_parallel_dispatch",
     "c_declaration": "void gemm_nt_fp32_exact_parallel_dispatch(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
-    "sources": ["src/kernels/gemm_kernels.c"]
+    "sources": [
+      "src/kernels/gemm_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
   },
   "call_abi": {
     "version": 1,
     "last_token_dispatch": "preserve_provider",
     "params": [
-      {"name": "A", "source": "activation:a", "cast": "const float*", "ports": ["input:A"]},
-      {"name": "B", "source": "weight:_first_weight", "cast": "const float*", "ports": ["weight:B"]},
-      {"name": "bias", "source": "weight_f:_bias", "ports": ["weight:bias"]},
-      {"name": "C", "source": "output:c", "cast": "float*", "ports": ["output:C"]},
-      {"name": "M", "source": "runtime:seq_len"},
-      {"name": "N", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight",
+        "cast": "const float*",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py", "unittest/test_gemm.py", "tests/test_v8_qwen3vl_template.py"]
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "unittest/test_gemm.py",
+      "tests/test_v8_qwen3vl_template.py",
+      "tests/test_v8_dense_leaf_replay.py"
+    ]
   },
   "notes": "Generic exact FP32 NT GEMM for parity-sensitive matmuls such as MoE routing and image patch projection."
 }

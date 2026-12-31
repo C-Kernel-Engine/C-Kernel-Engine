@@ -1,0 +1,130 @@
+{
+  "id": "axpy_2d_f32",
+  "op": "axpy",
+  "operation_interface": "axpy.strided.fp32.fp32.v1",
+  "variant": "axpy_2d_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "axpy_2d_f32",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "Y",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "layout": "strided",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "X",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "layout": "strided",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "D"
+      ],
+      "layout": "strided",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:Y"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_tokens",
+    "dim",
+    "y_stride",
+    "x_stride"
+  ],
+  "params": [],
+  "impl": {
+    "function": "axpy_2d_f32",
+    "c_declaration": "void axpy_2d_f32(float *Y, const float *X, float alpha, int num_tokens, int dim, int y_stride, int x_stride);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "Y",
+        "cast": "float *",
+        "source": "activation:Y",
+        "ports": [
+          "input:Y",
+          "output:result"
+        ]
+      },
+      {
+        "name": "X",
+        "cast": "const float *",
+        "source": "activation:X",
+        "ports": [
+          "input:X"
+        ]
+      },
+      {
+        "name": "alpha",
+        "source": "runtime:alpha"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "y_stride",
+        "source": "dim:y_stride"
+      },
+      {
+        "name": "x_stride",
+        "source": "dim:x_stride"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[axpy_2d_f32]"
+  }
+}

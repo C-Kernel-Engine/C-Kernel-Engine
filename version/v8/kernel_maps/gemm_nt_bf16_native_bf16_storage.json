@@ -67,7 +67,9 @@
     "function": "gemm_nt_bf16_native_bf16_storage",
     "c_declaration": "void gemm_nt_bf16_native_bf16_storage(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
-      "src/kernels/gemm_kernels_bf16.c"
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -122,7 +124,8 @@
   "notes": "Native AVX-512 BF16 paired-dot GEMM with CK threadpool row partitioning and BF16 RNE output storage.",
   "tests": {
     "unit": [
-      "unittest/bf16/test_gemm_storage_contract_bf16.py"
+      "unittest/bf16/test_gemm_storage_contract_bf16.py",
+      "tests/test_v8_dense_leaf_replay.py"
     ]
   },
   "call_abi": {

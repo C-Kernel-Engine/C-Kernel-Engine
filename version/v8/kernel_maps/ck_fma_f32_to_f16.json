@@ -1,0 +1,133 @@
+{
+  "id": "ck_fma_f32_to_f16",
+  "op": "mul_add",
+  "operation_interface": "mul_add.vector.fp32.fp16.v1",
+  "variant": "ck_fma_f32_to_f16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_fma_f32_to_f16",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp16"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "b",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "c",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp16",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_fma_f32_to_f16",
+    "c_declaration": "void ck_fma_f32_to_f16(const float *a, const float *b, const float *c, uint16_t *dst, int n);",
+    "sources": [
+      "src/kernels/fp16_convert.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "cast": "const float *",
+        "source": "activation:a",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "b",
+        "cast": "const float *",
+        "source": "activation:b",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "c",
+        "cast": "const float *",
+        "source": "activation:c",
+        "ports": [
+          "input:c"
+        ]
+      },
+      {
+        "name": "dst",
+        "cast": "uint16_t *",
+        "source": "output:result",
+        "ports": [
+          "output:result"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fma_f32_to_f16]"
+  }
+}
