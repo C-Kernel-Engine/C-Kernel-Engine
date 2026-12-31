@@ -249,7 +249,7 @@ static json_object *tool_parse(ToolWire wire, json_object *defs, const char *tex
         if (!p) return NULL;
         p = tool_space(p + 8);
     }
-    if (wire == MUSE_ATEM) {
+    if (wire == ATEM) {
         const char *start = p;
         consume(&start, "<|start|>assistant");
         start = tool_space(start);
@@ -260,7 +260,7 @@ static json_object *tool_parse(ToolWire wire, json_object *defs, const char *tex
         }
     }
     json_object *batch = NULL;
-    if (wire == NEMOTRON_ARRAY && !(batch = array_calls(p))) return NULL;
+    if (wire == TOOL_ARRAY && !(batch = array_calls(p))) return NULL;
     json_object *calls = json_object_new_array();
     do {
         size_t i = json_object_array_length(calls);
@@ -279,7 +279,7 @@ static json_object *tool_parse(ToolWire wire, json_object *defs, const char *tex
             }
             p = tool_space(p);
         } else {
-            call = wire == GEMMA_DSL ? gemma_call(defs, &p) : tagged_call(wire, defs, &p);
+            call = wire == TAGGED_DSL ? dsl_call(defs, &p) : tagged_call(wire, defs, &p);
             if (!call) goto bad;
         }
         const char *name = string_field(call, "name");
