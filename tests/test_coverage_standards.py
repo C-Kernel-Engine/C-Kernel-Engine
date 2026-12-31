@@ -74,3 +74,37 @@ def test_phase_does_not_supply_implicit_inference():
     assert "map\tprefill_only\tmodes" in list(standards.gaps(dict(maps=[row], circuits=[])))
     doc["modes"] = dict(inference=True, backward=False)
     assert standards.map_row(doc, None, "outside inventory", None)["modes"] == "inference"
+
+
+def test_abi_gap_cannot_be_baselined():
+    report = sample()
+    report["maps"][0]["owned_abi"] = False
+    errors = standards.check(report, list(standards.gaps(report)))
+    assert any("map-owned call ABI required" in e for e in errors)
+
+
+def test_missing_reduction_is_fatal_without_strict_mode():
+    report = sample()
+    report["maps"][0]["reduction"] = "undeclared"
+    assert "missing reduction declaration" in standards.check(report, [])[0]
+
+
+def test_logical_sites_are_bound_to_provider_and_direction(tmp_path):
+    from version.v8.scripts.logical_reductions_v8 import declarations
+
+    path = tmp_path / "sites.tsv"
+    providers = {"a": {"op": "gemm", "impl": {"function": "multiply"}}}
+    row = "a\tmultiply\tgemm\tdot:k\n"
+    path.write_text(row)
+    assert declarations(providers, set(), path)["a"] == ["logical_only:gemm/dot:k"]
+    with pytest.raises(ValueError, match="duplicate"):
+        declarations(providers, {"a"}, path)
+    for bad in (row * 2, row.replace("multiply", "stale"), row.replace("dot:k", "dot:m"),
+                row.replace("gemm", "gemv")):
+        path.write_text(bad)
+        with pytest.raises(ValueError):
+            declarations(providers, set(), path)
+    path.write_text(row.replace("multiply", "multiply_backward"))
+    providers["a"]["impl"]["function"] += "_backward"
+    with pytest.raises(ValueError):
+        declarations(providers, set(), path)

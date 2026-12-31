@@ -1,0 +1,152 @@
+{
+  "id": "gemm_nt_iq3_xxs_q8_k_parallel_dispatch",
+  "op": "gemm",
+  "operation_interface": "gemm.gemm_nt_iq3_xxs_q8_k_parallel_dispatch.v1",
+  "variant": "gemm_nt_iq3_xxs_q8_k_parallel_dispatch",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_iq3_xxs_q8_k_parallel_dispatch",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "iq3_xxs",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "q8_k",
+      "shape": [
+        "m",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "m",
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "w",
+      "dtype": "iq3_xxs",
+      "shape": [
+        "n",
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "m",
+    "n",
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_nt_iq3_xxs_q8_k_parallel_dispatch",
+    "c_declaration": "void gemm_nt_iq3_xxs_q8_k_parallel_dispatch(const void *x, const void *w, const float *bias, float *y, int m, int n, int k);",
+    "sources": [
+      "src/kernels/gemm_kernels_gguf_lowbit.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const void *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "w",
+        "cast": "const void *",
+        "source": "weight:w",
+        "ports": [
+          "weight:w"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "m",
+        "source": "dim:m"
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lowbit_leaf_replay.py"
+    ],
+    "oracle": "Independent low-bit reference in tests/test_v8_lowbit_leaf_replay.py::test_lowbit_leaf[gemm_nt_iq3_xxs_q8_k_parallel_dispatch]"
+  }
+}

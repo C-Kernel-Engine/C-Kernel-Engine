@@ -340,7 +340,10 @@ def _providers_for_function(
     map_functions: dict[str, list[dict[str, Any]]],
     ownership_functions: dict[str, Any],
 ) -> tuple[list[dict[str, Any]], str]:
-    direct = map_functions.get(function, [])
+    # Ownership reachability tracks execution paths. A diagnostic replay must
+    # not mask an existing runtime caller of this same allocation helper.
+    direct = [row for row in map_functions.get(function, [])
+              if row["selection_status"] != "diagnostic"]
     if direct:
         return direct, "direct"
     providers: list[dict[str, Any]] = []
@@ -348,7 +351,8 @@ def _providers_for_function(
         if function not in annotation.get("reachable_allocating_helpers", []):
             continue
         parent_function = identity.split("::", 1)[1]
-        providers.extend(map_functions.get(parent_function, []))
+        providers.extend(row for row in map_functions.get(parent_function, [])
+                         if row["selection_status"] != "diagnostic")
     unique = {provider["id"]: provider for provider in providers}
     return [unique[key] for key in sorted(unique)], "transitive" if unique else "unmapped"
 
@@ -393,7 +397,7 @@ def build_report() -> dict[str, Any]:
         if call["allocator"] != "free" and call["classification"] == "production"
     }
     mapped = [
-        {"function": function, **provider}
+        {"function": function, **provider, "circuit_consumers": map_consumers.get(provider["id"], [])}
         for function in sorted(allocating_functions)
         for provider in map_functions.get(function, [])
     ]
@@ -549,13 +553,33 @@ def validate_ratchet(report: dict[str, Any], baseline: dict[str, Any]) -> None:
         )
     if counts["production_allocation_calls"] > baseline["maximum_production_allocation_calls"]:
         failures.append("production allocation-call debt increased")
+    # Full coverage adds direct diagnostic bindings for existing allocations.
+    # Keep them visible in every total and pin each binding independently of
+    # the production budget. Never give credit for an unrecognized binding.
+    approved_diagnostics = baseline.get("diagnostic_allocation_bindings", {})
+    diagnostics = set()
+    without_scratch = set()
+    for row in report.get("mapped_allocating_providers", []):
+        key = row["id"]
+        expected = approved_diagnostics.get(key)
+        if row["selection_status"] != "diagnostic":
+            if expected:
+                failures.append(f"allocating diagnostic promoted: {key}")
+            continue
+        actual = {"function": row["function"], "circuit_consumers": row["circuit_consumers"]}
+        if actual != expected or key in diagnostics:
+            failures.append(f"unreviewed diagnostic allocation binding: {key}")
+            continue
+        diagnostics.add(key)
+        if not row["scratch_declared"] or not row["scratch_bound"]:
+            without_scratch.add(key)
     if (
-        counts["mapped_allocating_providers"]
+        counts["mapped_allocating_providers"] - len(diagnostics)
         > baseline["maximum_mapped_allocating_providers"]
     ):
         failures.append("mapped allocating-provider debt increased")
     if (
-        counts["mapped_allocating_without_scratch_contract"]
+        counts["mapped_allocating_without_scratch_contract"] - len(without_scratch)
         > baseline["maximum_mapped_allocating_without_scratch_contract"]
     ):
         failures.append("mapped provider scratch-contract debt increased")

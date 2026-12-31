@@ -1,0 +1,289 @@
+{
+  "id": "ck_qkv_project_head_major_token",
+  "op": "qkv_projection",
+  "operation_interface": "qkv_projection.ck_qkv_project_head_major_token.v1",
+  "variant": "ck_qkv_project_head_major_token",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_qkv_project_head_major_token",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input_row",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "q_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "wq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "aligned_embed_dim",
+    "num_heads",
+    "num_kv_heads",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_qkv_project_head_major_token",
+    "c_declaration": "void ck_qkv_project_head_major_token(const float *input_row, const float *wq, const float *bq, const float *wk, const float *bk, const float *wv, const float *bv, float *q_token, float *k_token, float *v_token, int aligned_embed_dim, int num_heads, int num_kv_heads, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/attention_decode_fused.c",
+      "src/kernels/gemm_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/gemm_microkernel.c",
+      "src/cpu_features.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input_row",
+        "cast": "const float *",
+        "source": "activation:input_row",
+        "ports": [
+          "input:input_row"
+        ]
+      },
+      {
+        "name": "wq",
+        "cast": "const float *",
+        "source": "weight:wq",
+        "ports": [
+          "weight:wq"
+        ]
+      },
+      {
+        "name": "bq",
+        "cast": "const float *",
+        "source": "weight:bq",
+        "ports": [
+          "weight:bq"
+        ]
+      },
+      {
+        "name": "wk",
+        "cast": "const float *",
+        "source": "weight:wk",
+        "ports": [
+          "weight:wk"
+        ]
+      },
+      {
+        "name": "bk",
+        "cast": "const float *",
+        "source": "weight:bk",
+        "ports": [
+          "weight:bk"
+        ]
+      },
+      {
+        "name": "wv",
+        "cast": "const float *",
+        "source": "weight:wv",
+        "ports": [
+          "weight:wv"
+        ]
+      },
+      {
+        "name": "bv",
+        "cast": "const float *",
+        "source": "weight:bv",
+        "ports": [
+          "weight:bv"
+        ]
+      },
+      {
+        "name": "q_token",
+        "cast": "float *",
+        "source": "output:q_token",
+        "ports": [
+          "output:q_token"
+        ]
+      },
+      {
+        "name": "k_token",
+        "cast": "float *",
+        "source": "output:k_token",
+        "ports": [
+          "output:k_token"
+        ]
+      },
+      {
+        "name": "v_token",
+        "cast": "float *",
+        "source": "output:v_token",
+        "ports": [
+          "output:v_token"
+        ]
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[ck_qkv_project_head_major_token]"
+  }
+}

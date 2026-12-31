@@ -7,31 +7,142 @@
     "training": true,
     "backward": true
   },
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "d_q", "dtype": "fp32", "shape": ["R", "Q"]},
-    {"name": "d_k", "dtype": "fp32", "shape": ["R", "K"]},
-    {"name": "d_v", "dtype": "fp32", "shape": ["R", "V"]}
+    {
+      "name": "d_q",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q"
+      ]
+    },
+    {
+      "name": "d_k",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ]
+    },
+    {
+      "name": "d_v",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "V"
+      ]
+    }
   ],
   "weights": [],
   "activations": [],
-  "outputs": [{"name": "d_packed_qkv", "dtype": "fp32", "shape": ["R", "Q+K+V"]}],
+  "outputs": [
+    {
+      "name": "d_packed_qkv",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q+K+V"
+      ]
+    }
+  ],
   "scratch": [],
-  "dims": ["R", "Q", "K", "V"],
+  "dims": [
+    "R",
+    "Q",
+    "K",
+    "V"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
-    "strategies": [{"name": "row", "partition_dim": "R", "param_style": "range", "range": {"min_chunk": 1}}]
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
+    "strategies": [
+      {
+        "name": "row",
+        "partition_dim": "R",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
+    ]
   },
   "impl": {
     "function": "recurrent_split_conv_qkv_backward",
     "c_declaration": "void recurrent_split_conv_qkv_backward(const float *d_q, const float *d_k, const float *d_v, float *d_packed_qkv, int rows, int q_dim, int k_dim, int v_dim);",
-    "sources": ["src/kernels/recurrent_split_kernels.c"],
-    "variants": [{"name": "ref", "requires": [], "compile_flags": []}]
+    "sources": [
+      "src/kernels/recurrent_split_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_recurrent_split_conv_qkv.py"],
-    "parity": [{"kind": "pytorch", "command": ".venv/bin/python unittest/test_recurrent_split_conv_qkv.py", "tolerance": "0"}]
+    "unit": [
+      "unittest/test_recurrent_split_conv_qkv.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
+    "parity": [
+      {
+        "kind": "pytorch",
+        "command": ".venv/bin/python unittest/test_recurrent_split_conv_qkv.py",
+        "tolerance": "0"
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_q",
+        "source": "activation:d_q",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_k",
+        "source": "activation:d_k",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_v",
+        "source": "activation:d_v",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_packed_qkv",
+        "source": "output:d_packed_qkv",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "k_dim",
+        "source": "dim:k_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_dim"
+      }
+    ]
   }
 }

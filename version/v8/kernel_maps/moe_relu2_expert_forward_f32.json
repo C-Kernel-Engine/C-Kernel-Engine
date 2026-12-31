@@ -19,7 +19,12 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "indices",
@@ -27,7 +32,12 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     },
     {
       "name": "routing_weights",
@@ -35,7 +45,12 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [
@@ -46,7 +61,12 @@
         "E",
         "I",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "expert_down",
@@ -55,7 +75,12 @@
         "E",
         "H",
         "I"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     }
   ],
   "activations": [],
@@ -66,7 +91,12 @@
       "shape": [
         "R",
         "H"
-      ]
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "scratch": [],
@@ -99,7 +129,7 @@
   },
   "impl": {
     "function": "moe_relu2_expert_forward_f32",
-    "c_declaration": "void moe_relu2_expert_forward_f32(const float *hidden, const int *indices, const float *routing_weights, const float *expert_up, const float *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
+    "c_declaration": "void moe_relu2_expert_forward_f32(const float *hidden, const int32_t *indices, const float *routing_weights, const float *expert_up, const float *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
     "sources": [
       "src/kernels/axpy_kernels.c"
     ],
@@ -113,7 +143,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_moe_relu2_expert.py"
+      "unittest/test_moe_relu2_expert.py",
+      "tests/test_v8_provider_gradients.py"
     ],
     "parity": [
       {
@@ -128,5 +159,155 @@
         "command": "make test-moe-relu2-expert-perf"
       }
     ]
+  },
+  "operation_interface": "moe_relu2_expert_forward_f32.v1",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "const float *",
+        "ports": [
+          "input:hidden"
+        ]
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int32_t *",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "routing_weights",
+        "source": "activation:routing_weights",
+        "cast": "const float *",
+        "ports": [
+          "input:routing_weights"
+        ]
+      },
+      {
+        "name": "expert_up",
+        "source": "weight:expert_up",
+        "cast": "const float *",
+        "ports": [
+          "weight:expert_up"
+        ]
+      },
+      {
+        "name": "expert_down",
+        "source": "weight:expert_down",
+        "cast": "const float *",
+        "ports": [
+          "weight:expert_down"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "runtime:hidden_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "runtime:intermediate_dim"
+      },
+      {
+        "name": "n_experts",
+        "source": "runtime:n_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "runtime:top_k"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "buffer_spans": [
+      {
+        "pointer": "hidden",
+        "rows": "rows",
+        "width": "hidden_dim"
+      },
+      {
+        "pointer": "indices",
+        "rows": "rows",
+        "width": "top_k"
+      },
+      {
+        "pointer": "routing_weights",
+        "rows": "rows",
+        "width": "top_k"
+      },
+      {
+        "pointer": "expert_up",
+        "rows": [
+          "n_experts",
+          "intermediate_dim"
+        ],
+        "width": "hidden_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "intermediate_dim",
+          "hidden_dim"
+        ]
+      },
+      {
+        "pointer": "expert_down",
+        "rows": [
+          "n_experts",
+          "hidden_dim"
+        ],
+        "width": "intermediate_dim",
+        "flatten": true,
+        "exact_shape": [
+          "n_experts",
+          "hidden_dim",
+          "intermediate_dim"
+        ]
+      },
+      {
+        "pointer": "output",
+        "rows": "rows",
+        "width": "hidden_dim"
+      }
+    ],
+    "scalar_bounds": {
+      "hidden_dim": {
+        "min": 1,
+        "max": 16384
+      },
+      "intermediate_dim": {
+        "min": 1,
+        "max": 16384
+      }
+    },
+    "differentiation": {
+      "schema": "cke.training.direct-vjp.v1",
+      "operation_interface": "moe_relu2_expert_forward_f32.v1",
+      "gradient_rule": "moe_relu2_expert_backward_f32",
+      "saved_operands": {
+        "hidden": "input:hidden",
+        "indices": "input:indices",
+        "routing_weights": "input:routing_weights"
+      },
+      "constant_bindings": {}
+    }
   }
 }

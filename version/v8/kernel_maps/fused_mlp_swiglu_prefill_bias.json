@@ -1,0 +1,255 @@
+{
+  "id": "fused_mlp_swiglu_prefill_bias",
+  "op": "mlp",
+  "operation_interface": "mlp.fused_mlp_swiglu_prefill_bias.v1",
+  "variant": "fused_mlp_swiglu_prefill_bias",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fused_mlp_swiglu_prefill_bias",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W_gate",
+      "dtype": "fp32",
+      "shape": [
+        "intermediate",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "W_up",
+      "dtype": "fp32",
+      "shape": [
+        "intermediate",
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "W_down",
+      "dtype": "fp32",
+      "shape": [
+        "hidden",
+        "intermediate"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "B_gate",
+      "dtype": "fp32",
+      "shape": [
+        "intermediate"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "B_up",
+      "dtype": "fp32",
+      "shape": [
+        "intermediate"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "B_down",
+      "dtype": "fp32",
+      "shape": [
+        "hidden"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "shape": [
+        "2",
+        "64",
+        "512"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * 2 * 64 * 512",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "seq_len",
+    "hidden",
+    "intermediate"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fused_mlp_swiglu_prefill_bias",
+    "c_declaration": "void fused_mlp_swiglu_prefill_bias(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *B_gate, const float *B_up, const float *B_down, float *output, int seq_len, int hidden, int intermediate, float *scratch);",
+    "sources": [
+      "src/kernels/fused/prefill_fused_gemm.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "W_gate",
+        "cast": "const float *",
+        "source": "weight:W_gate",
+        "ports": [
+          "weight:W_gate"
+        ]
+      },
+      {
+        "name": "W_up",
+        "cast": "const float *",
+        "source": "weight:W_up",
+        "ports": [
+          "weight:W_up"
+        ]
+      },
+      {
+        "name": "W_down",
+        "cast": "const float *",
+        "source": "weight:W_down",
+        "ports": [
+          "weight:W_down"
+        ]
+      },
+      {
+        "name": "B_gate",
+        "cast": "const float *",
+        "source": "weight:B_gate",
+        "ports": [
+          "weight:B_gate"
+        ]
+      },
+      {
+        "name": "B_up",
+        "cast": "const float *",
+        "source": "weight:B_up",
+        "ports": [
+          "weight:B_up"
+        ]
+      },
+      {
+        "name": "B_down",
+        "cast": "const float *",
+        "source": "weight:B_down",
+        "ports": [
+          "weight:B_down"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "hidden",
+        "source": "dim:hidden"
+      },
+      {
+        "name": "intermediate",
+        "source": "dim:intermediate"
+      },
+      {
+        "name": "scratch",
+        "cast": "float *",
+        "source": "scratch:scratch"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_feedforward_leaf_replay.py"
+    ],
+    "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_prefill_bias]"
+  }
+}

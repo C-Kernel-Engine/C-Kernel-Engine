@@ -1,0 +1,68 @@
+{
+  "id": "fused_rmsnorm_qkv_scratch_size",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.fused_rmsnorm_qkv_scratch_size.v1",
+  "variant": "fused_rmsnorm_qkv_scratch_size",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "fused_rmsnorm_qkv_scratch_size",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "hidden"
+  ],
+  "params": [],
+  "impl": {
+    "function": "fused_rmsnorm_qkv_scratch_size",
+    "c_declaration": "size_t fused_rmsnorm_qkv_scratch_size(int hidden);",
+    "sources": [
+      "src/kernels/fused/prefill_fused_gemm.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "source": "dim:hidden"
+      }
+    ],
+    "scalar_result": "size_t"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[fused_rmsnorm_qkv_scratch_size]"
+  }
+}

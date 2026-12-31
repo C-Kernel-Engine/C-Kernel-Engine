@@ -1,0 +1,213 @@
+{
+  "id": "recurrent_conv_state_update_backward_native",
+  "op": "recurrent_conv_state_update",
+  "operation_interface": "recurrent_conv_state_update.recurrent_conv_state_update_backward_native.v1",
+  "variant": "recurrent_conv_state_update_backward",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "recurrent_conv_state_update_backward_native",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "q_dim + k_dim + v_dim",
+        "history_len + num_tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_state_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "q_dim + k_dim + v_dim",
+        "history_len"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_state_in",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "q_dim + k_dim + v_dim",
+        "history_len"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "num_tokens",
+        "q_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "num_tokens",
+        "k_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_seqs",
+        "num_tokens",
+        "v_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "history_len",
+    "num_seqs",
+    "num_tokens",
+    "q_dim",
+    "k_dim",
+    "v_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "recurrent_conv_state_update_backward",
+    "c_declaration": "void recurrent_conv_state_update_backward(const float *d_conv_x, const float *d_state_out, float *d_state_in, float *d_q, float *d_k, float *d_v, int history_len, int num_seqs, int num_tokens, int q_dim, int k_dim, int v_dim);",
+    "sources": [
+      "src/kernels/recurrent_state_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_conv_x",
+        "cast": "const float *",
+        "source": "activation:d_conv_x",
+        "ports": [
+          "input:d_conv_x"
+        ]
+      },
+      {
+        "name": "d_state_out",
+        "cast": "const float *",
+        "source": "activation:d_state_out",
+        "ports": [
+          "input:d_state_out"
+        ]
+      },
+      {
+        "name": "d_state_in",
+        "cast": "float *",
+        "source": "output:d_state_in",
+        "ports": [
+          "output:d_state_in"
+        ]
+      },
+      {
+        "name": "d_q",
+        "cast": "float *",
+        "source": "output:d_q",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "cast": "float *",
+        "source": "output:d_k",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "d_v",
+        "cast": "float *",
+        "source": "output:d_v",
+        "ports": [
+          "output:d_v"
+        ]
+      },
+      {
+        "name": "history_len",
+        "source": "dim:history_len"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "k_dim",
+        "source": "dim:k_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[recurrent_conv_state_update_backward_native]"
+  }
+}

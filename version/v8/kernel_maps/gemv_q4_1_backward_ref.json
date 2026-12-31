@@ -1,0 +1,124 @@
+{
+  "id": "gemv_q4_1_backward_ref",
+  "op": "gemv_backward",
+  "operation_interface": "gemv_backward.q4_1.fp32.dense.v1",
+  "variant": "gemv_q4_1_backward_ref",
+  "description": "Q4_1 projection. Packed row width must be divisible by 32.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_q4_1_backward_ref",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "q4_1",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "dY",
+      "dtype": "fp32",
+      "shape": [
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dX",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q4_1",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_q4_1_backward_ref",
+    "c_declaration": "void gemv_q4_1_backward_ref(float *dX, const void *W, const float *dY, int M, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4_1.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dX",
+        "cast": "float *",
+        "source": "output:dX",
+        "ports": [
+          "output:dX"
+        ]
+      },
+      {
+        "name": "W",
+        "cast": "const void *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "dY",
+        "cast": "const float *",
+        "source": "activation:dY",
+        "ports": [
+          "input:dY"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemv_q4_1_backward_ref]"
+  }
+}

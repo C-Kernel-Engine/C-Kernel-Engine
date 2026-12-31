@@ -94,7 +94,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_mamba2_reference.py"
+      "unittest/test_mamba2_reference.py",
+      "tests/test_v8_migrated_leaf_replay.py"
     ],
     "parity": [
       {
@@ -107,6 +108,51 @@
       {
         "kind": "pytorch",
         "command": "make test-mamba2-reference-perf"
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "projected",
+        "source": "activation:projected",
+        "cast": "const float*"
+      },
+      {
+        "name": "gate",
+        "source": "output:gate",
+        "cast": "float*"
+      },
+      {
+        "name": "hidden_bc",
+        "source": "output:hidden_bc",
+        "cast": "float*"
+      },
+      {
+        "name": "dt",
+        "source": "output:dt",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "d_mlp",
+        "source": "const:0"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:ssm_inner_size"
+      },
+      {
+        "name": "conv_dim",
+        "source": "dim:mamba_conv_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:mamba_num_heads"
       }
     ]
   }
