@@ -1,0 +1,80 @@
+{
+  "id": "audio_conv_transpose1d_dense_f32_workspace",
+  "op": "audio_extent",
+  "operation_interface": "audio_extent.audio_conv_transpose1d_dense_f32_workspace.v1",
+  "variant": "audio_conv_transpose1d_dense_f32_workspace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_conv_transpose1d_dense_f32_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "size_t"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "scratch_elements",
+      "dtype": "size_t",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "output_channels",
+    "output_frames"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_conv_transpose1d_dense_f32_workspace",
+    "c_declaration": "int audio_conv_transpose1d_dense_f32_workspace(size_t output_channels, size_t output_frames, size_t *scratch_elements);",
+    "sources": [
+      "src/kernels/audio_conv_transpose_dense_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output_channels",
+        "source": "dim:output_channels"
+      },
+      {
+        "name": "output_frames",
+        "source": "dim:output_frames"
+      },
+      {
+        "name": "scratch_elements",
+        "cast": "size_t *",
+        "source": "output:scratch_elements",
+        "ports": [
+          "output:scratch_elements"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv_transpose1d_dense_f32_workspace]"
+  }
+}

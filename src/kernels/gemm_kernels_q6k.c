@@ -36,6 +36,7 @@
  * GEMV: y = W @ x  (W is Q6_K, x and y are FP32)
  * ============================================================================ */
 
+#if !defined(__AVX__) || defined(__AVX512F__)
 static float dot_q6_k_ref(const block_q6_K *w,
                           const float *x,
                           int K)
@@ -74,6 +75,7 @@ static float dot_q6_k_ref(const block_q6_K *w,
 
     return sum;
 }
+#endif
 
 /* ============================================================================
  * AVX Implementation (256-bit)
@@ -109,7 +111,6 @@ static float dot_q6_k_avx(const block_q6_K *w,
         for (int n = 0; n < QK_K; n += 128) {
             /* Process 32 elements at a time in groups of 8 for AVX */
             for (int l = 0; l < 32; l += 8) {
-                const int is = l / 16;
 
                 /* Dequantize 8 weights for each of the 4 streams */
                 float dq0[8], dq1[8], dq2[8], dq3[8];

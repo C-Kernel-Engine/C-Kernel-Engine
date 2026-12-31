@@ -21,6 +21,9 @@ MAPS = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps"
 
 def _provider_call(tag, kernel_id, inputs, parameters):
     kernel = json.loads((MAPS / f"{kernel_id}.json").read_text())
+    if not kernel.get("impl") and kernel.get("signature"):
+        from scripts.check_kernel_representation import implementation
+        kernel["impl"] = implementation(kernel)
     abi = kernel["call_abi"]
     args = []
     values = []

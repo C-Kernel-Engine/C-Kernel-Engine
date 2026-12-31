@@ -8,27 +8,103 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "D"], "desc": "Normalized query vectors [num_heads, state_dim]"},
-    {"name": "k", "dtype": "fp32", "shape": ["H", "D"], "desc": "Normalized key vectors [num_heads, state_dim]"},
-    {"name": "v", "dtype": "fp32", "shape": ["H", "D"], "desc": "Value vectors [num_heads, state_dim]"},
-    {"name": "g", "dtype": "fp32", "shape": ["H"], "desc": "Gate values per DeltaNet head"},
-    {"name": "beta", "dtype": "fp32", "shape": ["H"], "desc": "Beta/update values per DeltaNet head"},
-    {"name": "state_in", "dtype": "fp32", "shape": ["H", "D", "D"], "desc": "Input recurrent state [num_heads, state_dim, state_dim]"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ],
+      "desc": "Normalized query vectors [num_heads, state_dim]"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ],
+      "desc": "Normalized key vectors [num_heads, state_dim]"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ],
+      "desc": "Value vectors [num_heads, state_dim]"
+    },
+    {
+      "name": "g",
+      "dtype": "fp32",
+      "shape": [
+        "H"
+      ],
+      "desc": "Gate values per DeltaNet head"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "H"
+      ],
+      "desc": "Beta/update values per DeltaNet head"
+    },
+    {
+      "name": "state_in",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D",
+        "D"
+      ],
+      "desc": "Input recurrent state [num_heads, state_dim, state_dim]"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "state_out", "dtype": "fp32", "shape": ["H", "D", "D"], "desc": "Updated recurrent state [num_heads, state_dim, state_dim]"},
-    {"name": "out", "dtype": "fp32", "shape": ["H", "D"], "desc": "DeltaNet output vectors [num_heads, state_dim]"}
+    {
+      "name": "state_out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D",
+        "D"
+      ],
+      "desc": "Updated recurrent state [num_heads, state_dim, state_dim]"
+    },
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "D"
+      ],
+      "desc": "DeltaNet output vectors [num_heads, state_dim]"
+    }
   ],
   "scratch": [],
-  "dims": ["H", "D"],
+  "dims": [
+    "H",
+    "D"
+  ],
   "params": [
-    {"name": "norm_eps", "dtype": "float32", "desc": "Normalization epsilon for Q/K scaling"}
+    {
+      "name": "norm_eps",
+      "dtype": "float32",
+      "desc": "Normalization epsilon for Q/K scaling"
+    }
   ],
   "parallelization": {
-    "supported": ["head"],
-    "preferred": {"prefill": "head", "decode": "head"},
+    "supported": [
+      "head"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "head"
+    },
     "strategies": [
       {
         "name": "head",
@@ -44,16 +120,54 @@
   "impl": {
     "function": "gated_deltanet_autoregressive_forward",
     "c_declaration": "void gated_deltanet_autoregressive_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);",
-    "sources": ["src/kernels/deltanet_kernels.c"],
+    "sources": [
+      "src/kernels/deltanet_kernels.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_deltanet.py"],
+    "unit": [
+      "tests/test_deltanet.py",
+      "tests/test_v8_state_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -63,5 +177,67 @@
       }
     ]
   },
-  "notes": "Gated DeltaNet single-token recurrent update used by qwen3next/Qwen3.5 linear attention blocks."
+  "notes": "Gated DeltaNet single-token recurrent update used by qwen3next/Qwen3.5 linear attention blocks.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "const float*"
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "const float*"
+      },
+      {
+        "name": "v",
+        "source": "activation:v",
+        "cast": "const float*"
+      },
+      {
+        "name": "g",
+        "source": "activation:g",
+        "cast": "const float*"
+      },
+      {
+        "name": "beta",
+        "source": "activation:beta",
+        "cast": "const float*"
+      },
+      {
+        "name": "state_in",
+        "source": "activation:state_in",
+        "cast": "const float*"
+      },
+      {
+        "name": "state_out",
+        "source": "output:state_out",
+        "cast": "float*"
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:ssm_time_step_rank"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:recurrent_head_dim"
+      },
+      {
+        "name": "norm_eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

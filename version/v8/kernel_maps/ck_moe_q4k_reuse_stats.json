@@ -1,0 +1,169 @@
+{
+  "id": "ck_moe_q4k_reuse_stats",
+  "op": "reuse_counters",
+  "operation_interface": "reuse_counters.ck_moe_q4k_reuse_stats.v1",
+  "variant": "ck_moe_q4k_reuse_stats",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_moe_q4k_reuse_stats",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "int32",
+    "output": "uint64"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "assignments",
+      "dtype": "uint64",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "distinct",
+      "dtype": "uint64",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "pack_calls",
+      "dtype": "uint64",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "packed_bytes",
+      "dtype": "uint64",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "reuse_calls",
+      "dtype": "uint64",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "fallbacks",
+      "dtype": "uint64",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "ck_moe_q4k_reuse_stats",
+    "c_declaration": "void ck_moe_q4k_reuse_stats(uint64_t *assignments, uint64_t *distinct, uint64_t *pack_calls, uint64_t *packed_bytes, uint64_t *reuse_calls, uint64_t *fallbacks);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "assignments",
+        "cast": "uint64_t *",
+        "source": "output:assignments",
+        "ports": [
+          "output:assignments"
+        ]
+      },
+      {
+        "name": "distinct",
+        "cast": "uint64_t *",
+        "source": "output:distinct",
+        "ports": [
+          "output:distinct"
+        ]
+      },
+      {
+        "name": "pack_calls",
+        "cast": "uint64_t *",
+        "source": "output:pack_calls",
+        "ports": [
+          "output:pack_calls"
+        ]
+      },
+      {
+        "name": "packed_bytes",
+        "cast": "uint64_t *",
+        "source": "output:packed_bytes",
+        "ports": [
+          "output:packed_bytes"
+        ]
+      },
+      {
+        "name": "reuse_calls",
+        "cast": "uint64_t *",
+        "source": "output:reuse_calls",
+        "ports": [
+          "output:reuse_calls"
+        ]
+      },
+      {
+        "name": "fallbacks",
+        "cast": "uint64_t *",
+        "source": "output:fallbacks",
+        "ports": [
+          "output:fallbacks"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_records_leaf_replay.py"
+    ],
+    "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[ck_moe_q4k_reuse_stats]"
+  }
+}

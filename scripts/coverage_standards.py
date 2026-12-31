@@ -110,6 +110,11 @@ def check(report, baseline, strict=False):
     known = Counter(baseline)
     errors = [f"New gap {key}" for key in (found - known).elements()]
     errors.extend(f"Remove resolved baseline entry {key}" for key in (known - found).elements())
+    for row in report["maps"]:
+        if row["reduction"] == "undeclared":
+            errors.append(f"{row['id']}: missing reduction declaration")
+        if not row["owned_abi"]:
+            errors.append(f"{row['id']}: map-owned call ABI required even on the baseline")
     if strict and (found or any(m["reduction"] == "undeclared" for m in report["maps"])
                    or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
         errors.append("Strict mode requires closing all tracked gaps")
@@ -136,7 +141,9 @@ def markdown(report, errors):
         ("Reviewed comparison registered", maps, "oracle")]:
         n = sum(bool(r[key]) and r[key] != "undeclared" for r in rows)
         lines.append(f"| {label} | {n} | {len(rows)-n} | {len(rows)} |")
-    lines.extend(["", "Selections count operation and phase pairs. Composite (*) provider counts include "
+    logical = sum(r["reduction"].startswith("logical_only:") for r in governed)
+    lines.extend(["", f"{logical} declarations describe logical sites only. "
+                  "These grant no numerical execution capability.", "", "Selections count operation and phase pairs. Composite (*) provider counts include "
                   "components and bridges. Selection counts are local to each circuit. "
                   "Edges cover ports checked by the template audit.", "",
                   "| Circuit | Providers | Unreviewed | Production | Bring-up | Explicit edges | Missing edges | Missing reductions |",

@@ -14,7 +14,9 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "q5_1_weight_q8_1_internal_fp32_output",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "physical_contract_version": 1,
   "contract_schema_version": 1,
@@ -32,7 +34,10 @@
     {
       "name": "A",
       "dtype": "fp32",
-      "shape": ["M", "K"],
+      "shape": [
+        "M",
+        "K"
+      ],
       "layout": "token_major_contiguous",
       "placement": "local",
       "access": "read",
@@ -44,7 +49,10 @@
     {
       "name": "B",
       "dtype": "q5_1",
-      "shape": ["N", "K"],
+      "shape": [
+        "N",
+        "K"
+      ],
       "layout": "opaque_packed",
       "placement": "local",
       "access": "read",
@@ -54,7 +62,9 @@
     {
       "name": "bias",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "feature_contiguous",
       "placement": "local",
       "access": "read",
@@ -66,7 +76,10 @@
     {
       "name": "C",
       "dtype": "fp32",
-      "shape": ["M", "N"],
+      "shape": [
+        "M",
+        "N"
+      ],
       "layout": "token_major_contiguous",
       "placement": "local",
       "access": "write",
@@ -83,24 +96,44 @@
       "desc": "Up to eight independently quantized activation rows retained on the worker stack."
     }
   ],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "params": [],
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q5_1 and Q8_1 use 32-value blocks. Every output retains ascending block reduction order."
   },
   "implementation": {
     "isa_dispatch": "compile_time",
-    "weight_storage": {"format": "q5_1", "block_elements": 32, "block_bytes": 24},
-    "activation_storage": {"format": "q8_1", "block_elements": 32},
+    "weight_storage": {
+      "format": "q5_1",
+      "block_elements": 32,
+      "block_bytes": 24
+    },
+    "activation_storage": {
+      "format": "q8_1",
+      "block_elements": 32
+    },
     "diagnostic_providers": {
       "fp32_activation": "gemm_nt_q5_1_q8_1",
       "row_quantized": "gemm_nt_q5_1_q8_1_ref"
     },
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["serial", "independent_rows"],
-      "dispatch": ["inline", "ck_threadpool_dispatch_n", "ck_threadpool_parallel_for_n"],
+      "work_partition": [
+        "serial",
+        "independent_rows"
+      ],
+      "dispatch": [
+        "inline",
+        "ck_threadpool_dispatch_n",
+        "ck_threadpool_parallel_for_n"
+      ],
       "reduction_order_effect": "none"
     }
   },
@@ -111,7 +144,10 @@
       "requirement": "contract_tolerance",
       "absolute_tolerance": 0.0001,
       "relative_tolerance": 0.0001,
-      "tests": ["unittest/test_q51_q81_llama_production.cpp", "unittest/test_q5_1_q8_1_prefill_m4.py"]
+      "tests": [
+        "unittest/test_q51_q81_llama_production.cpp",
+        "unittest/test_q5_1_q8_1_prefill_m4.py"
+      ]
     }
   },
   "reference": {
@@ -120,9 +156,16 @@
     "adapter": "per_activation_row_then_bias",
     "validation": {
       "status": "observed",
-      "tests": ["unittest/test_q51_q81_llama_production.cpp", "unittest/test_q5_1_q8_1_prefill_m4.py"],
+      "tests": [
+        "unittest/test_q51_q81_llama_production.cpp",
+        "unittest/test_q5_1_q8_1_prefill_m4.py"
+      ],
       "external_oracles": [
-        {"backend": "llama.cpp_ggml_cpu_graph", "status": "observed", "evidence": "unittest/test_q51_q81_llama_production.cpp"}
+        {
+          "backend": "llama.cpp_ggml_cpu_graph",
+          "status": "observed",
+          "evidence": "unittest/test_q51_q81_llama_production.cpp"
+        }
       ]
     }
   },
@@ -138,30 +181,44 @@
     "c_declaration": "void gemm_nt_q5_1_q8_1_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
       "src/kernels/gemm_kernels_q5_1_q8_1.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
         "name": "avx2_m8",
         "function": "gemm_nt_q5_1_q8_1_m8",
         "priority": 260,
-        "requires": ["avx2"],
-        "shape_constraints": {"M_min": 64, "K_multiple": 32},
+        "requires": [
+          "avx2"
+        ],
+        "shape_constraints": {
+          "M_min": 64,
+          "K_multiple": 32
+        },
         "work_partition": "independent_rows"
       },
       {
         "name": "avx2_m4",
         "function": "gemm_nt_q5_1_q8_1_m4",
         "priority": 240,
-        "requires": ["avx2"],
-        "shape_constraints": {"M_min": 4, "K_multiple": 32},
+        "requires": [
+          "avx2"
+        ],
+        "shape_constraints": {
+          "M_min": 4,
+          "K_multiple": 32
+        },
         "work_partition": "independent_rows"
       },
       {
         "name": "portable_reference",
         "function": "gemm_nt_q5_1_q8_1",
         "priority": 100,
-        "shape_constraints": {"K_multiple": 32}
+        "shape_constraints": {
+          "K_multiple": 32
+        }
       }
     ]
   },
@@ -169,15 +226,24 @@
     {
       "contract_id": "q5_1_weight_q8_1_internal_fp32_output",
       "status": "observed",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gemm_nt_q5_1_q8_1_parallel_dispatch",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["serial", "independent_rows"],
-          "dispatch": ["inline", "ck_threadpool_dispatch_n", "ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "serial",
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_dispatch_n",
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -193,17 +259,55 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "A", "source": "activation:a", "cast": "const float*", "ports": ["input:A"]},
-      {"name": "B", "source": "weight:_first_weight", "ports": ["weight:B"]},
-      {"name": "bias", "source": "weight_f:_bias", "ports": ["weight:bias"]},
-      {"name": "C", "source": "output:c", "cast": "float*", "ports": ["output:C"]},
-      {"name": "M", "source": "dim:_m"},
-      {"name": "N", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_q5_1_q8_1_prefill_m4.py"],
+    "unit": [
+      "unittest/test_q5_1_q8_1_prefill_m4.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "provider_reference",
@@ -217,5 +321,10 @@
       }
     ]
   },
-  "notes": "Gemma-sensitive Q5_1 prefill. AVX2 candidates unpack each weight block once for up to eight activation rows while retaining the established Q8_1 bytes and per-output reduction order."
+  "notes": "Gemma-sensitive Q5_1 prefill. AVX2 candidates unpack each weight block once for up to eight activation rows while retaining the established Q8_1 bytes and per-output reduction order.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

@@ -1339,7 +1339,6 @@ void vec_dot_q8_0_q8_0_sse(int n, float *s, const void *vx, const void *vy)
         const float d = CK_FP16_TO_FP32(x[ib].d) * CK_FP16_TO_FP32(y[ib].d);
 
         __m128i acc_lo = _mm_setzero_si128();
-        __m128i acc_hi = _mm_setzero_si128();
 
         /* Process 32 elements in 4 groups of 8 */
         for (int j = 0; j < 32; j += 8) {

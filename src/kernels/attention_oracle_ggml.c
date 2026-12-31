@@ -37,17 +37,7 @@ typedef void (*ck_ggml_build_forward_expand_fn)(struct ggml_cgraph *, struct ggm
 typedef enum ggml_status (*ck_ggml_graph_compute_with_ctx_fn)(struct ggml_context *, struct ggml_cgraph *, int);
 typedef void (*ck_ggml_cpu_init_fn)(void);
 typedef void (*ck_ggml_set_input_fn)(struct ggml_tensor *);
-typedef ggml_backend_t (*ck_ggml_backend_init_by_type_fn)(enum ggml_backend_dev_type, const char *);
-typedef void (*ck_ggml_backend_free_fn)(ggml_backend_t);
-typedef void (*ck_ggml_backend_cpu_set_n_threads_fn)(ggml_backend_t, int);
-typedef ggml_backend_buffer_type_t (*ck_ggml_backend_get_default_buffer_type_fn)(ggml_backend_t);
-typedef void (*ck_ggml_backend_tensor_set_fn)(struct ggml_tensor *, const void *, size_t, size_t);
 typedef void (*ck_ggml_backend_tensor_get_fn)(const struct ggml_tensor *, void *, size_t, size_t);
-typedef ggml_backend_sched_t (*ck_ggml_backend_sched_new_fn)(ggml_backend_t *, ggml_backend_buffer_type_t *, int, size_t, bool, bool);
-typedef void (*ck_ggml_backend_sched_free_fn)(ggml_backend_sched_t);
-typedef void (*ck_ggml_backend_sched_reset_fn)(ggml_backend_sched_t);
-typedef bool (*ck_ggml_backend_sched_alloc_graph_fn)(ggml_backend_sched_t, struct ggml_cgraph *);
-typedef enum ggml_status (*ck_ggml_backend_sched_graph_compute_fn)(ggml_backend_sched_t, struct ggml_cgraph *);
 
 static ck_ggml_backend_tensor_get_fn ck_resolve_ggml_backend_tensor_get(void);
 
@@ -121,21 +111,6 @@ static int ck_attention_oracle_dump_layer_id(void)
     const int layer_id = ck_attention_oracle_layer_seq;
     ck_attention_oracle_layer_seq += 1;
     return layer_id;
-}
-
-static float ck_attention_oracle_tensor_f32_at(const struct ggml_tensor *t,
-                                               size_t i0,
-                                               size_t i1,
-                                               size_t i2,
-                                               size_t i3)
-{
-    const uint8_t *base = (const uint8_t *) t->data;
-    const size_t off =
-        i0 * (size_t) t->nb[0] +
-        i1 * (size_t) t->nb[1] +
-        i2 * (size_t) t->nb[2] +
-        i3 * (size_t) t->nb[3];
-    return *(const float *) (base + off);
 }
 
 static void ck_attention_oracle_dump_tensor(const char *name,
@@ -420,105 +395,6 @@ static ck_ggml_set_input_fn ck_resolve_ggml_set_input(void)
     return fn;
 }
 
-static ck_ggml_backend_init_by_type_fn ck_resolve_ggml_backend_init_by_type(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_init_by_type_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_init_by_type_fn) dlsym(RTLD_DEFAULT, "ggml_backend_init_by_type");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_free_fn ck_resolve_ggml_backend_free(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_free_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_free_fn) dlsym(RTLD_DEFAULT, "ggml_backend_free");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_get_default_buffer_type_fn ck_resolve_ggml_backend_get_default_buffer_type(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_get_default_buffer_type_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_get_default_buffer_type_fn) dlsym(RTLD_DEFAULT, "ggml_backend_get_default_buffer_type");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_cpu_set_n_threads_fn ck_resolve_ggml_backend_cpu_set_n_threads(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_cpu_set_n_threads_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_cpu_set_n_threads_fn) dlsym(RTLD_DEFAULT, "ggml_backend_cpu_set_n_threads");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_sched_new_fn ck_resolve_ggml_backend_sched_new(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_sched_new_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_sched_new_fn) dlsym(RTLD_DEFAULT, "ggml_backend_sched_new");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_sched_free_fn ck_resolve_ggml_backend_sched_free(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_sched_free_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_sched_free_fn) dlsym(RTLD_DEFAULT, "ggml_backend_sched_free");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_sched_reset_fn ck_resolve_ggml_backend_sched_reset(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_sched_reset_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_sched_reset_fn) dlsym(RTLD_DEFAULT, "ggml_backend_sched_reset");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_sched_alloc_graph_fn ck_resolve_ggml_backend_sched_alloc_graph(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_sched_alloc_graph_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_sched_alloc_graph_fn) dlsym(RTLD_DEFAULT, "ggml_backend_sched_alloc_graph");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_tensor_set_fn ck_resolve_ggml_backend_tensor_set(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_tensor_set_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_tensor_set_fn) dlsym(RTLD_DEFAULT, "ggml_backend_tensor_set");
-    }
-    return fn;
-}
-
 static ck_ggml_backend_tensor_get_fn ck_resolve_ggml_backend_tensor_get(void)
 {
     static int tried = 0;
@@ -526,17 +402,6 @@ static ck_ggml_backend_tensor_get_fn ck_resolve_ggml_backend_tensor_get(void)
     if (!tried) {
         tried = 1;
         fn = (ck_ggml_backend_tensor_get_fn) dlsym(RTLD_DEFAULT, "ggml_backend_tensor_get");
-    }
-    return fn;
-}
-
-static ck_ggml_backend_sched_graph_compute_fn ck_resolve_ggml_backend_sched_graph_compute(void)
-{
-    static int tried = 0;
-    static ck_ggml_backend_sched_graph_compute_fn fn = NULL;
-    if (!tried) {
-        tried = 1;
-        fn = (ck_ggml_backend_sched_graph_compute_fn) dlsym(RTLD_DEFAULT, "ggml_backend_sched_graph_compute");
     }
     return fn;
 }

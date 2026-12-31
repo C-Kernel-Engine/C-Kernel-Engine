@@ -1,0 +1,198 @@
+{
+  "id": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace",
+  "op": "conv1d",
+  "operation_interface": "conv1d.audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace.v1",
+  "variant": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "input_channels",
+        "input_frames"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "output_channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "output_channels",
+        "output_frames"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "bf16",
+      "shape": [
+        "output_channels",
+        "input_channels / groups",
+        "kernel_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "workspace",
+      "dtype": "u8",
+      "alignment": 64,
+      "lifetime": "kernel_call",
+      "size_resolution": "required",
+      "size_bytes": "workspace_bytes"
+    }
+  ],
+  "dims": [
+    "input_channels",
+    "output_channels",
+    "input_frames",
+    "kernel_size",
+    "stride",
+    "padding",
+    "groups",
+    "output_frames"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace",
+    "c_declaration": "int audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace(const float *input, const void *weights, const float *bias, float *output, int input_channels, int output_channels, int input_frames, int kernel_size, int stride, int padding, int groups, int output_frames, void *workspace, size_t workspace_bytes);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
+    "cross_runtime": "onednn312"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "activation:bias",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "input_channels",
+        "source": "dim:input_channels"
+      },
+      {
+        "name": "output_channels",
+        "source": "dim:output_channels"
+      },
+      {
+        "name": "input_frames",
+        "source": "dim:input_frames"
+      },
+      {
+        "name": "kernel_size",
+        "source": "dim:kernel_size"
+      },
+      {
+        "name": "stride",
+        "source": "dim:stride"
+      },
+      {
+        "name": "padding",
+        "source": "dim:padding"
+      },
+      {
+        "name": "groups",
+        "source": "dim:groups"
+      },
+      {
+        "name": "output_frames",
+        "source": "dim:output_frames"
+      },
+      {
+        "name": "workspace",
+        "cast": "void *",
+        "source": "scratch:workspace"
+      },
+      {
+        "name": "workspace_bytes",
+        "source": "scratch_size:workspace"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_bfserve_leaf_replay.py::test_bfserve_leaf[audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace]"
+  }
+}
