@@ -1746,7 +1746,7 @@ def _serving_flags(adapter):
             or adapter["abi"] != 1 or not isinstance(adapter.get("protocol"), str)
             or not adapter["protocol"].strip()):
         raise ValueError("invalid generated serving adapter contract")
-    return ["-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1", "-ljson-c"]
+    return ["-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1", f"-I{V8_ROOT / 'dsl_compiler'}", "-ljson-c"]
 
 
 def step_compile(
@@ -1809,6 +1809,7 @@ def step_compile(
                 PROJECT_ROOT / "src" / "kernels",
                 PROJECT_ROOT / "src" / "ckernel_alloc.c",
                 V8_ROOT / "src",
+                V8_ROOT / "dsl_compiler" / "serving",
                 KERNEL_REGISTRY_PATH,
             ]
         ),
@@ -2038,6 +2039,19 @@ def step_run_chat(work_dir: Path, args: argparse.Namespace, *, gguf_path: Path |
     env.setdefault("CK_NUM_THREADS", str(_detect_default_ck_threads()))
     env.setdefault("OMP_NUM_THREADS", "1")
     env.setdefault("OMP_DYNAMIC", "FALSE")
+
+    if getattr(args, "native_repl", False):
+        binary = BUILD_DIR / "ck-cli-v8"
+        if not os.access(binary, os.X_OK):
+            raise RuntimeError("Native REPL unavailable. Run make ck-cli-v8 first.")
+        command = [str(binary), "--bundle", str(work_dir),
+                   "--temperature", str(args.temperature), "--top-p", str(args.top_p),
+                   "--max-tokens", str(args.max_tokens), "--gemm-schedule", args.gemm_schedule]
+        for flag in ("memory", "multiline_input", "no_chat_template"):
+            if getattr(args, flag):
+                command.append("--" + flag.replace("_", "-"))
+        os.execvpe(command[0], command, env)
+        return
 
     cmd = [
         sys.executable,
@@ -2855,7 +2869,9 @@ Examples:
     )
     run_parser.add_argument("--temperature", type=float, default=0.7)
     run_parser.add_argument("--max-tokens", type=int, default=512)
-    run_parser.add_argument("--top-k", type=int, default=40)
+    run_parser.add_argument("--native-repl", action="store_true",
+                            help="Explicitly select the default C text console (temperature/top-p)")
+    run_parser.add_argument("--top-k", type=int, default=None, help="Python sampling limit (default 40)")
     run_parser.add_argument("--top-p", type=float, default=1.0)
     run_parser.add_argument("--min-p", type=float, default=0.0)
     run_parser.add_argument("--repeat-penalty", type=float, default=None)
@@ -2989,6 +3005,33 @@ Examples:
     clean_parser.add_argument("model", nargs="?", help="Model cache dir to remove (or all)")
 
     args = parser.parse_args(argv)
+    if args.command == "run":
+        # A bridge invocation may supply its own prompt. Compilation-only
+        # commands and Python one-shot diagnostics have no interactive loop.
+        if args.prompt == "":
+            run_parser.error("--prompt cannot be empty")
+        if (args.prompt is None and not args.generate_only and not args.plan_only
+                and args.mmproj is None and args.image_path is None and not args.synthetic_prefix_tokens):
+            args.native_repl = True
+        if args.native_repl:
+            incompatible = [name for name in (
+                "prompt", "top_k", "repeat_penalty", "repeat_last_n", "no_repeat_ngram_size",
+                "min_new_tokens", "token_trace_json", "speculative_draft_model_dir", "mmproj",
+                "image_path", "image_min_tokens", "image_max_tokens", "bridge_runtime", "bridge_generation_mode",
+            ) if getattr(args, name, None) is not None]
+            incompatible.extend(name for name in (
+                "python_tokenizer", "allow_raw_prompt", "speculative_prompt_lookup",
+                "synthetic_prefix_tokens", "min_p", "plan_only", "generate_only", "vision_activation_pref",
+            ) if getattr(args, name))
+            if args.chat_template != "auto" or args.thinking_mode != "auto":
+                run_parser.error("--native-repl uses the generated template and thinking policy")
+            if args.memory and args.no_chat_template:
+                run_parser.error("--memory requires a generated chat template")
+            if incompatible:
+                run_parser.error("--native-repl cannot use " + ", ".join(
+                    "--" + name.replace("_", "-") for name in incompatible))
+        elif args.top_k is None:
+            args.top_k = 40
     if args.command in {"run", "audio"} and os.environ.get("CK_SOURCE_INTEGRITY_CHECKED") != "1":
         integrity_script = ROOT_SCRIPTS_DIR / "check_source_integrity.py"
         result = subprocess.run(

@@ -29,8 +29,8 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
     if (!profile || !profile->family ||
         !json_object_is_type(declared, json_type_string) ||
         (size_t)json_object_get_string_len(declared) != strlen(profile->family) ||
-        memcmp(json_object_get_string(declared), profile->family, strlen(profile->family)) ||
-        !catalog_paths(slot->paths, base, spec, "decoder") ||
+        memcmp(json_object_get_string(declared), profile->family, strlen(profile->family))) return 0;
+    if (!catalog_paths(slot->paths, base, spec, "decoder") ||
         !catalog_paths(slot->paths+3, base, spec, "encoder")) return 0;
     CLIOptions *opt = &slot->options;
     ModelAPI *dec = &slot->decoder, *enc = &slot->encoder;
@@ -49,7 +49,7 @@ static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, 
                 return 0;
             }
         if (j && enc->handle == dec->handle) { enc->free_fn = NULL; return 0; }
-        if (!api->has_descriptor || initialize_model_api(api, paths[1], paths[2])) return 0;
+        if (!validate_runtime_descriptor(&api->descriptor) || initialize_model_api(api, paths[1], paths[2])) return 0;
     }
     if (!(dec->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY) ||
         !(enc->descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||

@@ -1480,7 +1480,7 @@ v8-workflow-observe: test-workflow-graders
 
 .PHONY: server-discover test-python-server-freeze
 server-discover:
-	@echo "HTTP belongs in native C. Generate tool adapters through version/v8/dsl_compiler/serving.py."
+	@echo "Serving changes belong in native C (version/v8/src/ck_http_v8.c)."
 	@echo "Python serving is frozen for decommissioning. See server/README.md."
 	@echo "Run make test-python-server-freeze and make test-native-responses-v8."
 
@@ -5807,7 +5807,13 @@ CK_CLI_V6 := src/v6/ck_cli_v6.c
 CK_CLI_V65 := src/v6.5/ck_cli_v6.5.c
 CK_CLI_V66 := version/legacy/v6.6/src/ck_cli_v6.6.c
 CK_CLI_V7 := version/v7/src/ck_cli_v7.c
-CK_CLI_V8 := version/v8/src/ck_cli_v8.c
+CK_CLI_V8 := version/v8/src/ck_cli_v8.c version/v8/src/ck_session_state_v8.c version/v8/src/ck_repl_v8.c
+$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_session_internal_v8.h version/v8/src/ck_repl_v8.h version/v8/src/ck_audio_defaults_v8.h
+.PHONY: test-cli-chat-v8
+test-cli-chat-v8: ck-cli-v8
+	$(PYTHON) -m unittest tests.test_v8_cli_chat_contract
+
+test-native-session-v8 test-native-responses-v8: test-cli-chat-v8
 CK_AUDIO_TRANSCRIBE_V8 := version/v8/src/ck_audio_transcribe_v8.c
 CK_AUDIO_ENCODER_DECODER_TRANSCRIBE_V8 := version/v8/src/ck_audio_encoder_decoder_transcribe_v8.c
 CK_SAMPLER_V8 := version/v8/src/ck_sampler_v8.c
