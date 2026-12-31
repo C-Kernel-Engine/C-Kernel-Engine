@@ -182,11 +182,13 @@ class KernelOracleReportingTest(unittest.TestCase):
         selected, targets = nightly.select_kernel_map_tests([path, path])
         self.assertEqual(targets, [])
         self.assertEqual(selected, ["tts_kokoro_generated_duration",
-                                    "tts_adaptive_layer_norm_oracle", "tts_adaptive_layer_norm_live"])
+                                    "tts_adaptive_layer_norm_oracle", "tts_adaptive_layer_norm_live",
+                                    "tts_kokoro_generated_waveform", "tts_kokoro_generated_decoder_encode",
+                                    "tts_kokoro_generated_text_embedding"])
         self.assertNotIn("tts_live_torch_oracles", nightly.TEST_SUITES)
         targets = [target for key in selected for target in nightly.TEST_SUITES[key].unittest_targets]
         self.assertEqual(len(targets), len(set(targets)))
-        self.assertEqual(len(targets), 7)
+        self.assertEqual(len(targets), 10)
 
     def test_reviewed_selection_runs_each_route_once(self):
         selected = nightly.select_reviewed_oracles({

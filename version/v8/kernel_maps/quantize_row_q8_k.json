@@ -14,7 +14,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Input vector [N] (FP32)"
+      "desc": "Input vector [N] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -24,7 +28,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Quantized output [N] (Q8_K)"
+      "desc": "Quantized output [N] (Q8_K)",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "scratch": [],
@@ -120,12 +128,18 @@
       {
         "cast": "const float*",
         "name": "x",
-        "source": "activation:input"
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "cast": "void*",
         "name": "vy",
-        "source": "output:output"
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "k",
@@ -137,5 +151,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "quantize.quantize_row_q8_k.v1",
+  "weights": []
 }

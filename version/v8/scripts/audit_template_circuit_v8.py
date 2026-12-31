@@ -56,7 +56,7 @@ CRITICAL_TEMPLATE_INPUTS: dict[str, tuple[str, ...]] = {
     "kv_a_layernorm": ("input",),
     "rwkv7_ln0": ("input",),
     "kv_lora_decompress": ("compressed_kv",),
-    "partial_rope_concat": ("q_packed", "k_nope", "k_pe"),
+    "partial_rope_concat": ("q_packed", "k_nope", "kv_a_packed"),
     "mla_attention": ("q", "k", "v"),
     "mlp_gate_up": ("x",),
     "moe_swiglu_expert_mlp": ("hidden", "indices", "routing_weights"),
@@ -354,7 +354,7 @@ def audit_ir1(ir1: dict[str, Any]) -> list[str]:
             if kv_decomp is not None:
                 _same_producer(errors, partial, "k_nope", kv_decomp, f"{label} MLA partial rope")
             if kv_a is not None:
-                _same_producer(errors, partial, "k_pe", kv_a, f"{label} MLA partial rope")
+                _same_producer(errors, partial, "kv_a_packed", kv_a, f"{label} MLA partial rope")
         if mla is not None:
             if partial is not None:
                 _same_producer(errors, mla, "q", partial, f"{label} MLA attention")

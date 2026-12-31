@@ -15,7 +15,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k_cache",
@@ -24,7 +28,11 @@
         "H",
         "T",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v_cache",
@@ -33,7 +41,11 @@
         "H",
         "T",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -43,7 +55,11 @@
       "shape": [
         "H",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -82,22 +98,34 @@
       {
         "cast": "const float*",
         "name": "q_token",
-        "source": "scratch:q_scratch"
+        "source": "scratch:q_scratch",
+        "ports": [
+          "input:q_token"
+        ]
       },
       {
         "cast": "const float*",
         "name": "k_cache",
-        "source": "runtime:kv_cache_k_layer"
+        "source": "runtime:kv_cache_k_layer",
+        "ports": [
+          "input:k_cache"
+        ]
       },
       {
         "cast": "const float*",
         "name": "v_cache",
-        "source": "runtime:kv_cache_v_layer"
+        "source": "runtime:kv_cache_v_layer",
+        "ports": [
+          "input:v_cache"
+        ]
       },
       {
         "cast": "float*",
         "name": "out_token",
-        "source": "output:out"
+        "source": "output:out",
+        "ports": [
+          "output:out_token"
+        ]
       },
       {
         "name": "num_heads",
@@ -125,5 +153,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "attention.attention_forward_decode_head_major_shared_kv_gemma4.v1",
+  "weights": []
 }

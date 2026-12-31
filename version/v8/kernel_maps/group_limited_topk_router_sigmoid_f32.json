@@ -25,18 +25,28 @@
       "shape": [
         "R",
         "E"
-      ]
-    },
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "scores"
+    }
+  ],
+  "weights": [
     {
       "name": "correction_bias",
       "dtype": "fp32",
       "shape": [
         "E"
       ],
-      "optional": true
+      "optional": true,
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
-  "weights": [],
   "outputs": [
     {
       "name": "indices",
@@ -44,7 +54,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weights",
@@ -52,7 +66,11 @@
       "shape": [
         "R",
         "K"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -86,21 +104,33 @@
       {
         "name": "logits",
         "source": "activation:logits",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:logits"
+        ]
       },
       {
         "name": "correction_bias",
-        "source": "weight_f:moe_router_bias"
+        "source": "weight_f:moe_router_bias",
+        "ports": [
+          "weight:correction_bias"
+        ]
       },
       {
         "name": "indices",
         "source": "output:indices",
-        "cast": "int*"
+        "cast": "int*",
+        "ports": [
+          "output:indices"
+        ]
       },
       {
         "name": "weights",
         "source": "output:weights",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:weights"
+        ]
       },
       {
         "name": "rows",
@@ -131,5 +161,6 @@
         "source": "dim:routed_scaling_factor"
       }
     ]
-  }
+  },
+  "operation_interface": "group_limited_topk_router.group_limited_topk_router_sigmoid_f32.v1"
 }

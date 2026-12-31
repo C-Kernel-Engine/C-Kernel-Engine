@@ -1,16 +1,31 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "attention_forward_decode_head_major_gqa_flash_f16kv",
   "op": "attention",
   "variant": "decode_head_major_gqa_flash_f16kv",
   "mode": "decode",
   "contract_schema_version": 1,
   "provides": {
-    "execution.phase": ["decode"],
-    "tensor.q.dtype": ["fp32"],
-    "tensor.kv.dtype": ["fp32"],
-    "tensor.layout": ["head_major"],
-    "numerics.attention_reduction": ["f16_online_single_range"]
+    "execution.phase": [
+      "decode"
+    ],
+    "tensor.q.dtype": [
+      "fp32"
+    ],
+    "tensor.kv.dtype": [
+      "fp32"
+    ],
+    "tensor.layout": [
+      "head_major"
+    ],
+    "numerics.attention_reduction": [
+      "f16_online_single_range"
+    ]
   },
   "supported_reductions": {
     "f16_online_single_range": {
@@ -24,8 +39,12 @@
     "isa_dispatch": "scalar",
     "threading": {
       "runtime": "serial",
-      "work_partition": ["serial"],
-      "dispatch": ["inline"],
+      "work_partition": [
+        "serial"
+      ],
+      "dispatch": [
+        "inline"
+      ],
       "reduction_order_effect": "contract_defined"
     }
   },
@@ -34,43 +53,113 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q_token", "dtype": "fp32", "shape": ["num_heads", "head_dim"], "desc": "Query for single token [num_heads, head_dim]"},
-    {"name": "k_cache", "dtype": "fp32", "shape": ["num_kv_heads", "cache_capacity", "head_dim"], "desc": "K cache [num_kv_heads, max_seq_len, head_dim]"},
-    {"name": "v_cache", "dtype": "fp32", "shape": ["num_kv_heads", "cache_capacity", "head_dim"], "desc": "V cache [num_kv_heads, max_seq_len, head_dim]"}
+    {
+      "name": "q_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
+      "desc": "Query for single token [num_heads, head_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "head_dim"
+      ],
+      "desc": "K cache [num_kv_heads, max_seq_len, head_dim]",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "head_dim"
+      ],
+      "desc": "V cache [num_kv_heads, max_seq_len, head_dim]",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "outputs": [
-    {"name": "out_token", "dtype": "fp32", "shape": ["num_heads", "head_dim"], "desc": "Output for single token [num_heads, head_dim]"}
+    {
+      "name": "out_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
+      "desc": "Output for single token [num_heads, head_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
-  "dims": ["num_heads", "num_kv_heads", "kv_tokens", "cache_capacity", "head_dim", "aligned_head_dim"],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "kv_tokens",
+    "cache_capacity",
+    "head_dim",
+    "aligned_head_dim"
+  ],
   "impl": {
     "function": "attention_forward_decode_head_major_gqa_flash_f16kv",
     "c_declaration": "void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
-    "sources": ["src/kernels/attention_kernels.c"]
+    "sources": [
+      "src/kernels/attention_kernels.c"
+    ]
   },
-  "notes": "Decode flash attention variant that rounds K/V through FP16 to match llama.cpp flash-attn input handling."
-,
+  "notes": "Decode flash attention variant that rounds K/V through FP16 to match llama.cpp flash-attn input handling.",
   "call_abi": {
     "version": 1,
     "params": [
       {
         "name": "q_token",
         "source": "scratch:q_scratch",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q_token"
+        ]
       },
       {
         "name": "k_cache",
         "source": "runtime:kv_cache_k_layer",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k_cache"
+        ]
       },
       {
         "name": "v_cache",
         "source": "runtime:kv_cache_v_layer",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:v_cache"
+        ]
       },
       {
         "name": "out_token",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out_token"
+        ]
       },
       {
         "name": "num_heads",
@@ -97,5 +186,12 @@
         "source": "dim:head_dim"
       }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "attention.attention_forward_decode_head_major_gqa_flash_f16kv.v1",
+  "weights": []
 }

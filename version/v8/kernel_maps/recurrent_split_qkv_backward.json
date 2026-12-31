@@ -15,7 +15,11 @@
         "R",
         "Q"
       ],
-      "desc": "Gradient of split query rows"
+      "desc": "Gradient of split query rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_k",
@@ -24,7 +28,11 @@
         "R",
         "K"
       ],
-      "desc": "Gradient of split key rows"
+      "desc": "Gradient of split key rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_v",
@@ -33,7 +41,11 @@
         "R",
         "V"
       ],
-      "desc": "Gradient of split value rows"
+      "desc": "Gradient of split value rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -46,7 +58,11 @@
         "R",
         "Q+K+V"
       ],
-      "desc": "Gradient of packed recurrent QKV rows"
+      "desc": "Gradient of packed recurrent QKV rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -120,22 +136,34 @@
       {
         "name": "d_q",
         "source": "activation:d_q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_q"
+        ]
       },
       {
         "name": "d_k",
         "source": "activation:d_k",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_k"
+        ]
       },
       {
         "name": "d_v",
         "source": "activation:d_v",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_v"
+        ]
       },
       {
         "name": "d_packed_qkv",
         "source": "output:d_packed_qkv",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_packed_qkv"
+        ]
       },
       {
         "name": "rows",
@@ -154,5 +182,6 @@
         "source": "dim:v_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_split_qkv_backward.recurrent_split_qkv_backward_f32.v1"
 }

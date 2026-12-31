@@ -74,7 +74,9 @@
     "function": "rmsnorm_forward_llama_production",
     "c_declaration": "void rmsnorm_forward_llama_production(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
     "sources": [
-      "src/kernels/rmsnorm_kernels.c"
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "numerical_capabilities": [
@@ -196,7 +198,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_rmsnorm_llama_production.cpp"
+      "unittest/test_rmsnorm_llama_production.cpp",
+      "tests/test_v8_numerical_leaf_replay.py"
     ],
     "parity": [
       {
