@@ -1,0 +1,466 @@
+{
+  "id": "mega_fused_attention_decode_native",
+  "op": "fused_attention_decode",
+  "operation_interface": "fused_attention_decode.mega_fused_attention_decode_native.v1",
+  "variant": "mega_fused_attention_decode",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mega_fused_attention_decode_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "residual",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "kv_cache_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "kv_cache_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rope_cos",
+      "dtype": "fp32",
+      "shape": [
+        "pos + 1",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rope_sin",
+      "dtype": "fp32",
+      "shape": [
+        "pos + 1",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "new_kv_cache_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:kv_cache_k"
+    },
+    {
+      "name": "new_kv_cache_v",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:kv_cache_v"
+    }
+  ],
+  "weights": [
+    {
+      "name": "ln1_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bv",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wo",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_embed_dim",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bo",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "pos",
+    "embed_dim",
+    "aligned_embed_dim",
+    "num_heads",
+    "num_kv_heads",
+    "head_dim",
+    "aligned_head_dim",
+    "cache_capacity"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mega_fused_attention_decode",
+    "c_declaration": "void mega_fused_attention_decode(float *output, const float *input, const float *residual, const float *ln1_gamma, const float *wq, const float *bq, const float *wk, const float *bk, const float *wv, const float *bv, const float *wo, const float *bo, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int pos, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int cache_capacity, float eps);",
+    "sources": [
+      "src/kernels/fused/mega_fused_attention_avx.c",
+      "src/kernels/kv_cache_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "residual",
+        "cast": "const float *",
+        "source": "activation:residual",
+        "ports": [
+          "input:residual"
+        ]
+      },
+      {
+        "name": "ln1_gamma",
+        "cast": "const float *",
+        "source": "weight:ln1_gamma",
+        "ports": [
+          "weight:ln1_gamma"
+        ]
+      },
+      {
+        "name": "wq",
+        "cast": "const float *",
+        "source": "weight:wq",
+        "ports": [
+          "weight:wq"
+        ]
+      },
+      {
+        "name": "bq",
+        "cast": "const float *",
+        "source": "weight:bq",
+        "ports": [
+          "weight:bq"
+        ]
+      },
+      {
+        "name": "wk",
+        "cast": "const float *",
+        "source": "weight:wk",
+        "ports": [
+          "weight:wk"
+        ]
+      },
+      {
+        "name": "bk",
+        "cast": "const float *",
+        "source": "weight:bk",
+        "ports": [
+          "weight:bk"
+        ]
+      },
+      {
+        "name": "wv",
+        "cast": "const float *",
+        "source": "weight:wv",
+        "ports": [
+          "weight:wv"
+        ]
+      },
+      {
+        "name": "bv",
+        "cast": "const float *",
+        "source": "weight:bv",
+        "ports": [
+          "weight:bv"
+        ]
+      },
+      {
+        "name": "wo",
+        "cast": "const float *",
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
+      },
+      {
+        "name": "bo",
+        "cast": "const float *",
+        "source": "weight:bo",
+        "ports": [
+          "weight:bo"
+        ]
+      },
+      {
+        "name": "kv_cache_k",
+        "cast": "float *",
+        "source": "activation:kv_cache_k",
+        "ports": [
+          "input:kv_cache_k",
+          "output:new_kv_cache_k"
+        ]
+      },
+      {
+        "name": "kv_cache_v",
+        "cast": "float *",
+        "source": "activation:kv_cache_v",
+        "ports": [
+          "input:kv_cache_v",
+          "output:new_kv_cache_v"
+        ]
+      },
+      {
+        "name": "rope_cos",
+        "cast": "const float *",
+        "source": "activation:rope_cos",
+        "ports": [
+          "input:rope_cos"
+        ]
+      },
+      {
+        "name": "rope_sin",
+        "cast": "const float *",
+        "source": "activation:rope_sin",
+        "ports": [
+          "input:rope_sin"
+        ]
+      },
+      {
+        "name": "pos",
+        "source": "dim:pos"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:cache_capacity"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[mega_fused_attention_decode_native]"
+  }
+}

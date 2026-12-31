@@ -1,0 +1,143 @@
+{
+  "id": "gemv_nvfp4_q8_0",
+  "op": "gemv",
+  "operation_interface": "gemv.gemv_nvfp4_q8_0.v1",
+  "variant": "gemv_nvfp4_q8_0",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemv_nvfp4_q8_0",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "nvfp4",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "activations",
+      "dtype": "q8_0",
+      "shape": [
+        "cols"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "rows"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "nvfp4",
+      "shape": [
+        "rows",
+        "cols"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "weight_scales",
+      "dtype": "fp32",
+      "shape": [
+        "rows"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "cols"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemv_nvfp4_q8_0",
+    "c_declaration": "void gemv_nvfp4_q8_0(float *output, const void *weights, const float *weight_scales, const void *activations, int rows, int cols);",
+    "sources": [
+      "src/kernels/gemm_kernels_nvfp4.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "weight_scales",
+        "cast": "const float *",
+        "source": "weight:weight_scales",
+        "ports": [
+          "weight:weight_scales"
+        ]
+      },
+      {
+        "name": "activations",
+        "cast": "const void *",
+        "source": "activation:activations",
+        "ports": [
+          "input:activations"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "cols",
+        "source": "dim:cols"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lowbit_leaf_replay.py"
+    ],
+    "oracle": "Independent low-bit reference in tests/test_v8_lowbit_leaf_replay.py::test_lowbit_leaf[gemv_nvfp4_q8_0]"
+  }
+}

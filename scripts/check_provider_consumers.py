@@ -2,6 +2,7 @@
 
 import argparse
 from functools import lru_cache
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.check_kernel_representation import implementation
 from version.v8.scripts.lowered_consumers_v8 import observed_maps
 
 MAPS = Path("version/v8/kernel_maps")
@@ -54,7 +56,7 @@ def affected_maps(paths):
         if path.name.upper().startswith("KERNEL_"):
             continue
         data = json.loads(path.read_text())
-        if str(MAPS / path.name) in paths or touches_sources(data.get("impl", {}).get("sources", []), paths):
+        if str(MAPS / path.name) in paths or touches_sources((data.get("impl") or implementation(data) or {}).get("sources", []), paths):
             affected.add(path.name)
     return affected
 
@@ -62,8 +64,15 @@ def affected_maps(paths):
 def observed_replays(nodes):
     """Use the existing passing-test audit hook and fresh evidence for this invocation."""
     with TemporaryDirectory() as directory:
-        subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs", "--", *nodes], cwd=ROOT,
-                       env=dict(os.environ, CK_LOWERED_CONSUMER_DIR=directory), stdout=sys.stderr, check=True)
+        # Isolate native libraries and bound argv size on large registry migrations.
+        for _, group in groupby(nodes, key=lambda node: node.partition("::")[0]):
+            cases = list(group)
+            for start in range(0, len(cases), 48):
+                subprocess.run(
+                    [sys.executable, "-m", "pytest", "-v", "-rs", "--", *cases[start:start + 48]],
+                    cwd=ROOT, env=dict(os.environ, CK_LOWERED_CONSUMER_DIR=directory),
+                    stdout=sys.stderr, check=True,
+                )
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         return {test: {Path(path).name for path in maps}
                 for test, maps in observed_maps(Path(directory), head).items()}
@@ -98,12 +107,10 @@ def main():
     if not args.paths and not args.changed_since:
         parser.error("provide a source or map path, or --changed-since BASE")
     paths = {str(p.resolve(strict=True).relative_to(ROOT)) for p in args.paths}
-    added = set()
     if args.changed_since:
         base = subprocess.check_output(["git", "rev-parse", "--verify", args.changed_since + "^{commit}"],
                                        cwd=ROOT, text=True).strip()
         paths.update(changed_paths(base, args.staged))
-        added = changed_paths(base, args.staged, "--diff-filter=A", "--no-renames")
 
     index = json.loads((ROOT / INDEX).read_text())
     if not isinstance(index, dict) or not index:
@@ -142,8 +149,8 @@ def main():
     gaps = affected.difference(*hits.values())
     for name in sorted(gaps):
         print(f"No registered generated consumer: {MAPS / name}")
-    if any(str(MAPS / name) in added for name in gaps):
-        parser.exit(1, "New provider maps require a passing generated consumer. Record it with --record.\n")
+    if gaps:
+        parser.exit(1, "All affected provider maps require a passing generated consumer. Record it with --record.\n")
     if not hits:
         if not affected:
             print("No affected provider maps or registered tests.")

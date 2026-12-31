@@ -1,0 +1,112 @@
+{
+  "id": "gradient_global_norm_multi_f32",
+  "op": "gradient_global_norm",
+  "operation_interface": "gradient_global_norm.gradient_global_norm_multi_f32.v1",
+  "variant": "gradient_global_norm_multi_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gradient_global_norm_multi_f32",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "grads",
+      "dtype": "fp32",
+      "shape": [
+        "tensor_count"
+      ],
+      "layout": "pointer_array",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Pointer table with numels[i] FP32 elements at entry i"
+    },
+    {
+      "name": "numels",
+      "dtype": "size_t",
+      "shape": [
+        "tensor_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tensor_count"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gradient_global_norm_multi_f32",
+    "c_declaration": "float gradient_global_norm_multi_f32(const float *const *grads, const size_t *numels, int tensor_count);",
+    "sources": [
+      "src/kernels/optimizer_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grads",
+        "cast": "const float *const *",
+        "source": "activation:grads",
+        "ports": [
+          "input:grads"
+        ]
+      },
+      {
+        "name": "numels",
+        "cast": "const size_t *",
+        "source": "activation:numels",
+        "ports": [
+          "input:numels"
+        ]
+      },
+      {
+        "name": "tensor_count",
+        "source": "dim:tensor_count"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_buffers_leaf_replay.py"
+    ],
+    "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[gradient_global_norm_multi_f32]"
+  }
+}

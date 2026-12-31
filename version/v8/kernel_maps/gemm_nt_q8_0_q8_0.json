@@ -6,7 +6,9 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "q8_0_weight_q8_0_input_llama_fp32_output",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
   "physical_contract_version": 1,
   "variant": "q8_0_w_q8_0_a",
@@ -39,18 +41,38 @@
       "requirement": "bit_exact",
       "absolute_tolerance": 0.0,
       "relative_tolerance": 0.0,
-      "tests": ["unittest/test_q8_composed_llama_parity.py"]
+      "tests": [
+        "unittest/test_q8_composed_llama_parity.py"
+      ]
     }
   },
   "implementation": {
     "isa_dispatch": "compile_time",
-    "weight_storage": {"format": "q8_0", "block_elements": 32, "block_bytes": 34},
-    "activation_storage": {"format": "q8_0", "block_elements": 32},
-    "diagnostic_providers": {"fp32_activation": "gemm_nt_q8_0", "row_quantized": "gemv_q8_0_q8_0"},
+    "weight_storage": {
+      "format": "q8_0",
+      "block_elements": 32,
+      "block_bytes": 34
+    },
+    "activation_storage": {
+      "format": "q8_0",
+      "block_elements": 32
+    },
+    "diagnostic_providers": {
+      "fp32_activation": "gemm_nt_q8_0",
+      "row_quantized": "gemv_q8_0_q8_0"
+    },
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["serial", "independent_rows", "output_tiles"],
-      "dispatch": ["inline", "ck_threadpool_dispatch_n", "ck_threadpool_parallel_for_n"],
+      "work_partition": [
+        "serial",
+        "independent_rows",
+        "output_tiles"
+      ],
+      "dispatch": [
+        "inline",
+        "ck_threadpool_dispatch_n",
+        "ck_threadpool_parallel_for_n"
+      ],
       "reduction_order_effect": "none"
     }
   },
@@ -60,40 +82,109 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "q8_0", "shape": ["M", "K"], "layout": "token_major_contiguous", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Activation matrix [rows, cols] (Q8_0 quantized)"}
+    {
+      "name": "A",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Activation matrix [rows, cols] (Q8_0 quantized)"
+    }
   ],
   "weights": [
-    {"name": "B", "dtype": "q8_0", "shape": ["N", "K"], "layout": "opaque_packed", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "required", "desc": "Weight matrix [cols, cols] (Q8_0 quantized)"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "layout": "feature_contiguous", "placement": "local", "access": "read", "storage_class": "weight", "consumption": "optional", "desc": "Bias [N] (optional)"}
+    {
+      "name": "B",
+      "dtype": "q8_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "opaque_packed",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "desc": "Weight matrix [cols, cols] (Q8_0 quantized)"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "feature_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "desc": "Bias [N] (optional)"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required", "desc": "Result [M, N]"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Result [M, N]"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["token", "feature"],
-    "preferred": {"prefill": "token", "decode": "feature"},
+    "supported": [
+      "token",
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "M",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Split by rows (tokens); good for prefill with many tokens."
       },
       {
         "name": "feature",
         "partition_dim": "N",
         "param_style": "range",
-        "range": {"min_chunk": 16, "align_bytes": 64, "allow_tail": true},
+        "range": {
+          "min_chunk": 16,
+          "align_bytes": 64,
+          "allow_tail": true
+        },
         "notes": "Split by output features; good for decode."
       }
     ]
   },
   "constraints": {
-    "alignment": {"K": 32},
+    "alignment": {
+      "K": 32
+    },
     "notes": "Q8_0 requires K dimension multiple of 32 for dequantization. B is transposed (nt = A * B^T)."
   },
   "phase_selection": {
@@ -112,6 +203,7 @@
   },
   "impl": {
     "function": "gemm_nt_q8_0_q8_0",
+    "c_declaration": "void gemm_nt_q8_0_q8_0(const void *A, const void *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
       "src/kernels/gemm_batch_int8.c",
       "src/kernels/gemm_kernels_q8_0.c",
@@ -122,8 +214,20 @@
         "name": "avx512_vnni_llama_reduction",
         "function": "gemm_nt_q8_0_q8_0",
         "priority": 260,
-        "requires": ["avx512f", "avx512_vnni", "avx512vl", "avx2", "fma"],
-        "compile_flags": ["-mavx512f", "-mavx512vnni", "-mavx512vl", "-mavx2", "-mfma"],
+        "requires": [
+          "avx512f",
+          "avx512_vnni",
+          "avx512vl",
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mavx512vnni",
+          "-mavx512vl",
+          "-mavx2",
+          "-mfma"
+        ],
         "numerical_contract": "q8_0_weight_q8_0_input_llama_fp32_output",
         "notes": "Uses AVX-512/VNNI integer dots while preserving the certified eight-lane FP32 reduction tree."
       },
@@ -131,27 +235,66 @@
         "name": "avx2_m2n4",
         "function": "gemm_nt_q8_0_q8_0_m2n4",
         "priority": 240,
-        "requires": ["avx2", "fma"],
-        "shape_constraints": {"M_min": 2, "K_multiple": 32},
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "shape_constraints": {
+          "M_min": 2,
+          "K_multiple": 32
+        },
         "numerical_contract": "q8_0_weight_q8_0_input_llama_fp32_output"
       },
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "avx_vnni", "requires": ["avx2", "avx_vnni", "fma"], "compile_flags": ["-mavx2", "-mavxvnni", "-mfma"], "numerical_contract": "q8_0_weight_q8_0_input_llama_fp32_output", "notes": "VNNI changes integer-dot execution only; FP32 reduction remains contract-identical."}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx_vnni",
+        "requires": [
+          "avx2",
+          "avx_vnni",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mavxvnni",
+          "-mfma"
+        ],
+        "numerical_contract": "q8_0_weight_q8_0_input_llama_fp32_output",
+        "notes": "VNNI changes integer-dot execution only; FP32 reduction remains contract-identical."
+      }
     ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "q8_0_weight_q8_0_input_llama_fp32_output",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gemm_nt_q8_0_q8_0",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows", "output_tiles"],
-          "dispatch": ["inline", "ck_threadpool_dispatch_n", "ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows",
+            "output_tiles"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_dispatch_n",
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -165,8 +308,15 @@
     }
   ],
   "tests": {
-    "unit": ["unittest/test_gemm_batch_int8.py", "unittest/test_q8_0_q8_0_x4.py"],
-    "bench": ["tests/test_gemm_avx_bench.c", "tests/test_threadpool_parity.c"],
+    "unit": [
+      "unittest/test_gemm_batch_int8.py",
+      "unittest/test_q8_0_q8_0_x4.py",
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "bench": [
+      "tests/test_gemm_avx_bench.c",
+      "tests/test_threadpool_parity.c"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -186,13 +336,53 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "A", "source": "activation:a", "cast": "const void*", "ports": ["input:A"]},
-      {"name": "B", "source": "weight:_first_weight", "ports": ["weight:B"]},
-      {"name": "bias", "source": "weight_f:_bias", "ports": ["weight:bias"]},
-      {"name": "C", "source": "output:c", "cast": "float*", "ports": ["output:C"]},
-      {"name": "M", "source": "dim:_m"},
-      {"name": "N", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const void*",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

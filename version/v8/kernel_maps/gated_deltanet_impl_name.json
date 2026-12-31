@@ -1,0 +1,62 @@
+{
+  "id": "gated_deltanet_impl_name",
+  "op": "provider_label",
+  "operation_interface": "provider_label.gated_deltanet_impl_name.v1",
+  "variant": "gated_deltanet_impl_name",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gated_deltanet_impl_name",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "cstring"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "cstring",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "gated_deltanet_impl_name",
+    "c_declaration": "const char * gated_deltanet_impl_name(void);",
+    "sources": [
+      "src/kernels/deltanet_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [],
+    "scalar_result": "const char *"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_discovery_leaf_replay.py"
+    ],
+    "oracle": "Independent discovery reference in tests/test_v8_discovery_leaf_replay.py::test_discovery_leaf[gated_deltanet_impl_name]"
+  }
+}

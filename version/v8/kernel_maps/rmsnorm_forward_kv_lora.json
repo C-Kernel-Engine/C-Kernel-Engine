@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
+  },
   "id": "rmsnorm_forward_kv_lora",
   "op": "rmsnorm",
   "variant": "mla_kv_lora_fp32",
@@ -9,23 +14,104 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["T", "A"]}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "A"
+      ]
+    }
   ],
   "weights": [
-    {"name": "gamma", "dtype": "fp32", "shape": ["D"]}
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "D"
+      ]
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "A"]},
-    {"name": "rstd", "dtype": "fp32", "shape": ["T"], "optional": true}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "A"
+      ]
+    },
+    {
+      "name": "rstd",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "optional": true
+    }
   ],
-  "dims": ["T", "D", "A"],
+  "dims": [
+    "T",
+    "D",
+    "A"
+  ],
   "params": [
-    {"name": "eps", "dtype": "float32"}
+    {
+      "name": "eps",
+      "dtype": "float32"
+    }
   ],
   "impl": {
     "function": "rmsnorm_forward_kv_lora",
     "c_declaration": "void rmsnorm_forward_kv_lora(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
-    "sources": ["src/kernels/rmsnorm_kernels.c"]
+    "sources": [
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ckernel_strict.c"
+    ]
   },
-  "notes": "MLA latent RMSNorm. The normalized width D is kv_lora_rank while rows retain the aligned projection stride A."
+  "notes": "MLA latent RMSNorm. The normalized width D is kv_lora_rank while rows retain the aligned projection stride A.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "gamma",
+        "source": "weight_f:mla_kv_a_norm"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*"
+      },
+      {
+        "name": "rstd_cache",
+        "source": "null"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:kv_lora_input_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

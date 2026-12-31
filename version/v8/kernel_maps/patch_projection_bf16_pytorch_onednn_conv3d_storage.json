@@ -1,0 +1,175 @@
+{
+  "id": "patch_projection_bf16_pytorch_onednn_conv3d_storage",
+  "op": "patch_projection",
+  "operation_interface": "patch_projection.patch_projection_bf16_pytorch_onednn_conv3d_storage.v1",
+  "variant": "patch_projection_bf16_pytorch_onednn_conv3d_storage",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "patch_projection_bf16_pytorch_onednn_conv3d_storage",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "in_channels",
+        "temporal",
+        "patch_h",
+        "patch_w"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "out_channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "out_channels"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "bf16",
+      "shape": [
+        "out_channels",
+        "in_channels",
+        "temporal",
+        "patch_h",
+        "patch_w"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "batch",
+    "out_channels",
+    "in_channels",
+    "temporal",
+    "patch_h",
+    "patch_w"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "patch_projection_bf16_pytorch_onednn_conv3d_storage",
+    "c_declaration": "void patch_projection_bf16_pytorch_onednn_conv3d_storage(const float *input, const void *weights, const float *bias, float *output, int batch, int out_channels, int in_channels, int temporal, int patch_h, int patch_w);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
+    "cross_runtime": "onednn37"
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const float *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "activation:bias",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "batch",
+        "source": "dim:batch"
+      },
+      {
+        "name": "out_channels",
+        "source": "dim:out_channels"
+      },
+      {
+        "name": "in_channels",
+        "source": "dim:in_channels"
+      },
+      {
+        "name": "temporal",
+        "source": "dim:temporal"
+      },
+      {
+        "name": "patch_h",
+        "source": "dim:patch_h"
+      },
+      {
+        "name": "patch_w",
+        "source": "dim:patch_w"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_bfserve_leaf_replay.py::test_bfserve_leaf[patch_projection_bf16_pytorch_onednn_conv3d_storage]"
+  }
+}

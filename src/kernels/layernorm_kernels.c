@@ -266,7 +266,7 @@ static void layernorm_forward_rolled_slice_avx512(const float *__restrict input_
         int j = 0;
         for (; j <= d_model - 16; j += 16) {
             _mm_prefetch((const char *)(in_ptr_token + j + 128), _MM_HINT_T0);
-            __m512 v = _mm512_load_ps(in_ptr_token + j);
+            __m512 v = _mm512_loadu_ps(in_ptr_token + j);
             acc_sum_vec = _mm512_add_ps(acc_sum_vec, v);
         }
         float mean = _mm512_reduce_add_ps(acc_sum_vec);
@@ -280,7 +280,7 @@ static void layernorm_forward_rolled_slice_avx512(const float *__restrict input_
         j = 0;
         for (; j <= d_model - 16; j += 16) {
             _mm_prefetch((const char *)(in_ptr_token + j + 128), _MM_HINT_T0);
-            __m512 v = _mm512_load_ps(in_ptr_token + j);
+            __m512 v = _mm512_loadu_ps(in_ptr_token + j);
             __m512 diff = _mm512_sub_ps(v, mean_vec);
             acc_var_vec = _mm512_fmadd_ps(diff, diff, acc_var_vec);
         }
@@ -307,14 +307,14 @@ static void layernorm_forward_rolled_slice_avx512(const float *__restrict input_
             _mm_prefetch((const char *)(gamma + j + 128), _MM_HINT_T0);
             _mm_prefetch((const char *)(beta + j + 128), _MM_HINT_T0);
 
-            __m512 v = _mm512_load_ps(in_ptr_token + j);
-            __m512 g = _mm512_load_ps(gamma + j);
-            __m512 b = _mm512_load_ps(beta + j);
+            __m512 v = _mm512_loadu_ps(in_ptr_token + j);
+            __m512 g = _mm512_loadu_ps(gamma + j);
+            __m512 b = _mm512_loadu_ps(beta + j);
 
             __m512 n = _mm512_mul_ps(_mm512_sub_ps(v, mean_vec), inv_std_vec);
             __m512 o = _mm512_fmadd_ps(n, g, b);
 
-            _mm512_store_ps(out_ptr_token + j, o);
+            _mm512_storeu_ps(out_ptr_token + j, o);
         }
         for (; j < d_model; ++j) {
             float normed = (in_ptr_token[j] - mean) * inv_std;
@@ -348,7 +348,7 @@ static void layernorm_forward_rolled_slice_avx256(const float *__restrict input_
         int j = 0;
         for (; j <= d_model - 8; j += 8) {
             _mm_prefetch((const char *)(in_ptr_token + j + 128), _MM_HINT_T0);
-            __m256 v = _mm256_load_ps(in_ptr_token + j);
+            __m256 v = _mm256_loadu_ps(in_ptr_token + j);
             acc_sum_vec = _mm256_add_ps(acc_sum_vec, v);
         }
         float mean = hsum256_ps(acc_sum_vec);
@@ -362,7 +362,7 @@ static void layernorm_forward_rolled_slice_avx256(const float *__restrict input_
         j = 0;
         for (; j <= d_model - 8; j += 8) {
             _mm_prefetch((const char *)(in_ptr_token + j + 128), _MM_HINT_T0);
-            __m256 v = _mm256_load_ps(in_ptr_token + j);
+            __m256 v = _mm256_loadu_ps(in_ptr_token + j);
             __m256 diff = _mm256_sub_ps(v, mean_vec);
 #if defined(__FMA__)
             acc_var_vec = _mm256_fmadd_ps(diff, diff, acc_var_vec);
@@ -393,9 +393,9 @@ static void layernorm_forward_rolled_slice_avx256(const float *__restrict input_
             _mm_prefetch((const char *)(gamma + j + 128), _MM_HINT_T0);
             _mm_prefetch((const char *)(beta + j + 128), _MM_HINT_T0);
 
-            __m256 v = _mm256_load_ps(in_ptr_token + j);
-            __m256 g = _mm256_load_ps(gamma + j);
-            __m256 b = _mm256_load_ps(beta + j);
+            __m256 v = _mm256_loadu_ps(in_ptr_token + j);
+            __m256 g = _mm256_loadu_ps(gamma + j);
+            __m256 b = _mm256_loadu_ps(beta + j);
 
             __m256 n = _mm256_mul_ps(_mm256_sub_ps(v, mean_vec), inv_std_vec);
 #if defined(__FMA__)
@@ -404,7 +404,7 @@ static void layernorm_forward_rolled_slice_avx256(const float *__restrict input_
             __m256 o = _mm256_add_ps(_mm256_mul_ps(n, g), b);
 #endif
 
-            _mm256_store_ps(out_ptr_token + j, o);
+            _mm256_storeu_ps(out_ptr_token + j, o);
         }
         for (; j < d_model; ++j) {
             float normed = (in_ptr_token[j] - mean) * inv_std;
