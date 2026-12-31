@@ -11,13 +11,27 @@ permissions:
 jobs:
   ownership:
     name: Compiler graph and request ownership
-    runs-on: ubuntu-latest
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify preinstalled schema dependencies
+        if: runner.environment == 'self-hosted'
+        run: |
+          python3 - <<'PY'
+          import sys, numpy, jsonschema
+          from importlib.metadata import version
+          assert sys.version_info[:2] == (3, 11)
+          assert tuple(map(int, version("jsonschema").split(".")[:2])) >= (4, 18)
+          PY
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.11'
       - name: Audit committed blobs independently of PR metadata
@@ -41,8 +55,9 @@ jobs:
           fi
       - name: Test proposed policy
         run: python3 -m unittest discover -s tests -p test_graph_ownership.py
+      - name: Install circuit dependencies
+        if: runner.environment == 'github-hosted'
+        run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
       - name: Replay pinned circuit generators with shared DSL preflight
-        run: |
-          python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
-          python scripts/replay_circuit_exports.py | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python scripts/replay_circuit_exports.py | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
