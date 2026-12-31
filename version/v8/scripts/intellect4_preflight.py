@@ -1,6 +1,5 @@
 """Weight-free coverage of the published INTELLECT-4 expert projections."""
 import json
-from math import ceil, floor, log, pi
 from pathlib import Path
 
 from version.v8.scripts import convert_gguf_to_bump_v8 as gguf
@@ -12,24 +11,6 @@ FORMATS = {name: getattr(gguf, "GGML_TYPE_" + name.upper()) for name in (
     "iq1_s", "iq1_m", "iq2_xxs", "iq2_xs", "iq2_s", "q2_k", "iq3_xxs",
     "iq3_s", "q3_k", "q4_k", "q5_k", "iq4_xs",
 )}
-
-
-ROLES = ("gate", "up", "down", "shared_gate", "shared_up", "shared_down")
-
-
-def rotary_frequencies(ratio, pairs=32):
-    """Pairwise RoPE, with the 65536-token YaRN ramp on compressed layers."""
-    if ratio not in (0, 4, 128) or not 1 <= pairs <= 32:
-        raise ValueError("invalid rotary geometry")
-    base = 160000 if ratio else 10000
-    low = max(0, floor(pairs * log(65536 / (32 * 2 * pi)) / log(base)))
-    high = min(2 * pairs - 1, ceil(pairs * log(65536 / (2 * pi)) / log(base)))
-
-    def freq(i):
-        ramp = min(1, max(0, (i - low) / max(0.001, high - low))) if ratio else 0
-        return base ** (-i / pairs) * (1 - ramp + ramp / 16)
-
-    return [freq(i) for i in range(pairs)]
 
 
 def inventory():

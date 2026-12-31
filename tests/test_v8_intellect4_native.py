@@ -64,6 +64,8 @@ def test_production_layout(tmp_path):
     with tempfile.TemporaryFile() as f:
         f.truncate(4096)
         build(tmp_path, graph, config, entries, [(f.fileno(), 0, 4096)], [V], 9)
+        # The native request must run from the checked object without a library lookup.
+        (tmp_path / "generated.so").unlink()
         result = subprocess.run([tmp_path / "run"], pass_fds=[f.fileno()], capture_output=True)
         assert result.returncode == 3 and b"step 0 failed" in result.stderr
         assert not result.stdout

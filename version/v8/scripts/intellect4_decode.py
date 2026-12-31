@@ -6,13 +6,13 @@ This is a small numerical fixture, not an importer for packed checkpoints.
 """
 
 import json
-from math import prod
+from math import ceil, floor, log, pi, prod
 from operator import index
 from pathlib import Path
 
 from version.v8.scripts.checked_circuit_authoring_v8 import linear as linear_node
 
-from version.v8.scripts.intellect4_preflight import router_circuit, stream_circuit, rotary_frequencies
+from version.v8.scripts.intellect4_preflight import router_circuit, stream_circuit
 
 # PrimeIntellect/INTELLECT-4 @ 77108025f8f549cb7a31a0d344ad4ce10ad46812
 RATIOS = (0, 0) + (4, 128) * 20 + (4,)
@@ -20,6 +20,21 @@ WINDOW = 128
 WIDTH, INNER, VOCAB, EXPERTS, K = 8, 12, 17, 256, 6
 HEADS, DIM, INDEX_HEADS, INDEX_DIM, PAIRS = 2, 8, 2, 6, 2
 RANK, TOP = 6, 512
+
+
+def rotary_frequencies(ratio, pairs=32):
+    """Pairwise RoPE, with the 65536-token YaRN ramp on compressed layers."""
+    if ratio not in (0, 4, 128) or not 1 <= pairs <= 32:
+        raise ValueError("invalid rotary geometry")
+    base = 160000 if ratio else 10000
+    low = max(0, floor(pairs * log(65536 / (32 * 2 * pi)) / log(base)))
+    high = min(2 * pairs - 1, ceil(pairs * log(65536 / (2 * pi)) / log(base)))
+
+    def freq(i):
+        ramp = min(1, max(0, (i - low) / max(0.001, high - low))) if ratio else 0
+        return base ** (-i / pairs) * (1 - ramp + ramp / 16)
+
+    return [freq(i) for i in range(pairs)]
 
 
 def geometry(

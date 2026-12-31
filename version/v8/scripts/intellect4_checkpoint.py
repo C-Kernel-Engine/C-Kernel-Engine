@@ -14,7 +14,9 @@ import sys
 from version.v8.scripts.intellect4_history import record
 from array import array
 from version.v8.scripts.intellect4_native import decoder, gguf as gg, V, RATIOS
-from version.v8.scripts.intellect4_preflight import packed_layouts, ROLES, rotary_frequencies
+from version.v8.scripts.intellect4_preflight import packed_layouts
+from version.v8.scripts.intellect4_precision import ROLES
+from version.v8.scripts.intellect4_decode import rotary_frequencies
 from version.v8.scripts.true_bpe_v8 import intellect4_tokenizer
 from version.v8.scripts.codegen_mapped_request_v8 import compile_resident_request as build
 

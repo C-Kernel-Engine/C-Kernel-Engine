@@ -195,7 +195,7 @@ def compile_resident_request(folder, graph, config, entries, files, tokens, step
     circuit = folder / "circuit.json"
     circuit.write_text(json.dumps(graph))
     source = dict(config=config, entries=entries, template=graph, quant_summary={})
-    layout, *_ = compile_native_graph(folder, source, circuit)
+    layout, *_ = compile_native_graph(folder, source, circuit, emit_object=True)
     mem = layout["memory"]
     actual = {
         e["name"]: (e["abs_offset"], e["size"]) for e in mem["weights"]["entries"]
@@ -243,9 +243,11 @@ int main(void){{
             "-Wextra",
             "-Werror",
             "request.c",
-            "-L.",
-            "-l:generated.so",
-            "-Wl,-rpath,$ORIGIN",
+            "generated.o",
+            "-Wl,--gc-sections",
+            "-lm",
+            "-lpthread",
+            "-ldl",
             "-o",
             "run",
         ],

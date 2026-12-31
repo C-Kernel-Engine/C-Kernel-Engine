@@ -613,7 +613,8 @@ python -m benchmarks.plan_intellect4 --ledger trials.sqlite3</code></pre>
       into a single-row graph and generates the C request loop. It binds packed files, supplies
       positions and feeds back the generated token. All 43 caches advance together only after
       the step succeeds and returns a valid prediction. The previous decoder builder and host
-      live in <code>benchmarks/intellect4/reference/</code> for offline comparison.
+      remain available at commit <code>68ea80907d</code> in <code>version/v8/scripts/intellect4_native.py</code>
+      and <code>benchmarks/intellect4_native.c</code> for offline comparison.
       The 87.5 GB checkpoint needs a 64-bit address space. Resident memory and disk traffic depend on
       the experts selected and the file cache.</p>
     <p>The default prompt has six tokens and predicts four more using nine forward passes.
