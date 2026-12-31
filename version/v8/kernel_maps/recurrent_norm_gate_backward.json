@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "gate",
@@ -35,7 +43,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -44,7 +56,11 @@
       "dtype": "fp32",
       "shape": [
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -55,7 +71,11 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_gate",
@@ -63,14 +83,22 @@
       "shape": [
         "R",
         "H*D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_weight",
       "dtype": "fp32",
       "shape": [
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -132,37 +160,58 @@
       {
         "name": "d_out",
         "source": "activation:d_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "gate",
         "source": "activation:gate",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
       },
       {
         "name": "weight",
         "source": "weight:ssm_norm",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
       },
       {
         "name": "d_x",
         "source": "output:d_x",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_x"
+        ]
       },
       {
         "name": "d_gate",
         "source": "output:d_gate",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_gate"
+        ]
       },
       {
         "name": "d_weight",
         "source": "output:d_weight",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_weight"
+        ]
       },
       {
         "name": "rows",
@@ -181,5 +230,6 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_norm_gate.recurrent_norm_gate_backward_f32.v1"
 }

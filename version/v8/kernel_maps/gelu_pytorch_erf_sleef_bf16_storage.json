@@ -12,7 +12,9 @@
     {
       "name": "x",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -25,7 +27,9 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["N"],
+      "shape": [
+        "N"
+      ],
       "layout": "contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -34,30 +38,48 @@
       "desc": "BF16-rounded output in the input buffer"
     }
   ],
-  "dims": ["N"],
-  "runtime_dependencies": ["sleef_expf16_u10"],
+  "dims": [
+    "N"
+  ],
+  "runtime_dependencies": [
+    "sleef_expf16_u10"
+  ],
   "impl": {
     "function": "gelu_pytorch_erf_sleef_bf16_storage",
     "c_declaration": "void gelu_pytorch_erf_sleef_bf16_storage(float *data, size_t n);",
-    "sources": ["src/kernels/gelu_kernels.c"]
+    "sources": [
+      "src/kernels/gelu_kernels.c"
+    ],
+    "replay_target": "sapphirerapids",
+    "replay_math_library": "torch_cpu"
   },
   "tests": {
-    "unit": ["tests/test_v8_platform_oracles.py", "unittest/bf16/test_gelu_pytorch_erf_sleef_storage_bf16.py"]
+    "unit": [
+      "tests/test_v8_platform_oracles.py",
+      "unittest/bf16/test_gelu_pytorch_erf_sleef_storage_bf16.py",
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ]
   },
   "notes": "Exact PyTorch 2.8 x86 BF16 nn.GELU provider. Reproduces PyTorch 2.8's vector erf polynomial and FTZ edge behavior and requires Sleef_expf16_u10 via CK_SLEEF_LIBRARY or the process symbol table. Later PyTorch versions require a separately versioned provider.",
   "numerical_capabilities": [
     {
       "contract_id": "gelu_pytorch_erf_sleef_bf16_storage",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gelu_pytorch_erf_sleef_bf16_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "runtime",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -73,8 +95,24 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "float*", "name": "data", "source": "output:out", "ports": ["input:x", "output:out"]},
-      {"name": "n", "source": "dim:gelu_elems"}
+      {
+        "cast": "float*",
+        "name": "data",
+        "source": "output:out",
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:gelu_elems"
+      }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

@@ -20,7 +20,11 @@
         "T",
         "E"
       ],
-      "desc": "Gradient from next op [tokens, embed_dim]"
+      "desc": "Gradient from next op [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "input",
@@ -29,7 +33,11 @@
         "T",
         "E"
       ],
-      "desc": "Forward input activations [tokens, embed_dim]"
+      "desc": "Forward input activations [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "gamma",
@@ -37,7 +45,11 @@
       "shape": [
         "E"
       ],
-      "desc": "RMSNorm scale weights"
+      "desc": "RMSNorm scale weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "rstd_cache",
@@ -45,7 +57,11 @@
       "shape": [
         "T"
       ],
-      "desc": "Cached reciprocal std from forward"
+      "desc": "Cached reciprocal std from forward",
+      "access": "read",
+      "storage_class": "state",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -56,7 +72,11 @@
         "T",
         "E"
       ],
-      "desc": "Gradient w.r.t. input"
+      "desc": "Gradient w.r.t. input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_gamma",
@@ -64,7 +84,11 @@
       "shape": [
         "E"
       ],
-      "desc": "Gradient w.r.t. gamma weights"
+      "desc": "Gradient w.r.t. gamma weights",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -131,32 +155,50 @@
       {
         "name": "d_output",
         "source": "activation:d_output",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_output"
+        ]
       },
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "gamma",
         "source": "weight_f:gamma",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:gamma"
+        ]
       },
       {
         "name": "rstd_cache",
         "source": "activation:rstd_cache",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:rstd_cache"
+        ]
       },
       {
         "name": "d_input",
         "source": "output:d_input",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_input"
+        ]
       },
       {
         "name": "d_gamma",
         "source": "output:d_gamma",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_gamma"
+        ]
       },
       {
         "name": "tokens",
@@ -171,5 +213,7 @@
         "source": "dim:aligned_embed_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "rmsnorm.rmsnorm_backward.v1",
+  "weights": []
 }

@@ -296,19 +296,6 @@ class Graph:
         self.buffers[name] = {"shape": [rows, n]}
         self.ops.append(linear(name, source, name, k, n, rows, key))
 
-    def project_bf16_weight(self, name, source, k, n, key):
-        """BF16 matrix, FP32 bias and activations, with explicit provider scratch."""
-        t = self.rows
-        stage = (k + t) * n
-        self.weights[key + ".weight"] = ([n, k], "BF16")
-        self.op(name, "linear_rows_checked", "linear_rows_bf16_weight_checked_f32",
-                {"input": source}, n,
-                dict(linear_rows=t, linear_input_channels=k, linear_output_channels=n,
-                     linear_input_elements=t*k, linear_weight_elements=k*n,
-                     linear_bias_elements=n, linear_output_elements=t*n, stage_elements=stage),
-                refs={"weight": key + ".weight", "bias": self.weight(key + ".bias", n)},
-                M=t, K=k, N=n, X=stage)
-
     def norm(self, name, source, width, key, *, epsilon=1e-5):
         count, scratch = self.rows * width, self.rows * (width + 2)
         self.op(name, "layernorm_rows_param_checked", "layernorm_rows_checked_param_epsilon_f32",

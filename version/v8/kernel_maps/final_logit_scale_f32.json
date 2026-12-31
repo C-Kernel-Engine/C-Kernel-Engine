@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
   "id": "final_logit_scale_f32",
   "op": "final_logit_scale",
   "operation_interface": "logits.scale.fp32_inplace.v1",
@@ -18,7 +23,10 @@
     {
       "name": "logits",
       "dtype": "fp32",
-      "shape": ["T", "V"],
+      "shape": [
+        "T",
+        "V"
+      ],
       "layout": "token_major_contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -31,7 +39,10 @@
     {
       "name": "logits",
       "dtype": "fp32",
-      "shape": ["T", "V"],
+      "shape": [
+        "T",
+        "V"
+      ],
       "layout": "token_major_contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -41,7 +52,10 @@
     }
   ],
   "scratch": [],
-  "dims": ["seq_len", "vocab_size"],
+  "dims": [
+    "seq_len",
+    "vocab_size"
+  ],
   "params": [
     {
       "name": "scale",
@@ -52,21 +66,30 @@
   "impl": {
     "function": "final_logit_scale_f32",
     "c_declaration": "void final_logit_scale_f32(float *logits, int tokens, int vocab_size, float scale);",
-    "sources": ["src/kernels/logit_kernels.c"]
+    "sources": [
+      "src/kernels/logit_kernels.c"
+    ]
   },
   "numerical_capabilities": [
     {
       "contract_id": "logits_fp32_scalar_scale_fp32_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "final_logit_scale_f32",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -82,10 +105,27 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "logits", "source": "activation:logits", "cast": "float*", "ports": ["input:logits", "output:logits"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "vocab_size", "source": "dim:vocab_size"},
-      {"name": "scale", "source": "dim:logit_scale"}
+      {
+        "name": "logits",
+        "source": "activation:logits",
+        "cast": "float*",
+        "ports": [
+          "input:logits",
+          "output:logits"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "scale",
+        "source": "dim:logit_scale"
+      }
     ]
   },
   "notes": "Generic model-declared in-place FP32 output-logit scaling."

@@ -14,7 +14,11 @@
       "shape": [
         "N"
       ],
-      "desc": "Input/output buffer (in-place)"
+      "desc": "Input/output buffer (in-place)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -25,7 +29,12 @@
       "shape": [
         "N"
       ],
-      "desc": "GELU output (same buffer as input)"
+      "desc": "GELU output (same buffer as input)",
+      "alias_of": "input:x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "dims": [
@@ -51,7 +60,11 @@
       {
         "name": "data",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:x",
+          "output:out"
+        ]
       },
       {
         "name": "n",
@@ -63,5 +76,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "gelu.gelu_fast_inplace.v1"
 }

@@ -2,43 +2,199 @@
   "id": "audio_stft_power_fft400_f32",
   "op": "audio_stft",
   "variant": "centered_hann_precomputed_radix20x20_fft400_fp32",
-  "quant": {"weight": "fp32", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "samples", "dtype": "fp32", "shape": ["N_samples"]},
-    {"name": "window", "dtype": "fp32", "shape": [400]},
-    {"name": "cos_table", "dtype": "fp32", "shape": [201, 400]},
-    {"name": "sin_table", "dtype": "fp32", "shape": [201, 400]}
+    {
+      "name": "samples",
+      "dtype": "fp32",
+      "shape": [
+        "N_samples"
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "window",
+      "dtype": "fp32",
+      "shape": [
+        400
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "cos_table",
+      "dtype": "fp32",
+      "shape": [
+        201,
+        400
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "sin_table",
+      "dtype": "fp32",
+      "shape": [
+        201,
+        400
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [],
-  "outputs": [{"name": "power", "dtype": "fp32", "shape": ["N_frames", 201]}],
-  "scratch": [{"name": "fft_scratch", "dtype": "fp32", "shape": [800]}],
-  "dims": ["n_samples", "hop_length", "n_frames"],
+  "outputs": [
+    {
+      "name": "power",
+      "dtype": "fp32",
+      "shape": [
+        "N_frames",
+        201
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "fft_scratch",
+      "dtype": "fp32",
+      "shape": [
+        800
+      ]
+    }
+  ],
+  "dims": [
+    "n_samples",
+    "hop_length",
+    "n_frames"
+  ],
   "impl": {
     "function": "audio_stft_power_fft400_f32",
     "c_declaration": "int audio_stft_power_fft400_f32(const float *samples, int n_samples, const float *window, const float *cos_table, const float *sin_table, int hop_length, float *power, int n_frames, float *fft_scratch);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{
-    "contract_id": "audio_stft_centered_hann_fft400_radix20_fp32",
-    "status": "validated",
-    "phases": ["prefill"],
-    "function": "audio_stft_power_fft400_f32",
-    "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "contract_defined"}},
-    "arithmetic": {"partial_accumulator": "fp32", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
-  }],
-  "call_abi": {"version": 1, "params": [
-    {"name": "samples", "source": "activation:samples", "cast": "const float*"},
-    {"name": "n_samples", "source": "dim:n_samples"},
-    {"name": "window", "source": "activation:window", "cast": "const float*"},
-    {"name": "cos_table", "source": "activation:cos_table", "cast": "const float*"},
-    {"name": "sin_table", "source": "activation:sin_table", "cast": "const float*"},
-    {"name": "hop_length", "source": "dim:hop_length"},
-    {"name": "power", "source": "output:power", "cast": "float*"},
-    {"name": "n_frames", "source": "dim:n_frames"},
-    {"name": "fft_scratch", "source": "scratch:fft_scratch", "cast": "float*"}
-  ]},
-  "tests": {"unit": ["unittest/test_audio_encoder.py"]},
-  "notes": "Fixed-width optimized STFT provider. The exact radix traversal is part of its identity and must not resolve for a direct-DFT contract."
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_stft_centered_hann_fft400_radix20_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_stft_power_fft400_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "samples",
+        "source": "activation:samples",
+        "cast": "const float*",
+        "ports": [
+          "input:samples"
+        ]
+      },
+      {
+        "name": "n_samples",
+        "source": "dim:n_samples"
+      },
+      {
+        "name": "window",
+        "source": "activation:window",
+        "cast": "const float*",
+        "ports": [
+          "input:window"
+        ]
+      },
+      {
+        "name": "cos_table",
+        "source": "activation:cos_table",
+        "cast": "const float*",
+        "ports": [
+          "input:cos_table"
+        ]
+      },
+      {
+        "name": "sin_table",
+        "source": "activation:sin_table",
+        "cast": "const float*",
+        "ports": [
+          "input:sin_table"
+        ]
+      },
+      {
+        "name": "hop_length",
+        "source": "dim:hop_length"
+      },
+      {
+        "name": "power",
+        "source": "output:power",
+        "cast": "float*",
+        "ports": [
+          "output:power"
+        ]
+      },
+      {
+        "name": "n_frames",
+        "source": "dim:n_frames"
+      },
+      {
+        "name": "fft_scratch",
+        "source": "scratch:fft_scratch",
+        "cast": "float*"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "unittest/test_audio_encoder.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
+  "notes": "Fixed-width optimized STFT provider. The exact radix traversal is part of its identity and must not resolve for a direct-DFT contract.",
+  "operation_interface": "audio_stft.audio_stft_power_fft400_f32.v1"
 }

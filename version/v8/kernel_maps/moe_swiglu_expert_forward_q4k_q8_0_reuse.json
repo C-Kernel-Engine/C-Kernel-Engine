@@ -325,6 +325,10 @@
         "command": "python unittest/test_moe_q4k_expert_reuse.py",
         "tolerance": "bit_exact"
       }
+    ],
+    "unit": [
+      "unittest/test_moe_q4k_expert_reuse.py",
+      "tests/test_v8_lifecycle_leaf_replay.py"
     ]
   },
   "notes": "Prefill provider: pack Q4_K gate/up once per selected expert and routing slot, preserve original weighted accumulation order, and fall back for sparse buckets or insufficient workspace."

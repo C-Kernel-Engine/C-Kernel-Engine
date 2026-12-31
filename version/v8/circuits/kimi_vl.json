@@ -1,10 +1,25 @@
 {
   "storage_reductions": {
-    "final_rmsnorm": ["final_rmsnorm"],
-    "mla_attention": ["mla_attention"],
-    "moe_swiglu_expert_mlp": ["moe_swiglu_expert_mlp"],
-    "projection": ["kv_a_proj", "logits", "mlp_down", "mlp_gate_up", "out_proj", "q_proj"],
-    "shared_swiglu_expert_mlp": ["shared_swiglu_expert_mlp"]
+    "final_rmsnorm": [
+      "final_rmsnorm"
+    ],
+    "mla_attention": [
+      "mla_attention"
+    ],
+    "moe_swiglu_expert_mlp": [
+      "moe_swiglu_expert_mlp"
+    ],
+    "projection": [
+      "kv_a_proj",
+      "logits",
+      "mlp_down",
+      "mlp_gate_up",
+      "out_proj",
+      "q_proj"
+    ],
+    "shared_swiglu_expert_mlp": [
+      "shared_swiglu_expert_mlp"
+    ]
   },
   "required_numerical_contracts": {
     "kv_a_layernorm": {
@@ -337,7 +352,9 @@
                 "inputs": {
                   "q_packed": "q_scratch",
                   "k_nope": "k_nope",
-                  "k_pe": "compressed_kv"
+                  "kv_a_packed": "compressed_kv",
+                  "cos": "external:rope_cos_mla_positioned",
+                  "sin": "external:rope_sin_mla_positioned"
                 },
                 "outputs": {
                   "query": "q_scratch",
@@ -347,11 +364,26 @@
             },
             {
               "op": "mla_attention",
-              "graph_slots": {
-                "inputs": {
-                  "q": "q_scratch",
-                  "k": "k_scratch",
-                  "v": "v_scratch"
+              "graph_slots_by_phase": {
+                "prefill": {
+                  "inputs": {
+                    "q": "q_scratch",
+                    "k": "k_scratch",
+                    "v": "v_scratch"
+                  },
+                  "outputs": {
+                    "out": "attn_scratch"
+                  }
+                },
+                "decode": {
+                  "inputs": {
+                    "q": "q_scratch",
+                    "k_cache": "external:kv_cache_k_layer",
+                    "v_cache": "external:kv_cache_v_layer"
+                  },
+                  "outputs": {
+                    "out": "attn_scratch"
+                  }
                 }
               }
             },
@@ -360,6 +392,9 @@
               "graph_slots": {
                 "inputs": {
                   "x": "attn_scratch"
+                },
+                "outputs": {
+                  "y": "main_stream"
                 }
               }
             },
@@ -371,6 +406,9 @@
               "graph_slots": {
                 "inputs": {
                   "x": "layer_input"
+                },
+                "outputs": {
+                  "y": "mlp_scratch"
                 }
               }
             },
@@ -380,6 +418,9 @@
               "graph_slots": {
                 "inputs": {
                   "x": "mlp_scratch"
+                },
+                "outputs": {
+                  "y": "main_stream"
                 }
               }
             },
@@ -439,7 +480,9 @@
                 "inputs": {
                   "q_packed": "q_scratch",
                   "k_nope": "k_nope",
-                  "k_pe": "compressed_kv"
+                  "kv_a_packed": "compressed_kv",
+                  "cos": "external:rope_cos_mla_positioned",
+                  "sin": "external:rope_sin_mla_positioned"
                 },
                 "outputs": {
                   "query": "q_scratch",
@@ -449,11 +492,26 @@
             },
             {
               "op": "mla_attention",
-              "graph_slots": {
-                "inputs": {
-                  "q": "q_scratch",
-                  "k": "k_scratch",
-                  "v": "v_scratch"
+              "graph_slots_by_phase": {
+                "prefill": {
+                  "inputs": {
+                    "q": "q_scratch",
+                    "k": "k_scratch",
+                    "v": "v_scratch"
+                  },
+                  "outputs": {
+                    "out": "attn_scratch"
+                  }
+                },
+                "decode": {
+                  "inputs": {
+                    "q": "q_scratch",
+                    "k_cache": "external:kv_cache_k_layer",
+                    "v_cache": "external:kv_cache_v_layer"
+                  },
+                  "outputs": {
+                    "out": "attn_scratch"
+                  }
                 }
               }
             },
@@ -462,6 +520,9 @@
               "graph_slots": {
                 "inputs": {
                   "x": "attn_scratch"
+                },
+                "outputs": {
+                  "y": "main_stream"
                 }
               }
             },
@@ -517,6 +578,9 @@
           "graph_slots": {
             "inputs": {
               "x": "main_stream"
+            },
+            "outputs": {
+              "y": "logits"
             }
           }
         }

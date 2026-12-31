@@ -15,7 +15,11 @@
         "1",
         "AE"
       ],
-      "desc": "Input activation [1, aligned_embed_dim]"
+      "desc": "Input activation [1, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "residual",
@@ -24,7 +28,11 @@
         "1",
         "AE"
       ],
-      "desc": "Residual input [1, aligned_embed_dim]"
+      "desc": "Residual input [1, aligned_embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -34,7 +42,11 @@
       "shape": [
         "E"
       ],
-      "desc": "RMSNorm gamma weight"
+      "desc": "RMSNorm gamma weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "wq",
@@ -44,7 +56,11 @@
         "AD",
         "AE"
       ],
-      "desc": "Q projection weights"
+      "desc": "Q projection weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bq",
@@ -54,7 +70,11 @@
         "AD"
       ],
       "optional": true,
-      "desc": "Q bias (or NULL)"
+      "desc": "Q bias (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "wk",
@@ -64,7 +84,11 @@
         "AD",
         "AE"
       ],
-      "desc": "K projection weights"
+      "desc": "K projection weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bk",
@@ -74,7 +98,11 @@
         "AD"
       ],
       "optional": true,
-      "desc": "K bias (or NULL)"
+      "desc": "K bias (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "wv",
@@ -84,7 +112,11 @@
         "AD",
         "AE"
       ],
-      "desc": "V projection weights"
+      "desc": "V projection weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bv",
@@ -94,7 +126,11 @@
         "AD"
       ],
       "optional": true,
-      "desc": "V bias (or NULL)"
+      "desc": "V bias (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "wo",
@@ -104,7 +140,11 @@
         "AE",
         "AD"
       ],
-      "desc": "Output projection weights"
+      "desc": "Output projection weights",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bo",
@@ -113,7 +153,11 @@
         "AE"
       ],
       "optional": true,
-      "desc": "Output bias (or NULL)"
+      "desc": "Output bias (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -167,7 +211,11 @@
         "1",
         "AE"
       ],
-      "desc": "Output [1, aligned_embed_dim]"
+      "desc": "Output [1, aligned_embed_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [
@@ -267,53 +315,89 @@
       {
         "name": "output",
         "source": "output:output",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "residual",
         "source": "activation:residual",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:residual"
+        ]
       },
       {
         "name": "ln1_gamma",
-        "source": "weight_f:ln1_gamma"
+        "source": "weight_f:ln1_gamma",
+        "ports": [
+          "weight:ln1_gamma"
+        ]
       },
       {
         "name": "wq",
-        "source": "weight:wq"
+        "source": "weight:wq",
+        "ports": [
+          "weight:wq"
+        ]
       },
       {
         "name": "bq",
-        "source": "weight_f:bq"
+        "source": "weight_f:bq",
+        "ports": [
+          "weight:bq"
+        ]
       },
       {
         "name": "wk",
-        "source": "weight:wk"
+        "source": "weight:wk",
+        "ports": [
+          "weight:wk"
+        ]
       },
       {
         "name": "bk",
-        "source": "weight_f:bk"
+        "source": "weight_f:bk",
+        "ports": [
+          "weight:bk"
+        ]
       },
       {
         "name": "wv",
-        "source": "weight:wv"
+        "source": "weight:wv",
+        "ports": [
+          "weight:wv"
+        ]
       },
       {
         "name": "bv",
-        "source": "weight_f:bv"
+        "source": "weight_f:bv",
+        "ports": [
+          "weight:bv"
+        ]
       },
       {
         "name": "wo",
-        "source": "weight:wo"
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
       },
       {
         "name": "bo",
-        "source": "weight_f:bo"
+        "source": "weight_f:bo",
+        "ports": [
+          "weight:bo"
+        ]
       },
       {
         "name": "kv_cache_k",
@@ -402,5 +486,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "fused_attention_block.mega_fused_attention_decode.v1"
 }

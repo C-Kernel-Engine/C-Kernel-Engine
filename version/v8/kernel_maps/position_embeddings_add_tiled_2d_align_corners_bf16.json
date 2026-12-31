@@ -8,34 +8,89 @@
     "output": "bf16"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["T", "E"], "desc": "FP32 ABI carrying BF16-rounded token-major values"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "FP32 ABI carrying BF16-rounded token-major values",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "weights": [
-    {"name": "pos_emb", "dtype": "fp32", "shape": ["P", "E"], "desc": "FP32 ABI carrying BF16-rounded learned position values"}
+    {
+      "name": "pos_emb",
+      "dtype": "fp32",
+      "shape": [
+        "P",
+        "E"
+      ],
+      "desc": "FP32 ABI carrying BF16-rounded learned position values",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
   "outputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["T", "E"], "desc": "FP32 ABI carrying BF16-rounded residual output"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "FP32 ABI carrying BF16-rounded residual output",
+      "alias_of": "input:x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
   ],
-  "dims": ["grid_h", "grid_w", "embed_dim", "merge_size", "source_grid_size"],
+  "dims": [
+    "grid_h",
+    "grid_w",
+    "embed_dim",
+    "merge_size",
+    "source_grid_size"
+  ],
   "impl": {
     "function": "position_embeddings_add_tiled_2d_align_corners_bf16",
     "c_declaration": "void position_embeddings_add_tiled_2d_align_corners_bf16(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int merge_size, int source_grid_size);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "bf16_tiled_2d_align_corners_rne_residual",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "position_embeddings_add_tiled_2d_align_corners_bf16",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "scalar",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "contract_defined"
         }
       },
@@ -48,20 +103,26 @@
       }
     }
   ],
-  "notes": "Exact PyTorch BF16 storage-boundary contract for Qwen3-VL-style tiled position interpolation. Selection is contract-driven, not model-name-driven."
-,
+  "notes": "Exact PyTorch BF16 storage-boundary contract for Qwen3-VL-style tiled position interpolation. Selection is contract-driven, not model-name-driven.",
   "call_abi": {
     "version": 1,
     "params": [
       {
         "cast": "float*",
         "name": "x",
-        "source": "output:x"
+        "source": "output:x",
+        "ports": [
+          "input:x",
+          "output:x"
+        ]
       },
       {
         "cast": "const float*",
         "name": "position_embd",
-        "source": "weight:pos_emb"
+        "source": "weight:pos_emb",
+        "ports": [
+          "weight:pos_emb"
+        ]
       },
       {
         "name": "grid_h",
@@ -87,12 +148,14 @@
   },
   "tests": {
     "unit": [
-      "unittest/bf16/test_vision_position_storage_bf16.py"
+      "unittest/bf16/test_vision_position_storage_bf16.py",
+      "tests/test_v8_comparison_replay.py"
     ],
     "production_shapes": [
       "grid=56x72,D=1152",
       "grid=72x56,D=1152"
     ],
     "oracle": "PyTorch BF16 align-corners position interpolation and add"
-  }
+  },
+  "operation_interface": "position_embeddings.position_embeddings_add_tiled_2d_align_corners_bf16.v1"
 }

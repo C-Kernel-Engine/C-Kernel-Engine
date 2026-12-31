@@ -268,7 +268,8 @@
   "notes": "Reuses existing native arithmetic. Forward caches the actual FP32 mean/rstd. Backward consumes these statistics, overwrites d_input, and accumulates d_gamma/d_beta into zeroed temporary gradient buffers; graph accumulation owns shared-parameter sums. Not BF16 or complete Clef training. Backward reduces dY*gamma and dY*gamma*xhat across channels in FP32; reduces d_gamma/d_beta across rows in ascending order. Compiler contraction is build-dependent; no cross-compiler bitwise claim.",
   "tests": {
     "unit": [
-      "tests/test_v8_layernorm_training.py"
+      "tests/test_v8_layernorm_training.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ],
     "oracle": "Independent PyTorch FP32 autograd, full native optimizer trajectory and finite differences on a bounded nonzero normalization/projection composition."
   },
