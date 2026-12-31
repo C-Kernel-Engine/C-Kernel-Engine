@@ -156,6 +156,13 @@ def test_generated_sequence(tmp_path):
     assert fn(arena, len(arena)) != 0
 
 
+def test_window_parser_requires_registered_reader(tmp_path):
+    doc = load_unique_json(CIRCUIT)
+    doc["frontend"]["wav_parser"] = doc["frontend"]["audio_kernel"]
+    with pytest.raises(ValueError, match="registered WAV memory parser"):
+        compile_audio(tmp_path, doc)
+
+
 def test_invalid_blocks():
     doc = load_unique_json(CIRCUIT)
     for field, value in [
