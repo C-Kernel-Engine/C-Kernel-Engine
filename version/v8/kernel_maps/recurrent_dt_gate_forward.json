@@ -15,7 +15,11 @@
         "R",
         "H"
       ],
-      "desc": "Per-row, per-head recurrent alpha values"
+      "desc": "Per-row, per-head recurrent alpha values",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -25,7 +29,11 @@
       "shape": [
         "H"
       ],
-      "desc": "Per-head dt bias"
+      "desc": "Per-head dt bias",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "a",
@@ -34,7 +42,11 @@
         "H",
         "S"
       ],
-      "desc": "Per-head/per-state recurrent A scale, converted to -exp(A_log)"
+      "desc": "Per-head/per-state recurrent A scale, converted to -exp(A_log)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -46,7 +58,11 @@
         "R",
         "H*S"
       ],
-      "desc": "Expanded DeltaNet vector gate rows"
+      "desc": "Expanded DeltaNet vector gate rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -120,22 +136,34 @@
       {
         "name": "alpha",
         "source": "activation:recurrent_alpha",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:alpha"
+        ]
       },
       {
         "name": "dt_bias",
         "source": "weight:ssm_dt_bias",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:dt_bias"
+        ]
       },
       {
         "name": "a",
         "source": "weight:ssm_a",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "weight:a"
+        ]
       },
       {
         "name": "gate",
         "source": "output:recurrent_g",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:gate"
+        ]
       },
       {
         "name": "rows",
@@ -155,5 +183,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "recurrent_dt_gate.recurrent_dt_gate_forward.v1"
 }

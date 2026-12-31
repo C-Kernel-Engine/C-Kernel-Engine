@@ -19,7 +19,11 @@
       "shape": [
         "R",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "x",
@@ -27,7 +31,11 @@
       "shape": [
         "R",
         "D"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -39,7 +47,11 @@
       "shape": [
         "R",
         "D"
-      ]
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -100,17 +112,26 @@
       {
         "name": "d_out",
         "source": "activation:d_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_out"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "d_x",
         "source": "output:d_x",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_x"
+        ]
       },
       {
         "name": "rows",
@@ -121,5 +142,6 @@
         "source": "dim:ssm_conv_channels"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_silu.recurrent_silu_backward_f32.v1"
 }

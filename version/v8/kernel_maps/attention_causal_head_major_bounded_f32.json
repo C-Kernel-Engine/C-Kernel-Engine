@@ -99,7 +99,9 @@
     "sources": [
       "src/kernels/transformer_rows_checked.c",
       "src/kernels/attention_kernels.c",
-      "src/kernels/softmax_kernels.c"
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
     ]
   },
   "modes": {
@@ -199,7 +201,8 @@
   },
   "tests": {
     "unit": [
-      "tests/test_v8_qwen3_tts_first_block.py"
+      "tests/test_v8_qwen3_tts_first_block.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
   "notes": "Bounded causal FP32 grouped-query attention over current prompt only; no prior KV history.",

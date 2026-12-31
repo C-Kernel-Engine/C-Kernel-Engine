@@ -20,7 +20,11 @@
         "T",
         "2I"
       ],
-      "desc": "Forward SwiGLU input [tokens, 2*intermediate_dim]"
+      "desc": "Forward SwiGLU input [tokens, 2*intermediate_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "d_output",
@@ -29,7 +33,11 @@
         "T",
         "I"
       ],
-      "desc": "Gradient from next op [tokens, intermediate_dim]"
+      "desc": "Gradient from next op [tokens, intermediate_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -40,7 +48,11 @@
         "T",
         "2I"
       ],
-      "desc": "Gradient w.r.t. concatenated gate/up input"
+      "desc": "Gradient w.r.t. concatenated gate/up input",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -106,17 +118,26 @@
       {
         "name": "input",
         "source": "activation:input",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "name": "d_output",
         "source": "activation:d_output",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:d_output"
+        ]
       },
       {
         "name": "d_input",
         "source": "output:d_input",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:d_input"
+        ]
       },
       {
         "name": "tokens",
@@ -127,5 +148,7 @@
         "source": "dim:intermediate_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "swiglu.swiglu_backward_exact.v1",
+  "weights": []
 }

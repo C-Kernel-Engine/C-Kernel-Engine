@@ -15,7 +15,11 @@
         "C",
         "H",
         "W"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weights_t0",
@@ -25,7 +29,11 @@
         "C",
         "P",
         "P"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "weights_t1",
@@ -35,14 +43,22 @@
         "C",
         "P",
         "P"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bias",
       "dtype": "fp32",
       "shape": [
         "N"
-      ]
+      ],
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -53,7 +69,11 @@
         "H/P*W/P",
         "N"
       ],
-      "desc": "BF16 values expanded to FP32 storage"
+      "desc": "BF16 values expanded to FP32 storage",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -147,25 +167,40 @@
       {
         "cast": "const float*",
         "name": "image",
-        "source": "activation:image"
+        "source": "activation:image",
+        "ports": [
+          "input:image"
+        ]
       },
       {
         "name": "weights_t0",
-        "source": "weight:patch_emb"
+        "source": "weight:patch_emb",
+        "ports": [
+          "input:weights_t0"
+        ]
       },
       {
         "name": "weights_t1",
-        "source": "weight:patch_emb_aux"
+        "source": "weight:patch_emb_aux",
+        "ports": [
+          "input:weights_t1"
+        ]
       },
       {
         "cast": "const float*",
         "name": "bias",
-        "source": "weight_f:patch_bias"
+        "source": "weight_f:patch_bias",
+        "ports": [
+          "input:bias"
+        ]
       },
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:y"
+        "source": "output:y",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "channels",
@@ -192,5 +227,7 @@
         "source": "dim:spatial_merge_size"
       }
     ]
-  }
+  },
+  "operation_interface": "patch_projection.patch_projection_image_bf16_pytorch_onednn_conv3d_storage.v1",
+  "weights": []
 }

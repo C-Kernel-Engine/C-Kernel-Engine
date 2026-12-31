@@ -89,14 +89,14 @@
       "dtype": "fp32",
       "shape": [
         "S",
-        "Q+K+V",
+        "C",
         "H"
       ],
       "layout": "sequence_channel_history",
       "access": "write",
       "storage_class": "state",
       "consumption": "required",
-      "alias_of": "input:state_in",
+      "may_alias": ["input:state_in"],
       "desc": "Updated cached history window"
     }
   ],
@@ -188,32 +188,50 @@
       {
         "name": "state_in",
         "source": "activation:state_in",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:state_in"
+        ]
       },
       {
         "name": "q",
         "source": "activation:q",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:q"
+        ]
       },
       {
         "name": "k",
         "source": "activation:k",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:k"
+        ]
       },
       {
         "name": "v",
         "source": "activation:v",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:v"
+        ]
       },
       {
         "name": "conv_x",
         "source": "output:conv_x",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:conv_x"
+        ]
       },
       {
         "name": "state_out",
         "source": "output:state_out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:state_out"
+        ]
       },
       {
         "name": "history_len",
@@ -240,5 +258,6 @@
         "source": "dim:v_dim"
       }
     ]
-  }
+  },
+  "operation_interface": "recurrent_conv_state_update.recurrent_conv_state_update_forward.v1"
 }

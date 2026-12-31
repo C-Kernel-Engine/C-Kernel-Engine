@@ -7,41 +7,101 @@
     "status": "production",
     "priority": 100,
     "equivalence_group": "geglu_quick_fp32",
-    "phases": ["prefill", "decode"]
+    "phases": [
+      "prefill",
+      "decode"
+    ]
   },
   "quant": {
     "activation": "fp32",
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["tokens", "2*dim"], "layout": "token_major_contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Gate and up rows"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "2*dim"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Gate and up rows"
+    }
   ],
   "weights": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["tokens", "dim"], "layout": "token_major_contiguous", "access": "write", "storage_class": "activation", "consumption": "required", "desc": "Compacted GELU-quick(gate) times up"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Compacted GELU-quick(gate) times up"
+    }
   ],
   "memory_contract": {
     "input_output_overlap": "exact_input_output_alias_or_disjoint_only"
   },
-  "dims": ["tokens", "dim"],
+  "dims": [
+    "tokens",
+    "dim"
+  ],
   "params": [],
   "impl": {
     "function": "geglu_forward_quick",
     "c_declaration": "void geglu_forward_quick(const float *x, float *out, int tokens, int dim);",
-    "sources": ["src/kernels/geglu_kernels.c"]
+    "sources": [
+      "src/kernels/geglu_kernels.c"
+    ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "x", "source": "activation:input", "cast": "const float*", "ports": ["input:x"]},
-      {"name": "out", "source": "output:output", "cast": "float*", "ports": ["output:out"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "dim", "source": "dim:intermediate_size"}
+      {
+        "name": "x",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "out",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_geglu_quick.py"],
+    "unit": [
+      "tests/test_v8_geglu_quick.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "parity": []
   },
-  "notes": "GELU-quick(gate) * up, with coefficient 1.702. Only exact input/output aliasing or disjoint buffers are supported; shifted overlap is not covered."
+  "notes": "GELU-quick(gate) * up, with coefficient 1.702. Only exact input/output aliasing or disjoint buffers are supported; shifted overlap is not covered.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

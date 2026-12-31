@@ -14,7 +14,11 @@
         "tokens",
         "2*dim"
       ],
-      "desc": "Input tensor [tokens, 2*dim] in BF16"
+      "desc": "Input tensor [tokens, 2*dim] in BF16",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -25,7 +29,11 @@
         "tokens",
         "dim"
       ],
-      "desc": "Output tensor [tokens, dim] in BF16"
+      "desc": "Output tensor [tokens, dim] in BF16",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [
@@ -102,12 +110,18 @@
       {
         "name": "x",
         "source": "activation:input",
-        "cast": "const uint16_t*"
+        "cast": "const uint16_t*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "out",
         "source": "output:output",
-        "cast": "uint16_t*"
+        "cast": "uint16_t*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "tokens",
@@ -128,5 +142,7 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "geglu.geglu_forward_bf16.v1",
+  "weights": []
 }

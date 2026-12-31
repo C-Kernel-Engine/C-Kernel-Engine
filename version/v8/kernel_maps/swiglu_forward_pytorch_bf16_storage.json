@@ -12,7 +12,10 @@
     {
       "name": "gate_up",
       "dtype": "fp32",
-      "shape": ["T", "2 * I"],
+      "shape": [
+        "T",
+        "2 * I"
+      ],
       "layout": "token_major_contiguous",
       "access": "read",
       "storage_class": "activation",
@@ -26,7 +29,10 @@
     {
       "name": "out",
       "dtype": "fp32",
-      "shape": ["T", "I"],
+      "shape": [
+        "T",
+        "I"
+      ],
       "layout": "token_major_contiguous",
       "access": "write",
       "storage_class": "activation",
@@ -35,10 +41,18 @@
     }
   ],
   "scratch": [],
-  "dims": ["T", "I"],
+  "dims": [
+    "T",
+    "I"
+  ],
   "parallelization": {
-    "supported": ["serial"],
-    "preferred": {"prefill": "serial", "decode": "serial"},
+    "supported": [
+      "serial"
+    ],
+    "preferred": {
+      "prefill": "serial",
+      "decode": "serial"
+    },
     "strategies": [
       {
         "name": "serial",
@@ -49,36 +63,57 @@
     ]
   },
   "constraints": {
-    "alignment": {"I": 16},
+    "alignment": {
+      "I": 16
+    },
     "notes": "The validated PyTorch AVX-512 CPU lane requires Sleef_expf16_u10 from CK_SLEEF_LIBRARY or the process symbol table."
   },
-  "runtime_dependencies": ["sleef_expf16_u10"],
+  "runtime_dependencies": [
+    "sleef_expf16_u10"
+  ],
   "impl": {
     "function": "swiglu_forward_pytorch_bf16_storage",
     "c_declaration": "void swiglu_forward_pytorch_bf16_storage(const float *input, float *output, int tokens, int dim);",
-    "sources": ["src/kernels/swiglu_kernels.c"],
+    "sources": [
+      "src/kernels/swiglu_kernels.c"
+    ],
     "variants": [
       {
         "name": "avx512_sleef",
-        "requires": ["avx512f"],
-        "compile_flags": ["-mavx512f"]
+        "requires": [
+          "avx512f"
+        ],
+        "compile_flags": [
+          "-mavx512f"
+        ]
       }
     ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "swiglu_pytorch_sleef_bf16_intermediate_bf16_output",
       "status": "validated",
-      "phases": ["prefill", "decode"],
+      "phases": [
+        "prefill",
+        "decode"
+      ],
       "function": "swiglu_forward_pytorch_bf16_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "runtime",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["serial"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -94,16 +129,41 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "input", "source": "activation:gate", "cast": "const float*", "ports": ["input:gate_up"]},
-      {"name": "output", "source": "output:out", "cast": "float*", "ports": ["output:out"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "dim", "source": "dim:intermediate_size"}
+      {
+        "name": "input",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate_up"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/bf16/test_swiglu_pytorch_storage_bf16.py"],
+    "unit": [
+      "unittest/bf16/test_swiglu_pytorch_storage_bf16.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
     "bench": [],
-    "parity": ["PyTorch 2.8 ATen BF16 silu_cpu plus BF16 TensorIterator multiply"]
+    "parity": [
+      "PyTorch 2.8 ATen BF16 silu_cpu plus BF16 TensorIterator multiply"
+    ]
   },
   "notes": "PyTorch BF16 SwiGLU provider. Unlike the llama.cpp FP32 provider, this stores the SiLU intermediate and final product as BF16."
 }

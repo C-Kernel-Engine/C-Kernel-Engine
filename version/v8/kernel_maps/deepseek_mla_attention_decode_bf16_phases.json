@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["tests/test_v8_instella_mla_bf16_phases.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_instella_mla_bf16_phases.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ]
+  },
   "id": "deepseek_mla_attention_decode_bf16_phases",
   "op": "mla_attention",
   "variant": "decode_cache_bf16_phases",
@@ -242,5 +247,10 @@
   "notes": "Publisher eager BF16 MLA decode over persistent K/V cache. Q/K/V operands, QK output, scaled score, softmax probability and PV output are BF16-rounded at their storage boundaries; softmax reduction remains FP32. K uses qk_head_dim; V uses v_head_dim; both use cache_stride.",
   "name": "deepseek_mla_attention_decode_bf16_phases",
   "operation_interface": "mla.attention.decode.bf16_phases.fp32_carrier.v1",
-  "weights": []
+  "weights": [],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }
