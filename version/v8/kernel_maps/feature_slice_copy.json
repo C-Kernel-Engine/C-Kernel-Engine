@@ -11,7 +11,10 @@
     {
       "name": "src",
       "dtype": "fp32",
-      "shape": ["rows", "src_dim"],
+      "shape": [
+        "rows",
+        "src_dim"
+      ],
       "desc": "Source rows"
     }
   ],
@@ -21,12 +24,20 @@
     {
       "name": "dst",
       "dtype": "fp32",
-      "shape": ["rows", "dst_dim"],
+      "shape": [
+        "rows",
+        "dst_dim"
+      ],
       "desc": "Destination rows with copied feature slice"
     }
   ],
   "scratch": [],
-  "dims": ["rows", "src_dim", "dst_dim", "dst_feature_offset"],
+  "dims": [
+    "rows",
+    "src_dim",
+    "dst_dim",
+    "dst_feature_offset"
+  ],
   "params": [],
   "constraints": {
     "notes": "Copies a contiguous source row into a feature-axis slice of a wider destination row."
@@ -34,10 +45,51 @@
   "impl": {
     "function": "feature_slice_copy",
     "c_declaration": "void feature_slice_copy(const float *src, float *dst, int rows, int src_dim, int dst_dim, int dst_feature_offset);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"]
+    "unit": [
+      "unittest/test_vision.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ]
   },
-  "notes": "Generic row-wise feature slice copy used for branch collect/stitch lowering."
+  "notes": "Generic row-wise feature slice copy used for branch collect/stitch lowering.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "src",
+        "source": "activation:src"
+      },
+      {
+        "cast": "float*",
+        "name": "dst",
+        "source": "output:dst"
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "src_dim",
+        "source": "dim:src_dim"
+      },
+      {
+        "name": "dst_dim",
+        "source": "dim:dst_dim"
+      },
+      {
+        "name": "dst_feature_offset",
+        "source": "dim:dst_feature_offset"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

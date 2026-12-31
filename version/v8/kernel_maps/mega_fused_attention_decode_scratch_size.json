@@ -1,0 +1,83 @@
+{
+  "id": "mega_fused_attention_decode_scratch_size",
+  "op": "workspace_size",
+  "operation_interface": "workspace_size.mega_fused_attention_decode_scratch_size.v1",
+  "variant": "mega_fused_attention_decode_scratch_size",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mega_fused_attention_decode_scratch_size",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "int32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "AE",
+    "H",
+    "KV",
+    "AD"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mega_fused_attention_decode_scratch_size",
+    "c_declaration": "int mega_fused_attention_decode_scratch_size(int AE, int H, int KV, int AD);",
+    "sources": [
+      "src/kernels/fused/mega_fused_attention_decode_q5_0.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "AE",
+        "source": "dim:AE"
+      },
+      {
+        "name": "H",
+        "source": "dim:H"
+      },
+      {
+        "name": "KV",
+        "source": "dim:KV"
+      },
+      {
+        "name": "AD",
+        "source": "dim:AD"
+      }
+    ],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_workspace_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[mega_fused_attention_decode_scratch_size]"
+  }
+}

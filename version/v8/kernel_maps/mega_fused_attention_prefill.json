@@ -8,55 +8,234 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Input activations"},
-    {"name": "residual", "dtype": "fp32", "shape": ["T", "AE"], "optional": true, "desc": "Residual input (or NULL)"}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Input activations"
+    },
+    {
+      "name": "residual",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "optional": true,
+      "desc": "Residual input (or NULL)"
+    }
   ],
   "weights": [
-    {"name": "ln_gamma", "dtype": "fp32", "shape": ["E"], "desc": "RMSNorm gamma weight"},
-    {"name": "wq", "dtype": "q5_0", "shape": ["H", "AD", "AE"], "desc": "Q projection weights"},
-    {"name": "bq", "dtype": "fp32", "shape": ["H", "AD"], "optional": true, "desc": "Q bias (or NULL)"},
-    {"name": "wk", "dtype": "q5_0", "shape": ["KV", "AD", "AE"], "desc": "K projection weights"},
-    {"name": "bk", "dtype": "fp32", "shape": ["KV", "AD"], "optional": true, "desc": "K bias (or NULL)"},
-    {"name": "wv", "dtype": "q8_0", "shape": ["KV", "AD", "AE"], "desc": "V projection weights"},
-    {"name": "bv", "dtype": "fp32", "shape": ["KV", "AD"], "optional": true, "desc": "V bias (or NULL)"},
-    {"name": "wo", "dtype": "q5_0", "shape": ["H", "AE", "AD"], "desc": "Output projection weights"},
-    {"name": "bo", "dtype": "fp32", "shape": ["AE"], "optional": true, "desc": "Output bias (or NULL)"}
+    {
+      "name": "ln_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "E"
+      ],
+      "desc": "RMSNorm gamma weight"
+    },
+    {
+      "name": "wq",
+      "dtype": "q5_0",
+      "shape": [
+        "H",
+        "AD",
+        "AE"
+      ],
+      "desc": "Q projection weights"
+    },
+    {
+      "name": "bq",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "Q bias (or NULL)"
+    },
+    {
+      "name": "wk",
+      "dtype": "q5_0",
+      "shape": [
+        "KV",
+        "AD",
+        "AE"
+      ],
+      "desc": "K projection weights"
+    },
+    {
+      "name": "bk",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "K bias (or NULL)"
+    },
+    {
+      "name": "wv",
+      "dtype": "q8_0",
+      "shape": [
+        "KV",
+        "AD",
+        "AE"
+      ],
+      "desc": "V projection weights"
+    },
+    {
+      "name": "bv",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "V bias (or NULL)"
+    },
+    {
+      "name": "wo",
+      "dtype": "q5_0",
+      "shape": [
+        "H",
+        "AE",
+        "AD"
+      ],
+      "desc": "Output projection weights"
+    },
+    {
+      "name": "bo",
+      "dtype": "fp32",
+      "shape": [
+        "AE"
+      ],
+      "optional": true,
+      "desc": "Output bias (or NULL)"
+    }
   ],
   "activations": [],
   "runtime_buffers": [
-    {"name": "kv_cache_k", "dtype": "fp32", "shape": ["KV", "max_T", "AD"], "desc": "K cache [written starting at start_pos]"},
-    {"name": "kv_cache_v", "dtype": "fp32", "shape": ["KV", "max_T", "AD"], "desc": "V cache [written starting at start_pos]"},
-    {"name": "rope_cos", "dtype": "fp32", "shape": ["max_T", "D", 2], "desc": "RoPE cos [pos, :D/2]"},
-    {"name": "rope_sin", "dtype": "fp32", "shape": ["max_T", "D", 2], "desc": "RoPE sin [pos, :D/2]"}
+    {
+      "name": "kv_cache_k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "max_T",
+        "AD"
+      ],
+      "desc": "K cache [written starting at start_pos]"
+    },
+    {
+      "name": "kv_cache_v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "max_T",
+        "AD"
+      ],
+      "desc": "V cache [written starting at start_pos]"
+    },
+    {
+      "name": "rope_cos",
+      "dtype": "fp32",
+      "shape": [
+        "max_T",
+        "D",
+        2
+      ],
+      "desc": "RoPE cos [pos, :D/2]"
+    },
+    {
+      "name": "rope_sin",
+      "dtype": "fp32",
+      "shape": [
+        "max_T",
+        "D",
+        2
+      ],
+      "desc": "RoPE sin [pos, :D/2]"
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Output [includes residual add]"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Output [includes residual add]"
+    }
   ],
   "scratch": [
-    {"name": "scratch", "dtype": "fp32", "size_bytes": "mega_fused_attention_prefill_scratch_size()", "desc": "Scratch buffer for attention computation"}
+    {
+      "name": "scratch",
+      "dtype": "fp32",
+      "size_bytes": "mega_fused_attention_prefill_scratch_size()",
+      "desc": "Scratch buffer for attention computation"
+    }
   ],
-  "dims": ["T", "E", "AE", "H", "KV", "D", "AD", "max_T"],
+  "dims": [
+    "T",
+    "E",
+    "AE",
+    "H",
+    "KV",
+    "D",
+    "AD",
+    "max_T"
+  ],
   "params": [
-    {"name": "start_pos", "dtype": "int32", "desc": "Starting position in KV cache"},
-    {"name": "tokens", "dtype": "int32", "desc": "Number of tokens to process"},
-    {"name": "cache_capacity", "dtype": "int32", "desc": "KV cache capacity (stride)"},
-    {"name": "eps", "dtype": "float32", "desc": "RMSNorm epsilon (typically 1e-5)"}
+    {
+      "name": "start_pos",
+      "dtype": "int32",
+      "desc": "Starting position in KV cache"
+    },
+    {
+      "name": "tokens",
+      "dtype": "int32",
+      "desc": "Number of tokens to process"
+    },
+    {
+      "name": "cache_capacity",
+      "dtype": "int32",
+      "desc": "KV cache capacity (stride)"
+    },
+    {
+      "name": "eps",
+      "dtype": "float32",
+      "desc": "RMSNorm epsilon (typically 1e-5)"
+    }
   ],
   "parallelization": {
-    "supported": ["token"],
-    "preferred": {"prefill": "token", "decode": "none"},
+    "supported": [
+      "token"
+    ],
+    "preferred": {
+      "prefill": "token",
+      "decode": "none"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "T",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Process tokens in parallel; each thread handles a slice of tokens."
       }
     ]
   },
   "constraints": {
-    "alignment": {"AE": 64, "AD": 64},
+    "alignment": {
+      "AE": 64,
+      "AD": 64
+    },
     "notes": "Q5_0 uses 32-value blocks; AE should be multiple of 32 for correct layout."
   },
   "fuses": [
@@ -75,15 +254,46 @@
     "sources": [
       "src/kernels/fused/mega_fused_attention_prefill.c",
       "src/kernels/fused/prefill_fused_gemm.c",
-      "src/kernels/fused/attention_fused_gqa.c"
+      "src/kernels/attention_flash_true.c",
+      "src/kernels/attention_kernels.c",
+      "src/kernels/gemm_head_major_output.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_batch_int8.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/kernels/rope_kernels.c",
+      "src/ckernel_orchestration.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/dequant_kernels.c",
+      "src/kernels/gemm_kernels.c",
+      "src/kernels/gemm_kernels_q4_0.c",
+      "src/kernels/gemm_kernels_q4_1.c",
+      "src/kernels/gemm_kernels_q4k.c",
+      "src/kernels/gemm_kernels_q5_1.c",
+      "src/kernels/gemm_kernels_q6k.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+      "src/kernels/quantize_row_q8_k_avx2.c",
+      "src/kernels/gemm_microkernel.c",
+      "src/cpu_features.c"
     ],
     "variants": [
-      {"name": "default", "requires": [], "compile_flags": []}
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/fusion/test_mega_fused_attention_prefill.py"],
-    "bench": ["scripts/bench_mega_fused_attention_prefill.py"],
+    "unit": [
+      "unittest/fusion/test_mega_fused_attention_prefill.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ],
+    "bench": [
+      "scripts/bench_mega_fused_attention_prefill.py"
+    ],
     "parity": [
       {
         "kind": "llamacpp",
@@ -93,5 +303,152 @@
       }
     ]
   },
-  "notes": "This is the 'holy grail' fusion - RMSNorm+QKV+RoPE+Attention+OutProj+Residual in single DRAM round-trip"
+  "notes": "This is the 'holy grail' fusion - RMSNorm+QKV+RoPE+Attention+OutProj+Residual in single DRAM round-trip",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*"
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "residual",
+        "source": "activation:residual",
+        "cast": "const float*"
+      },
+      {
+        "name": "ln1_gamma",
+        "source": "weight_f:ln1_gamma",
+        "cast": "const float*"
+      },
+      {
+        "name": "wq",
+        "source": "weight:wq"
+      },
+      {
+        "name": "bq",
+        "source": "weight_f:bq",
+        "cast": "const float*"
+      },
+      {
+        "name": "wq_dt",
+        "source": "dtype:q5_0"
+      },
+      {
+        "name": "wk",
+        "source": "weight:wk"
+      },
+      {
+        "name": "bk",
+        "source": "weight_f:bk",
+        "cast": "const float*"
+      },
+      {
+        "name": "wk_dt",
+        "source": "dtype:q5_0"
+      },
+      {
+        "name": "wv",
+        "source": "weight:wv"
+      },
+      {
+        "name": "bv",
+        "source": "weight_f:bv",
+        "cast": "const float*"
+      },
+      {
+        "name": "wv_dt",
+        "source": "dtype:q8_0"
+      },
+      {
+        "name": "wo",
+        "source": "weight:wo"
+      },
+      {
+        "name": "bo",
+        "source": "weight_f:bo",
+        "cast": "const float*"
+      },
+      {
+        "name": "wo_dt",
+        "source": "dtype:q5_0"
+      },
+      {
+        "name": "kv_cache_k",
+        "source": "runtime:kv_k",
+        "cast": "float*"
+      },
+      {
+        "name": "kv_cache_v",
+        "source": "runtime:kv_v",
+        "cast": "float*"
+      },
+      {
+        "name": "rope_cos",
+        "source": "runtime:rope_cos",
+        "cast": "const float*"
+      },
+      {
+        "name": "rope_sin",
+        "source": "runtime:rope_sin",
+        "cast": "const float*"
+      },
+      {
+        "name": "start_pos",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "const:1e-5f"
+      },
+      {
+        "name": "scratch",
+        "source": "scratch:mlp_scratch",
+        "cast": "void*"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

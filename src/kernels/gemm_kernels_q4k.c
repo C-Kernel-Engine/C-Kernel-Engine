@@ -382,38 +382,31 @@ void gemm_q4_k_avx512(float *Y,
                     const float min_val = dmin * (float)m_arr[sub];
                     const __m512 vscale = _mm512_set1_ps(scale);
                     const __m512 vmin = _mm512_set1_ps(min_val);
-                    const __m512i offset = _mm512_set1_epi32(8);
                     const __m512i mask_lo = _mm512_set1_epi32(0x0F);
 
-                    const uint8_t *qs = &block->qs[sub * 16];
+                    const uint8_t *qs = &block->qs[(sub / 2) * 32];
                     const int x_offset = b * QK_K + sub * 32;
 
                     /* Dequantize weights (same for all batch elements) */
-                    __m128i packed = _mm_loadu_si128((const __m128i *)qs);
-                    __m512i bytes = _mm512_cvtepu8_epi32(packed);
-
-                    __m512i lo = _mm512_sub_epi32(_mm512_and_epi32(bytes, mask_lo), offset);
-                    __m512i hi = _mm512_sub_epi32(_mm512_srli_epi32(bytes, 4), offset);
-
-                    __m512 w_lo = _mm512_fmadd_ps(_mm512_cvtepi32_ps(lo), vscale, vmin);
-                    __m512 w_hi = _mm512_fmadd_ps(_mm512_cvtepi32_ps(hi), vscale, vmin);
+                    /* A 32-byte group stores two consecutive 32-value subblocks. */
+                    __m256i packed = _mm256_loadu_si256((const __m256i *)qs);
+                    if (sub & 1) packed = _mm256_srli_epi16(packed, 4);
+                    __m512i lo = _mm512_cvtepu8_epi32(_mm256_castsi256_si128(packed));
+                    __m512i hi = _mm512_cvtepu8_epi32(_mm256_extracti128_si256(packed, 1));
+                    __m512 w_lo = _mm512_fmsub_ps(_mm512_cvtepi32_ps(_mm512_and_epi32(lo, mask_lo)), vscale, vmin);
+                    __m512 w_hi = _mm512_fmsub_ps(_mm512_cvtepi32_ps(_mm512_and_epi32(hi, mask_lo)), vscale, vmin);
 
                     /* Load inputs for 4 batch elements and accumulate */
                     /* (simplified - full impl would handle interleaving) */
                     for (int bn = 0; bn < 4; bn++) {
                         const float *xp = &X[(n + bn) * K + x_offset];
 
-                        __m512 x_even = _mm512_set_ps(
-                            xp[30], xp[28], xp[26], xp[24], xp[22], xp[20], xp[18], xp[16],
-                            xp[14], xp[12], xp[10], xp[8], xp[6], xp[4], xp[2], xp[0]);
-                        __m512 x_odd = _mm512_set_ps(
-                            xp[31], xp[29], xp[27], xp[25], xp[23], xp[21], xp[19], xp[17],
-                            xp[15], xp[13], xp[11], xp[9], xp[7], xp[5], xp[3], xp[1]);
+
 
                         __m512 *acc = (bn == 0) ? &acc0 : (bn == 1) ? &acc1 :
                                       (bn == 2) ? &acc2 : &acc3;
-                        *acc = _mm512_fmadd_ps(w_lo, x_even, *acc);
-                        *acc = _mm512_fmadd_ps(w_hi, x_odd, *acc);
+                        *acc = _mm512_fmadd_ps(w_lo, _mm512_loadu_ps(xp), *acc);
+                        *acc = _mm512_fmadd_ps(w_hi, _mm512_loadu_ps(xp + 16), *acc);
                     }
                 }
             }
@@ -441,30 +434,23 @@ void gemm_q4_k_avx512(float *Y,
                     const float min_val = dmin * (float)m_arr[sub];
                     const __m512 vscale = _mm512_set1_ps(scale);
                     const __m512 vmin = _mm512_set1_ps(min_val);
-                    const __m512i offset = _mm512_set1_epi32(8);
                     const __m512i mask_lo = _mm512_set1_epi32(0x0F);
 
-                    const uint8_t *qs = &block->qs[sub * 16];
+                    const uint8_t *qs = &block->qs[(sub / 2) * 32];
                     const float *xp = &X[n * K + b * QK_K + sub * 32];
 
-                    __m128i packed = _mm_loadu_si128((const __m128i *)qs);
-                    __m512i bytes = _mm512_cvtepu8_epi32(packed);
+                    /* A 32-byte group stores two consecutive 32-value subblocks. */
+                    __m256i packed = _mm256_loadu_si256((const __m256i *)qs);
+                    if (sub & 1) packed = _mm256_srli_epi16(packed, 4);
+                    __m512i lo = _mm512_cvtepu8_epi32(_mm256_castsi256_si128(packed));
+                    __m512i hi = _mm512_cvtepu8_epi32(_mm256_extracti128_si256(packed, 1));
+                    __m512 w_lo = _mm512_fmsub_ps(_mm512_cvtepi32_ps(_mm512_and_epi32(lo, mask_lo)), vscale, vmin);
+                    __m512 w_hi = _mm512_fmsub_ps(_mm512_cvtepi32_ps(_mm512_and_epi32(hi, mask_lo)), vscale, vmin);
 
-                    __m512i lo = _mm512_sub_epi32(_mm512_and_epi32(bytes, mask_lo), offset);
-                    __m512i hi = _mm512_sub_epi32(_mm512_srli_epi32(bytes, 4), offset);
 
-                    __m512 w_lo = _mm512_fmadd_ps(_mm512_cvtepi32_ps(lo), vscale, vmin);
-                    __m512 w_hi = _mm512_fmadd_ps(_mm512_cvtepi32_ps(hi), vscale, vmin);
 
-                    __m512 x_even = _mm512_set_ps(
-                        xp[30], xp[28], xp[26], xp[24], xp[22], xp[20], xp[18], xp[16],
-                        xp[14], xp[12], xp[10], xp[8], xp[6], xp[4], xp[2], xp[0]);
-                    __m512 x_odd = _mm512_set_ps(
-                        xp[31], xp[29], xp[27], xp[25], xp[23], xp[21], xp[19], xp[17],
-                        xp[15], xp[13], xp[11], xp[9], xp[7], xp[5], xp[3], xp[1]);
-
-                    acc = _mm512_fmadd_ps(w_lo, x_even, acc);
-                    acc = _mm512_fmadd_ps(w_hi, x_odd, acc);
+                    acc = _mm512_fmadd_ps(w_lo, _mm512_loadu_ps(xp), acc);
+                    acc = _mm512_fmadd_ps(w_hi, _mm512_loadu_ps(xp + 16), acc);
                 }
             }
 

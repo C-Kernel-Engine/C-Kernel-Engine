@@ -1,6 +1,7 @@
 {
   "id": "layernorm_bf16_pytorch_welford",
   "op": "layernorm",
+  "modes": {"inference": true, "training": false, "backward": false},
   "variant": "float_buffer_bf16_storage_aten_avx2_welford",
   "quant": {
     "weight": "fp32_bf16_values",
@@ -52,6 +53,7 @@
     "notes": "ATen AVX2 BF16 Welford structure selected only by an explicit numerical policy."
   },
   "impl": {
+    "requires_flags": ["-mavx2", "-mfma"],
     "function": "layernorm_pytorch_welford_bf16_storage",
     "c_declaration": "void layernorm_pytorch_welford_bf16_storage(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps);",
     "sources": ["src/kernels/layernorm_kernels.c"]

@@ -1,0 +1,91 @@
+{
+  "id": "dequant_q5_0_block",
+  "op": "dequantize",
+  "operation_interface": "dequantize.block.q5_0.fp32.v1",
+  "variant": "dequant_q5_0_block",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dequant_q5_0_block",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "none",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "outputs": [
+    {
+      "shape": [
+        32
+      ],
+      "layout": "contiguous",
+      "consumption": "required",
+      "name": "dst",
+      "dtype": "fp32",
+      "access": "write",
+      "storage_class": "activation"
+    }
+  ],
+  "weights": [
+    {
+      "shape": [
+        32
+      ],
+      "layout": "contiguous",
+      "consumption": "required",
+      "name": "src",
+      "dtype": "q5_0",
+      "access": "read",
+      "storage_class": "weight",
+      "placement": "local"
+    }
+  ],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "dequant_q5_0_block",
+    "c_declaration": "void dequant_q5_0_block(const block_q5_0 *block, float *output);",
+    "sources": [
+      "src/kernels/dequant_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "block",
+        "cast": "const block_q5_0 *",
+        "source": "weight:src",
+        "ports": [
+          "weight:src"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q5_0]"
+  },
+  "description": "Decode one packed q5_0 block."
+}

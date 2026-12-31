@@ -1,0 +1,88 @@
+{
+  "id": "audio_conv1d_compute_avx2",
+  "op": "conv1d_compute",
+  "operation_interface": "conv1d_compute.audio_conv1d_compute_avx2.v1",
+  "variant": "audio_conv1d_compute_avx2",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_conv1d_compute_avx2",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "ck_audio_conv1d_job",
+    "output": "ck_audio_conv1d_job"
+  },
+  "inputs": [
+    {
+      "name": "job",
+      "dtype": "ck_audio_conv1d_job",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_job",
+      "dtype": "ck_audio_conv1d_job",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:job"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "audio_conv1d_compute_avx2",
+    "c_declaration": "void audio_conv1d_compute_avx2(const ck_audio_conv1d_job *job, void *unused);",
+    "sources": [
+      "src/kernels/audio_conv1d_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "job",
+        "cast": "const ck_audio_conv1d_job *",
+        "source": "activation:job",
+        "ports": [
+          "input:job",
+          "output:new_job"
+        ]
+      },
+      {
+        "name": "unused",
+        "source": "const:NULL"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_hooks_leaf_replay.py"
+    ],
+    "oracle": "Independent callback reference in tests/test_v8_hooks_leaf_replay.py::test_hooks_leaf[audio_conv1d_compute_avx2]"
+  }
+}

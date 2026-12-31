@@ -1,0 +1,178 @@
+{
+  "id": "attention_forward_chunk_head_major_gqa_flash_gemma4",
+  "op": "attention",
+  "operation_interface": "attention.attention_forward_chunk_head_major_gqa_flash_gemma4.v1",
+  "variant": "attention_forward_chunk_head_major_gqa_flash_gemma4",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_forward_chunk_head_major_gqa_flash_gemma4",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q_chunk",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "q_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out_chunk",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "q_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "q_tokens",
+    "kv_tokens",
+    "cache_capacity",
+    "head_dim",
+    "aligned_head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_forward_chunk_head_major_gqa_flash_gemma4",
+    "c_declaration": "void attention_forward_chunk_head_major_gqa_flash_gemma4(const float *q_chunk, const float *k_cache, const float *v_cache, float *out_chunk, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/attention_flash_true.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_chunk",
+        "cast": "const float *",
+        "source": "activation:q_chunk",
+        "ports": [
+          "input:q_chunk"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "cast": "const float *",
+        "source": "activation:k_cache",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "cast": "const float *",
+        "source": "activation:v_cache",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "out_chunk",
+        "cast": "float *",
+        "source": "output:out_chunk",
+        "ports": [
+          "output:out_chunk"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "q_tokens",
+        "source": "dim:q_tokens"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "dim:kv_tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:cache_capacity"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_leaf_replay.py"
+    ],
+    "oracle": "Independent attention reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[attention_forward_chunk_head_major_gqa_flash_gemma4]"
+  }
+}

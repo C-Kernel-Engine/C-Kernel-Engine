@@ -50,6 +50,9 @@ jobs:
           git show "$revision:$policy" > "$RUNNER_TEMP/ownership.py"
           printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/ownership-body.md"
           python3 -I -S "$RUNNER_TEMP/ownership.py" "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/ownership-body.md"
+          if ! cmp -s "$RUNNER_TEMP/ownership.py" "$policy"; then
+            python3 -I -S "$policy" "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/ownership-body.md"
+          fi
       - name: Test proposed policy
         run: python3 -m unittest discover -s tests -p test_graph_ownership.py
       - name: Install circuit dependencies

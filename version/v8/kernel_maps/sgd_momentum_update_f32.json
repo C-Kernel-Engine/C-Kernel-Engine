@@ -1,0 +1,151 @@
+{
+  "id": "sgd_momentum_update_f32",
+  "op": "sgd_momentum",
+  "operation_interface": "sgd_momentum.vector.fp32.v1",
+  "variant": "sgd_momentum_update_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "sgd_momentum_update_f32",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "grad",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "weight",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "velocity",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_weight",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:weight"
+    },
+    {
+      "name": "new_velocity",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:velocity"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "elements"
+  ],
+  "params": [],
+  "impl": {
+    "function": "sgd_momentum_update_f32",
+    "c_declaration": "void sgd_momentum_update_f32(const float *grad, float *weight, float *velocity, size_t numel, float lr, float momentum, float weight_decay);",
+    "sources": [
+      "src/kernels/optimizer_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "cast": "const float *",
+        "source": "activation:grad",
+        "ports": [
+          "input:grad"
+        ]
+      },
+      {
+        "name": "weight",
+        "cast": "float *",
+        "source": "activation:weight",
+        "ports": [
+          "input:weight",
+          "output:new_weight"
+        ]
+      },
+      {
+        "name": "velocity",
+        "cast": "float *",
+        "source": "activation:velocity",
+        "ports": [
+          "input:velocity",
+          "output:new_velocity"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:elements"
+      },
+      {
+        "name": "lr",
+        "source": "runtime:lr"
+      },
+      {
+        "name": "momentum",
+        "source": "runtime:momentum"
+      },
+      {
+        "name": "weight_decay",
+        "source": "runtime:weight_decay"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Independent vector and state comparison in tests/test_v8_provider_leaf_parity.py::test_generated_training_vector[sgd_momentum_update_f32]"
+  }
+}

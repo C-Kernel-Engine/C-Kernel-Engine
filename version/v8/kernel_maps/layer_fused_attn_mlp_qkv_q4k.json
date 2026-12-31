@@ -1,0 +1,453 @@
+{
+  "id": "layer_fused_attn_mlp_qkv_q4k",
+  "op": "fused_attention_mlp",
+  "operation_interface": "fused_attention_mlp.layer_fused_attn_mlp_qkv_q4k.v1",
+  "variant": "layer_fused_attn_mlp_qkv_q4k",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "layer_fused_attn_mlp_qkv_q4k",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q4_k",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "num_kv_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "seq_len",
+        "num_kv_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "residual_in",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "q_next",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_next",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_next",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "hidden_out",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "wo",
+      "dtype": "q4_k",
+      "shape": [
+        "embed_dim",
+        "num_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "rms_weight_mlp",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "w_gate",
+      "dtype": "q4_k",
+      "shape": [
+        "intermediate_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "w_up",
+      "dtype": "q4_k",
+      "shape": [
+        "intermediate_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "w_down",
+      "dtype": "q4_k",
+      "shape": [
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "rms_weight_attn",
+      "dtype": "fp32",
+      "shape": [
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wq_next",
+      "dtype": "q4_k",
+      "shape": [
+        "num_heads",
+        "head_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wk_next",
+      "dtype": "q4_k",
+      "shape": [
+        "num_kv_heads",
+        "head_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "wv_next",
+      "dtype": "q4_k",
+      "shape": [
+        "num_kv_heads",
+        "head_dim",
+        "embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "seq_len",
+    "embed_dim",
+    "intermediate_dim",
+    "num_heads",
+    "num_kv_heads",
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "layer_fused_attn_mlp_qkv_q4k",
+    "c_declaration": "void layer_fused_attn_mlp_qkv_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, float attn_scale, const void *wo, const float *rms_weight_mlp, const void *w_gate, const void *w_up, const void *w_down, const float *rms_weight_attn, const void *wq_next, const void *wk_next, const void *wv_next, const float *residual_in, int embed_dim, int intermediate_dim, int num_heads, int num_kv_heads, int head_dim, float eps, float *q_next, float *k_next, float *v_next, float *hidden_out);",
+    "sources": [
+      "src/kernels/fused/attention_mlp_fused.c",
+      "src/kernels/gemm_kernels_q4k.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "cast": "const float *",
+        "source": "activation:k_cache",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "cast": "const float *",
+        "source": "activation:v_cache",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "attn_scale",
+        "source": "runtime:attn_scale"
+      },
+      {
+        "name": "wo",
+        "cast": "const void *",
+        "source": "weight:wo",
+        "ports": [
+          "weight:wo"
+        ]
+      },
+      {
+        "name": "rms_weight_mlp",
+        "cast": "const float *",
+        "source": "weight:rms_weight_mlp",
+        "ports": [
+          "weight:rms_weight_mlp"
+        ]
+      },
+      {
+        "name": "w_gate",
+        "cast": "const void *",
+        "source": "weight:w_gate",
+        "ports": [
+          "weight:w_gate"
+        ]
+      },
+      {
+        "name": "w_up",
+        "cast": "const void *",
+        "source": "weight:w_up",
+        "ports": [
+          "weight:w_up"
+        ]
+      },
+      {
+        "name": "w_down",
+        "cast": "const void *",
+        "source": "weight:w_down",
+        "ports": [
+          "weight:w_down"
+        ]
+      },
+      {
+        "name": "rms_weight_attn",
+        "cast": "const float *",
+        "source": "weight:rms_weight_attn",
+        "ports": [
+          "weight:rms_weight_attn"
+        ]
+      },
+      {
+        "name": "wq_next",
+        "cast": "const void *",
+        "source": "weight:wq_next",
+        "ports": [
+          "weight:wq_next"
+        ]
+      },
+      {
+        "name": "wk_next",
+        "cast": "const void *",
+        "source": "weight:wk_next",
+        "ports": [
+          "weight:wk_next"
+        ]
+      },
+      {
+        "name": "wv_next",
+        "cast": "const void *",
+        "source": "weight:wv_next",
+        "ports": [
+          "weight:wv_next"
+        ]
+      },
+      {
+        "name": "residual_in",
+        "cast": "const float *",
+        "source": "activation:residual_in",
+        "ports": [
+          "input:residual_in"
+        ]
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:intermediate_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "q_next",
+        "cast": "float *",
+        "source": "output:q_next",
+        "ports": [
+          "output:q_next"
+        ]
+      },
+      {
+        "name": "k_next",
+        "cast": "float *",
+        "source": "output:k_next",
+        "ports": [
+          "output:k_next"
+        ]
+      },
+      {
+        "name": "v_next",
+        "cast": "float *",
+        "source": "output:v_next",
+        "ports": [
+          "output:v_next"
+        ]
+      },
+      {
+        "name": "hidden_out",
+        "cast": "float *",
+        "source": "output:hidden_out",
+        "ports": [
+          "output:hidden_out"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_fusion_leaf_replay.py"
+    ],
+    "oracle": "Independent fusion reference in tests/test_v8_fusion_leaf_replay.py::test_fusion_leaf[layer_fused_attn_mlp_qkv_q4k]"
+  }
+}

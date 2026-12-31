@@ -99,7 +99,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -109,5 +112,54 @@
       }
     ]
   },
-  "notes": "Embedding backward kernel map for v7 training IR."
+  "notes": "Embedding backward kernel map for v7 training IR.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token_ids",
+        "source": "activation:token_ids",
+        "cast": "const int32_t*"
+      },
+      {
+        "name": "token_count",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_token_embeddings",
+        "source": "output:d_token_embeddings",
+        "cast": "float*"
+      },
+      {
+        "name": "d_pos_embeddings",
+        "source": "output:d_pos_embeddings",
+        "cast": "float*"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "context_window",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "add_pos",
+        "source": "const:0"
+      }
+    ]
+  }
 }

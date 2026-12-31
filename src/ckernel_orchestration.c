@@ -878,6 +878,10 @@ void ck_qkv_project_head_major_backward(const float *d_q,
                                         int aligned_head_dim,
                                         int num_threads)
 {
+    /* The bias derivatives depend only on the upstream gradients. */
+    (void)bq;
+    (void)bk;
+    (void)bv;
     if (!d_q || !d_k || !d_v || !input || !wq || !wk || !wv ||
         !d_input || !d_wq || !d_bq || !d_wk || !d_bk || !d_wv || !d_bv || !scratch) {
         return;
@@ -1517,7 +1521,6 @@ void ck_layer_forward_rmsnorm_swiglu_decode_fused(const CKLayerForwardParams *p,
     float *ln2_row = p->ln2_out + token_slot * (size_t)aligned_D;
     float *proj_row = p->proj_tmp + token_slot * (size_t)aligned_D;
     float *residual_row = p->residual1 + token_slot * (size_t)aligned_D;
-    float *swiglu_row = p->swiglu_out + token_slot * (size_t)aligned_intermediate;
     float *mlp_row = p->mlp_out + token_slot * (size_t)aligned_D;
     float *out_row = p->output + token_slot * (size_t)aligned_D;
 

@@ -308,11 +308,35 @@ class ExecutionTest(unittest.TestCase):
                     gate.check(claim, base, commit())
                 path.unlink()
                 with self.assertRaises(ValueError):
-                    gate.check(
-                        "Execution: infrastructure unrelated maintenance",
-                        base,
-                        commit(),
-                    )
+                    gate.check("Execution: infrastructure unrelated maintenance", base, commit())
+
+    def test_link_migration_cannot_change_capability(self):
+        path = gate.DIRECTORY + "old.json"
+
+        def committed(command, *args):
+            if command == "merge-base":
+                return b"base"
+            if command == "ls-tree" and "-r" in args:
+                return f"100644 blob id\t{path}\0".encode()
+            if command == "diff":
+                return (path + "\0").encode()
+            if command == "ls-tree":
+                return b"100644 blob id"
+            raise AssertionError(command)
+
+        body = "Execution: infrastructure attach circuit identifiers"
+        before = partial()
+        linked = dict(before, circuit="tiny", related_circuits=["vision/test"])
+        with patch.object(gate, "git", committed):
+            with patch.object(gate, "read", side_effect=[before, linked]):
+                gate.check(body, "base", "head")
+            for prev, current in [(linked, dict(linked, circuit="other")),
+                                  (before, dict(linked, status="generated-e2e")),
+                                  (before, dict(linked, remaining="hidden")),
+                                  (before, dict(linked, stages=["encode"])),
+                                  (before, dict(linked, evidence={}))]:
+                with patch.object(gate, "read", side_effect=[prev, current]), self.assertRaises(ValueError):
+                    gate.check(body, "base", "head")
 
 
 class ExecutionOwnershipTests(unittest.TestCase):

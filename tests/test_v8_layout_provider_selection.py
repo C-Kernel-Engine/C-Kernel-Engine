@@ -287,6 +287,13 @@ int run_generated_layout(float *arena, int num_tokens) {{
         call_ir = build_ir.generate_ir_lower_3(lowered, "prefill")
         operation = call_ir["operations"][0]
         self.assertEqual(operation["kernel"], "layout_convert_token_to_head_f32")
+        self.assertEqual(operation["function"], "ck_layout_token_to_head_f32")
+        wrong = dict(lowered["operations"][0], kernel="layout_convert_head_to_token_f32")
+        with self.assertRaisesRegex(RuntimeError, "cannot implement"):
+            build_ir.generate_ir_lower_3({"config": {}, "operations": [wrong]}, "prefill")
+        wrong = dict(lowered["operations"][0], function="unrelated_function")
+        with self.assertRaisesRegex(RuntimeError, "LoweredIR carries"):
+            build_ir.generate_ir_lower_3({"config": {}, "operations": [wrong]}, "prefill")
         self.assertEqual(
             operation["resolved_physical_execution"]["layout_conversion"]["to_layout"],
             "head_major_contiguous",
