@@ -17,6 +17,11 @@ behind the C session ABI shared with the native C worker.
 
 ## Native C worker
 
+Use [the model release guide](../docs/site/serving.html#native-release) for
+`make ck-host-release-v8`. It packages the existing model-specific IR report
+inside the worker and stages the read-only C ZeroMQ adapter separately.
+Use `make stage-host-release-v8 CK_HOST_DIR=...` for a completed host bundle.
+
 Build with `make ck-host-v8` and run `make test-native-responses-v8` with
 libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.

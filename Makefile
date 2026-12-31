@@ -5904,6 +5904,17 @@ ck-host-bundle-v8: ck-host-v8
 	install -m 755 "$(BUILD_DIR)/ck-host-v8" "$(CK_HOST_DIR)/ck-host-v8"
 	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
 
+# Publish independent worker and read-only control contexts beside the compiled run.
+.PHONY: ck-host-release-v8 stage-host-release-v8
+ck-host-release-v8: ck-host-bundle-v8
+	@$(MAKE) --no-print-directory stage-host-release-v8
+
+stage-host-release-v8:
+	@test -n "$(CK_HOST_DIR)" || { echo 'Set CK_HOST_DIR to a completed bundle' >&2; exit 2; }
+	@$(MAKE) --no-print-directory -C server/control node-adapter
+	cd "$(CK_HOST_DIR)" && sha256sum -c SHA256SUMS
+	$(PYTHON) -m server.native.stage_worker --host "$(BUILD_DIR)/ck-host-v8" --bundle "$(CK_HOST_DIR)"
+
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
 .PHONY: test-native-responses-v8
 test-native-responses-v8: ck-host-v8

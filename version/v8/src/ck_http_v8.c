@@ -1381,7 +1381,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return host->identity[0] ? reply(c, 200, host->identity) :
             reply(c, 404, "{\"error\":\"identity unavailable\"}");
     if (!strcmp(method, "GET") && (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
-        return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true}");
+        return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true,\"ready\":true}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
         return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\"}");
     if (host->session && !strncmp(path, "/v1/responses/", 14))
