@@ -20,7 +20,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from strict_json_v8 import load_unique_json
 from validate_circuit_interfaces_v8 import (
-    CircuitInterfaceError,
+    CircuitInterfaceError, QKV_PROJECTIONS, resolve_split_outputs,
     resolve_template_graph_slots,
 )
 
@@ -150,6 +150,8 @@ def audit_template_explicit_edges(template: dict[str, Any]) -> dict[str, Any]:
                         prefix += f".{phase}"
                     try:
                         graph_slots = resolve_template_graph_slots(item, phase or "prefill")
+                        if op == "qkv_proj":
+                            resolve_split_outputs(item, list(QKV_PROJECTIONS.values()))
                     except CircuitInterfaceError as exc:
                         missing.append(f"{prefix}: {exc.summary}: {exc.detail}")
                         continue

@@ -164,6 +164,7 @@ typedef struct {
     const char *task;
     bool timestamps;
     const char *prompt_once;
+    const char *prompt_file;
     const char *prompt_tokens_csv;
     const char *prompt_tokens_file;
     bool reject_prompt_token_truncation;
@@ -612,6 +613,7 @@ static bool read_file_text(const char *path, char **out_buf, size_t *out_len) {
     if (!buf) { fclose(f); return false; }
     size_t got = fread(buf, 1, (size_t)sz, f);
     fclose(f);
+    if (got != (size_t)sz) { free(buf); return false; }
     buf[got] = '\0';
     *out_buf = buf;
     if (out_len) *out_len = got;
@@ -5162,6 +5164,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --timestamps            Request timestamp-token generation when supported\n");
     fprintf(stderr, "  --require-generated-abi Accepted for compatibility. Always enforced.\n");
     fprintf(stderr, "  --synthetic-prefix-tokens N  Use N zero prefix rows with ck_model_forward_mixed\n");
+    fprintf(stderr, "  --prompt-file PATH      Read one text prompt including embedded newlines\n");
     fprintf(stderr, "  --prompt, -p TEXT       Run single prompt (non-interactive)\n");
     fprintf(stderr, "  --memory                Replay complete text REPL turns through the generated formatter\n");
     fprintf(stderr, "  -mli, --multiline-input Accept pasted multiline turns; submit with /send or /\n");
@@ -5282,6 +5285,9 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
             opt->synthetic_prefix_tokens = atoi(argv[++i]);
         } else if ((!strcmp(arg, "--prompt") || !strcmp(arg, "-p")) && i + 1 < argc) {
             opt->prompt_once = argv[++i];
+        } else if (!strcmp(arg, "--prompt-file") && i + 1 < argc) {
+            opt->prompt_file = argv[++i];
+            opt->reject_prompt_token_truncation = true;
         } else if (!strcmp(arg, "--memory")) {
             opt->memory = true;
         } else if (!strcmp(arg, "--multiline-input") || !strcmp(arg, "-mli")) {
@@ -5361,6 +5367,11 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
     }
 
     /* Auto-discover model if --model specified or model name given as positional arg */
+    if (opt->prompt_file && (opt->prompt_once || opt->prompt_tokens_csv || opt->prompt_tokens_file ||
+                             opt->bridge_report_path || opt->audio_path)) {
+        fprintf(stderr, "Error: --prompt-file requires exclusive text input\n");
+        return false;
+    }
     if (opt->prompt_once && (opt->prompt_tokens_csv || opt->prompt_tokens_file)) {
         fprintf(stderr, "Error: use either --prompt or an explicit prompt-token input, not both\n");
         return false;
@@ -6649,7 +6660,8 @@ int main(int argc, char **argv) {
     if (!parse_args(argc, argv, &opt, bundle ? lib : NULL, weights, manifest)) {
         return 1;
     }
-    if (opt.memory && (asr || opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
+    if (opt.memory && (asr || opt.prompt_once || opt.prompt_file ||
+                       opt.prompt_tokens_csv || opt.prompt_tokens_file ||
                        opt.no_chat_template || opt.audio_path || opt.image_tensor_f32_path ||
                        opt.bridge_report_path || opt.encoder_lib_path)) {
         fprintf(stderr, "Error: --memory requires an interactive text chat template\n");
@@ -6657,7 +6669,7 @@ int main(int argc, char **argv) {
     }
     if (asr) {
         if (opt.encoder_lib_path || opt.encoder_weights_path || opt.encoder_manifest_path ||
-            opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
+            opt.prompt_file || opt.prompt_once || opt.prompt_tokens_csv || opt.prompt_tokens_file ||
             opt.bridge_report_path || opt.image_tensor_f32_path) return 1;
         opt.encoder_lib_path = enc_lib;
         opt.encoder_weights_path = enc_weights;
@@ -6775,6 +6787,17 @@ int main(int argc, char **argv) {
         }
         free(file_tokens);
         run_rc = run_token_ids(&api, &opt, ids, id_count, id_count);
+    } else if (opt.prompt_file) {
+        char *text = NULL;
+        size_t len = 0;
+        if (!read_file_text(opt.prompt_file, &text, &len) || !len || len >= INT_MAX ||
+            memchr(text, 0, len)) {
+            fprintf(stderr, "Error: invalid or unreadable --prompt-file\n");
+            run_rc = 1;
+        } else {
+            run_rc = run_prompt(&api, &opt, text);
+        }
+        free(text);
     } else if (opt.prompt_once) {
         run_rc = run_prompt(&api, &opt, opt.prompt_once);
     } else {
