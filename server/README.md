@@ -69,6 +69,11 @@ CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
 for API limits, cancellation, storage and deployment boundaries. Use a [verified native tool protocol](#check-tool-prompt-parity-before-debugging-generation) for tool dialogs. Keep Python available for unsupported templates, modalities and schedules.
 
+For transcription, WAV synthesis and OCR, see the [native media migration guide](../docs/site/serving.html#native-media).
+Check the worker's `GET /v1/models/local` response for the `cke_media` contract.
+Use `--asr PAIR --server`, `--tts PACKAGE --server` or `--reader PACKAGE --server`.
+For multiple Whisper pairs, use `--asr-catalog FILE --server`. Check `cke_media.stream_endpoint` for natural speech streaming.
+
 ### Restore a resident branch point
 
 Use a single serial resident slot with a generated sequence checkpoint
