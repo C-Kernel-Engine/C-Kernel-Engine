@@ -4,11 +4,18 @@ runs:
   using: composite
   steps:
     - name: Setup Python
+      if: runner.environment == 'github-hosted'
       uses: actions/setup-python@v5
       with:
         python-version: '3.11'
 
+    - name: Verify preinstalled Doxygen
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: doxygen --version
+
     - name: Install Doxygen
+      if: runner.environment == 'github-hosted'
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y doxygen
 

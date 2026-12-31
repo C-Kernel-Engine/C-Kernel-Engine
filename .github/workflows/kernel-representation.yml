@@ -10,15 +10,11 @@ permissions:
 jobs:
   kernel-coverage:
     name: Kernel sources, maps and circuit declarations
-    # The administrator opts in an exact PR/base/head tuple. Reruns fall back to hosted capacity.
+    # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
-      ${{ github.event_name == 'pull_request' && github.run_attempt == '1' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.user.login == 'antshiv' && github.actor == 'antshiv' &&
-          contains(fromJSON(vars.CKE_RYZEN_REVISIONS || '[]'),
-                   format('{0}:{1}:{2}', github.event.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha)) &&
-          format('cke-ryzen-{0}', github.run_id) ||
-          'ubuntu-latest' }}
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:

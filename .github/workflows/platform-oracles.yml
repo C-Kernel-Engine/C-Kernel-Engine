@@ -25,7 +25,10 @@ permissions:
 
 jobs:
   replay:
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-24.04' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -50,15 +53,38 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.11'
       - name: Install pinned CPU oracle and MKL
+        if: runner.environment == 'github-hosted'
         run: |
           python -m pip install -c ${{ matrix.constraints }} torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install numpy pytest jsonschema mkl-devel==2026.0.0
+      - name: Verify preinstalled platform versions and oneDNN source revision
+        if: runner.environment == 'self-hosted'
+        run: |
+          case "${{ matrix.tag }}" in
+            3.7.1) prefix=$CKE_PY_37; root=$CKE_DNNL_37 ;;
+            3.12) prefix=$CKE_PY_312; root=$CKE_DNNL_312 ;;
+            *) exit 1 ;;
+          esac
+          strings "$root/lib/libdnnl.so" | grep -Fx '${{ matrix.revision }}'
+          "$prefix/bin/python" - <<'PY'
+          import torch, sys
+          from importlib.metadata import version
+          from pathlib import Path
+          assert sys.version_info[:2] == (3, 11) and torch.version.cuda is None
+          assert "torch==" + torch.__version__.split("+")[0] in Path("${{ matrix.constraints }}").read_text().splitlines()
+          assert version("mkl-devel") == "2026.0.0"
+          PY
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          mkdir -p build
+          ln -s "$root" "$DNNL_ROOT"
       - name: Keep the AMX flash reference on its declared PyTorch release
         run: bash scripts/setup_flash_oracle.sh
       - name: Build pinned OpenMP oneDNN with native BF16 dispatch
+        if: runner.environment == 'github-hosted'
         run: |
           git clone --depth 1 --branch v${{ matrix.tag }} https://github.com/uxlfoundation/oneDNN.git build/onednn-src
           test "$(git -C build/onednn-src rev-parse HEAD)" = '${{ matrix.revision }}'
@@ -95,7 +121,10 @@ jobs:
 
   evidence:
     needs: replay
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
         with:

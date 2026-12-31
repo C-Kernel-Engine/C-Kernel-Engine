@@ -2,7 +2,6 @@ name: Change Metadata
 
 on:
   pull_request:
-    branches: [main]
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -10,7 +9,11 @@ permissions:
 
 jobs:
   metadata:
-    runs-on: ubuntu-latest
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     outputs:
       documentation: ${{ steps.scope.outputs.documentation }}
       node: ${{ steps.scope.outputs.node }}
@@ -20,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Resolve the PR comparison from the checked-out merge
         env:
@@ -84,11 +88,16 @@ jobs:
 
   dsl-ad-hoc:
     name: DSL ad hoc code check
-    runs-on: ubuntu-latest
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Resolve the PR comparison from the checked-out merge
         env:
@@ -104,10 +113,21 @@ jobs:
           test "$base" = "$(git rev-parse --verify "$base^{commit}")"
           echo "BASE_SHA=$base" >> "$GITHUB_ENV"
           echo "HEAD_SHA=$PR_HEAD" >> "$GITHUB_ENV"
+      - name: Verify preinstalled schema dependencies
+        if: runner.environment == 'self-hosted'
+        run: |
+          python3 - <<'PY'
+          import sys, numpy, jsonschema
+          from importlib.metadata import version
+          assert sys.version_info[:2] == (3, 11)
+          assert tuple(map(int, version("jsonschema").split(".")[:2])) >= (4, 18)
+          PY
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.11'
       - name: Install compiler schema validator
+        if: runner.environment == 'github-hosted'
         run: python3 -m pip install -c .github/requirements-nightly-constraints.txt 'jsonschema>=4.18'
       - name: Check production server routing boundaries
         run: python3 -m unittest discover -s server/tests -p test_serving_boundaries.py
@@ -121,7 +141,11 @@ jobs:
   documentation:
     needs: metadata
     if: needs.metadata.outputs.documentation == 'success'
-    runs-on: ubuntu-latest
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -147,7 +171,11 @@ jobs:
   validate:
     needs: [metadata, documentation, node, gradients, platform]
     if: always()
-    runs-on: ubuntu-latest
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     steps:
       - name: Require metadata and all applicable PR checks
         env:
