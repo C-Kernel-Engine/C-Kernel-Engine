@@ -1,0 +1,315 @@
+<!-- TITLE: What ran on the shared circuits -->
+<h1>What ran on the shared circuits</h1>
+<h2>Inspect the architecture probes without weights</h2>
+<p>These small fixtures use the checkpoint builders with two layers. The export gate checks their graph hashes and registered reductions. It does not test publisher weights or certify a deployed service.</p>
+<pre><code class="language-sh">python version/v8/scripts/export_diagnostic_circuit_v8.py --name gpt2_forward
+python version/v8/scripts/export_diagnostic_circuit_v8.py --name gpt_neox_decode
+python version/v8/scripts/export_diagnostic_circuit_v8.py --name relative_encoder
+</code></pre>
+<p>The five new BERT profiles are in <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2032">#2032</a>, stacked on <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2031">#2031</a>. The remaining work in this document is a local follow-up to #2032. Use <a href="bert-embeddings.html">the encoder guide</a> for the thirteen BERT profiles and the twenty pinned configuration records added to <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/regression/family_targets.json">family_targets.json</a> for architecture screening.</p>
+<h2>Earlier mixed GGUF comparisons</h2>
+<p>These historical comparisons used the shared Llama circuit. The dedicated circuits in the native release section have a separate serving check. The CPU was an i7-14700T, using four CKE threads, context 256, a fixed eight-token request and a second request with the native prompt IDs from “What is 2 + 3?”. The two schedules were batched prefill and sequential decode. Each check compares the first output logit vector against the same GGUF and token IDs in llama.cpp at c92e806d1c81091c9035edce99c35374da1b465e. CKE repeated each case twice with identical logits. Passing requires top-1 agreement and at least half the top 16 in common. The maximum absolute differences are reported separately. Passing here says nothing about subsequent generated tokens, long context or server behavior.</p>
+<table class="table">
+<thead>
+<tr>
+<th>Checkpoint</th>
+<th style="text-align:right">Q4_K</th>
+<th style="text-align:right">Q5_0</th>
+<th style="text-align:right">Q6_K</th>
+<th style="text-align:right">Q8_0</th>
+<th style="text-align:right">Additional prepared MiB</th>
+<th style="text-align:right">Passing checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SmolLM2 135M</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">136</td>
+<td style="text-align:right">14</td>
+<td style="text-align:right">15</td>
+<td style="text-align:right">7.9</td>
+<td style="text-align:right">4/4</td>
+</tr>
+<tr>
+<td>SmolLM2 360M</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">144</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">17</td>
+<td style="text-align:right">21.8</td>
+<td style="text-align:right">4/4</td>
+</tr>
+<tr>
+<td>SmolLM2 1.7B</td>
+<td style="text-align:right">120</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">25</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">754.3</td>
+<td style="text-align:right">3/4</td>
+</tr>
+<tr>
+<td>Llama 3.2 1B</td>
+<td style="text-align:right">80</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">17</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">461.0</td>
+<td style="text-align:right">4/4</td>
+</tr>
+<tr>
+<td>Llama 3.2 3B</td>
+<td style="text-align:right">140</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">29</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">1344.5</td>
+<td style="text-align:right">4/4</td>
+</tr>
+<tr>
+<td>TinyLlama Chat 1.1B</td>
+<td style="text-align:right">113</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">21</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">470.9</td>
+<td style="text-align:right">4/4</td>
+</tr>
+</tbody>
+</table>
+<p>The four storage columns count packed entries in the converted manifests. The prepared bytes come from the runtime prefill preparation log and exclude the rest of the process. The Q4_K_M label alone cannot predict the mix. For SmolLM2 135M and 360M, Q5_0 accounts for most packed entries. The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/llama_mixed_probes.json">report</a> records the GGUF revisions, hashes, actual template digests, token IDs and errors.</p>
+<p>SmolLM2 1.7B selected 34 against 504 on the 38-token sequential request. Top-16 overlap was 14/16 and the largest absolute logit difference was 1.9552. Both implementations chose 504 in batched mode. Replay that case with a layerwise trace before optimizing the projections. The 135M completion was cut off after twelve tokens without a final answer. TinyLlama originally sent eight raw prompt IDs and immediately emitted EOS. Its circuit now selects a role-tag declaration by the publisher template digest. Native formatting matched Jinja with and without a system message. The new response began with the right answer and continued beyond it.</p>
+<h2>Evidence for the twenty architecture targets</h2>
+<table class="table">
+<thead>
+<tr>
+<th>Architecture</th>
+<th>Deepest verification in this change</th>
+<th>Open work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BERT</td>
+<td>13 profiles, FP32 and BF16 projections, padded batch vs individual unpadded calls</td>
+<td>Retrieval, longer inputs and serving</td>
+</tr>
+<tr>
+<td>GPT-2</td>
+<td>Original GPT-2 and DistilGPT2 FP32 prefill, 7/7 top-1 each, max errors 0.00011444 and 0.00006867</td>
+<td>Cached decode and tokenization</td>
+</tr>
+<tr>
+<td>GPT-NeoX</td>
+<td>Pythia-70M FP32 cached decode, 12/12 top-1, 603648 logits, max error 0.004883</td>
+<td>Larger Pythia and mixed precision</td>
+</tr>
+<tr>
+<td>Phi-3</td>
+<td>Mini 4K Instruct Q4_K_M generated chat and coding replies</td>
+<td>Investigate first-token ranking differences on fixed inputs</td>
+</tr>
+<tr>
+<td>SmolLM3</td>
+<td>3B Q4_K_M generated chat, 27 rotary and nine non-rotary layers per phase</td>
+<td>Wider tokenizer and long-context comparisons</td>
+</tr>
+<tr>
+<td>Nomic BERT</td>
+<td>Generated split rotary component with 12 heads, dimension 64 and base 1000</td>
+<td>Gated block and retrieval readout</td>
+</tr>
+<tr>
+<td>ModernBERT</td>
+<td>Generated local and global attention visibility at radius 64 on 135 positions</td>
+<td>Stitch schedule with local and global RoPE</td>
+</tr>
+<tr>
+<td>MPNet</td>
+<td>all-mpnet-base-v2 FP32 generated normalized embedding, 13 unpadded tokens, max error 1.58e-7</td>
+<td>Dynamic lengths and padding</td>
+</tr>
+<tr>
+<td>Falcon</td>
+<td>Causal ALiBi component checked against Transformers scaled bias</td>
+<td>RW-1B block, other variants need separate MQA checks</td>
+</tr>
+<tr>
+<td>Granite</td>
+<td>Generated 0.22 branch scaling before residual addition</td>
+<td>Embedding, attention and output scaling together</td>
+</tr>
+<tr>
+<td>OLMo</td>
+<td>Generated identity-affine LayerNorm at width 2048</td>
+<td>Full weight map and tied head</td>
+</tr>
+<tr>
+<td>StableLM</td>
+<td>Generated split rotation on 16 of 64 lanes with suffix preservation</td>
+<td>QKV biases and layer composition</td>
+</tr>
+<tr>
+<td>StarCoder</td>
+<td>Generated 12-query-head, single-KV-head causal attention</td>
+<td>Packed projections and learned positions</td>
+</tr>
+<tr>
+<td>StarCoder2</td>
+<td>Generated reduced sliding window and 4096-key range boundary check</td>
+<td>Full-window execution and checkpoint import</td>
+</tr>
+<tr>
+<td>BLOOM</td>
+<td>Generated biased attention checked with reference ALiBi slopes</td>
+<td>Packed heads and embedding normalization</td>
+</tr>
+<tr>
+<td>MPT</td>
+<td>Generated attention checked with Transformers MPT bias including non-power-of-two head count</td>
+<td>Fused projection import and full block</td>
+</tr>
+<tr>
+<td>T5</td>
+<td>Causal and bidirectional bucket tables for 257 positions matched Transformers</td>
+<td>Encoder, decoder and cross-attention stitching</td>
+</tr>
+<tr>
+<td>Mamba</td>
+<td>Three existing SSM convolution parity tests</td>
+<td>Selective state recurrence and checkpoint binding</td>
+</tr>
+<tr>
+<td>Mamba2</td>
+<td>Eleven existing reference tests, including selective update</td>
+<td>Full checkpoint execution</td>
+</tr>
+<tr>
+<td>RWKV7</td>
+<td>Existing recurrent decode oracle, provider and memory tests</td>
+<td>Publisher checkpoint replay and long-state qualification</td>
+</tr>
+</tbody>
+</table>
+<p>All twenty configuration files matched their pinned hashes. Configuration inspection and component tests leave the full checkpoint unqualified. The new graphs use existing numerical providers. No changes to IR lowering, the planners, C emission or model-specific server dispatch were required. None of these results qualifies training.</p>
+<h2>Reproduction</h2>
+<p>Run from the repository root. Use the same GGUF for conversion and reference and point CK_LLAMA_CPP_ROOT at a built llama.cpp checkout. A fresh run directory avoids reuse of an older template. The opt-in replay uses the recorded IDs so formatting can be checked independently.</p>
+<pre><code class="language-sh">export CK_NUM_THREADS=4 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export CK_Q4_K_M_RUN=&quot;$PWD/build/llama-probe&quot;
+export CK_MIXED_GGUF=/path/to/pinned.gguf
+export CK_LLAMA_CPP_ROOT=/path/to/llama.cpp
+python version/v8/scripts/ck_run_v8.py run &quot;$CK_MIXED_GGUF&quot; --run &quot;$CK_Q4_K_M_RUN&quot; \
+  --force-convert --context-len 256 --prompt 'What is 2 + 3?' --temperature 0 --max-tokens 12 \
+  --token-trace-json &quot;$PWD/build/prompt.json&quot;
+python -m pytest -q tests/test_v8_mixed_decoder_replay.py
+# For the role-tag TinyLlama checkpoint only
+CK_ROLE_TAG_RUN=&quot;$CK_Q4_K_M_RUN&quot; python -m pytest -q tests/test_v8_role_tag_chat.py
+</code></pre>
+<p>The opt-in cases below consume local SafeTensors directories. The MPNet profile also uses tokenizer.json and 1_Pooling/config.json. Python supplies import and independent oracle execution. The generated numerical entries consume token IDs.</p>
+<pre><code class="language-sh">CK_GPT2_CHECKPOINT=/path/to/gpt2 python -m pytest -q tests/test_v8_gpt2_forward.py
+CK_PYTHIA_70M_CHECKPOINT=/path/to/pythia-70m python -m pytest -q tests/test_v8_gpt_neox.py
+CK_MPNET_CHECKPOINT=/path/to/all-mpnet-base-v2 python -m pytest -q tests/test_v8_mpnet_encoder.py
+python -m pytest -q tests/test_v8_attention_positions.py tests/test_v8_phi3_smollm3_gguf.py
+python unittest/test_ssm_conv.py
+python unittest/test_mamba2_reference.py
+python -m pytest -q tests/test_v8_rwkv7_decode_oracle.py tests/test_v8_rwkv7_context_memory_invariance.py tests/test_v8_rwkv7_providers.py
+</code></pre>
+<h2>Conversation smoke test</h2>
+<p>Build with <code>--resolve-serving --context-len 1024</code> and run
+<code>python -m tests.v8_conversation_probe RUN_DIR replies.json</code>.
+Inspect the streamed text on both turns for relevance, repetition and abrupt
+cutoff. The follow-up sends the previous reply as history. Completion alone
+does not measure factual accuracy or numerical parity.</p>
+<h2>Native checkpoint releases</h2>
+<p>Each of the twelve text circuits in the table contains the publisher Jinja
+under <code>serving.chat_template</code> and a matching digest and native formatting
+contract. The importer checks the original bytes. The compiler reads the
+selected circuit and verifies the staged Jinja again before emitting the
+formatter. The native worker uses that generated C. The template comparison
+covers plain text, one previous turn and an optional system message where
+the publisher accepts one. Tools, arbitrary whitespace, custom reasoning
+controls and multimodal inputs require separate qualification.</p>
+<table class="table">
+<thead>
+<tr>
+<th>Publisher checkpoint</th>
+<th>Circuit JSON under version/v8/circuits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SmolLM2 135M Instruct</td>
+<td>smollm2_135m_instruct.json</td>
+</tr>
+<tr>
+<td>SmolLM2 360M Instruct</td>
+<td>smollm2_360m_instruct.json</td>
+</tr>
+<tr>
+<td>SmolLM2 1.7B Instruct</td>
+<td>smollm2_1_7b_instruct.json</td>
+</tr>
+<tr>
+<td>SmolLM3 3B</td>
+<td>smollm3.json</td>
+</tr>
+<tr>
+<td>Llama 3.2 1B Instruct</td>
+<td>llama32_1b_instruct.json</td>
+</tr>
+<tr>
+<td>Llama 3.2 3B Instruct</td>
+<td>llama32_3b_instruct.json</td>
+</tr>
+<tr>
+<td>TinyLlama 1.1B Chat</td>
+<td>tinyllama_1_1b_chat.json</td>
+</tr>
+<tr>
+<td>Phi-3 Mini 4K Instruct</td>
+<td>phi3_mini_4k_instruct.json</td>
+</tr>
+<tr>
+<td>Mistral 7B Instruct v0.3</td>
+<td>mistral_7b_instruct_v03.json</td>
+</tr>
+<tr>
+<td>Ministral 3 3B Instruct 2512</td>
+<td>ministral3_3b_instruct.json</td>
+</tr>
+<tr>
+<td>Yi 1.5 6B Chat</td>
+<td>yi_1_5_6b_chat.json</td>
+</tr>
+<tr>
+<td>Nanbeige 4.1 3B</td>
+<td>nanbeige41_3b.json</td>
+</tr>
+</tbody>
+</table>
+<p>Set <code>CIRCUIT_JSON</code> to the matching file above. The check compares the full manifest circuit and the staged Jinja bytes against this file before starting the server. Use a new output directory for each model. The existing release target builds
+the worker and read-only discovery adapter. Python here runs the compiler,
+test client and reference checks. Both deployed processes run with an empty
+executable search path.</p>
+<pre><code class="language-sh">make ck-host-release-v8 CK_HOST_MODEL=&quot;$GGUF&quot; CK_HOST_DIR=&quot;$RUN_DIR&quot;
+python -m tests.v8_native_release_probe &quot;$RUN_DIR&quot; reply.json --expect-circuit &quot;$CIRCUIT_JSON&quot;
+python -m tests.v8_conversation_probe &quot;$RUN_DIR&quot; stream.json --limit 128
+python -m pytest -q tests/test_v8_phi3_smollm3_gguf.py
+</code></pre>
+<p>Check the returned text as well as HTTP and discovery status. Nonempty output
+can end inside a reasoning block. A successful stop does not prove the advice
+is accurate. The C adapter checks availability and does not generate text.</p>
+<h2>Real low-bit projection replay</h2>
+<p>The six rows of metadata in <code>version/v8/reports/low_bit_row_sources.json</code>
+identify the source revision, shard, byte offset, span and digest for five
+complete weight rows per case. Supply either the original GGUF files by
+basename or the extracted spans named by their SHA-256. No weights are
+included. Each test lowers a checked projection and compares 15 FP32 outputs
+with GGML dequantization followed by an independent FP64 matrix product.</p>
+<pre><code class="language-sh">CK_GGUF_ROW_DIR=&quot;$SAMPLES&quot; CK_Q3_K_GGML_BASE=&quot;$GGML_BASE&quot; \
+  python -m pytest -q tests/test_v8_checkpoint_rows.py
+</code></pre>
+<p>These projections exercise Kimi-VL A3B, Laguna-S, Laguna-XS and DeepSeek V4
+Flash. They do not exercise expert routing, full attention, a tokenizer or
+an entire decoder. Keep them outside the served checkpoint count.</p>
