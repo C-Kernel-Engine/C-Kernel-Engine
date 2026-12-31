@@ -20,23 +20,32 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Resolve the PR comparison from the checked-out merge
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # The event base can predate main commits already merged into the PR.
+          # Verify both parents before excluding any shared history.
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          git merge-base --is-ancestor "$EVENT_BASE" HEAD^1
+          base=$(git merge-base --all HEAD^1 "$PR_HEAD")
+          test "$base" = "$(git rev-parse --verify "$base^{commit}")"
+          echo "BASE_SHA=$base" >> "$GITHUB_ENV"
+          echo "HEAD_SHA=$PR_HEAD" >> "$GITHUB_ENV"
+
       - name: Preserve PR body
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
 
       - name: Validate PR and commit handoffs
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 scripts/validate_change_metadata.py pr --body-file "$RUNNER_TEMP/pr-body.md"
           python3 scripts/validate_change_metadata.py commits --base "$BASE_SHA" --head "$HEAD_SHA"
 
       - name: Check generated C execution boundary
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -m unittest tests.test_execution_boundary
           python3 scripts/check_execution_boundary.py "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/pr-body.md"
@@ -59,16 +68,11 @@ jobs:
       - name: Check new external runtime performance evidence
         env:
           CK_PERF_ALLOWED_SIGNERS: ${{ vars.CK_PERF_ALLOWED_SIGNERS }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -m unittest tests.test_external_runtime_evidence
           python3 scripts/check_external_runtime_evidence.py "$BASE_SHA" "$HEAD_SHA"
 
       - name: Reject new OpenMP dependencies
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -m unittest discover -s tests -p test_openmp_policy.py
           python3 scripts/check_openmp_policy.py "$BASE_SHA" "$HEAD_SHA"
@@ -94,6 +98,21 @@ jobs:
           assert sys.version_info[:2] == (3, 11)
           assert tuple(map(int, version("jsonschema").split(".")[:2])) >= (4, 18)
           PY
+
+      - name: Resolve the PR comparison from the checked-out merge
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # The event base can predate main commits already merged into the PR.
+          # Verify both parents before excluding any shared history.
+          test "$(git rev-parse HEAD^2)" = "$PR_HEAD"
+          git merge-base --is-ancestor "$EVENT_BASE" HEAD^1
+          base=$(git merge-base --all HEAD^1 "$PR_HEAD")
+          test "$base" = "$(git rev-parse --verify "$base^{commit}")"
+          echo "BASE_SHA=$base" >> "$GITHUB_ENV"
+          echo "HEAD_SHA=$PR_HEAD" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         if: runner.environment == 'github-hosted'
         with:
@@ -104,9 +123,6 @@ jobs:
       - name: Check production server routing boundaries
         run: python3 -m unittest discover -s server/tests -p test_serving_boundaries.py
       - name: Audit compiler policy and publish change counts
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -m unittest tests.test_bringup_footprint
           python3 scripts/report_bringup_footprint.py "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
