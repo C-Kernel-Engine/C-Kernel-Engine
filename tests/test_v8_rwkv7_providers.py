@@ -107,3 +107,56 @@ def test_channelmix(engine, dtype):
                   scratch, ct.c_size_t(scratch.numel()), status=True) == 0
     check(out, expected)
     assert torch.equal(previous, x)
+
+
+@pytest.mark.parametrize("provider", [
+    "rwkv7_channelmix_decode_bf16",
+    "rwkv7_channelmix_decode_f32",
+    "rwkv7_kk_factor_f32",
+    "rwkv7_lora_gates_f32",
+    "rwkv7_norm_kk_f32",
+    "rwkv7_scale_k_f32",
+    "rwkv7_time_mix_shifts_f32",
+    "rwkv7_vgate_produce_f32",
+    "rwkv7_vgate_vmix_f32",
+    "rwkv7_wkv_decode_f32",
+])
+def test_generated_decode(tmp_path, provider):
+    """Run the same Torch oracles through the map's generated C entry point."""
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import numpy as np
+    from scripts.check_kernel_source_abi import signature
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from tests.test_v8_rwkv7_decode_oracle import FIXTURE, Rwkv7DecodeOracleTest
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    path = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps" / (provider + ".json")
+    kernel = json.loads(path.read_text())
+    impl = kernel["impl"]
+    symbol = impl["function"]
+    params = []
+    bindings = {p["name"]: (p["type"], None) for p in signature(symbol, impl["c_declaration"])[1]}
+    call, _ = _provider_call("step", provider, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_step", "params": params}, [call],
+        mode="decode", provider_warnings="report")
+    runtime = SimpleNamespace(**{symbol: run})
+    if "channelmix" in provider:
+        test_channelmix(runtime, provider.split("_")[-1])
+    elif "norm_kk" in provider:
+        oracle = Rwkv7DecodeOracleTest()
+        oracle.fn = runtime
+        oracle.test_norm_kk_independent_heads()
+    elif "wkv_decode" in provider:
+        for case in json.loads(FIXTURE.read_text())["cases"]:
+            state, output = Rwkv7DecodeOracleTest().run_wkv(runtime, case)
+            np.testing.assert_allclose(state, case["state_out"], atol=5e-5, rtol=0)
+            np.testing.assert_allclose(output, case["y"], atol=5e-5, rtol=0)
+    else:
+        checks = {"rwkv7_kk_factor_f32": test_key_factor, "rwkv7_lora_gates_f32": test_lora_gates,
+                  "rwkv7_scale_k_f32": test_scale_key, "rwkv7_time_mix_shifts_f32": test_shifts,
+                  "rwkv7_vgate_produce_f32": test_produce, "rwkv7_vgate_vmix_f32": test_mix}
+        checks[provider](runtime)

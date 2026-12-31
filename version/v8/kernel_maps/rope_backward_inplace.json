@@ -1,0 +1,156 @@
+{
+  "id": "rope_backward_inplace",
+  "op": "rope_backward",
+  "operation_interface": "rope_backward.x_full_dense.fp32.v1",
+  "variant": "x_full_dense_fp32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "rope_backward_inplace",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_x",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cos_cache",
+      "dtype": "fp32",
+      "shape": [
+        "pos_offset + num_tokens",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "sin_cache",
+      "dtype": "fp32",
+      "shape": [
+        "pos_offset + num_tokens",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_d_x",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:d_x"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "pos_offset"
+  ],
+  "params": [],
+  "impl": {
+    "function": "rope_backward_inplace",
+    "c_declaration": "void rope_backward_inplace(float *d_x, const float *cos_cache, const float *sin_cache, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset);",
+    "sources": [
+      "src/kernels/rope_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_x",
+        "cast": "float *",
+        "source": "activation:d_x",
+        "ports": [
+          "input:d_x",
+          "output:new_d_x"
+        ]
+      },
+      {
+        "name": "cos_cache",
+        "cast": "const float *",
+        "source": "activation:cos_cache",
+        "ports": [
+          "input:cos_cache"
+        ]
+      },
+      {
+        "name": "sin_cache",
+        "cast": "const float *",
+        "source": "activation:sin_cache",
+        "ports": [
+          "input:sin_cache"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "dim:pos_offset"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Complex plane rotation in tests/test_v8_provider_leaf_parity.py::test_generated_rotary_cache[rope_backward_inplace]"
+  }
+}

@@ -1118,23 +1118,21 @@ static float dot_q6_k_q8_k_avx512_vbmi(const block_q6_K *w,
 
         /* Extract high 2-bit contributions for each group of 32 weights */
         /* Group 0: bits 0-1 of qh -> weights 0-31 */
-        const __m512i q4h_0 = _mm512_slli_epi16(_mm512_and_si512(q4bitsH, m2), 4);
-        /* Group 1: bits 2-3 of qh -> weights 32-63 */
-        const __m512i q4h_1 = _mm512_slli_epi16(_mm512_and_si512(_mm512_srli_epi16(q4bitsH, 2), m2), 4);
-        /* Group 2: bits 4-5 of qh -> weights 64-95 */
-        const __m512i q4h_2 = _mm512_slli_epi16(_mm512_and_si512(_mm512_srli_epi16(q4bitsH, 4), m2), 4);
-        /* Group 3: bits 6-7 of qh -> weights 96-127 */
-        const __m512i q4h_3 = _mm512_slli_epi16(_mm512_and_si512(_mm512_srli_epi16(q4bitsH, 6), m2), 4);
+        /* Each 128-value half has its own 32 bytes of high planes. */
+        const __m512i shifts = _mm512_set_epi64(0x0002000200020002LL, 0x0002000200020002LL,
+                                                0x0002000200020002LL, 0x0002000200020002LL,
+                                                0, 0, 0, 0);
+        const __m512i h0 = _mm512_srlv_epi16(_mm512_shuffle_i64x2(q4bitsH, q4bitsH, 0x44), shifts);
+        const __m512i h1 = _mm512_srlv_epi16(_mm512_shuffle_i64x2(q4bitsH, q4bitsH, 0xee), shifts);
+        const __m512i q6_0 = _mm512_or_si512(_mm512_and_si512(q4bits1, m4),
+                                              _mm512_slli_epi16(_mm512_and_si512(h0, m2), 4));
+        const __m512i q6_1 = _mm512_or_si512(_mm512_and_si512(_mm512_srli_epi16(q4bits1, 4), m4),
+                                              _mm512_slli_epi16(_mm512_and_si512(_mm512_srli_epi16(h0, 4), m2), 4));
+        const __m512i q6_2 = _mm512_or_si512(_mm512_and_si512(q4bits2, m4),
+                                              _mm512_slli_epi16(_mm512_and_si512(h1, m2), 4));
+        const __m512i q6_3 = _mm512_or_si512(_mm512_and_si512(_mm512_srli_epi16(q4bits2, 4), m4),
+                                              _mm512_slli_epi16(_mm512_and_si512(_mm512_srli_epi16(h1, 4), m2), 4));
 
-        /* Combine low nibbles with high bits to get 6-bit values (0-63) */
-        /* First 64 weights: low nibbles of ql[0..63] */
-        const __m512i q6_0 = _mm512_or_si512(_mm512_and_si512(q4bits1, m4), q4h_0);
-        const __m512i q6_1 = _mm512_or_si512(_mm512_and_si512(q4bits2, m4), q4h_1);
-        /* Second 64 weights: high nibbles of ql[0..63] */
-        const __m512i q6_2 = _mm512_or_si512(_mm512_and_si512(_mm512_srli_epi16(q4bits1, 4), m4), q4h_2);
-        const __m512i q6_3 = _mm512_or_si512(_mm512_and_si512(_mm512_srli_epi16(q4bits2, 4), m4), q4h_3);
-
-        /* Load Q8_K values (256 int8 values = 4 x 64) */
         const __m512i q8_0 = _mm512_loadu_si512((const __m512i *)q8);
         const __m512i q8_1 = _mm512_loadu_si512((const __m512i *)(q8 + 64));
         const __m512i q8_2 = _mm512_loadu_si512((const __m512i *)(q8 + 128));
@@ -1165,26 +1163,12 @@ static float dot_q6_k_q8_k_avx512_vbmi(const block_q6_K *w,
 
         /* Create scale broadcast patterns for 64 weights (4 scales per 64 weights) */
         /* Pattern: each scale repeated 16 times for 16 weights */
-        const __m512i scale_idx_0 = _mm512_set_epi8(
-            3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,
-            2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
-            1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-            0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
-        const __m512i scale_idx_1 = _mm512_set_epi8(
-            7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,
-            6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,
-            5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,
-            4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4);
-        const __m512i scale_idx_2 = _mm512_set_epi8(
-            11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,
-            10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,
-            9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,
-            8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8);
-        const __m512i scale_idx_3 = _mm512_set_epi8(
-            15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,
-            14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,14,
-            13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,
-            12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12);
+        /* maddubs has already summed pairs, so eight lanes share each scale. */
+        const __m512i scale_idx_0 = _mm512_set_epi64(0, 0, 0, 0, 0x0303030303030303LL,
+                0x0202020202020202LL, 0x0101010101010101LL, 0);
+        const __m512i scale_idx_1 = _mm512_add_epi8(scale_idx_0, _mm512_set1_epi8(4));
+        const __m512i scale_idx_2 = _mm512_add_epi8(scale_idx_0, _mm512_set1_epi8(8));
+        const __m512i scale_idx_3 = _mm512_add_epi8(scale_idx_0, _mm512_set1_epi8(12));
 
         /* Broadcast scales to 512-bit using VBMI permutexvar */
         const __m512i scales_512 = _mm512_broadcast_i32x4(scales_128);

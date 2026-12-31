@@ -1,0 +1,282 @@
+{
+  "id": "mamba2_selective_scan_f32_native",
+  "op": "selective_scan",
+  "operation_interface": "selective_scan.mamba2_selective_scan_f32_native.v1",
+  "variant": "mamba2_selective_scan_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "mamba2_selective_scan_f32_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "state_init",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "num_heads",
+        "head_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "seq_len",
+        "num_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "dt",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "seq_len",
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "b",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "seq_len",
+        "num_groups",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "c",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "seq_len",
+        "num_groups",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "state_out",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "num_heads",
+        "head_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "batch",
+        "seq_len",
+        "num_heads",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "d",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "batch",
+    "seq_len",
+    "num_heads",
+    "head_dim",
+    "state_dim",
+    "num_groups"
+  ],
+  "params": [],
+  "impl": {
+    "function": "mamba2_selective_scan_f32",
+    "c_declaration": "void mamba2_selective_scan_f32(const float *state_init, const float *x, const float *dt, const float *a, const float *b, const float *c, const float *d, float *state_out, float *y, int batch, int seq_len, int num_heads, int head_dim, int state_dim, int num_groups);",
+    "sources": [
+      "src/kernels/mamba2_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "state_init",
+        "cast": "const float *",
+        "source": "activation:state_init",
+        "ports": [
+          "input:state_init"
+        ]
+      },
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "dt",
+        "cast": "const float *",
+        "source": "activation:dt",
+        "ports": [
+          "input:dt"
+        ]
+      },
+      {
+        "name": "a",
+        "cast": "const float *",
+        "source": "weight:a",
+        "ports": [
+          "weight:a"
+        ]
+      },
+      {
+        "name": "b",
+        "cast": "const float *",
+        "source": "activation:b",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "c",
+        "cast": "const float *",
+        "source": "activation:c",
+        "ports": [
+          "input:c"
+        ]
+      },
+      {
+        "name": "d",
+        "cast": "const float *",
+        "source": "weight:d",
+        "ports": [
+          "weight:d"
+        ]
+      },
+      {
+        "name": "state_out",
+        "cast": "float *",
+        "source": "output:state_out",
+        "ports": [
+          "output:state_out"
+        ]
+      },
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "batch",
+        "source": "dim:batch"
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:state_dim"
+      },
+      {
+        "name": "num_groups",
+        "source": "dim:num_groups"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_state_leaf_replay.py"
+    ],
+    "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[mamba2_selective_scan_f32_native]"
+  }
+}

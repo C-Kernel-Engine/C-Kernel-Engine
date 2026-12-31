@@ -77,3 +77,15 @@ def options(question, config):
     if len(codes) != len(names) or len(names) < 2 or not all(isinstance(x, str) and x for x in names + meanings):
         raise ValueError("invalid options")
     return [dict(code=c, label=n, meaning=m) for c, n, m in zip(codes, names, meanings)]
+
+
+def diagnostic_circuit():
+    """The two isolated reads used by the bounded decision parity test."""
+    from version.v8.decision.packed_question_layout import PackedQuestionLayout
+
+    cfg = dict(hidden_size=16, num_attention_heads=4, num_key_value_heads=2, head_dim=4,
+               intermediate_size=24, num_hidden_layers=2, rms_norm_eps=1e-5)
+    layout = PackedQuestionLayout((0, 1, 2, 0, 3, 4, 2), (0, 1, 2, 0, 1, 2, 3),
+                                  ((0, 3, 3, 3),) * 3 + ((3, 7, 7, 7),) * 4,
+                                  (), (("first", 2, ()), ("second", 6, ())))
+    return build(cfg, layout, 5, 3).graph

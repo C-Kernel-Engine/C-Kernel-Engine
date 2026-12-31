@@ -1,0 +1,163 @@
+{
+  "id": "gemm_nt_bf16_row_range",
+  "op": "gemm",
+  "operation_interface": "gemm.bf16.fp32.fp32.nt_range.v1",
+  "variant": "gemm_nt_bf16_row_range",
+  "description": "Diagnostic generated replay. Only rows [row_begin,row_end) are written.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_bf16_row_range",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K",
+    "row_begin",
+    "row_end"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_nt_bf16_row_range",
+    "c_declaration": "void gemm_nt_bf16_row_range(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, int row_begin, int row_end);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "cast": "const float *",
+        "source": "activation:A",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "cast": "const void *",
+        "source": "weight:B",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      },
+      {
+        "name": "row_begin",
+        "source": "dim:row_begin"
+      },
+      {
+        "name": "row_end",
+        "source": "dim:row_end"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_dense_leaf_replay.py"
+    ],
+    "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_row_range]"
+  }
+}

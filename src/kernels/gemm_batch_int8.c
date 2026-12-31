@@ -435,58 +435,13 @@ void gemm_nt_q5_0_q8_0_ref(
 
 #if HAS_AMX
 
-/* AMX tile configuration */
-typedef struct {
-    uint8_t palette_id;
-    uint8_t start_row;
-    uint8_t reserved[14];
-    uint16_t colsb[8];
-    uint8_t rows[8];
-} tile_config_t;
-
-static void amx_tile_config_init(void)
-{
-    static __thread int initialized = 0;
-    if (initialized) return;
-
-    tile_config_t tc = {0};
-    tc.palette_id = 1;
-
-    /* Configure tiles for our GEMM pattern:
-     * TMM0: accumulator C (16 rows x 16 cols of int32)
-     * TMM1: A tile (16 rows x 64 bytes = 64 int8 per row)
-     * TMM2: B tile (16 rows x 64 bytes)
-     */
-    tc.rows[0] = 16; tc.colsb[0] = 64;  /* TMM0: 16x16 int32 */
-    tc.rows[1] = 16; tc.colsb[1] = 64;  /* TMM1: A */
-    tc.rows[2] = 16; tc.colsb[2] = 64;  /* TMM2: B */
-    tc.rows[3] = 16; tc.colsb[3] = 64;  /* TMM3: spare */
-    tc.rows[4] = 16; tc.colsb[4] = 64;  /* TMM4: spare */
-    tc.rows[5] = 16; tc.colsb[5] = 64;  /* TMM5: spare */
-    tc.rows[6] = 16; tc.colsb[6] = 64;  /* TMM6: spare */
-    tc.rows[7] = 16; tc.colsb[7] = 64;  /* TMM7: spare */
-
-    _tile_loadconfig(&tc);
-    initialized = 1;
-}
-
-/**
- * @brief AMX implementation: gemm_nt_q8_0_q8_0
- *
- * Uses AMX tiles for matrix multiplication.
- * This is a simplified version - full implementation would tile the problem.
- *
- * Note: AMX requires specific data layout and tiling strategy.
- * This implementation focuses on correctness; optimization is future work.
- */
+/* These fallback wrappers never issue tile instructions or require tile state. */
 void gemm_nt_q8_0_q8_0_amx(
     const void *A,
     const void *B,
     float *C,
     int M, int N, int K)
 {
-    amx_tile_config_init();
-
     /* For now, fall back to AVX-512 implementation.
      * Full AMX implementation requires:
      * 1. Repacking data for tile-friendly layout
@@ -504,8 +459,6 @@ void gemm_nt_q5_0_q8_0_amx(
     float *C,
     int M, int N, int K)
 {
-    amx_tile_config_init();
-
     /* Q5_0 requires unpacking before AMX can process.
      * Strategy:
      * 1. Unpack Q5_0 to int8 buffer
@@ -527,7 +480,7 @@ void gemm_nt_q5_0_q8_0_amx(
 /**
  * @brief Get the best implementation name for logging/debugging
  */
-const char* gemm_batch_int8_impl_name(void)
+const char *gemm_batch_int8_impl_name(void)
 {
 #if defined(__AVX512VNNI__) && defined(__AVX512VL__)
     return "AVX-512 VNNI";

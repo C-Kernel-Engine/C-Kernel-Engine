@@ -2,7 +2,15 @@
   "id": "memcpy",
   "op": "residual_save",
   "operation_interface": "residual_save.memcpy_copy.v1",
-  "selection": {"status": "production", "priority": 100, "equivalence_group": "residual_save.memcpy_copy.v1", "phases": ["prefill", "decode"]},
+  "selection": {
+    "status": "production",
+    "priority": 100,
+    "equivalence_group": "residual_save.memcpy_copy.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
   "variant": "fp32_copy",
   "quant": {
     "weight": null,
@@ -10,26 +18,61 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "src", "dtype": "fp32", "shape": ["N"], "layout": "contiguous", "access": "read", "storage_class": "activation", "consumption": "required", "desc": "Source buffer [N] (FP32)"}
+    {
+      "name": "src",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Source buffer [N] (FP32)"
+    }
   ],
   "weights": [],
   "outputs": [
-    {"name": "dst", "dtype": "fp32", "shape": ["N"], "layout": "contiguous", "access": "write", "storage_class": "activation", "consumption": "required", "desc": "Destination buffer [N] (FP32)"}
+    {
+      "name": "dst",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Destination buffer [N] (FP32)"
+    }
   ],
   "scratch": [],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "params": [
-    {"name": "_memcpy_bytes", "type": "size_t", "desc": "Number of bytes to copy"}
+    {
+      "name": "_memcpy_bytes",
+      "type": "size_t",
+      "desc": "Number of bytes to copy"
+    }
   ],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": null},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": null
+    },
     "strategies": [
       {
         "name": "row",
         "partition_dim": "N",
         "param_style": "range",
-        "range": {"min_chunk": 1048576},
+        "range": {
+          "min_chunk": 1048576
+        },
         "notes": "Split large contiguous copies into non-overlapping byte ranges; small copies remain serial."
       }
     ]
@@ -40,17 +83,54 @@
   "impl": {
     "function": "ck_memcpy_parallel_dispatch",
     "c_declaration": "void *ck_memcpy_parallel_dispatch(void *dst, const void *src, size_t size);",
-    "sources": ["version/v8/src/ck_parallel_prefill_v8.c"],
+    "sources": [
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "default", "requires": [], "compile_flags": []}
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
-  "call_abi": {"version": 1, "params": [
-    {"name": "dst", "source": "output:dst", "cast": "void*", "ports": ["output:dst"]},
-    {"name": "src", "source": "activation:src", "cast": "const void*", "ports": ["input:src"]},
-    {"name": "size", "source": "dim:_memcpy_bytes"}
-  ]},
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dst",
+        "source": "output:dst",
+        "cast": "void*",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "src",
+        "source": "activation:src",
+        "cast": "const void*",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "size",
+        "source": "dim:_memcpy_bytes"
+      }
+    ]
+  },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"]},
-  "notes": "Memory copy for saving residual before RMSNorm for skip connections. Pure byte copy; large prefill buffers use the shared thread pool."
+    "unit": [
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_input_leaf_replay.py"
+    ]
+  },
+  "notes": "Memory copy for saving residual before RMSNorm for skip connections. Pure byte copy; large prefill buffers use the shared thread pool.",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

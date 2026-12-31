@@ -1,0 +1,51 @@
+{
+  "id": "ck_moe_q4k_reuse_stats_reset",
+  "op": "lifecycle",
+  "operation_interface": "lifecycle.ck_moe_q4k_reuse_stats_reset.v1",
+  "variant": "ck_moe_q4k_reuse_stats_reset",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_moe_q4k_reuse_stats_reset",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "none",
+    "output": "none"
+  },
+  "inputs": [],
+  "outputs": [],
+  "weights": [],
+  "scratch": [],
+  "dims": [],
+  "params": [],
+  "impl": {
+    "function": "ck_moe_q4k_reuse_stats_reset",
+    "c_declaration": "void ck_moe_q4k_reuse_stats_reset(void);",
+    "sources": [
+      "src/kernels/axpy_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": []
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lifecycle_leaf_replay.py"
+    ],
+    "oracle": "Lifecycle behavior in tests/test_v8_lifecycle_leaf_replay.py::test_lifecycle_leaf[ck_moe_q4k_reuse_stats_reset]"
+  },
+  "lifecycle": {
+    "action": "reset",
+    "companion": "ck_moe_q4k_reuse_stats"
+  }
+}

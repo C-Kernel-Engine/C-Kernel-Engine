@@ -1,0 +1,32 @@
+name: Build pinned CPU runtimes for BF16 replays
+description: Isolate the two oneDNN versions required by different provider contracts.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      id: cache
+      with:
+        path: |
+          build/dnnl
+          build/dnnl37
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-onednn-${{ hashFiles('.github/actions/onednn-replay/action.yml') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        build_onednn() {
+          local dir=$1 tag=$2 revision=$3
+          local src="$RUNNER_TEMP/$dir-src" obj="$RUNNER_TEMP/$dir-obj"
+          git clone --depth 1 --branch "v$tag" https://github.com/uxlfoundation/oneDNN.git "$src"
+          test "$(git -C "$src" rev-parse HEAD)" = "$revision"
+          cmake -S "$src" -B "$obj" -G Ninja \
+            -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/build/$dir" -DCMAKE_INSTALL_LIBDIR=lib \
+            -DONEDNN_BUILD_GRAPH=OFF -DDNNL_BUILD_TESTS=OFF -DDNNL_BUILD_EXAMPLES=OFF \
+            -DDNNL_CPU_RUNTIME=OMP -DDNNL_GPU_RUNTIME=NONE -DDNNL_ENABLE_WORKLOAD=INFERENCE \
+            '-DDNNL_ENABLE_PRIMITIVE=MATMUL;CONVOLUTION;REORDER' \
+            -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG'
+          cmake --build "$obj" --target install -j 3
+          rm -rf "$obj" "$src"
+        }
+        build_onednn dnnl 3.12 80afa71049cd69a3df32adcccb623b12cd7baa22
+        build_onednn dnnl37 3.7.1 8d263e693366ef8db40acc569cc7d8edf644556d
