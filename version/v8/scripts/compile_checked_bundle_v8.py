@@ -398,8 +398,12 @@ class SharedWeightArena:
 
 
 def compile_checked_weight_graph(folder, graph, weights, declarations, *, source_config=None,
-                                 file_backed=False, shared_arena=None, weight_loader=None, **build_policy):
-    """Compile a checked graph with explicit logical shapes and stored tensor types."""
+                                 file_backed=False, shared_arena=None, weight_loader=None, plan_only=False, **build_policy):
+    """Compile a checked graph with explicit logical shapes and stored tensor types.
+
+    plan_only builds and verifies the same native artifacts without binding
+    payloads. Return the layout for a native host to initialize its own arena.
+    """
     import numpy as np
 
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
@@ -417,6 +421,8 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
                     "IQ1_S": GGML_TYPE_IQ1_S, "IQ1_M": GGML_TYPE_IQ1_M,
                     "IQ2_XXS": GGML_TYPE_IQ2_XXS, "Q2_K": GGML_TYPE_Q2_K,
                     "NVFP4": GGML_TYPE_NVFP4, "Q8_0": GGML_TYPE_Q8_0}
+    if plan_only and (weights is not None or shared_arena is not None or weight_loader is not None or file_backed):
+        raise ValueError("a native weight plan cannot bind host payloads")
     if shared_arena is not None:
         if file_backed or (shared_arena.layout is not None and weights is not shared_arena.weights):
             raise ValueError("shared variants must reuse the original weights")
@@ -425,16 +431,19 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     if weight_loader is not None:
         if weights is not None or (shared_arena is not None and shared_arena.layout is not None) or not callable(weight_loader):
             raise ValueError("streamed weights require a fresh arena and a single loader")
-    elif weights.keys() != declarations.keys():
+    elif not plan_only and weights.keys() != declarations.keys():
         raise ValueError("weight declarations and payloads disagree")
     entries = []
     offset = 4096
     for name, (shape, dtype) in declarations.items():
-        if weight_loader is not None:
-            if dtype not in {"F32", "BF16"} or not shape or any(type(x) is not int or x <= 0 for x in shape):
+        if weight_loader is not None or plan_only:
+            widths = {"F32": 4, "BF16": 2}
+            if plan_only:
+                widths.update(I8=1, I32=4)
+            if dtype not in widths or not shape or any(type(x) is not int or x <= 0 for x in shape):
                 raise ValueError(f"invalid streamed declaration: {name}")
             offset = (offset + 63) & ~63
-            size = int(np.prod(shape, dtype=object)) * (2 if dtype == "BF16" else 4)
+            size = int(np.prod(shape, dtype=object)) * widths[dtype]
             entries.append({"name": name, "shape": shape, "dtype": dtype, "size": size, "file_offset": offset})
             offset += size
             continue
@@ -467,6 +476,8 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     source={'config':dict(source_config),'entries':entries,'quant_summary':{},'template':graph}
     path=folder/'circuit.json';path.write_text(json.dumps(graph))
     layout,calls,library,loaded,fn=compile_native_graph(folder,source,path,**build_policy)
+    if plan_only:
+        return layout
     size = layout['memory']['arena']['total_size']
     if shared_arena is not None:
         arena = shared_arena.bind(layout, declarations)

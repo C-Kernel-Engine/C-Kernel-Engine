@@ -178,6 +178,8 @@ def create_app(profile, *, threads=4, memory=32<<30, command=None, verify_refere
         finally:
             with anyio.CancelScope(shield=True):
                 await worker.stop()
+    from server import warn_legacy_http
+    warn_legacy_http("reader")
     app=FastAPI(lifespan=lifespan)
     def error(code,message,status):return JSONResponse({'error':{'code':code,'message':message}},status_code=status)
     @app.get('/health')

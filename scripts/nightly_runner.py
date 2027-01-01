@@ -1156,6 +1156,14 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_gemm_f16_clipped_n8.py",
     ),
     "vision": TestSuite("Vision", "kernels", UNITTEST_DIR / "test_vision.py"),
+    "sequence_tensors": TestSuite(
+        "Generated sequence tensors and transducer vs NumPy", "kernels",
+        ROOT / "tests" / "test_sequence_tensors.py", pytest=True, timeout_sec=300,
+    ),
+    "audio_kaldi_fbank": TestSuite(
+        "Generated Kaldi filterbank vs NumPy and TinyASR", "kernels",
+        ROOT / "tests" / "test_audio_kaldi_fbank.py", pytest=True,
+    ),
     "audio_frontend": TestSuite(
         "Audio Log-Mel Frontend", "kernels", UNITTEST_DIR / "test_audio.py"
     ),
@@ -1290,6 +1298,10 @@ TEST_SUITES = {
     "audio_spectrum_cartesian_checked": TestSuite(
         "Checked Clamped Cartesian Spectrum", "inference",
         ROOT / "tests" / "test_v8_audio_spectrum_cartesian.py", timeout_sec=120,
+    ),
+    "audio_filterbank": TestSuite(
+        "Audio Filterbank, Overlap and MP3 Speech", "kernels",
+        ROOT / "tests" / "test_v8_audio_filterbank.py", pytest=True, timeout_sec=120,
     ),
     "audio_istft_complex_window_checked": TestSuite(
         "Audio Explicit-Window Cropped ISTFT and BF16 Fold Order", "inference",
@@ -1689,6 +1701,11 @@ TEST_SUITES = {
     "tts_copy_i32_span_checked": TestSuite(
         "Checked Integer Span State Copy", "kernels",
         ROOT / "tests" / "test_v8_copy_i32_span_checked.py",
+    ),
+    "python_server_freeze": TestSuite(
+        "Python Serving Freeze and Native Migration Policy", "inference",
+        ROOT / "server" / "tests" / "test_python_server_freeze.py",
+        unittest_targets=("server.tests.test_python_server_freeze",),
     ),
     "nemotron_local_acceptance_contract": TestSuite(
         "Nemotron Acceptance Report and Preflight (No Model Assets)", "inference",

@@ -7,6 +7,12 @@ must discard old chunks when replacing or cancelling a request.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    import sys
+    print("DEPRECATED Python speech server. For generated speech packages use "
+          "./worker --server --port PORT. See docs/site/serving.html#speech-retirement.",
+          file=sys.stderr)
+
 from collections import deque
 import argparse
 import asyncio
@@ -351,6 +357,8 @@ def create_app(factory: Callable[[], Any], *, max_waiters: int = 2) -> FastAPI:
         finally:
             await asyncio.to_thread(owner.close)
 
+    from server import warn_legacy_http
+    warn_legacy_http("tts")
     app = FastAPI(lifespan=lifespan)
 
     @app.get("/health")

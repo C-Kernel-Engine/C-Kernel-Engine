@@ -12,6 +12,7 @@ from strict_json_v8 import load_unique_json
 from resolve_layout_chain_v8 import rank_layout_routes
 
 from .kernel_maps import WEIGHT_PATTERNS
+from .serving import generate_serving_adapter, serving_protocol
 
 
 # Script directory
@@ -883,10 +884,7 @@ def _generate_chat_contract_c_api(
         user_suffix = str(turn_suffix_by_role.get("user", user_suffix))
 
     thinking_default = str(chat_contract.get("thinking_mode_default") or "").strip()
-    tool_protocol = str(chat_contract.get("tool_protocol") or "")
-    allowed_modes = chat_contract.get("tool_thinking_modes")
-    if allowed_modes is not None and (not isinstance(allowed_modes, list) or thinking_default not in allowed_modes):
-        tool_protocol = ""
+    tool_protocol = serving_protocol(chat_contract)
     conversation_by_mode = chat_contract.get("conversation_prefix_by_thinking_mode")
     if thinking_default and isinstance(conversation_by_mode, dict):
         override = conversation_by_mode.get(thinking_default)
@@ -1071,7 +1069,7 @@ CK_EXPORT int ck_model_format_chat(const char *system_text, const char *user_tex
     const char *one[] = {{user_text ? user_text : ""}};
     return ck_model_format_turns(system_text, one, 1, output, output_capacity);
 }}
-"""
+""" + generate_serving_adapter(tool_protocol, chat_contract)
 
 
 def _coerce_bool(value: Any) -> Optional[bool]:
@@ -1145,6 +1143,9 @@ def _load_builtin_template_doc(
     if not path.exists():
         return None
     doc = load_unique_json(path)
+    if "tensor_blocks_version" in doc:
+        from .tensor_blocks import expand
+        doc = expand(doc)[0]
     _raise_on_forbidden_template_metadata(doc, source=str(path))
     parent_name = str(doc.get("extends", "") or "").strip().lower()
     if parent_name:

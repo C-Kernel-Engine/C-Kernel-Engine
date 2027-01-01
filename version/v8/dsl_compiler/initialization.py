@@ -9,6 +9,7 @@ from .configuration import (
     _generate_chat_contract_c_api,
 )
 from .circuits import _normalize_manifest_config
+from .serving import serving_protocol
 from .ir_lower_2 import load_kernel_call_abis
 
 
@@ -911,6 +912,9 @@ def generate_init_ops(manifest: Dict, config: Dict) -> List[Dict]:
         )
 
         if c_code:
+            protocol = serving_protocol(explicit_chat_contract)
+            if protocol:
+                c_code["serving_adapter"] = {"abi": 1, "protocol": protocol}
             # Build inputs dict - include scores/types if available (for SPM)
             inputs = {
                 "vocab_offsets": {"dtype": "i32", "source": "weight:vocab_offsets"},

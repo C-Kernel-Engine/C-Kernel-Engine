@@ -3,6 +3,18 @@
   "name": "kokoro_runtime_waveform_bounded",
   "family": "bounded_graph",
   "contract": {
+    "serving": {
+      "family": "kokoro",
+      "schema": "cke.tts.capabilities.v1",
+      "stream_bytes": 8192,
+      "provider": "lexicon",
+      "post": "/v1/audio/speech",
+      "media": "application/json",
+      "stream": "/audio/speech",
+      "output_rate": 24000,
+      "max_text_bytes": 1024,
+      "max_bytes": 65536
+    },
     "runtime_invariants": {
       "inference_only": true,
       "production_kernel_heap_allocation": false,
