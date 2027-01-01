@@ -353,7 +353,7 @@ CK_EXPORT int ck_model_get_runtime_descriptor(
 
 
 
-def _emit_generation_policy_api(config: Dict[str, Any] | None) -> str:
+def _emit_generation_policy_api(config: Dict[str, Any] | None, *, file_worker=False) -> str:
     if not isinstance(config, dict) or config.get("decoder_start_token_id") is None:
         return ""
     start = int(config["decoder_start_token_id"])
@@ -386,6 +386,16 @@ def _emit_generation_policy_api(config: Dict[str, Any] | None) -> str:
         payload = ", ".join(str(value) for value in values) if values else "-1"
         return f"static const int32_t {name}[] = {{ {payload} }};"
 
+    # A compiled file worker can extend older decoder artifacts without
+    # changing the model library or the ordinary generation ABI.
+    prefix = "static int ck_file" if file_worker else "CK_EXPORT int ck_model"
+    length = "flags & CK_GENERATION_FLAG_TIMESTAMPS ? 3 : 4" if file_worker else "4"
+    reject = "" if file_worker else "if (flags & CK_GENERATION_FLAG_TIMESTAMPS) return -3;"
+    initial = config.get("max_initial_timestamp_index")
+    timestamp_mask = (f"if (flags & CK_GENERATION_FLAG_TIMESTAMPS) return ck_timestamp_mask("
+                      f"logits, vocab_size, generated_tokens, generated_count, {no_timestamps}, "
+                      f"{eos}, {int(initial) if initial is not None else -1});") if file_worker else ""
+    eos_api = "" if file_worker else f"CK_EXPORT int32_t ck_model_get_generation_eos_token(void) {{ return {eos}; }}"
     return f"""
 /* Decoder generation policy generated from generation_config.json. */
 {int_array("g_ck_suppress_tokens", suppress)}
@@ -403,7 +413,7 @@ static int32_t ck_generation_task_token(const char *task) {{
     return -1;
 }}
 
-CK_EXPORT int ck_model_build_generation_prefix(
+{prefix}_build_generation_prefix(
     const char *language,
     const char *task,
     uint32_t flags,
@@ -411,18 +421,18 @@ CK_EXPORT int ck_model_build_generation_prefix(
     int capacity) {{
     const int32_t language_token = ck_generation_language_token(language);
     const int32_t task_token = ck_generation_task_token(task);
-    if (flags & CK_GENERATION_FLAG_TIMESTAMPS) return -3;
-    const int required = 4;
+    {reject}
+    const int required = {length};
     if (language_token < 0 || task_token < 0 || {no_timestamps} < 0) return -2;
     if (!tokens || capacity < required) return required;
     tokens[0] = {start};
     tokens[1] = language_token;
     tokens[2] = task_token;
-    tokens[3] = {no_timestamps};
+    if (required == 4) tokens[3] = {no_timestamps};
     return required;
 }}
 
-CK_EXPORT int ck_model_apply_generation_policy(
+{prefix}_apply_generation_policy(
     float *logits,
     int vocab_size,
     const int32_t *generated_tokens,
@@ -432,7 +442,7 @@ CK_EXPORT int ck_model_apply_generation_policy(
     (void)generated_tokens;
     (void)generated_count;
     if (!logits || vocab_size <= 0 || step < 0) return -1;
-    if (flags & CK_GENERATION_FLAG_TIMESTAMPS) return -3;
+    {reject}
     for (int i = 0; i < {len(suppress)}; ++i) {{
         const int token = g_ck_suppress_tokens[i];
         if (token >= 0 && token < vocab_size) logits[token] = -INFINITY;
@@ -443,6 +453,7 @@ CK_EXPORT int ck_model_apply_generation_policy(
             if (token >= 0 && token < vocab_size) logits[token] = -INFINITY;
         }}
     }}
+    {timestamp_mask}
     if (!(flags & CK_GENERATION_FLAG_TIMESTAMPS) && {no_timestamps} >= 0) {{
         for (int token = {no_timestamps}; token < vocab_size; ++token) {{
             logits[token] = -INFINITY;
@@ -451,7 +462,7 @@ CK_EXPORT int ck_model_apply_generation_policy(
     return 0;
 }}
 
-CK_EXPORT int32_t ck_model_get_generation_eos_token(void) {{ return {eos}; }}
+{eos_api}
 """
 
 

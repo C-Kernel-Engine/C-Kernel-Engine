@@ -745,7 +745,11 @@ def _validate_runtime_bundle(bundle_dir: Path) -> None:
     probe = (
         "import ctypes, pathlib, sys\n"
         "bundle = pathlib.Path(sys.argv[1])\n"
-        "ctypes.CDLL(str(bundle / 'libmodel.so'), mode=ctypes.RTLD_GLOBAL)\n"
+        "model = ctypes.CDLL(str(bundle / 'libmodel.so'), mode=ctypes.RTLD_GLOBAL)\n"
+        "if hasattr(model, 'ck_model_tool_protocol'):\n"
+        "    model.ck_model_tool_protocol.restype = ctypes.c_char_p\n"
+        "    if model.ck_model_tool_protocol() and not hasattr(model, 'ck_model_serving_v1'):\n"
+        "        raise RuntimeError('declared tool protocol has no generated adapter')\n"
     )
     env = os.environ.copy()
     current_ld_path = env.get("LD_LIBRARY_PATH", "")
@@ -1385,8 +1389,11 @@ def step_build_ir(
         "planner_sources": _tree_identity(
             [
                 PROJECT_ROOT / "scripts" / "chat_contract.py",
+                template_path.parent / "additional_chat_templates",
+                template_path.parent / "tool_protocol.json",
                 SCRIPTS_DIR / "build_ir_v8.py",
                 *sorted((V8_ROOT / "dsl_compiler").glob("*.py")),
+                *sorted((V8_ROOT / "dsl_compiler").glob("*.json")),
                 SCRIPTS_DIR / "plan_terminal_rows_v8.py",
                 SCRIPTS_DIR / "plan_decision_readout_v8.py",
                 SCRIPTS_DIR / "positioned_feature_prefill_v8.py",
@@ -1731,6 +1738,17 @@ def _arm_engine_make_args(machine: str, compiler: str) -> list[str]:
     return ["CK_ARM_NATIVE=1"] if native == "1" else []
 
 
+def _serving_flags(adapter):
+    """The generated codec uses open_memstream, strndup and strcasestr under C11."""
+    if adapter is None:
+        return []
+    if (not isinstance(adapter, dict) or type(adapter.get("abi")) is not int
+            or adapter["abi"] != 1 or not isinstance(adapter.get("protocol"), str)
+            or not adapter["protocol"].strip()):
+        raise ValueError("invalid generated serving adapter contract")
+    return ["-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1", f"-I{V8_ROOT / 'dsl_compiler'}"]
+
+
 def step_compile(
     model_c_path: Path,
     output_dir: Path,
@@ -1764,8 +1782,16 @@ def step_compile(
     if "CK_F16_FP32_INPUT=1" in kernel_build_args:
         kernel_lib = BUILD_DIR / "fp32-input" / kernel_lib.name
     arm_engine_args = _arm_engine_make_args(machine, compiler)
+    # Tool adapters receive JSON operations from the native host at runtime.
+    init_path = output_dir / "init_call.json"
+    init = json.loads(init_path.read_text()) if init_path.is_file() else {}
+    serving = next((op["c_code"]["serving_adapter"] for op in init.get("operations", [])
+                    if op.get("op") == "tokenizer_init" and "serving_adapter" in (op.get("c_code") or {})), None)
+    serving_flags = _serving_flags(serving)
     compile_inputs = {
         "schema": RUNTIME_BUNDLE_SCHEMA,
+        "serving_v1": serving,
+        "serving_flags": serving_flags,
         "model_source": _file_identity(model_c_path),
         "compiler": _optional_file_identity(compiler_path),
         "compiler_name": compiler,
@@ -1783,6 +1809,7 @@ def step_compile(
                 PROJECT_ROOT / "src" / "kernels",
                 PROJECT_ROOT / "src" / "ckernel_alloc.c",
                 V8_ROOT / "src",
+                V8_ROOT / "dsl_compiler" / "serving",
                 KERNEL_REGISTRY_PATH,
             ]
         ),
@@ -1869,6 +1896,7 @@ def step_compile(
             "-lpthread",
             "-Wl,-rpath,$ORIGIN",
         ]
+        cmd.extend(serving_flags)
         if _is_x86_machine(machine):
             cmd.insert(3, "-mcmodel=large")
         if omp_flag is not None:

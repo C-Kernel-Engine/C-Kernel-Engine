@@ -54,12 +54,16 @@ int ck_session_v8_checkpoint_save(CKSessionV8 *session,
     return status;
 }
 
-int ck_session_v8_checkpoint_restore(CKSessionV8 *session,
+static int restore_checkpoint(CKSessionV8 *session,
                                      const void *snapshot,
-                                     size_t snapshot_bytes) {
+                                     size_t snapshot_bytes, int expected, CKSessionResidentV8 *out) {
     if (!snapshot) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     int status = checkpoint_lock(session);
     if (status != CK_SESSION_V8_OK) return status;
+    if (out && !session->api.get_active_tokens) {
+        pthread_mutex_unlock(&session->generation_lock);
+        return CK_SESSION_V8_ERROR_CAPABILITY;
+    }
     uint64_t handle = session->api.sequence_default();
     status = handle && session->api.checkpoint_restore(
         handle, snapshot, snapshot_bytes) == 0
@@ -67,9 +71,27 @@ int ck_session_v8_checkpoint_restore(CKSessionV8 *session,
     if (status == CK_SESSION_V8_OK) {
         session->resident_ticket[0] = 0;
         session->checkpoint_ready = 1;
+        if (out && session->api.get_active_tokens() != expected) {
+            session->checkpoint_ready = 0;
+            status = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+        } else if (out) {
+            session->resident_ticket[0] = ++session->state_generation;
+            *out = (CKSessionResidentV8){.generation=session->resident_ticket[0], .position=expected};
+        }
     }
     pthread_mutex_unlock(&session->generation_lock);
     return status;
+}
+
+int ck_session_v8_checkpoint_restore(CKSessionV8 *session, const void *snapshot, size_t bytes) {
+    return restore_checkpoint(session, snapshot, bytes, 0, NULL);
+}
+
+int ck_session_v8_checkpoint_resume(CKSessionV8 *session, const void *snapshot,
+                                    size_t bytes, int position, CKSessionResidentV8 *out) {
+    if (position <= 0 || !out) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    *out = (CKSessionResidentV8){0};
+    return restore_checkpoint(session, snapshot, bytes, position, out);
 }
 
 static int batch2_lock(CKSessionV8 *session) {
