@@ -34,7 +34,7 @@ static int window_run(WindowWorker *w, CKASRTrace *trace, const uint8_t *data,
     if (encoded == CK_AUDIO_PCM16) {
         if (bytes % 2 || bytes / 2 > r->max_frames) return status;
     } else {
-        if (ck_prepare_audio(r, audio_resample_windowed_sinc_f32, data, &bytes, 0, encoded, &owned))
+        if (ck_prepare_audio(r, CK_RESAMPLE, data, &bytes, 0, encoded, &owned))
             return status;
         if (owned) data = owned;
         CKAudioWavInfo info;

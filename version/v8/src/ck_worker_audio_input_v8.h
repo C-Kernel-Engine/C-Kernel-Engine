@@ -11,19 +11,7 @@ typedef int (*CKResampleV8)(const float *, int, int, float *, int, int, int);
 
 #include "ck_wave_parse.h"
 
-/* ITU G.711 A-law (WAVE tag 6) and mu-law (tag 7). */
-static int ck_g711_linear(uint8_t byte, int tag) {
-    unsigned code = byte ^ (tag == 6 ? 0x55u : 0xffu);
-    unsigned exponent = (code >> 4) & 7;
-    int mantissa = code & 15;
-    if (tag == 6) {
-        int value = (mantissa << 4) + 8;
-        if (exponent) value = (value + 256) << (exponent - 1);
-        return code & 128 ? value : -value;
-    }
-    int value = (((mantissa << 3) + 132) << exponent) - 132;
-    return code & 128 ? -value : value;
-}
+#include "ck_media_v8.h"
 
 static void audio_le16(uint8_t *p, uint32_t n) { p[0] = n; p[1] = n >> 8; }
 static void audio_le32(uint8_t *p, uint32_t n) {
@@ -57,11 +45,10 @@ static int ck_pcm_wave(float *samples, int used, int source, unsigned rate, unsi
     audio_le16(wav+34, 16);
     memcpy(wav+36, "data", 4);
     audio_le32(wav+40, length-44);
-    for (size_t i = 0; i < frames; ++i) {
-        float v = (converted ? converted : samples)[i] * 32768.0f;
-        if (!isfinite(v)) { free(wav); wav = NULL; goto done; }
-        int value = v >= 32767 ? 32767 : v <= -32768 ? -32768 : (int)roundf(v);
-        audio_le16(wav+44+i*2, (uint16_t)value);
+    if (ck_media_pack_s16le(converted ? converted : samples, frames, wav+44, length-44)) {
+        free(wav);
+        wav = NULL;
+        goto done;
     }
     *wav_bytes = length;
 done:
@@ -87,11 +74,10 @@ static int ck_wave_input(const uint8_t *input, size_t bytes, unsigned rate,
     if ((size_t)used > SIZE_MAX / sizeof(float)) return -1;
     float *samples = malloc((size_t)used * sizeof(float));
     if (!samples) return -1;
-    const uint8_t *pcm = input + info.data_offset;
-    for (int i = 0; i < used; ++i) {
-        int sum = ck_g711_linear(*pcm++, info.format_tag);
-        if (info.channels == 2) sum += ck_g711_linear(*pcm++, info.format_tag);
-        samples[i] = sum / (32768.0f * info.channels);
+    if (ck_media_g711_mono(input + info.data_offset, bytes - info.data_offset,
+                           info.format_tag, info.channels, samples, used)) {
+        free(samples);
+        return -1;
     }
     return ck_pcm_wave(samples, used, source, rate, limit, radius, resample, owned, wav_bytes);
 }

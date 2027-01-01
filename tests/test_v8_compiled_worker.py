@@ -80,17 +80,20 @@ int ck_worker_audio_pair(const CKWorkerPlanV8 *plan, const char *root, int port,
     def test_generated_file_policy_matches_reference(self):
         import ctypes
         import numpy as np
-        from version.v8.scripts.codegen_v8 import _emit_generation_policy_api
+        from version.v8.scripts import compile_worker_v8 as compiler
         from version.v8.scripts.run_whisper_v8 import apply_timestamp_logits_contract
 
         config = dict(decoder_start_token_id=6, eos_token_id=5, no_timestamps_token_id=9,
                       max_initial_timestamp_index=3, lang_to_id={"en": 7},
                       task_to_id={"transcribe": 8})
         source = self.root / "policy.c"
-        source.write_text('''#include <string.h>
-#include "ck_model_abi_v8.h"
-#include "ck_timestamp_policy_v8.h"
-''' + _emit_generation_policy_api(config, file_worker=True) + '''
+        profile = json.loads((V8 / "contracts/worker_profiles.json").read_text())[0]
+        profile["serving"] = {}
+        with self.assertRaisesRegex(ValueError, "unsupported timestamp policy"):
+            compiler.file_generation_policy(dict(profile, timestamp_policy="invalid"), config)
+        bound = compiler.file_generation_policy(profile, config)
+        self.assertEqual(len(profile["serving"]["timestamp_policy"]["sha256"]), 64)
+        source.write_text('#include <string.h>\n' + bound + '''
 int policy(float *scores, int *history, int n) {
     int32_t prefix[3];
     if (ck_file_build_generation_prefix("en", "transcribe", CK_GENERATION_FLAG_TIMESTAMPS,
@@ -299,7 +302,7 @@ int main(int argc, char **argv) {
     def test_wave_input(self):
         probe = self.root / "wave"
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Iinclude",
-                        "-Iversion/v8/src", "tests/test_v8_audio_input.c", "-lm", "-o", probe],
+                        "-Iversion/v8/src", "tests/test_v8_audio_input.c", "version/v8/media/codecs.c", "-lm", "-o", probe],
                        cwd=ROOT, check=True)
         data = subprocess.check_output([probe], env=ENV)
         self.assertEqual(len(data), 1024)
@@ -335,6 +338,8 @@ int main(int argc, char **argv) {
                 compressed = profile["serving"]["frontend"]["compressed"]
                 self.assertEqual([k["function"] for k in compressed["kernels"]],
                                  ["audio_filterbank_project_f32", "audio_overlap_add_f32"])
+                with self.assertRaisesRegex(ValueError, "unexpected audio provider"):
+                    compiler.mp3_binding(reversed(compressed["kernels"]))
 
     @unittest.skipUnless(os.getenv("CK_WORKER_ASR_G711"), "provide a short G711 speech sample")
     def test_g711(self):

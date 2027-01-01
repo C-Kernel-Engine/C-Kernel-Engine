@@ -1,6 +1,6 @@
 /* Bounded MPEG Layer III speech input. No shared mutable decoder state.
  * Indices and equations follow ISO/IEC 11172-3 section 2.4.3 and Annex B. */
-#include "ck_audio_filterbank.h"
+#include "ck_mp3_ops_v8.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -54,7 +54,7 @@ static void init_basis(Decoder *d) {
 }
 
 /* Compute the two hybrid filterbank stages in time order. */
-static void hybrid(Decoder *d, int ch, const Granule *g, float *x, float *pcm) {
+static int hybrid(Decoder *d, int ch, const Granule *g, float *x, float *pcm) {
     static const double alias[] = {-.6,-.535,-.33,-.185,-.095,-.041,-.0142,-.0037};
     int long_bands = g->type != 2 ? 32 : g->mixed ? 2 : 0;
     for (int i = 18; i < long_bands*18; i += 18) {
@@ -70,16 +70,16 @@ static void hybrid(Decoder *d, int ch, const Granule *g, float *x, float *pcm) {
         float *in = x + 18*band, *tail = d->overlap[ch] + 18*band;
         if (band < long_bands) {
             int type = g->mixed ? 0 : g->type;
-            audio_filterbank_project_f32(in, 18, d->basis[type], 648, block, 36);
+            if (ck_mp3_ops.project(in, 18, d->basis[type], 648, block, 36)) return -1;
         } else {
             for (int w = 0; w < 3; ++w) {
                 float input[6], segment[12];
                 for (int i = 0; i < 6; ++i) input[i] = in[i*3+w];
-                audio_filterbank_project_f32(input, 6, d->basis[2], 72, segment, 12);
+                if (ck_mp3_ops.project(input, 6, d->basis[2], 72, segment, 12)) return -1;
                 for (int i = 0; i < 12; ++i) block[6+6*w+i] += segment[i];
             }
         }
-        audio_overlap_add_f32(tail, block, in, 18);
+        if (ck_mp3_ops.overlap(tail, block, in, 18)) return -1;
         memcpy(tail, block+18, 18*sizeof(float));
     }
     float *v = d->history[ch];
@@ -88,7 +88,7 @@ static void hybrid(Decoder *d, int ch, const Granule *g, float *x, float *pcm) {
         for (int b = 0; b < 32; ++b)
             bands[b] = ((b&t)&1) ? -x[b*18+t] : x[b*18+t];
         memmove(v+64, v, 960*sizeof(float));
-        audio_filterbank_project_f32(bands, 32, d->synth, 2048, v, 64);
+        if (ck_mp3_ops.project(bands, 32, d->synth, 2048, v, 64)) return -1;
         for (int i = 0; i < 32; ++i) {
             double sum = 0;
             for (int j = 0; j < 16; ++j)
@@ -96,6 +96,7 @@ static void hybrid(Decoder *d, int ch, const Granule *g, float *x, float *pcm) {
             pcm[t*32+i] = sum / 65536;
         }
     }
+    return 0;
 }
 
 static const int long_edge[][23] = {
@@ -313,7 +314,8 @@ static int decode_frame(Decoder *d, const uint8_t *p, int length, int rate,
                 x[1][i] = (mid-diff)*0.7071067811865475f;
             }
         }
-        for (int c = 0; c < channels; ++c) hybrid(d,c,&g[t][c],x[c],pcm[c]);
+        for (int c = 0; c < channels; ++c)
+            if (hybrid(d,c,&g[t][c],x[c],pcm[c])) return -1;
         for (int i = 0; i < 576; ++i)
             *output++ = channels == 1 ? pcm[0][i] : .5f*(pcm[0][i]+pcm[1][i]);
     }

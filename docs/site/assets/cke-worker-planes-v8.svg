@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="906" viewBox="0 0 1320 906" role="img" aria-labelledby="title desc">
+  <title id="title">CKE deployment and inference paths</title>
+  <desc id="desc">An external model service or gateway requests a model build for a hardware target from the CKE control plane. It sends inference directly to a compatible CKE data plane worker, bypassing the compiler. Three example workers are independent deployments. A future distributed group could serve one endpoint.</desc>
+  <style>
+    text {font: 17px 'Liberation Sans',Arial,sans-serif; fill:#d9e3ed}
+    .title {font-size:32px;font-weight:bold;fill:#fff}
+    .head {font-size:23px;font-weight:bold;fill:#fff}
+    .label {font-size:14px;font-weight:bold;letter-spacing:1.4px}
+    .strong {font-size:19px;font-weight:bold;fill:#fff}
+    .code {font:15px 'Liberation Mono',monospace}
+    .muted {fill:#a6bacb}
+    .gold {fill:#ffc158}
+    .mint {fill:#56e5c2}
+    .blue {fill:#8fc8ff}
+    .light {fill:#c6b9ff}
+  </style>
+  <rect x="0" y="0" width="1320" height="906" rx="0" fill="#0b1420" stroke="none" />
+  <text x="32" y="48" class="title" text-anchor="start">CKE  /  From deployment request to inference</text>
+  <text x="1286" y="45" class="label muted" text-anchor="end">REFERENCE ARCHITECTURE</text>
+  <g id="external-orchestration">
+  <rect x="30" y="91" width="297" height="682" rx="19" fill="#15253a" stroke="#35567b" />
+  <text x="52" y="126" class="label blue" text-anchor="start">EXTERNAL SYSTEM</text>
+  <text x="52" y="164" class="head" text-anchor="start">MaaS or LLM gateway</text>
+  <text x="52" y="193" class="" text-anchor="start">Select models and targets.</text>
+  <text x="52" y="216" class="" text-anchor="start">Manage replicas and routing.</text>
+  <path d="M52 245 L305 245" fill="none" stroke="#354c65" stroke-width="1"/>
+  <text x="52" y="282" class="label gold" text-anchor="start">01   DEPLOY</text>
+  <text x="52" y="316" class="strong" text-anchor="start">Request a release</text>
+  <text x="52" y="346" class="" text-anchor="start">Model and revision</text>
+  <text x="52" y="371" class="" text-anchor="start">Precision and target CPU</text>
+  <text x="52" y="396" class="" text-anchor="start">Capacity and replica count</text>
+  <path d="M52 424 L305 424" fill="none" stroke="#354c65" stroke-width="1"/>
+  <text x="52" y="461" class="label mint" text-anchor="start">02   INFER</text>
+  <text x="52" y="495" class="strong" text-anchor="start">Call a ready worker</text>
+  <text x="52" y="525" class="" text-anchor="start">Route each request to one</text>
+  <text x="52" y="548" class="" text-anchor="start">compatible endpoint. Keep</text>
+  <text x="52" y="571" class="" text-anchor="start">sessions on the same replica</text>
+  <text x="52" y="594" class="" text-anchor="start">when reusing resident state.</text>
+  <rect x="48" y="636" width="261" height="110" rx="10" fill="#0e1c2c" stroke="#334960" />
+  <text x="64" y="666" class="label blue" text-anchor="start">SERVICE BOUNDARY</text>
+  <text x="64" y="696" class="" text-anchor="start">Authenticate clients, enforce</text>
+  <text x="64" y="719" class="" text-anchor="start">quotas and isolate tenants.</text>
+  </g>
+  <g id="cke">
+  <rect x="399" y="91" width="891" height="682" rx="19" fill="#101f2c" stroke="#46596b" />
+  <text x="423" y="129" class="head" text-anchor="start">C-Kernel-Engine</text>
+  <text x="1265" y="126" class="label muted" text-anchor="end">TWO PLANES  /  TARGET-SPECIFIC BUILDS</text>
+  <g id="control-plane">
+  <rect x="420" y="150" width="849" height="209" rx="14" fill="#28241f" stroke="#796039" />
+  <text x="440" y="184" class="head" text-anchor="start">Control plane</text>
+  <text x="1247" y="181" class="label gold" text-anchor="end">BUILD AND VERIFY</text>
+  <rect x="440" y="205" width="252" height="131" rx="10" fill="#171f29" stroke="#544c3b" />
+  <text x="456" y="238" class="label gold" text-anchor="start">01</text>
+  <text x="456" y="266" class="strong" text-anchor="start">Resolve the model</text>
+  <text x="456" y="294" class="" text-anchor="start">Circuit, tokenizer and</text>
+  <text x="456" y="316" class="" text-anchor="start">numerical contracts</text>
+  <path d="M695 271 L706 271" fill="none" stroke="#ffc158" stroke-width="3"/>
+  <path d="M704 264l12 7-12 7z" fill="#ffc158"/>
+  <rect x="718" y="205" width="252" height="131" rx="10" fill="#171f29" stroke="#544c3b" />
+  <text x="734" y="238" class="label gold" text-anchor="start">02</text>
+  <text x="734" y="266" class="strong" text-anchor="start">Plan for the target</text>
+  <text x="734" y="294" class="" text-anchor="start">Kernel providers and</text>
+  <text x="734" y="316" class="" text-anchor="start">static memory layout</text>
+  <path d="M973 271 L984 271" fill="none" stroke="#ffc158" stroke-width="3"/>
+  <path d="M982 264l12 7-12 7z" fill="#ffc158"/>
+  <rect x="996" y="205" width="252" height="131" rx="10" fill="#171f29" stroke="#544c3b" />
+  <text x="1012" y="238" class="label gold" text-anchor="start">03</text>
+  <text x="1012" y="266" class="strong" text-anchor="start">Generate and verify</text>
+  <text x="1012" y="294" class="" text-anchor="start">Compile C, check parity</text>
+  <text x="1012" y="316" class="" text-anchor="start">and package the release</text>
+  </g>
+  <path d="M846 360 L846 401" fill="none" stroke="#ffc158" stroke-width="3"/>
+  <path d="M839 398h14l-7 12z" fill="#ffc158"/>
+  <text x="828" y="388" class="gold" text-anchor="end">Verified model + target bundle</text>
+  <text x="865" y="388" class="muted" text-anchor="start">Mount or ship with the worker</text>
+  <g id="data-plane">
+  <rect x="420" y="410" width="849" height="342" rx="14" fill="#102b2c" stroke="#296b60" />
+  <text x="440" y="445" class="head" text-anchor="start">Data plane</text>
+  <text x="1247" y="443" class="label mint" text-anchor="end">INDEPENDENT WORKERS  /  EXAMPLES</text>
+  <rect x="440" y="465" width="252" height="107" rx="10" fill="#10212b" stroke="#306659" />
+  <circle cx="459" cy="489" r="4" fill="#56e5c2"/>
+  <text x="471" y="494" class="label mint" text-anchor="start">HTTP ENDPOINT 1</text>
+  <text x="455" y="525" class="strong" text-anchor="start">Model A  ·  Q4_K</text>
+  <text x="455" y="551" class="" text-anchor="start">AMD Ryzen  /  x86-64</text>
+  <rect x="718" y="465" width="252" height="107" rx="10" fill="#10212b" stroke="#306659" />
+  <circle cx="737" cy="489" r="4" fill="#56e5c2"/>
+  <text x="749" y="494" class="label mint" text-anchor="start">HTTP ENDPOINT 2</text>
+  <text x="733" y="525" class="strong" text-anchor="start">Model A  ·  Q4_K</text>
+  <text x="733" y="551" class="" text-anchor="start">Arm server  /  AArch64</text>
+  <rect x="996" y="465" width="252" height="107" rx="10" fill="#10212b" stroke="#306659" />
+  <circle cx="1015" cy="489" r="4" fill="#56e5c2"/>
+  <text x="1027" y="494" class="label mint" text-anchor="start">HTTP ENDPOINT 3</text>
+  <text x="1011" y="525" class="strong" text-anchor="start">Model B  ·  BF16</text>
+  <text x="1011" y="551" class="" text-anchor="start">Intel Xeon  /  x86-64</text>
+  <text x="440" y="606" class="strong" text-anchor="start">Inside each worker</text>
+  <path d="M440 619 L1248 619" fill="none" stroke="#306659" stroke-width="1"/>
+  <text x="440" y="646" class="label mint" text-anchor="start">SERVE</text>
+  <text x="440" y="675" class="" text-anchor="start">Shared C host + model ABI</text>
+  <text x="440" y="698" class="" text-anchor="start">Continuous batching</text>
+  <text x="440" y="721" class="" text-anchor="start">when supported</text>
+  <text x="718" y="646" class="label mint" text-anchor="start">EXECUTE</text>
+  <text x="718" y="675" class="" text-anchor="start">Generated C + kernel .so</text>
+  <text x="718" y="698" class="" text-anchor="start">Planned memory and</text>
+  <text x="718" y="721" class="" text-anchor="start">KV or recurrent state</text>
+  <path d="M702 638 L702 722" fill="none" stroke="#306659" stroke-width="1"/>
+  <text x="996" y="646" class="label mint" text-anchor="start">LOAD AND INSPECT</text>
+  <text x="996" y="675" class="" text-anchor="start">Weights and tokenizer</text>
+  <text x="996" y="698" class="" text-anchor="start">IR Visualizer with target</text>
+  <text x="996" y="721" class="" text-anchor="start">capacity and speed profile</text>
+  <path d="M980 638 L980 722" fill="none" stroke="#306659" stroke-width="1"/>
+  </g>
+  </g>
+  <g id="request-paths">
+  <path d="M327 310 L411 310" fill="none" stroke="#ffc158" stroke-width="3"/>
+  <path d="M409 303l12 7-12 7z" fill="#ffc158"/>
+  <path d="M327 524 L411 524" fill="none" stroke="#56e5c2" stroke-width="3"/>
+  <path d="M409 517l12 7-12 7z" fill="#56e5c2"/>
+  <path d="M339 547 L420 547" fill="none" stroke="#56e5c2" stroke-width="2"/>
+  <path d="M339 541l-11 6 11 6z" fill="#56e5c2"/>
+  </g>
+  <g id="distributed-future">
+  <rect x="30" y="799" width="1260" height="81" rx="14" fill="#191e32" stroke="#917dd1" stroke-dasharray="7 6"/>
+  <text x="52" y="832" class="label light" text-anchor="start">FUTURE DESIGN</text>
+  <text x="52" y="858" class="strong" text-anchor="start">Distributed execution</text>
+  <path d="M276 815 L276 864" fill="none" stroke="#655d86" stroke-width="1"/>
+  <text x="301" y="832" class="" text-anchor="start">One endpoint could coordinate shards on different hardware. Each rank would receive a compatible build.</text>
+  <text x="301" y="858" class="muted" text-anchor="start">Internal communication could use MPI. Partitioning, state ownership and reduction order remain open.</text>
+  </g>
+  </svg>
