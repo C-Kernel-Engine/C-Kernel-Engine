@@ -14,12 +14,36 @@ function generate(dir) {
     return path.join(dir, 'ir_report.html');
 }
 
+const jinja = "{% if messages %}\n{{ '<tag>' }}\n</script><b>source</b>{% endif %}\n";
+
 function fixture(dir) {
     const write = (name, obj) => {
         const file = path.join(dir, name + '.json');
         fs.writeFileSync(file, JSON.stringify(obj));
         return file;
     };
+    const size = 65537;
+    const pieces = Array.from({length:size}, (_,id)=>Buffer.from((['<bos>', '東京'][id] || 'piece'+id)+'\0'));
+    const offsets = Buffer.alloc(size*4);
+    let cursor = 0;
+    pieces.forEach((piece,id)=>{ offsets.writeUInt32LE(cursor,4*id); cursor+=piece.length; });
+    fs.writeFileSync(path.join(dir,'weights.bump'), Buffer.concat([offsets,...pieces]));
+    fs.writeFileSync(path.join(dir,'model_v8.c'), [
+        'ck_tokenizer_create(CK_TOKENIZER_SPM);', 'tok->config.spm_mode = CK_SPM_MODE_LLAMA;',
+        'ck_tokenizer_encode();', 'ck_tokenizer_decode();'
+    ].join('\n'));
+    const manifest = write('weights_manifest', {
+        entries:[{name:'vocab_offsets',dtype:'i32',file_offset:0,size:offsets.length},
+                 {name:'vocab_strings',dtype:'u8',file_offset:offsets.length,size:cursor}],
+        tokenizer_contract:{tokenizer_type:'sentencepiece', source:'fixture'},
+        vocab_size:size, num_merges:0, special_tokens:{bos_token_id:0, add_bos_token:true}
+    });
+    fs.writeFileSync(path.join(dir,'chat_template.jinja'), jinja);
+    write('tokenizer_examples', {
+        manifest_sha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(manifest)).digest('hex'),
+        rows:[{id:0,piece:'<bos>'},{id:1,piece:'東京'}],
+        samples:[{text:'東京',ids:[0,1],decoded:'<bos>東京'},{text:'東京',ids:[1],decoded:'東京'}]
+    });
     for (const mode of ['prefill','decode']) {
         const config = {model:'fixture', model_name:'State fixture', num_layers:2,
             layer_attention_plan:[{layer:1, kv_source_layer:0, kv_policy:'share', attention_kind:'sliding'}]};
@@ -60,6 +84,27 @@ async function check(browser, file, synthetic) {
     }
     await page.setViewportSize({width:1280,height:800});
     await page.locator('.tabs [data-tab=kernels]').click();
+    if (synthetic) {
+        await page.locator('.tabs [data-tab=data-pipeline]').click();
+        assert.match(await page.locator('#dpBundle').innerText(), /SentencePiece/);
+        assert.match(await page.locator('#dpBundle').innerText(), /score-based merging/);
+        assert.equal(await page.locator('#dpBundle details a').count(), 3);
+        await page.locator('#tokenLineageLast').click();
+        assert.equal(await page.locator('#tokenLineageTableBody tr:last-child td:first-child').innerText(), '65536');
+        await page.locator('#tokenLineageSearch').fill('#1');
+        assert.deepEqual(await page.locator('#tokenLineageTableBody td').allTextContents(),
+            ['1','東京','6','e6 9d b1 e4 ba ac']);
+        await page.locator('#tokenLineageSearch').fill('piece60001');
+        assert.equal(await page.locator('#tokenLineageTableBody td:first-child').innerText(), '60001');
+        assert.equal(await page.locator('#dpJinja').textContent(), jinja);
+        assert.equal(await page.locator('#dpJinja b').count(), 0);
+        assert.equal(await page.locator('#dpModelTokenizerBanner:visible').count(), 0);
+        assert.match(await page.locator('#dpComparison').innerText(), /Decoded with BOS/);
+        await page.locator('#dpExamples select').selectOption({index:1});
+        assert.match(await page.locator('#dpComparison').innerText(), /Exact roundtrip/);
+        assert.equal(await page.locator('#dpExamples small').innerText(), '#1');
+        await page.locator('.tabs [data-tab=kernels]').click();
+    }
     const inspect = page.locator('#flowInspector');
     assert.equal(await page.locator('#graphContainer').isVisible(), false);
     assert.ok(await page.locator('#kernelFlow .kernel-node:visible').count());
@@ -87,7 +132,7 @@ async function check(browser, file, synthetic) {
     const counts = await page.locator('#graphTypeFilters button').evaluateAll(buttons =>
         Object.fromEntries(buttons.map(b=>[b.dataset.type,Number(b.textContent.split(' ').pop())])));
     console.log(file, counts);
-    if (synthetic) assert.deepEqual(counts,{residual:1,gemv:1,recurrent:1,convolution:1,other:1});
+    if (synthetic) assert.deepEqual(counts,{tokenizer:1,residual:1,gemv:1,recurrent:1,convolution:1,other:1});
     await page.locator('#modeSelect').selectOption('prefill');
     if (synthetic) assert.match(await inspect.textContent(), /no matching trace/);
     await page.locator('#flowLinear').click();
@@ -96,6 +141,15 @@ async function check(browser, file, synthetic) {
     assert.equal(await page.locator('#explainOpSelect').inputValue(),'call:0');
     if (synthetic) {
         await page.locator('.tabs [data-tab=components]').click();
+        assert.equal(await page.locator('#declaredCircuit').count(),0);
+        assert.equal(await page.evaluate(()=>getEmbeddedFiles().component_inventory.catalog.length),0);
+        assert.match(await page.locator('#modelComposition').innerText(),/State fixture/);
+        assert.equal(await page.locator('#componentOperationSelect option:checked').innerText(),'lowered_prefill_call.json');
+        await page.selectOption('#modeSelect','decode');
+        await page.waitForFunction(()=>document.querySelector('#componentOperationSelect option:checked')?.text === 'lowered_decode_call.json',null,{timeout:4000});
+        const out = path.join(path.dirname(file),'gallery');
+        execFileSync(python,['version/v8/tools/ir_gallery.py','--root',path.dirname(file),'--out',out]);
+        await page.goto(pathToFileURL(path.join(out,'templates.html')).href+'#circuit=0');
         const directory = 'version/v8/circuits';
         const sources = fs.readdirSync(directory).filter(name=>name.endsWith('.json')).sort();
         const chooser = page.locator('#declaredCircuit');
@@ -133,7 +187,8 @@ async function checkStandalone(browser, dir, training) {
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route(/^https?:/,route=>route.abort());
-    await page.goto(pathToFileURL(generate(dir)).href);
+    await page.goto(pathToFileURL(generate(dir)).href + '#tab=kernels');
+    await page.locator('#kernels').waitFor({state:'visible', timeout:4000});
     if (training) assert.ok(await page.locator('.tabs [data-tab=training]').isVisible());
     await page.locator('.tabs [data-tab=kernels]').click();
     assert.match(await page.locator('#flowInspector').innerText(),training ? /Training plan/ : /acoustic.*prefill/s);
