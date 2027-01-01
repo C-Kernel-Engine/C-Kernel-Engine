@@ -4,7 +4,7 @@
   "operation_interface": "packed_projection_backward.v1",
   "variant": "frozen_ggml_fp32",
   "quant": {
-    "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k|mxfp4|nvfp4|bf16|nf4",
+    "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k|mxfp4|nvfp4|bf16|nf4|int8|fp8_e4m3fn",
     "activation": "fp32",
     "output": "fp32"
   },
@@ -150,5 +150,5 @@
       "tests/test_v8_packed_lora_training.py"
     ]
   },
-  "notes": "Immutable packed words. GGML tag 30 stores BF16. Private tag 0x4e4634 stores FP32 absmax and 32 high-first NF4 bytes per 64 weights. Tag 40 includes an FP32 tensor multiplier before the NVFP4 blocks. Frozen input VJP only. No quantized activation or parameter derivative."
+  "notes": "Immutable packed words. GGML tag 30 stores BF16. Private tag 0x4e4634 stores FP32 absmax and 32 high-first NF4 bytes per 64 weights. Tag 40 includes an FP32 tensor multiplier before the NVFP4 blocks. Private tags 0x4938 and 0x4534 store one positive FP32 tensor scale then row-major signed INT8 or E4M3FN bytes respectively. Input VJP with frozen weights only. No quantized activation or parameter derivative."
 }
