@@ -1,0 +1,221 @@
+{
+  "id": "prefix_mask_ranges_i32",
+  "op": "prefix_mask_ranges_i32",
+  "operation_interface": "tensor.prefix_mask_ranges_i32.v1",
+  "variant": "contiguous_i32",
+  "quant": {
+    "weight": "none",
+    "activation": "i32",
+    "output": "i32"
+  },
+  "inputs": [
+    {
+      "name": "mask",
+      "dtype": "i32",
+      "shape": [
+        "B",
+        "T"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "ranges",
+      "dtype": "i32",
+      "shape": [
+        "B*T",
+        4
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "spans",
+      "dtype": "i32",
+      "shape": [
+        "B",
+        2
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "B",
+    "T"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_prefix_mask_ranges_i32",
+    "c_declaration": "int ck_prefix_mask_ranges_i32(const int32_t* mask, size_t mask_elements, int32_t* ranges, size_t range_elements, int32_t* spans, size_t span_elements, size_t batch, size_t capacity, size_t pool_first);",
+    "sources": [
+      "src/kernels/sequence_rows_checked.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "mask",
+        "source": "activation:mask",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:mask"
+        ]
+      },
+      {
+        "name": "mask_elements",
+        "source": "runtime:mask_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "ranges",
+        "source": "output:ranges",
+        "cast": "int32_t*",
+        "ports": [
+          "output:ranges"
+        ]
+      },
+      {
+        "name": "range_elements",
+        "source": "runtime:range_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "spans",
+        "source": "output:spans",
+        "cast": "int32_t*",
+        "ports": [
+          "output:spans"
+        ]
+      },
+      {
+        "name": "span_elements",
+        "source": "runtime:span_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "batch",
+        "source": "runtime:batch",
+        "value_type": "size_t"
+      },
+      {
+        "name": "capacity",
+        "source": "runtime:capacity",
+        "value_type": "size_t"
+      },
+      {
+        "name": "pool_first",
+        "source": "runtime:pool_first",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "B": "batch",
+      "T": "capacity"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "mask",
+        "elements": "mask_elements",
+        "rows": 1,
+        "width": "mask_elements",
+        "element_bytes": 4,
+        "storage_dtype": "i32",
+        "exact_elements_product": [
+          "batch",
+          "capacity"
+        ]
+      },
+      {
+        "pointer": "ranges",
+        "elements": "range_elements",
+        "rows": 1,
+        "width": "range_elements",
+        "element_bytes": 4,
+        "storage_dtype": "i32",
+        "exact_elements_product": [
+          "batch",
+          "capacity",
+          4
+        ]
+      },
+      {
+        "pointer": "spans",
+        "elements": "span_elements",
+        "rows": 1,
+        "width": "span_elements",
+        "element_bytes": 4,
+        "storage_dtype": "i32",
+        "exact_elements_product": [
+          "batch",
+          2
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_embedding_batch.py"
+    ]
+  },
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "tensor.prefix_mask_ranges_i32.v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "prefix_mask_right_padded_i32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_prefix_mask_ranges_i32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "notes": "Right-padded binary prefix per sequence. Reject empty rows. Half-open key ranges and mean or first-token spans."
+}
