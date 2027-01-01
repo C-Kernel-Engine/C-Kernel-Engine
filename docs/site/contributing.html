@@ -1250,6 +1250,13 @@ python3 -m pytest tests/test_v8_numerical_execution_contracts.py</code></pre>
   <li>Release notes credit the contributor and link the pull request when a change affects a supported workflow.</li>
 </ul>
 
+<h2>Route merge queue checks to Ryzen</h2>
+<p>The queue builds one pull request at a time with a merge commit. Before enqueueing, pin the full main and reviewed PR commit IDs outside the checkout. Mirror those approvals in the repository variable <code>CKE_RYZEN_QUEUE</code>.</p>
+<pre><code>{"refs/heads/gh-readonly-queue/main/pr-123-&lt;main SHA&gt;":"&lt;PR head SHA&gt;"}</code></pre>
+<p>Missing entries use GitHub-hosted jobs. Remove stale entries before requeueing a revision. Changing the variable leaves existing job labels unchanged.</p>
+<p>The trusted dispatcher checks the first live queue entry, PR, actor, workflow, run attempt, exact base and both merge parents before registering a disposable runner. Use only the matching <code>cke-ryzen-&lt;run ID&gt;-queue</code> label. Never register a generic self-hosted or Ubuntu label. Before checkout, the runner checks the event, ref, commit, job and run identity.</p>
+<p>Provide <code>gh</code> and <code>jq</code> for read-only PR metadata lookup. Preserve all seven required checks. With PyYAML installed, run <code>python3 .github/scripts/check-queue-routing.py</code> to verify routing.</p>
+
 <h2>Where To Go Next</h2>
 
 <div class="contrib-grid">
