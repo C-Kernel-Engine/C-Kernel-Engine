@@ -14,9 +14,12 @@ jobs:
     if: always()
     # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
-      ${{ github.event_name == 'pull_request' &&
-          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
-          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-24.04' }}
+      ${{ ((github.event_name == 'pull_request' &&
+            contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number)) ||
+           (github.event_name == 'merge_group' &&
+            github.event.merge_group.base_ref == 'refs/heads/main' &&
+            fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
+          format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-24.04' }}
     steps:
       - name: Require both provider checks
         env:
@@ -30,9 +33,12 @@ jobs:
     name: Generated provider consumers
     # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
-      ${{ github.event_name == 'pull_request' &&
-          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
-          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-24.04' }}
+      ${{ ((github.event_name == 'pull_request' &&
+            contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number)) ||
+           (github.event_name == 'merge_group' &&
+            github.event.merge_group.base_ref == 'refs/heads/main' &&
+            fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
+          format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-24.04' }}
     steps:
       # The default checkout is the proposed merge, including for stacked PRs.
       - uses: actions/checkout@v4
@@ -43,8 +49,8 @@ jobs:
         if: runner.environment == 'self-hosted'
         env:
           CKE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref] }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: bash .github/scripts/verify-ryzen-tools.sh
       - uses: actions/setup-python@v5
         if: runner.environment == 'github-hosted'
@@ -149,7 +155,12 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
           cmake --build build --target ggml-cpu -j2
+      - name: Test provider replay scheduler
+        run: python -m pytest -q tests/test_v8_provider_consumer_gate.py
       - name: Exercise affected generated consumers
+        # Four concurrent Ryzen runners share 16 physical cores.
+        env:
+          CKE_REPLAY_JOBS: ${{ runner.environment == 'self-hosted' && '4' || '2' }}
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
       - name: Preserve phase-specific generated replay results
         if: always()
@@ -163,9 +174,12 @@ jobs:
     name: Provider inventory contracts
     # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
-      ${{ github.event_name == 'pull_request' &&
-          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
-          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-24.04' }}
+      ${{ ((github.event_name == 'pull_request' &&
+            contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number)) ||
+           (github.event_name == 'merge_group' &&
+            github.event.merge_group.base_ref == 'refs/heads/main' &&
+            fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
+          format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-24.04' }}
     steps:
       # The default checkout is the proposed merge, including for stacked PRs.
       - uses: actions/checkout@v4
@@ -176,8 +190,8 @@ jobs:
         if: runner.environment == 'self-hosted'
         env:
           CKE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref] }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: bash .github/scripts/verify-ryzen-tools.sh
       - uses: actions/setup-python@v5
         if: runner.environment == 'github-hosted'

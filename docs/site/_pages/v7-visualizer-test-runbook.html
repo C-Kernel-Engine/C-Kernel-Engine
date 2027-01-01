@@ -788,16 +788,16 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
 </script>
 
 <section id="v8-component-coverage">
-<h2>v8 Components &amp; Coverage</h2>
+<h2>v8 Model Composition</h2>
 <p>The v8 IR viewer includes a read-only component inventory for text, vision,
 ASR and TTS artifacts. Open a bundle containing its component directories with:</p>
 <pre><code>python3 version/v8/tools/open_ir_visualizer_v8.py /path/to/bundle --html-only --output /tmp/ir-report.html</code></pre>
 <p>Select the bundle directory using the launcher's artifact-path options and
 use <code>--html-only</code> when producing a report without launching a browser.
-The Components &amp; Coverage tab groups local JSON artifacts by directory,
+The Model Composition tab groups local JSON artifacts by directory,
 shows their hashes, phases, recorded providers, buffer references and declared
-lifetimes, and provides a searchable circuit declaration catalog and a plain-text
-summary for accessibility.</p>
+lifetimes, and provides a plain-text summary for accessibility. Use <code>make ir-gallery</code>
+for the separate circuit declaration catalog.</p>
 <p>Directory membership does not establish execution order. A declaration is not
 proof of a loaded or certified model, and a producer's PASS is not independently
 verified by the viewer. Missing serving timelines or component connections remain
@@ -814,7 +814,7 @@ visualizer lane runs these checks. Performance-tab behavior is unchanged.</p>
 
 <section id="v8-component-operations">
 <h2>Inspect operations inside a component</h2>
-<p>In Components &amp; Coverage, select a generated IR artifact in the component
+<p>In Model Composition, select a generated IR artifact in the component
 operation selector. The dependency table shows operation IDs, layers, providers,
 incoming tensor references, outputs and recorded buffer bindings. This supports
 recurrent and audio operations without assuming attention layers or model names.</p>
