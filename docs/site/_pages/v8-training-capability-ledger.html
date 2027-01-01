@@ -1,6 +1,6 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>f1deaf45b1ac4a80b743417fda9e54f3c4d6c2f14fc51addebb6ad3393158614</code>; provider maps: 1562.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>b4928e7a0954e1d593beddb321fe118f3a2b3d63d5614c8e563a4a7ded473f84</code>; provider maps: 1563.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 destinations and accumulate in FP32 for mixed destinations. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
@@ -10,7 +10,7 @@
 <tr><td>fp32-tagged</td><td>726</td><td>643</td><td>36</td><td>83</td><td>0</td><td>726</td></tr>
 <tr><td>bf16-tagged</td><td>326</td><td>293</td><td>7</td><td>33</td><td>0</td><td>326</td></tr>
 <tr><td>quantized</td><td>449</td><td>425</td><td>1</td><td>24</td><td>0</td><td>449</td></tr>
-<tr><td>unspecified</td><td>61</td><td>61</td><td>1</td><td>0</td><td>0</td><td>61</td></tr>
+<tr><td>unspecified</td><td>62</td><td>62</td><td>1</td><td>0</td><td>0</td><td>62</td></tr>
 </tbody></table>
 <h2 id="shared-adjoints">Which forward maps share a backward kernel?</h2>
 <p>Count each source once per backward kernel. The same source can use different saved precisions or need a second kernel for a reduction. Only explicit compiler routes count. A shared operation name alone gives no evidence of a binding.</p>
@@ -1858,6 +1858,7 @@
 <tr><td>unspecified</td><td>embedding</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>equal_i32_scalar_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>expand_group_row_indices_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>unspecified</td><td>image_masked_replace_rgba8_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>lifecycle</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>multimodal_position_builder</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>position_ids</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1875,7 +1876,7 @@
 <tr><td>unspecified</td><td>wav_parse</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1562 provider maps</summary>
+<details><summary>All 1563 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2798,6 +2799,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/im2patch_fp16_round_f32.json">version/v8/kernel_maps/im2patch_fp16_round_f32.json</a></td><td>im2patch_fp16_round_f32</td><td>vision_patchify</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_concat_hwc_f32.json">version/v8/kernel_maps/image_concat_hwc_f32.json</a></td><td>image_concat_hwc_f32</td><td>image_concat_hwc_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_conv_hwc_f32.json">version/v8/kernel_maps/image_conv_hwc_f32.json</a></td><td>image_conv_hwc_f32</td><td>image_conv_hwc_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_masked_replace_rgba8_checked.json">version/v8/kernel_maps/image_masked_replace_rgba8_checked.json</a></td><td>image_masked_replace_rgba8_checked</td><td>image_masked_replace_rgba8_checked</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_nearest2x_chw_f32.json">version/v8/kernel_maps/image_nearest2x_chw_f32.json</a></td><td>image_nearest2x_chw_f32</td><td>image_nearest2x_chw_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_nearest2x_hwc_f32.json">version/v8/kernel_maps/image_nearest2x_hwc_f32.json</a></td><td>image_nearest2x_hwc_f32</td><td>image_nearest2x_hwc_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/image_patchify_rgb8_bf16_checked.json">version/v8/kernel_maps/image_patchify_rgb8_bf16_checked.json</a></td><td>image_patchify_rgb8_bf16_checked</td><td>image_patchify_rgb8_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
