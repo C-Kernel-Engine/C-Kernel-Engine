@@ -866,6 +866,22 @@ def pack_weight_rows(a, dtype):
     return out
 
 
+def fp32_table(values):
+    """Materialize fixed circuit constants as a dense FP32 tensor."""
+    return np.asarray(values, dtype=np.float32)
+
+
+def zero_table(rows: int, width: int):
+    """Neutral FP32 table for an absent additive embedding component."""
+    return np.zeros((rows, width), dtype=np.float32)
+
+
+def is_causal_triangle(mask, size):
+    """Check the legacy persisted mask before replacing it with key ranges."""
+    return mask.shape == (1, 1, size, size) and np.array_equal(
+        mask[0, 0], np.tri(size, dtype=np.float32))
+
+
 def dense_checkpoint_reader(folder: Path):
     """Read named dense parameters through the converter's storage policies."""
     headers = _load_safetensors_headers(folder)
