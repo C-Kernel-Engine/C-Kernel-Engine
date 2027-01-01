@@ -81,13 +81,6 @@ static int new_id(char *out, const char *prefix) {
     return 0;
 }
 
-static const char *string_field(json_object *obj, const char *key) {
-    json_object *value = json_object_object_get(obj, key);
-    if (!json_object_is_type(value, json_type_string)) return NULL;
-    const char *s = json_object_get_string(value);
-    return strlen(s) == (size_t)json_object_get_string_len(value) ? s : NULL;
-}
-
 #include "ck_http_tools_v8.h"
 
 static int has_owner(const PrefixOwner *key) {
@@ -428,7 +421,8 @@ typedef struct {
     CKSessionGenerateRequestV8 request;
     CKSessionResidentV8 ticket;
     Completion completion;
-    int raw, total, reused, store, chat, include_usage, multiple, open_think, restore;
+    ToolChoice choice;
+    int raw, total, reused, store, chat, include_usage, multiple, private_prefix, restore;
     json_object *turns, *defs;
     int32_t *ids;
     PrefixOwner owner;
@@ -491,6 +485,15 @@ static int is_cancelled(void *arg) {
     return stop;
 }
 
+static void failure_fields(json_object *failure, const char *id, int cancelled) {
+    json_object_object_add(failure, "created_at", json_object_new_int64(time(NULL)));
+    json_object_object_add(failure, "model", json_object_new_string("local"));
+    json_object_object_add(failure, "id", json_object_new_string(id));
+    json_object_object_add(failure, "status", json_object_new_string(cancelled ? "cancelled" : "failed"));
+    json_object_object_add(failure, "object", json_object_new_string("response"));
+    json_object_object_add(failure, "output", json_object_new_array());
+}
+
 static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     TextHost *host = job->host;
     History *history = &host->history[job->ticket.slot];
@@ -505,7 +508,8 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     const char *previous = job->previous, *id = job->id;
     Completion *out = &job->completion;
     Stream *stream = out->stream;
-    if (job->defs && tool_wire(host->session) == CALL_DSL) out->stop_after = call_dsl_stop;
+    const CKServingV1 *adapter = job->defs ? ck_session_v8_serving(host->session) : NULL;
+    if (adapter) out->stop_after = adapter->stop_after;
     if (stream && !stream->defer && begin_events(stream)) return MHD_NO;
     forget(history);
     unsigned shared = 0;
@@ -548,12 +552,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         (raw && (ticket.position < total || ticket.position - total > out->count))) {
         if (stream) {
             json_object *failure = json_object_new_object();
-            json_object_object_add(failure, "created_at", json_object_new_int64(time(NULL)));
-            json_object_object_add(failure, "model", json_object_new_string("local"));
-            json_object_object_add(failure, "id", json_object_new_string(id));
-            json_object_object_add(failure, "status", json_object_new_string(cancelled ? "cancelled" : "failed"));
-            json_object_object_add(failure, "object", json_object_new_string("response"));
-            json_object_object_add(failure, "output", json_object_new_array());
+            failure_fields(failure, id, cancelled);
             store_result(job, failure);
             response_event(stream, cancelled ? "response.cancelled" : "response.failed", failure);
             json_object_put(failure);
@@ -562,24 +561,34 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         return reply(c, rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT ? 400 : 500,
                      "{\"error\":\"generation failed\"}");
     }
-    ToolWire wire = job->defs ? tool_wire(host->session) : WIRE_NONE;
-    /* Some templates open a private channel in the prompt itself. A
-     * truncated thought, even a well-formed example call, stays private. */
-    if (job->open_think) {
-        Output *output = &out->output;
-        const char *end = strstr(output->text, "</think>");
-        const char *visible = end ? tool_space(end + 8) : NULL;
-        size_t n = visible && strlen(output->text) == output->size ? strlen(visible) : 0;
-        if (n) memmove(output->text, visible, n);
-        output->text[n] = 0;
-        output->size = n;
+    json_object *calls = NULL;
+    if (adapter) {
+        json_object *parsed = adapter->finish(job->defs, out->output.text, &out->output.size,
+                                              job->private_prefix, result.stop_reason == CK_SESSION_STOP_EOS,
+                                              job->multiple);
+        if (!satisfies_choice(&job->choice, parsed)) {
+            json_object_put(parsed);
+            const char *error = "{\"error\":{\"type\":\"server_error\",\"code\":\"server_error\","
+                                "\"message\":\"Model did not produce the required tool call\"}}";
+            if (job->chat) {
+                if (!stream) return reply(c, 500, error);
+                event(stream, NULL, json_tokener_parse(error));
+                stream_write(stream, "data: [DONE]\n\n");
+                return MHD_YES;
+            }
+            json_object *failure = json_tokener_parse(error);
+            failure_fields(failure, id, 0);
+            store_result(job, failure);
+            enum MHD_Result sent = MHD_YES;
+            if (stream) {
+                if (!begin_events(stream)) response_event(stream, "response.failed", failure);
+            } else sent = reply(c, 200, json_object_to_json_string(failure));
+            json_object_put(failure);
+            return sent;
+        }
+        if (job->choice.suppress) json_object_put(parsed);
+        else calls = public_calls(parsed, id);
     }
-    json_object *calls = job->defs && result.stop_reason == CK_SESSION_STOP_EOS &&
-                                 strlen(out->output.text) == out->output.size
-                             ? tool_parse(wire, job->defs, out->output.text, id, job->multiple)
-                             : NULL;
-
-    if (!calls && wire == ATEM) atem_visible_text(&out->output);
     json_object *body = json_tokener_parse(
         "{\"object\":\"response\",\"model\":\"local\",\"output\":[{\"type\":\"message\","
         "\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[]}]}],"
@@ -760,7 +769,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
 
 static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_object *obj, int chat_mode,
                                  int *async, int rendered, json_object *turns, json_object *defs,
-                                 int multiple, int open_think) {
+                                 int multiple, int private_prefix, ToolChoice choice) {
     CKSessionV8 *session = host->session;
     History *history = host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
@@ -891,7 +900,8 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
     job->store = store;
     job->chat = chat_mode;
     job->multiple = multiple;
-    job->open_think = open_think;
+    job->choice = choice;
+    job->private_prefix = private_prefix;
     job->include_usage = include_usage;
     if (rendered) request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
     /* Give the producer independent ownership before starting its thread. */
@@ -931,7 +941,8 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
     free_job(job);
     return rc;
 invalid:
-    return reply(c, 400, "{\"error\":\"invalid or unsupported Responses request\"}");
+    return reply(c, 400, chat_mode ? "{\"error\":\"invalid or unsupported Chat Completions request\"}"
+                                   : "{\"error\":\"invalid or unsupported Responses request\"}");
 }
 
 /* Use the same descriptor for discovery, routing and upload limits. Each
@@ -942,8 +953,17 @@ typedef struct {
 } MediaRoute;
 
 typedef struct {
+    Principal owner;
+    char id[65], language[32];
+    unsigned next;
+    size_t bytes;
+    time_t last;
+    int busy;
+    CKASRTrace trace;
+} ASRSlot;
+
+typedef struct {
     CKSessionV8 *session;
-    const CKASRProfile *profile;
     MediaRoute audio;
     unsigned rate;
     Admission admission;
@@ -960,20 +980,21 @@ typedef struct {
     pthread_mutex_t speech_lock;
     int speaking;
     struct SpeechStream *stream;
+    ASRSlot *slots;
+    pthread_mutex_t arena_lock;
     ck_score_v8 score;
+    const CKWorkerRouteV8 *route;
     char identity[2048];
 } Host;
 
 #include "ck_http_identity_v8.h"
-#include "ck_http_image_v8.h"
+#include "ck_image_input_v8.h"
 
 static const MediaRoute *media_route(const Host *host) {
-    static const MediaRoute tts = { "/v1/audio/speech", "application/json", "audio/wav",
-                                    "input up to 1024 UTF-8 bytes, default voice, WAV only", BODY_LIMIT };
     static const MediaRoute reader = { "/v1/images/read", "image/x-portable-pixmap", "application/json",
                                        "P6 RGB, maxval 255, one image", 8 * 1024 * 1024 };
     if (host->transcribe) return &host->audio;
-    if (host->synthesize) return &tts;
+    if (host->synthesize) return &host->audio;
     if (host->read_image && !host->session) return &reader;
     return NULL;
 }
@@ -990,7 +1011,7 @@ static json_object *media_info(Host *host, const MediaRoute *route, const char *
     json_object_object_add(media, "max_body_bytes", json_object_new_int64(route->limit));
 #ifdef CK_NATIVE_AUTH
     if (host->synthesize && host->speech_identity)
-        json_object_object_add(media, "stream_endpoint", json_object_new_string("/audio/speech"));
+        json_object_object_add(media, "stream_endpoint", json_object_new_string(host->route->stream));
 #else
     (void)host;
 #endif
@@ -1073,7 +1094,27 @@ static int wire_valid(const char *p, size_t n) {
     return 1;
 }
 
-typedef struct { const char *model, *hint; int invalid; } ASRQuery;
+typedef struct { const char *model, *hint, *language, *chunk, *final; int invalid; } ASRQuery;
+
+/* Never let header order decide which request or worker a client meant. */
+static enum MHD_Result speech_headers(void *ctx, enum MHD_ValueKind kind,
+                                      const char *key, const char *value) {
+    (void)kind;
+    (void)value;
+    unsigned *seen = ctx;
+    static const char *const singleton[] = {
+        "X-CKE-Request-ID", "X-CKE-Service-Instance-ID", "Content-Type"
+    };
+    for (size_t i = 0; key && i < sizeof singleton / sizeof singleton[0]; ++i) {
+        if (strcasecmp(key, singleton[i])) continue;
+        if (*seen & (1u << i)) {
+            *seen = ~0u;
+            return MHD_NO;
+        }
+        *seen |= 1u << i;
+    }
+    return MHD_YES;
+}
 
 static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char *key,
                                   size_t k, const char *value, size_t n) {
@@ -1082,13 +1123,41 @@ static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char
     if (!key || !value || strlen(key) != k || strlen(value) != n ||
         !wire_valid(value, n)) q->invalid = 1;
     else if (!strcmp(key, "model") && !q->model) q->model = value;
+    else if (!strcmp(key, "chunk") && !q->chunk) q->chunk = value;
+    else if (!strcmp(key, "final") && !q->final) q->final = value;
+    else if (!strcmp(key, "language") && !q->language) q->language = value;
     else if (!strcmp(key, "vocabulary_hint") && !q->hint) q->hint = value;
     else q->invalid = 1;
     return q->invalid ? MHD_NO : MHD_YES;
 }
 
-/* Describe only the loaded workers. The C loop executes one transcription at
- * a time, without the Python queue, deadlines or active cancellation. */
+/* Publish the exact compiled HTTP contract alongside the live process identity.
+ * A restart changes the instance even when the release is unchanged. */
+static void speech_identity(Host *h, json_object *obj) {
+    json_object_object_add(obj, "service_instance_id", json_object_new_string(h->instance));
+    if (h->route->release)
+        json_object_object_add(obj, "manifest_sha256", json_object_new_string(h->route->release));
+    if (h->route->http)
+        json_object_object_add(obj, "http", json_tokener_parse(h->route->http));
+}
+
+static enum MHD_Result speech_health(Host *h, struct MHD_Connection *c) {
+    json_object *body = json_tokener_parse(
+        "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true,\"ready\":true,"
+        "\"model\":\"local\",\"capabilities\":{"
+        "\"active_capacity\":1,\"queue_capacity\":0,\"training\":false,\"checkpoint\":false,\"resume\":false}}");
+    json_object *caps = json_object_object_get(body, "capabilities");
+    json_object_object_add(caps, "schema", json_object_new_string(h->route->schema));
+    json_object_object_add(body, "model_family", json_object_new_string(h->route->family));
+    int stream = h->speech_identity && h->route->stream;
+    json_object_object_add(caps, "streaming", json_object_new_boolean(stream));
+    json_object_object_add(caps, "cancellation", json_object_new_boolean(stream));
+    speech_identity(h, body);
+    enum MHD_Result rc = reply(c, 200, json_object_to_json_string(body));
+    json_object_put(body);
+    return rc;
+}
+
 static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int discovery) {
     json_object *body;
     if (discovery) {
@@ -1097,14 +1166,16 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
         json_object_object_add(body, "http_endpoints", list);
         for (size_t i = 0; i < h->asr_count; ++i) {
             json_object *item = json_tokener_parse(
-                "{\"method\":\"POST\",\"path\":\"/audio/transcriptions\","
+                "{\"method\":\"POST\","
                 "\"health_path\":\"/health\",\"ready\":true,\"long_audio\":false,"
                 "\"word_alignment\":false,\"segment_timestamps\":false}");
-            json_object_object_add(item, "model_family", json_object_new_string(h->profile->family));
+            json_object_object_add(item, "path", json_object_new_string(h->route->path));
+            if (h->route->alias) json_object_object_add(item, "alias", json_object_new_string(h->route->alias));
+            json_object_object_add(item, "model_family", json_object_new_string(h->route->family));
             json_object_object_add(item, "model", json_object_new_string(h->asr[i].name));
             json_object_object_add(item, "default", json_object_new_boolean(i == 0));
             json_object_object_add(item, "vocabulary_hint", json_object_new_boolean(h->asr[i].hints));
-            json_object_object_add(item, "service_instance_id", json_object_new_string(h->instance));
+            speech_identity(h, item);
             json_object_array_add(list, item);
         }
     } else {
@@ -1117,20 +1188,24 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
             "\"word_alignment\":false,\"segment_timestamps\":false,\"request_deadlines\":false,"
             "\"cancellation\":false}}");
         json_object *caps = json_object_object_get(body, "capabilities");
-        json_object_object_add(caps, "schema", json_object_new_string(
-            h->catalog ? "cke.asr.capabilities.v1" : h->profile->schema));
-        json_object_object_add(body, "model_family", json_object_new_string(h->profile->family));
+        json_object_object_add(caps, "schema", json_object_new_string(h->route->schema));
+        json_object_object_add(caps, "active_capacity", json_object_new_int(1));
+        json_object_object_add(caps, "cancellation", json_object_new_boolean(h->route->cancellable));
+        json_object_object_add(caps, "pcm_sessions", json_object_new_int(h->route->pcm_sessions));
+        json_object_object_add(caps, "queue_capacity", json_object_new_int(0));
+        json_object_object_add(caps, "timestamp_seek", json_object_new_boolean(h->route->full_file != NULL));
+        json_object_object_add(body, "model_family", json_object_new_string(h->route->family));
         json_object *audio = json_object_object_get(caps, "audio");
         json_object *hint = json_object_object_get(caps, "vocabulary_hint");
-        json_object_object_add(audio, "sample_rate_hz", json_object_new_int(h->profile->sample_rate_hz));
-        json_object_object_add(audio, "max_seconds", json_object_new_int(h->profile->max_seconds));
-        json_object_object_add(hint, "max_utf8_bytes", json_object_new_int(h->profile->hint_bytes));
-        json_object_object_add(hint, "max_tokens", json_object_new_int(h->profile->hint_tokens));
+        json_object_object_add(audio, "sample_rate_hz", json_object_new_int(h->route->sample_rate));
+        json_object_object_add(audio, "max_seconds", json_object_new_int(h->route->max_frames / h->route->sample_rate));
+        json_object_object_add(hint, "max_utf8_bytes", json_object_new_int(h->asr[0].hints ? h->route->hint_bytes : 0));
+        json_object_object_add(hint, "max_tokens", json_object_new_int(h->asr[0].hints ? h->route->hint_tokens : 0));
         json_object_object_add(json_object_object_get(caps, "audio"), "max_upload_bytes",
-                               json_object_new_uint64(media_route(h)->limit));
+                               json_object_new_uint64(h->route->max_bytes));
         json_object_object_add(json_object_object_get(caps, "vocabulary_hint"), "supported",
                                json_object_new_boolean(h->asr[0].hints));
-        json_object_object_add(body, "service_instance_id", json_object_new_string(h->instance));
+        speech_identity(h, body);
         json_object_object_add(body, "model", json_object_new_string(h->asr[0].name));
         json_object *models = json_object_new_array();
         for (size_t i = 0; i < h->asr_count; ++i)
@@ -1142,9 +1217,91 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
     return rc;
 }
 
-static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u) {
+void ck_asr_trace_json(json_object *obj, const CKASRTrace *trace, unsigned frame_ms) {
+    json_object *ids = json_object_new_array(), *frames = json_object_new_array();
+    for (int i = 0; i < trace->count; ++i) {
+        json_object_array_add(ids, json_object_new_int(trace->ids[i]));
+        json_object_array_add(frames, json_object_new_int(trace->frames[i]));
+    }
+    json_object_object_add(obj, "language", json_object_new_string(trace->language));
+    json_object_object_add(obj, "token_ids", ids);
+    json_object_object_add(obj, "frames", frames);
+    json_object_object_add(obj, "frame_ms", json_object_new_int(frame_ms));
+}
+
+static void asr_clear(ASRSlot *s) {
+    if (s->trace.state) s->trace.release(s->trace.state);
+    memset(s, 0, sizeof *s);
+}
+
+/* Called under speech_lock. No inference or network I/O holds this lock. */
+static int asr_admit(Host *h, const Upload *u, const char *id, const char *language,
+                     int chunk, int more, ASRSlot **selected) {
+    ASRSlot *slot = NULL;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!*language || strlen(language) >= sizeof h->slots[0].language) return 400;
+    for (unsigned i = 0; i < h->route->pcm_sessions; ++i) {
+        ASRSlot *s = &h->slots[i];
+        if (*s->id && !s->busy && now.tv_sec - s->last >= h->route->idle_seconds)
+            asr_clear(s);
+        if (!*s->id) {
+            if (!slot) slot = s;
+        } else if (!strcmp(id, s->id) && same_principal(s->owner, u->principal)) {
+            if (s->busy || chunk < 1 || (unsigned)chunk != s->next ||
+                strcmp(language, s->language)) return 409;
+            slot = s;
+            break;
+        }
+    }
+    if (chunk > 0 && (!slot || !*slot->id)) return 404;
+    if (!slot) return 429;
+    if (chunk >= 0) {
+        size_t limit = (size_t)h->route->max_frames * 2;
+        if (limit > h->route->max_bytes) limit = h->route->max_bytes;
+        if (u->size > limit - slot->bytes) return 413;
+        if ((more && !u->size) || (!more && (!(slot->bytes + u->size) ||
+            (slot->bytes + u->size) % 2))) return 400;
+    }
+    if (!*slot->id) {
+        strcpy(slot->id, id);
+        strcpy(slot->language, language);
+        slot->trace.language = slot->language;
+        slot->owner = u->principal;
+        atomic_init(&slot->trace.cancel, 0);
+    }
+    slot->trace.more = more;
+    slot->bytes += u->size;
+    slot->busy = 1;
+    *selected = slot;
+    return 0;
+}
+
+static enum MHD_Result cancel_asr(Host *h, struct MHD_Connection *c, const char *tail,
+                                  Principal owner) {
+    const char *slash = strchr(tail, '/');
+    pthread_mutex_lock(&h->speech_lock);
+    int ok = 0;
+    for (unsigned i = 0; i < h->route->pcm_sessions; ++i) {
+        ASRSlot *s = &h->slots[i];
+        if (*s->id && slash && !strcmp(slash, "/cancel") && same_principal(s->owner, owner) &&
+            (size_t)(slash - tail) == strlen(s->id) && !strncmp(tail, s->id, slash - tail)) {
+            if (s->busy) atomic_store(&s->trace.cancel, 1);
+            else asr_clear(s);
+            ok = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&h->speech_lock);
+    return ok ? reply(c, 200, "{\"status\":\"cancelling\"}")
+              : reply(c, 404, "{\"error\":\"inactive request\"}");
+}
+
+static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u, int full) {
     ASRQuery query = {0};
     MHD_get_connection_values_n(c, MHD_GET_ARGUMENT_KIND, asr_option, &query);
+    if (!!query.language != !!host->route->language_required)
+        return reply(c, 400, "{\"error\":\"language option does not match service contract\"}");
     if (query.invalid) return reply(c, 400, "{\"error\":\"unsupported or duplicate ASR option\"}");
     const CKASREntry *entry = find_asr(host, query.model);
     if (!entry) return reply(c, 404, "{\"error\":\"unknown ASR model\"}");
@@ -1159,7 +1316,7 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
         return reply(c, 400, "{\"error\":\"invalid request ID\"}");
     if (query.hint && *query.hint && !entry->hints)
         return reply(c, 501, "{\"error\":\"vocabulary prompting unavailable\"}");
-    if (query.hint && strlen(query.hint) > host->profile->hint_bytes)
+    if (query.hint && strlen(query.hint) > host->route->hint_bytes)
         return reply(c, 400, "{\"error\":\"vocabulary hint exceeds provider byte limit\"}");
     int hint_count = 0;
     Output *out = calloc(1, sizeof(*out));
@@ -1169,31 +1326,92 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     };
     struct timespec start, finish;
     clock_gettime(CLOCK_MONOTONIC, &start);
-    int rc = host->transcribe(entry->pair, (const uint8_t *)u->body, u->size,
-                              query.hint ? query.hint : "", &hint_count, collect, out, &result);
+    const char *media = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
+    int encoded = host->route->encoded_media && media && !strcmp(media, host->route->encoded_media);
+    CKASRTrace trace = {.language = query.language};
+    if (host->route->pcm_media && media && !strcmp(media, host->route->pcm_media)) encoded = CK_AUDIO_PCM16;
+    int chunk = -1, more = 0;
+    if (query.chunk || query.final) {
+        if (!host->route->pcm_sessions || !query.language || !query.chunk || !query.final ||
+            !MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Request-ID") ||
+            encoded != CK_AUDIO_PCM16 || !*query.chunk || strlen(query.chunk) > 9 ||
+            (query.chunk[0] == '0' && query.chunk[1]) ||
+            query.chunk[strspn(query.chunk, "0123456789")] ||
+            (strcmp(query.final, "0") && strcmp(query.final, "1"))) {
+            free(out);
+            return reply(c, 400, "{\"error\":\"invalid PCM sequence\"}");
+        }
+        chunk = atoi(query.chunk);
+        more = query.final[0] == '0';
+    }
+    /* A final PCM frame may flush bytes retained by an admitted session. */
+    if (!u->size && (chunk < 1 || more)) {
+        free(out);
+        return reply(c, 400, "{\"error\":\"empty request\"}");
+    }
+    ASRSlot *slot = NULL;
+    if (query.language) {
+        pthread_mutex_lock(&host->speech_lock);
+        int status = asr_admit(host, u, id, query.language, chunk, more, &slot);
+        pthread_mutex_unlock(&host->speech_lock);
+        if (status) {
+            free(out);
+            return reply_id(c, status, "{\"error\":\"PCM session not admitted\"}", id);
+        }
+        pthread_mutex_lock(&host->arena_lock);
+    }
+    CKASRTrace *current = slot ? &slot->trace : &trace;
+    int rc = atomic_load(&current->cancel) ? CK_SESSION_V8_ERROR_RUNTIME :
+        host->transcribe(entry->pair, current, (const uint8_t *)u->body, u->size,
+                         query.hint ? query.hint : "", &hint_count, full, encoded, collect, out, &result);
+    if (slot) {
+        pthread_mutex_unlock(&host->arena_lock);
+        pthread_mutex_lock(&host->speech_lock);
+        int cancelled = atomic_load(&current->cancel);
+        trace.count = current->count;
+        memcpy(trace.ids, current->ids, sizeof trace.ids);
+        memcpy(trace.frames, current->frames, sizeof trace.frames);
+        if (!more || cancelled || rc || out->overflow || result.stop_reason != CK_SESSION_STOP_EOS)
+            asr_clear(slot);
+        else {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            slot->last = now.tv_sec;
+            ++slot->next;
+            slot->busy = 0;
+        }
+        pthread_mutex_unlock(&host->speech_lock);
+        if (cancelled) {
+            free(out);
+            return reply_id(c, 409, "{\"status\":\"cancelled\"}", id);
+        }
+    }
     clock_gettime(CLOCK_MONOTONIC, &finish);
     if (rc || out->overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
                                 result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
         free(out);
         if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT)
-            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or PCM16 WAV\"}");
+            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or audio input\"}");
         return reply(c, 500, "{\"error\":\"transcription failed\"}");
     }
     json_object *response = json_object_new_object();
     json_object_object_add(response, "id", json_object_new_string(id));
     json_object_object_add(response, "service_instance_id", json_object_new_string(host->instance));
+    if (query.language) ck_asr_trace_json(response, &trace, host->route->frame_ms);
+    json_object_object_add(response, "full_file", json_object_new_boolean(full));
     json_object_object_add(response, "inference_seconds", json_object_new_double(
         (finish.tv_sec-start.tv_sec)+(finish.tv_nsec-start.tv_nsec)*1e-9));
-    int complete = result.stop_reason == CK_SESSION_STOP_EOS;
+    if (chunk >= 0) json_object_object_add(response, "chunk", json_object_new_int(chunk));
+    int complete = !more && result.stop_reason == CK_SESSION_STOP_EOS;
     json_object_object_add(response, "complete", json_object_new_boolean(complete));
-    json_object_object_add(response, "stop", json_object_new_string(complete ? "eos" : "max_tokens"));
+    json_object_object_add(response, "stop", json_object_new_string(more ? "partial" : complete ? "eos" : "max_tokens"));
     json_object_object_add(response, "model", json_object_new_string(entry->name));
     json_object_object_add(response, "vocabulary_hint_applied", json_object_new_boolean(hint_count > 0));
     json_object_object_add(response, "vocabulary_hint_token_count", json_object_new_int(hint_count));
     json_object_object_add(response, "text", json_object_new_string_len(out->text, (int)out->size));
     json_object_object_add(response, "generated_tokens", json_object_new_int(result.generated_tokens));
     json_object_object_add(response, "finish_reason", json_object_new_string(
-        result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
+        more ? "partial" : result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
     free(out);
     enum MHD_Result ok = reply_id(c, 200, json_object_to_json_string(response), id);
     json_object_put(response);
@@ -1237,9 +1455,13 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
         if (!strcmp(key, "response_format") && !strcmp(s, "wav")) continue;
         return reply(c, 400, "{\"error\":\"only default voice and wav output are supported\"}");
     }
+    const char *id = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Request-ID");
+    if (id && (!*id || strlen(id) > 64 ||
+        id[strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")]))
+        return reply(c, 400, "{\"error\":\"invalid request ID\"}");
     const char *input = string_field(obj, "input");
-    if (!input || !input[strspn(input, " \t\r\n\v\f")] || strlen(input) > 1024)
-        return reply(c, 400, "{\"error\":\"expected nonblank input up to 1024 UTF-8 bytes\"}");
+    if (!input || !input[strspn(input, " \t\r\n\v\f")] || strlen(input) > host->route->max_text_bytes)
+        return reply(c, 400, "{\"error\":\"expected nonblank input within the text limit\"}");
     if (!begin_speech(host, NULL)) return reply(c, 429, "{\"error\":\"speech busy\"}");
     size_t bytes;
     int fd = render_wav(host, input, 42, NULL, &bytes);
@@ -1251,6 +1473,7 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
         return MHD_NO;
     }
     MHD_add_response_header(response, "Content-Type", "audio/wav");
+    if (id) MHD_add_response_header(response, "X-CKE-Request-ID", id);
     MHD_add_response_header(response, "Cache-Control", "no-store");
     enum MHD_Result ok = MHD_queue_response(c, 200, response);
     MHD_destroy_response(response);
@@ -1259,7 +1482,7 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
 
 /* Build a bounded text transcript. The generated model owns turn markers,
  * BOS placement, system policy and the final generation prefix. */
-static int read_turns(ToolWire wire, json_object *input, json_object *turns, const char **system, json_object *defs) {
+static int read_turns(json_object *input, json_object *turns, const char **system, json_object *defs) {
     if (json_object_is_type(input, json_type_string)) {
         const char *text = json_object_get_string(input);
         if (!*text || strlen(text) != (size_t)json_object_get_string_len(input)) return 0;
@@ -1284,12 +1507,12 @@ static int read_turns(ToolWire wire, json_object *input, json_object *turns, con
                 if (prose && (!string_field(message, "content") || *string_field(message, "content")))
                     return 0;
                 if (!role || strcmp(role, "assistant") || !json_object_is_type(calls, json_type_array) ||
-                    !chat_group(wire, turns, defs, calls, input, i))
+                    !chat_group(turns, defs, calls, input, i))
                     return 0;
                 i += json_object_array_length(calls) - 1;
                 continue;
             }
-            if (!tool_history(wire, turns, defs, fn, id, json_object_array_get_idx(input, i), 0)) return 0;
+            if (!tool_history(turns, defs, fn, id, json_object_array_get_idx(input, i), 0)) return 0;
             continue;
         }
         if (!role || (type && strcmp(type, "message")) ||
@@ -1297,7 +1520,7 @@ static int read_turns(ToolWire wire, json_object *input, json_object *turns, con
         const char *text = string_field(message, "content");
         if (!text) {
             json_object *parts = json_object_object_get(message, "content");
-            if (defs && json_object_is_type(parts, json_type_array) &&
+            if (json_object_is_type(parts, json_type_array) &&
                 json_object_array_length(parts) > 1 && !strcmp(role, "user") &&
                 !(json_object_array_length(turns) & 1)) {
                 size_t len = 0;
@@ -1350,19 +1573,22 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     json_object *args = json_object_new_object();
     json_object *turns = json_object_new_array();
     json_object *input = NULL;
-    ToolWire wire = tool_wire(host->session);
-    char *rendered = NULL, *with_tools = NULL;
+    const CKServingV1 *adapter = ck_session_v8_serving(host->session);
+    char *rendered = NULL;
     json_object *defs = NULL;
     const char *system = NULL, *previous = NULL;
     enum MHD_Result rc;
     json_object_object_foreach(obj, key, value) {
+        if (chat_mode && !value && (!strcmp(key, "tools") || !strcmp(key, "parallel_tool_calls") ||
+            !strcmp(key, "temperature") || !strcmp(key, "top_p") || !strcmp(key, "user") ||
+            !strcmp(key, "stream_options"))) continue;
         if (!strcmp(key, chat_mode ? "messages" : "input")) input = value;
         else if (!raw && !strcmp(key, "tools")) {
-            defs = tool_definitions(value, chat_mode, wire == ATEM);
+            defs = tool_definitions(value, chat_mode, adapter && adapter->namespaces);
             if (!defs) goto bad;
         } else if (!raw && !strcmp(key, "tool_choice")) {
-            const char *choice = string_field(obj, key);
-            if (!choice || strcmp(choice, "auto") || !json_object_object_get(obj, "tools")) goto bad;
+            /* Validate after all definitions, independent of JSON key order. */
+            continue;
         } else if (!raw && !strcmp(key, "parallel_tool_calls")) {
             if (!json_object_is_type(value, json_type_boolean) || !json_object_object_get(obj, "tools"))
                 goto bad;
@@ -1370,9 +1596,20 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
             if (!(system = string_field(obj, key))) goto bad;
         } else if (!strcmp(key, "previous_response_id") && !chat_mode && !raw) {
             if (!(previous = string_field(obj, key)) || !*previous) goto bad;
-        } else if (!strcmp(key, "max_tokens") && chat_mode) {
-            if (!json_object_is_type(value, json_type_int) || json_object_get_int(value) > 1024) goto bad;
+        } else if (chat_mode && (!strcmp(key, "max_tokens") || !strcmp(key, "max_completion_tokens"))) {
+            if (!value) continue;
+            int64_t limit = json_object_get_int64(value);
+            json_object *prior = json_object_object_get(args, "max_output_tokens");
+            if (!json_object_is_type(value, json_type_int) || limit < 1 || limit > 8192 ||
+                (prior && json_object_get_int64(prior) != limit)) goto unsupported;
             json_object_object_add(args, "max_output_tokens", json_object_get(value));
+        } else if (chat_mode && !strcmp(key, "n")) {
+            if (!json_object_is_type(value, json_type_int) || json_object_get_int64(value) != 1)
+                goto unsupported;
+        } else if (chat_mode && (!strcmp(key, "stop") || !strcmp(key, "response_format") ||
+                   !strcmp(key, "frequency_penalty") || !strcmp(key, "presence_penalty") ||
+                   !strcmp(key, "logprobs") || !strcmp(key, "top_logprobs") || !strcmp(key, "seed"))) {
+            if (value) goto unsupported;
         } else if (!strcmp(key, "model") || !strcmp(key, "stream") || !strcmp(key, "temperature") ||
                    !strcmp(key, "top_p") || (chat_mode && !strcmp(key, "stream_options")) ||
                    !strcmp(key, "user") ||
@@ -1382,7 +1619,9 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
             json_object_object_add(args, key, json_object_get(value));
         else goto bad;
     }
-    if (defs && !wire) {
+    ToolChoice choice = {0};
+    if (!read_choice(obj, defs, &choice)) goto bad;
+    if (defs && !adapter) {
         rc = reply(c, 501, "{\"error\":\"no generated tool protocol\"}");
         goto cleanup;
     }
@@ -1406,29 +1645,21 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     json_object *pending = saved_count ? json_object_array_get_idx(turns, saved_count - 1) : NULL;
     if (json_object_is_type(pending, json_type_object)) {
         if (!defs || !json_object_is_type(input, json_type_array) || json_object_array_length(input) != 1 ||
-            !tool_history(wire, turns, defs, pending, string_field(pending, "call_id"),
+            !tool_history(turns, defs, pending, string_field(pending, "call_id"),
                           json_object_array_get_idx(input, 0), 0))
             goto bad;
         json_object_array_del_idx(turns, saved_count - 1, 1);
     } else if ((raw && !json_object_is_type(input, json_type_string)) ||
                (chat_mode && !json_object_is_type(input, json_type_array)) ||
-               !read_turns(wire, input, turns, &system, defs))
+               !read_turns(input, turns, &system, defs))
         goto bad;
-    if (defs && wire == CHATML_JSON) {
-        with_tools = tool_system(defs, chat_mode ? json_object_object_get(obj, "tools") : NULL, system);
-        if (!with_tools) {
-            rc = MHD_NO;
-            goto cleanup;
-        }
-        system = with_tools;
-    }
     size_t count = json_object_array_length(turns);
     if (count > 255 || !(count & 1)) goto bad;
     int format = count > 1 || ((host->resident || host->batch) && !raw);
-    int open_think = 0;
-    if (defs && wire != CHATML_JSON) {
-        rendered = wire_prompt(wire, defs, chat_mode ? json_object_object_get(obj, "tools") : NULL,
-                               system, turns, &open_think);
+    int private_prefix = 0;
+    if (defs) {
+        rendered = adapter->render(defs, chat_mode ? json_object_object_get(obj, "tools") : NULL,
+                               system, turns, &private_prefix);
         if (!rendered) goto bad;
         format = 1;
         json_object_object_add(args, "input", json_object_new_string(rendered));
@@ -1465,12 +1696,14 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     }
     json_object *parallel = json_object_object_get(obj, "parallel_tool_calls");
     rc = responses(host, c, args, chat_mode, async, format, raw ? NULL : turns, defs,
-                   chat_mode && (!parallel || json_object_get_boolean(parallel)), open_think);
+                   chat_mode && (!parallel || json_object_get_boolean(parallel)), private_prefix, choice);
+    goto cleanup;
+unsupported:
+    rc = reply(c, 422, "{\"error\":\"invalid or unsupported Chat Completions option\"}");
     goto cleanup;
 bad:
     rc = reply(c, 400, "{\"error\":\"invalid or unsupported text request\"}");
 cleanup:
-    free(with_tools);
     json_object_put(defs);
     free(rendered);
     json_object_put(args);
@@ -1688,7 +1921,7 @@ static int json_wire(Upload *u, char **escaped, size_t *length) {
         if (slash || !wire_scalar(&s, end, &cp)) return 0;
         if (cp > 0xffff) {
             cp -= 0x10000;
-            snprintf(out, 7, "\\u%04x", 0xd800u + ((unsigned)cp >> 10));
+            snprintf(out, 7, "\\u%04x", 0xd800u + (((unsigned)cp >> 10) & 1023u));
             out += 6;
             cp = 0xdc00 + (cp & 1023);
         }
@@ -1713,22 +1946,34 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     Host *host = cls;
     const MediaRoute *media = media_route(host);
     int document = host->read_image && host->session && !strcmp(path, "/v1/chat/completions");
+    if (!*state && (host->transcribe || host->synthesize)) {
+        unsigned seen = 0;
+        MHD_get_connection_values(c, MHD_HEADER_KIND, speech_headers, &seen);
+        if (seen == ~0u)
+            return reply(c, 400, "{\"error\":\"duplicate speech header\"}");
+    }
+    const char *expected_instance = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Service-Instance-ID");
+    if (host->instance[0] && expected_instance && strcmp(expected_instance, host->instance))
+        return reply(c, 409, "{\"error\":\"service instance changed\"}");
     if (host->read_image && host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\",\"cke_input\":\"ocr_grounded_chat\"}]}");
     if (host->read_image && host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
         return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\",\"cke_input\":\"ocr_grounded_chat\"}");
     if (media && !strcmp(method, "GET") && (!strcmp(path, "/v1/models") || !strncmp(path, "/v1/models/", 11)))
         return media_model(c, host, media, path[10] ? path + 11 : NULL);
-    if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
-        return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
-    if (!strcmp(method, "GET") && !strcmp(path, "/v1/cke/loaded-identity"))
-        return host->identity[0] ? reply(c, 200, host->identity) :
-            reply(c, 404, "{\"error\":\"identity unavailable\"}");
+    if (host->synthesize && !strcmp(method, "GET") &&
+        (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
+        return speech_health(host, c);
     if (host->transcribe && !strcmp(method, "GET") && !strcmp(path, "/audio/discovery"))
         return audio_status(host, c, 1);
     if (host->transcribe && !strcmp(method, "GET") &&
         (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
         return audio_status(host, c, 0);
+    if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
+        return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
+    if (!strcmp(method, "GET") && !strcmp(path, "/v1/cke/loaded-identity"))
+        return host->identity[0] ? reply(c, 200, host->identity) :
+            reply(c, 404, "{\"error\":\"identity unavailable\"}");
     if (!strcmp(method, "GET") && (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
         return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true,\"ready\":true}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
@@ -1799,20 +2044,32 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (conv && !strcmp(method, "GET"))
         return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
-    size_t limit = document ? 12u*1024*1024 : is_response ? 4u * 1024 * 1024 : media ? media->limit : BODY_LIMIT;
-    const char *route = media ? media->path : host->score ? "/v1/decisions" : "/v1/chat/completions";
-    int stream = host->synthesize && !strcmp(path, "/audio/speech");
+    const CKWorkerRouteV8 *route = host->route;
+    if (host->transcribe && route->cancellable && !strcmp(method, "POST")) {
+        size_t len = strlen(route->path);
+        if (!strncmp(path, route->path, len) && path[len] == '/')
+            return cancel_asr(host, c, path + len + 1, principal);
+    }
+    int full = host->transcribe && route->full_file && !strcmp(path, route->full_file);
+    int stream = host->speech_identity && route->stream && !strcmp(path, route->stream);
 #ifdef CK_NATIVE_AUTH
-    if (host->synthesize && !strcmp(method, "POST") && !strncmp(path, "/audio/speech/", 14))
-        return cancel_speech(host, c, path + 14, principal);
+    if (host->speech_identity && route->stream && !strcmp(method, "POST")) {
+        size_t len = strlen(route->stream);
+        if (!strncmp(path, route->stream, len) && path[len] == '/')
+            return cancel_speech(host, c, path + len + 1, principal);
+    }
 #endif
-    int alias = stream || (host->transcribe && !strcmp(path, "/audio/transcriptions"));
-    if (strcmp(method, "POST") || (!is_response && !conv && !alias && strcmp(path, route)))
+    size_t limit = document ? 12u*1024*1024 : is_response ? 4u * 1024 * 1024 : full ? route->file_bytes : route->max_bytes;
+    if (strcmp(method, "POST") || (!is_response && !conv && !stream && !full && strcmp(path, route->path) &&
+                                    (!route->alias || strcmp(path, route->alias))))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (document || conv || is_response || host->score || media) {
+        if (document || conv || is_response || route->media) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
-            if (media ? !media_type_matches(type, media) : (!type || strcmp(type, "application/json")))
+            const char *expected = route->media ? route->media : "application/json";
+            if (!type || (strcmp(type, expected) && !(media && media_type_matches(type, media)) &&
+                          !(host->transcribe && route->pcm_media && !strcmp(type, route->pcm_media)) &&
+                          !(host->transcribe && route->encoded_media && !strcmp(type, route->encoded_media))))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             const char *encoding = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Encoding");
             if ((media || document) && encoding && strcasecmp(encoding, "identity"))
@@ -1835,11 +2092,11 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return MHD_YES;
     }
     if (u->oversized) return reply(c, 413, "{\"error\":\"request too large\"}");
-    if (media && !u->size) return reply(c, 400, "{\"error\":\"empty request\"}");
+    if (media && !host->transcribe && !u->size) return reply(c, 400, "{\"error\":\"empty request\"}");
     if (host->read_image && !host->session) {
         char *json = NULL;
         const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
-        int status = read_upload(host, type, (const uint8_t *)u->body, u->size, &json);
+        int status = ck_reader_submit_image_v8(host->provider, host->read_image, type, (const uint8_t *)u->body, u->size, &json);
         enum MHD_Result result;
         if (status == 200 && json) result = reply(c, 200, json);
         else if (status == 400) result = reply(c, 400, "{\"error\":\"invalid or oversized image\"}");
@@ -1847,7 +2104,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         free(json);
         return result;
     }
-    if (host->transcribe) return transcribe(host, c, u);
+    if (host->transcribe) return transcribe(host, c, u, full);
     char *escaped;
     size_t length;
     int wire = json_wire(u, &escaped, &length);
@@ -1901,12 +2158,12 @@ static int run_server(Host *host, int port) {
     signal(SIGTERM, stop_server);
     signal(SIGINT, stop_server);
     struct MHD_Daemon *daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD |
-        ((host->session || host->synthesize) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
+        ((host->session || host->synthesize || (host->transcribe && host->route->cancellable)) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
         NULL, NULL, serve, host, MHD_OPTION_SOCK_ADDR, &local,
         MHD_OPTION_CONNECTION_LIMIT, 8u, MHD_OPTION_CONNECTION_TIMEOUT, 120u,
         MHD_OPTION_NOTIFY_COMPLETED, done, NULL, MHD_OPTION_END);
     if (daemon) {
-        fprintf(stderr, "CKE native %s server http://127.0.0.1:%d\n", host->read_image ? "image" : host->score ? "decision" : host->transcribe ? "ASR" : host->synthesize ? "TTS" : "text", port);
+        fprintf(stderr, "CKE native %s server http://127.0.0.1:%d\n", host->route->path, port);
         while (!stopping) sleep(1);
         MHD_stop_daemon(daemon);
     } else fprintf(stderr, "Cannot bind loopback server\n");
@@ -1929,7 +2186,8 @@ static int serve_text(const CKSessionConfigV8 *config, int port, void *reader,
     }
     const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
     CKHTTPBatch batch = {.entry = PTHREAD_MUTEX_INITIALIZER, .mu = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
-    Host host = { .session = session, .provider = reader, .read_image = callback,
+    static const CKWorkerRouteV8 chat = {"/v1/chat/completions", NULL, NULL, BODY_LIMIT, 0, 0, 0};
+    Host host = { .route = &chat, .session = session, .provider = reader, .read_image = callback,
         .admission = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER},
         .second = {
         .session = session, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
@@ -1980,7 +2238,7 @@ static int serve_text(const CKSessionConfigV8 *config, int port, void *reader,
     const char *require_tools = getenv("CK_NATIVE_REQUIRE_TOOLS");
     const char *require_turns = getenv("CK_NATIVE_REQUIRE_TURNS");
     if (require_tools && strcmp(require_tools, "0")) {
-        if (strcmp(require_tools, "1") || !tool_wire(session)) {
+        if (strcmp(require_tools, "1") || !ck_session_v8_serving(session)) {
             fprintf(stderr, "Missing generated tool protocol. Check publisher template and regenerate.\n");
             goto bad_config;
         }
@@ -2037,37 +2295,52 @@ bad_config:
     return 1;
 }
 
-static int start_asr(Host *host, const CKASRProfile *profile, int port) {
-    if (!profile || !profile->schema || !profile->family || !profile->sample_rate_hz ||
-        !profile->max_seconds || !profile->max_upload_bytes || profile->max_upload_bytes > INT_MAX ||
-        !host->transcribe || new_id(host->instance, "inst_")) return 1;
-    host->profile = profile;
-    host->audio = (MediaRoute){"/v1/audio/transcriptions", "audio/wav", "application/json",
-                               "PCM16 mono WAV, see /health for limits", profile->max_upload_bytes};
-    return run_server(host, port);
-}
-
-int ck_http_asr_v8(const CKASRProfile *profile, void *pair, int hints, ck_transcribe_v8 callback, int port) {
+int ck_http_asr_route_v8(void *pair, int hints, ck_transcribe_v8 callback, int port, const CKWorkerRouteV8 *route) {
+    if (!route || !route->path || !route->media || !callback || !route->max_bytes ||
+        route->max_bytes > 1024 * 1024) return 1;
     CKASREntry local = {"local", pair, hints};
-    Host host = { .asr = &local, .asr_count = 1, .transcribe = callback };
-    return start_asr(&host, profile, port);
+    return ck_http_catalog_v8(route, &local, 1, callback, port);
 }
 
-int ck_http_catalog_v8(const CKASRProfile *profile, const CKASREntry *models, size_t count, ck_transcribe_v8 callback, int port) {
-    if (!models || !count || !callback) return 1;
-    Host host = { .catalog = 1, .asr = models, .asr_count = count, .transcribe = callback };
-    return start_asr(&host, profile, port);
+int ck_http_catalog_v8(const CKWorkerRouteV8 *route, const CKASREntry *models, size_t count, ck_transcribe_v8 callback, int port) {
+    if (!models || !count || !callback || !route || !route->path || !route->media ||
+        !route->max_bytes || route->max_bytes > 1024 * 1024 || (count > 1 && route->cancellable)) return 1;
+    Host host = { .route = route, .asr = models, .asr_count = count,
+                  .audio = {route->path, route->media, "application/json", "see /health for limits", route->max_bytes}, .transcribe = callback };
+    if (!route->sample_rate || !route->family || !route->schema || new_id(host.instance, "inst_")) return 1;
+    if (pthread_mutex_init(&host.speech_lock, NULL)) return 1;
+    int rc = 1;
+    if (route->pcm_sessions > 8 || !!route->language_required != !!route->pcm_sessions ||
+        (route->pcm_sessions && (!route->idle_seconds || !route->pcm_media))) goto done;
+    if (pthread_mutex_init(&host.arena_lock, NULL)) goto done;
+    if (!route->pcm_sessions || (host.slots = calloc(route->pcm_sessions, sizeof *host.slots))) {
+        rc = run_server(&host, port);
+        for (unsigned i = 0; i < route->pcm_sessions; ++i) asr_clear(&host.slots[i]);
+        free(host.slots);
+    }
+    pthread_mutex_destroy(&host.arena_lock);
+done:
+    pthread_mutex_destroy(&host.speech_lock);
+    return rc;
 }
 
-int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, const char *identity, unsigned rate, int port) {
-    if (!rate || rate > INT_MAX/2) return 1;
-    Host host = { .rate = rate, .provider = package, .synthesize = callback, .speech_identity = identity,
-                  .speech_lock = PTHREAD_MUTEX_INITIALIZER };
-    return run_server(&host, port);
+int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, const CKWorkerRouteV8 *route) {
+    if (!route || !route->path || !route->media || !callback || !route->max_bytes ||
+        !route->family || !route->schema || route->max_bytes > BODY_LIMIT || !route->max_text_bytes || route->max_text_bytes > 1024) return 1;
+    Host host = { .route = route, .provider = package, .synthesize = callback,
+                  .speech_lock = PTHREAD_MUTEX_INITIALIZER, .rate = route->output_rate,
+                  .audio = {route->path, route->media, "audio/wav", "see /health for limits", route->max_bytes},
+                  .speech_identity = route->bundle_identity };
+    if (route->stream && (!route->bundle_identity || !route->output_rate)) return 1;
+    if (new_id(host.instance, "inst_")) return 1;
+    int rc = run_server(&host, port);
+    pthread_mutex_destroy(&host.speech_lock);
+    return rc;
 }
 
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {
-    Host host = { .provider = package, .score = score };
+    static const CKWorkerRouteV8 route = {"/v1/decisions", NULL, "application/json", BODY_LIMIT, 0, 0, 0};
+    Host host = { .route = &route, .provider = package, .score = score };
     return run_server(&host, port);
 }
 
@@ -2096,6 +2369,7 @@ int ck_http_reader_v8(void *reader, ck_read_image_v8 callback, int port) {
         return 1;
 #endif
     }
-    Host host = { .provider = reader, .read_image = callback };
+    static const CKWorkerRouteV8 route = {"/v1/images/read", NULL, "image/x-portable-pixmap", 8u * 1024 * 1024, 0, 0, 0};
+    Host host = { .route = &route, .provider = reader, .read_image = callback };
     return run_server(&host, port);
 }

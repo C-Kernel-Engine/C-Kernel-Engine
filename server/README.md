@@ -445,8 +445,20 @@ python version/v8/scripts/certify_batch_session_v8.py --bundle "$BUNDLE" \
 ### Check tool prompt parity before debugging generation
 
 Regenerate the library with the exact publisher template in the bundle.
-The generated protocol selects a bounded C adapter. The worker does not
-import Jinja or run a tool. The builder uses Jinja as a reference.
+The DSL compiler records the selected protocol and serving ABI in the
+tokenizer initialization operation. The normal v8 build links the generated
+adapter into libmodel.so. Tool-enabled builds need the json-c development
+headers and library on the builder and a compatible json-c library at runtime.
+The adapter and HTTP worker share json-c objects in process.
+
+The generated adapter owns tool prompt rendering, replay syntax, parsing,
+private channel handling and protocol stops. The shared C worker owns HTTP,
+request validation, tool choice, IDs, storage, SSE and cancellation. Python
+and Jinja provide offline reference behavior. The client executes tools.
+A legacy protocol string alone cannot enable tool requests. Regenerate old
+tool-enabled bundles before deploying this worker. Plain text can still run
+without an adapter. Both the native CLI and worker require a runtime descriptor.
+The CLI also uses the generated chat formatter for templated turns.
 
 | Circuit | Wire protocol | Scope |
 |---|---|---|
@@ -457,15 +469,30 @@ import Jinja or run a tool. The builder uses Jinja as a reference.
 | muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, nondeferred namespaces on Responses |
 | gemma4 | gemma4_dsl_v1 | Pinned text template, suppressed thinking, tokenizer-owned BOS, scalar fields and a single invocation |
 
-The circuit pins the template digest. For the three new adapters the
-builder checks the protocol against the serving profile and extracts
-fixed prompt spans. Run `python -m server.native.protocol_codegen` after
+The circuit pins the template digest. The offline builder checks profile
+bindings and extracts fixed prompt spans into
+`version/v8/dsl_compiler/serving_spans.json`. Run `python -m server.native.protocol_codegen` after
 reviewing any change to those templates. Regenerate serving coverage,
 run `make test-native-responses-v8` and run the two-turn probe below.
 Use `CK_NATIVE_REQUIRE_TOOLS=1` on a normal templated worker to reject
 an unsupported bundle at startup.
 
-Use automatic choice and client-executed functions. Chat supports up to
+New tagged JSON grammars can select `tagged_json_v1` in a resolved chat
+contract and provide a `tool_grammar` object with the six string fields in
+`version/v8/dsl_compiler/tagged_json.json`. The instructions must describe
+the selected delimiters. The compiler rejects empty, ambiguous or incomplete
+marker sets. New grammars that need different parsing semantics must add a
+reusable compiler provider and differential tests. Keep HTTP independent
+of protocol names and syntax. The Generated serving workflow checks the
+worker binary, host source, template drift, unsupported bindings, synthetic
+delimiters, tool choices and replay against the frozen reference fixtures.
+This check covers the tested text subset. It does not certify all Python
+endpoints, strict schemas or live model output.
+
+Both endpoints accept automatic, disabled, required and named function
+choices. The worker checks completed calls against the selector before
+emitting any tool events. A missing required call fails the request.
+Chat supports up to
 eight calls. Responses accepts one pending call. The worker buffers through
 EOS before releasing a structured call. It rejects unknown functions,
 duplicate argument keys and trailing text as executable calls. Keep

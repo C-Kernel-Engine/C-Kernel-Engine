@@ -67,6 +67,8 @@ class NativeHTTP(unittest.TestCase):
                 chat = resolve_declared_chat_contract(circuit["contract"], template)
                 chat["thinking_mode_default"] = "suppressed"
                 contract = {"chat_contract": chat}
+            if isinstance(generated, dict):
+                contract["chat_contract"].update(generated)
             if generated == "tools":
                 contract["chat_contract"]["tool_protocol"] = "chatml_json_v1"
             if generated == "preamble":
@@ -75,8 +77,13 @@ class NativeHTTP(unittest.TestCase):
             source = folder / "chat.c"
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
-            formatter = ["-DGENERATED_CHAT", source]
-            if isinstance(generated, tuple) or generated == "gemma-tools":
+            formatter = ["-DGENERATED_CHAT", "-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1",
+                         "-I", ROOT / "version/v8/src", "-I", ROOT / "version/v8/dsl_compiler", source]
+            if options.pop("legacy_protocol_only", False):
+                formatter.remove("-DCK_BUILD_SERVING_V1")
+            if options.pop("mismatch", False):
+                source.write_text(source.read_text().replace('return "chatml_json_v1";', 'return "other";'))
+            if isinstance(generated, (dict, tuple)) or generated == "gemma-tools":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER", "-DFILE_CALL"])
                 if options.get("CK_NATIVE_BATCH2") == "replay":
                     formatter.append("-DSCRIPTED_BATCH")
@@ -381,9 +388,92 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(tail["id"], json.loads(parts[0])["id"])
         self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
 
+    def test_generated_unknown_grammar(self):
+        digest = hashlib.sha256(HOST.read_bytes()).digest()
+        spec = dict(before="BEGIN FUNCTIONS", after="END FUNCTIONS", call_open="[[action]]",
+                    call_close="[[/action]]", result_open="[[answer]]", result_close="[[/answer]]")
+        folder = self.start(False, generated=dict(name="future", tool_protocol="tagged_json_v1",
+                            tool_grammar=spec), CK_NATIVE_REQUIRE_TOOLS="1")
+        tools = [dict(type="function", name="lookup", parameters=dict(type="object"))]
+        output = folder / "output"
+        output.write_text('[[action]]{"name":"lookup","arguments":{"n":1}}[[/action]]')
+        response = self.post(input="ask", tools=tools, store=True, max_output_tokens=128)
+        call, = response["output"]
+        self.assertEqual(call["name"], "lookup")
+        self.assertIn("BEGIN FUNCTIONS", (folder / "rendered").read_text())
+        output.write_text("done")
+        followup = dict(type="function_call_output", call_id=call["call_id"], output="answer")
+        final = self.post(input=[followup], previous_response_id=response["id"], tools=tools)
+        self.assertEqual(final["output_text"], "done")
+        replay = (folder / "rendered").read_text()
+        self.assertIn("[[answer]]\nanswer\n[[/answer]]", replay)
+        self.assertIn("[[action]]", replay)
+        self.assertNotIn("<tool_call>", replay)
+        output.write_text('<tool_call>{"name":"lookup","arguments":{}}</tool_call>')
+        self.assertEqual(self.post(input="ask", tools=tools)["output"][0]["type"], "message")
+        self.assertEqual(digest, hashlib.sha256(HOST.read_bytes()).digest())
+
+    def test_reject_unbound_adapter(self):
+        for option in ("legacy_protocol_only", "mismatch"):
+            self.start(False, generated="tools", CK_NATIVE_REQUIRE_TOOLS="1",
+                       startup_error=b"Missing generated tool protocol", **{option: True})
+
+    def test_chat_completion_budget_parity(self):
+        from server.tests.test_chat_completions import make_client
+        reference, _ = make_client(("x", "x"))
+        self.start(False, generated=True)
+        path = "/v1/chat/completions"
+        messages = [dict(role="user", content=[dict(type="text", text=t) for t in ("a", "b")])]
+        for opts in (dict(max_completion_tokens=2), dict(max_completion_tokens=2, max_tokens=2, n=1),
+                     dict(max_tokens=2, max_completion_tokens=None, response_format=None)):
+            expected = reference.post(path, json=dict(model="qwen38-local", messages=messages, **opts))
+            self.assertEqual(expected.status_code, 200)
+            self.assertEqual(self.post(path, messages=messages, **opts)["usage"]["completion_tokens"],
+                             expected.json()["usage"]["completion_tokens"])
+        for opts in (dict(max_tokens=1, max_completion_tokens=2), dict(n=2), dict(stop="end"),
+                     dict(max_completion_tokens=-1), dict(response_format={"type":"json_object"})):
+            with self.assertRaises(HTTPError) as exc:
+                self.post(path, messages=messages, **opts)
+            expected = reference.post(path, json=dict(model="qwen38-local", messages=messages, **opts))
+            self.assertEqual(exc.exception.code, expected.status_code)
+            exc.exception.close()
+
+    def test_tool_choice_matches_python(self):
+        from server.live import _enforce_tool_choice
+        self.start(False, generated="tools")
+        tool = dict(name="lookup", parameters=dict(type="object"))
+        other = dict(tool, name="other")
+        tools = [dict(type="function", function=fn) for fn in (tool, other)]
+        route = "/v1/chat/completions"
+        named = dict(type="function", function=dict(name="lookup"))
+        wrong = dict(type="function", function=dict(name="other"))
+        for choice in ["auto", "none", "required", named, wrong]:
+            error, drop = _enforce_tool_choice([{"name":"lookup"}], tool_choice=choice)
+            body = dict(messages=[dict(role="user", content="Hi")], tool_choice=choice,
+                        tools=tools, max_completion_tokens=128)
+            if error:
+                with self.assertRaises(HTTPError) as exc:
+                    self.post(route, **body)
+                self.assertEqual(exc.exception.code, 500)
+                exc.exception.close()
+                with self.stream(route, **body) as stream:
+                    chunks = b"".join(stream)
+                self.assertIn(b"server_error", chunks)
+                self.assertNotIn(b"tool_calls", chunks)
+                self.assertTrue(chunks.strip().endswith(b"[DONE]"))
+            else:
+                message = self.post(route, **body)["choices"][0]["message"]
+                self.assertEqual("tool_calls" in message, not drop)
+        body = dict(input="hi", tools=[dict(type="function", **fn) for fn in (tool, other)],
+                    tool_choice=dict(type="function", name="other"), max_output_tokens=128)
+        self.assertEqual(self.post(**body)["status"], "failed")
+        with self.stream(**body) as stream:
+            events = [json.loads(line[6:])["type"] for line in stream if line.startswith(b"data: {")]
+        self.assertEqual(events, ["response.created", "response.in_progress", "response.failed"])
+
     def test_tool_contract_generation(self):
         from server.native.protocol_codegen import generate
-        self.assertEqual((ROOT / "version/v8/src/ck_http_tool_templates_v8.h").read_text(), generate())
+        self.assertEqual((ROOT / "version/v8/dsl_compiler/serving_spans.json").read_text(), generate())
 
     def test_native_tool_template_drift_and_mode(self):
         from server.native.protocol_codegen import CASES, contract

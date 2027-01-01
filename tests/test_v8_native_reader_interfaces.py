@@ -157,12 +157,14 @@ def test_native_ocr_ordered_pages(tmp_path):
             assert actual == expected
 
 
-def test_native_reader_codecs():
-    """Compare each HTTP decoder with the identical pixels delivered as PPM."""
+def test_native_reader_codecs(tmp_path):
+    """Compare file and HTTP decoders with the identical pixels delivered as PPM."""
     import io
     from PIL import Image
 
-    with resident("--reader", package("CK_NATIVE_OCR_DIR")) as url:
+    root = package("CK_NATIVE_OCR_DIR")
+    files, results = [], []
+    with resident("--reader", root) as url:
         with urlopen(url + "/v1/models/local") as res:
             media = json.load(res)["cke_media"]
         assert {"image/png", "image/jpeg"} <= set(media["input_types"])
@@ -180,7 +182,24 @@ def test_native_reader_codecs():
             actual = json.loads(post(endpoint, encoded.getvalue(), "image/" + fmt))
             assert actual == expected
             answers.append(actual["text"])
+            path = tmp_path / f"{number}.bin"
+            path.write_bytes(encoded.getvalue())
+            files.append(path)
+            results.append(expected)
         check_invoice_order(answers)
+
+    # Close the HTTP reader before loading the CLI on small-memory hosts.
+    args = [CLI, "--reader", root]
+    for image, expected in zip(files, results):
+        out = subprocess.run([*args, "--image", image], env=ENV, capture_output=True,
+                             check=True, timeout=900)
+        assert json.loads(out.stdout) == expected
+    truncated = tmp_path / "broken.png"
+    truncated.write_bytes(files[0].read_bytes()[:16])
+    repl = subprocess.run(args, input=f"{files[0]}\n{truncated}\n{files[1]}\n/exit\n",
+                          text=True, env=ENV, capture_output=True, check=True, timeout=1800)
+    assert "Image request failed (400)" in repl.stderr
+    assert [json.loads(row) for row in repl.stdout.splitlines()] == results
 
 
 def test_native_document_chat():

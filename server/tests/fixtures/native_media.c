@@ -4,9 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int audio(void *p, const uint8_t *bytes, size_t n,
-                 const char *hint, int *count, ck_session_token_callback_v8 emit, void *out, CKSessionGenerateResultV8 *result) {
+static int audio(void *p, CKASRTrace *trace, const uint8_t *bytes, size_t n,
+                 const char *hint, int *count, int full, int format, ck_session_token_callback_v8 emit, void *out, CKSessionGenerateResultV8 *result) {
     (void)p;
+    (void)trace; (void)full; (void)format;
     *count = *hint ? 1 : 0;
     if (n != 4 || memcmp(bytes, "w\0av", 4)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     result->generated_tokens = 1;
@@ -35,12 +36,19 @@ static int speech(void *p, const char *input, const char *path, uint64_t seed, c
 
 int main(int argc, char **argv) {
     if (argc != 6 || strcmp(argv[3], "--server") || strcmp(argv[4], "--port")) return 1;
-    static const CKASRProfile fixture = {
-        "fixture", "cke.fixture.capabilities.v1", 8000, 5, 16, 4, 81920
+    static const CKWorkerRouteV8 fixture = {
+        .family="fixture", .schema="cke.fixture.capabilities.v1", .sample_rate=8000,
+        .max_frames=40000, .hint_bytes=16, .hint_tokens=4, .max_bytes=81920,
+        .path="/v1/audio/transcriptions", .alias="/audio/transcriptions", .media="audio/wav"
+    };
+    static const CKWorkerRouteV8 tts = {
+        .family="fixture", .schema="cke.tts.capabilities.v1", .output_rate=24000,
+        .max_bytes=65536, .max_text_bytes=1024, .stream_bytes=8192, .bundle_identity="fixture",
+        .path="/v1/audio/speech", .stream="/audio/speech", .media="application/json"
     };
     int port = atoi(argv[5]);
     if (!strcmp(argv[1], "--reader")) return ck_http_reader_v8(NULL, image, port);
-    if (!strcmp(argv[1], "--asr")) return ck_http_asr_v8(&fixture, NULL, 1, audio, port);
-    if (!strcmp(argv[1], "--tts")) return ck_http_tts_v8(NULL, speech, "fixture", 24000, port);
+    if (!strcmp(argv[1], "--asr")) return ck_http_asr_route_v8(NULL, 1, audio, port, &fixture);
+    if (!strcmp(argv[1], "--tts")) return ck_http_tts_route_v8(NULL, speech, port, &tts);
     return 1;
 }
