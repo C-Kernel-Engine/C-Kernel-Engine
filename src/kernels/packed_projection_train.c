@@ -3,6 +3,7 @@
  * Only FP32 activations are differentiated. Decode one block at a time. */
 #include "ckernel_engine.h"
 #include "ckernel_quant.h"
+#include "ck_e4m3fn.h"
 #include <math.h>
 #include <string.h>
 
@@ -45,6 +46,11 @@ static int unpack_fp4(const unsigned char *data, float *w, int nv, float tensor_
     }
     return 0;
 }
+
+/* Private signed-byte and E4M3FN rows use one FP32 multiplier per tensor.
+ * The input stays FP32. ModelOpt activation rounding is a separate operation. */
+#define CK_SCALED_INT8 0x4938
+#define CK_SCALED_E4M3FN 0x4534
 
 /* Private CKE tag. NF4 is not a GGML type. The offline importer resolves
  * nested statistics once. Each scale covers 64 adjacent high-first codes. */
@@ -89,6 +95,8 @@ static int project(const float *src, const int32_t *packed, float *dst,
         case 13: lanes = 256; bytes = sizeof(block.q5k); decode = dequant_q5_k_row; break;
         case 14: lanes = 256; bytes = sizeof(block.q6k); decode = dequant_q6_k_row; break;
         case 30: lanes = 1; bytes = 2; break; /* GGML BF16 */
+        case CK_SCALED_INT8:
+        case CK_SCALED_E4M3FN: lanes = 1; bytes = 1; break;
         case CK_BNB_NF4: lanes = 64; bytes = 36; break;
         case 39: lanes = 32; bytes = 17; break; /* GGML MXFP4 */
         case 40: lanes = QK_NVFP4; bytes = sizeof(block_nvfp4); break;
@@ -102,7 +110,8 @@ static int project(const float *src, const int32_t *packed, float *dst,
         rows > SIZE_MAX / sizeof(float) / channels) return -1;
 
     size_t blocks = width / lanes, length = channels * blocks * bytes;
-    const size_t extra = format == 40 ? sizeof(float) : 0;
+    const int scaled_byte = format == CK_SCALED_INT8 || format == CK_SCALED_E4M3FN;
+    const size_t extra = (scaled_byte || format == 40) ? sizeof(float) : 0;
     if (length > 1048576 - extra || words != 1 + (length + extra + 3) / 4) return -2;
     size_t in = rows * (backward ? channels : width);
     size_t out = rows * (backward ? width : channels);
@@ -127,6 +136,12 @@ static int project(const float *src, const int32_t *packed, float *dst,
             if (decode) {
                 memcpy(&block, data, bytes);
                 decode(&block, w, lanes);
+            } else if (scaled_byte) {
+                int code = *data;
+                if (format == CK_SCALED_E4M3FN && (code & 127) == 127) return -3;
+                float value = format == CK_SCALED_E4M3FN ? ck_e4m3fn(code)
+                                                         : (float)(code < 128 ? code : code - 256);
+                w[0] = value * tensor_scale;
             } else if (format == 30) {
                 uint16_t value;
                 memcpy(&value, data, sizeof(value));
