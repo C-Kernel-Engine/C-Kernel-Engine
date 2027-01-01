@@ -268,8 +268,8 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_online_single_range"
           },
-          "validation": "observed",
-          "evidence": "Uses the same head-major attention provider as the Llama decoder. Independent Mixtral attention checks remain open."
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-mixtral] (operator only)"
         },
         "decode": {
           "provider_id": "attention_forward_decode_head_major_gqa_flash_f16kv",
@@ -280,8 +280,8 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_online_single_range"
           },
-          "validation": "observed",
-          "evidence": "Uses the same head-major attention provider as the Llama decoder. Independent Mixtral attention checks remain open."
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-mixtral] (operator only)"
         }
       }
     }

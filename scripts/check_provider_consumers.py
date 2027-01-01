@@ -195,6 +195,7 @@ def main():
     affected = affected_maps(paths)
     hits = {}
     recheck_index = bool(paths.intersection({
+        "tests/v8_causal_attention_reference.py", "tests/test_v8_circuit_providers.py",
         "tests/v8_training_oracles.py", "tests/deltanet_mail_v8.py", "version/v8/scripts/xray_train_activations_v8.py",
         "version/v8/scripts/map_training_binding_v8.py", "version/v8/training/bf16_projection.py",
         gradient_path, "version/v8/scripts/grad_rules_v8.json", "tests/v8_training_test_helpers.py",
