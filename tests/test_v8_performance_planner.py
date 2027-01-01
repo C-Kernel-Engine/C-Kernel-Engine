@@ -735,3 +735,42 @@ def test_direct_k_prefill_matches_single_rows(kind, block_bytes):
             fn(a.ctypes.data, w.ctypes.data, b, y.ctypes.data, m, n, k)
             assert np.isnan(guarded[[0, -1]]).all() and np.isfinite(y).all()
             np.testing.assert_array_equal(y.view("u4"), reference.view("u4"))
+
+
+def test_serving_capacity_uses_shared_elapsed_time():
+    from version.v8.scripts.performance_planner_v8 import serving_window
+
+    def stream(start, first, last):
+        return dict(start=start, first=first, last=last, end=last + 1, events=5,
+                    usage=dict(input_tokens=12, output_tokens=5, input_tokens_details={"cached_tokens": 0}),
+                    performance=dict(prefill_ms=1000, decode_ms=2000, shared_decode_steps=2))
+
+    a, b = stream(0, 1, 5), stream(1, 3, 7)
+    result = serving_window([a, b])
+    assert result["prompt_delivery_tps"] == 24 / 3
+    assert result["streaming_tps"] == 8 / 6
+    assert result["end_to_end_tps"] == 10 / 8
+    assert result["users"][1] == dict(prefill_tps=12, decode_tps=2.5, ttft_ms=2000)
+    with pytest.raises(ValueError, match="overlap"):
+        serving_window([a, stream(6, 7, 8)])
+    for invalid in (dict(a, events=3), dict(a, last=1),
+                    dict(a, performance=dict(a["performance"], prefill_ms=math.nan)),
+                    dict(a, performance=dict(a["performance"], shared_decode_steps=0)),
+                    dict(a, usage=dict(a["usage"], input_tokens_details={"cached_tokens": 4}))):
+        with pytest.raises(ValueError):
+            serving_window([invalid, b])
+
+
+def test_worker_snapshot_escapes_labels_and_separates_memory():
+    from version.v8.tools.open_ir_visualizer_v8 import worker_capacity_html
+    html = worker_capacity_html(dict(
+        model="A <script>", cpu="CPU", affinity=[0, 2], threads=2, isa="x86_64",
+        context=1024, state_budget=2**30, peak_rss=2**31, decode_arena=2**28,
+        sequence_buffers={"kv_cache": 2**24}, dtypes=["q5_k"], measured_at="today",
+        sha256={"libmodel.so": "a"*64}, schedule="phase",
+        runs=[dict(streams=[dict(usage=dict(input_tokens=24, output_tokens=45))],
+                   users=[dict(ttft_ms=15, prefill_tps=100, decode_tps=25)],
+                   prompt_delivery_tps=90, streaming_tps=20, end_to_end_tps=10)]))
+    assert "&lt;script&gt;" in html and "<script>" not in html
+    for text in ("1,024 tokens", "24 / 45", "16.0 MiB", "1,024.0 MiB", "2,048.0 MiB"):
+        assert text in html
