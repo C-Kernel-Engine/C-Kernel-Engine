@@ -74,3 +74,56 @@ def test_layernorm_replay(tmp_path, provider):
     assert run(*values) == 0
     for name, tensor in expected.items():
         np.testing.assert_allclose(args[name][1], tensor.detach().numpy(), atol=2e-6, rtol=1e-5)
+
+
+@pytest.mark.parametrize("provider", [
+    "ck_layernorm_row_fixed_chunk4_f32",
+    "layernorm_rows_pool_checked_param_epsilon_f32",
+])
+def test_fixed_four_order(tmp_path, provider):
+    # This row distinguishes the promised tree from a scalar FP64 sum and
+    # from combining lanes 0+2 and 1+3. The thirteenth channel is a tail.
+    x = np.array([0.42925352, -0.47598761, 0.07624296, 0.22193947,
+                  -0.09385602, -0.96634769, 0.4877091, -0.976933,
+                  1.50052917, -1.67063856, -0.13285868, -0.52520561,
+                  0.24442819], dtype="f4")
+    width = x.size
+    epsilon = np.float32(1e-5)
+    mean = np.float32(sum(map(float, x))) / np.float32(width)
+    squares = (x - mean) ** 2
+    a, b, c, d = squares[:-1].reshape(-1, 4).T
+
+    def scale(groups):
+        variance = np.float32((sum(map(float, groups)) + float(squares[-1])) / width)
+        return np.float32(1) / np.sqrt(variance + epsilon)
+
+    inv = scale((a + b) + (c + d))
+    assert inv != scale((a + c) + (b + d))
+    assert inv != scale(squares[:-1])
+    pooled = "pool" in provider
+    rows = 17 if pooled else 1
+    output = np.full((rows, width), np.nan, dtype="f4")
+    scratch = np.full(rows * (width + 2), np.nan, dtype="f4")
+    means, scales = scratch[-2*rows:-rows], scratch[-rows:]
+    args = {"input": ("const float *", np.tile(x, (rows, 1))),
+            "gamma": ("const float *", np.ones_like(x)),
+            "beta": ("const float *", np.zeros_like(x)),
+            "output": ("float *", output), "epsilon": ("float", float(epsilon))}
+    if pooled:
+        args["scratch"] = ("float *", scratch)
+        for key, extent in dict(rows=rows, channels=width, input_stride=width,
+                                output_stride=width, input_elements=output.size,
+                                output_elements=output.size, scratch_elements=scratch.size,
+                                gamma_elements=width, beta_elements=width).items():
+            args[key] = ("size_t", extent)
+    else:
+        args.update(channels=("int", width), mean=("float *", means), rstd=("float *", scales))
+    params = []
+    call, values = _provider_call("order", provider, args, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_fixed_four", "params": params}, [call],
+        mode="prefill", target_isa="portable", provider_warnings="report")
+    assert run(*values) == 0
+    np.testing.assert_array_equal(means, mean)
+    np.testing.assert_array_equal(scales, inv)
+    np.testing.assert_array_equal(output, np.tile((x - mean) * inv, (rows, 1)))
