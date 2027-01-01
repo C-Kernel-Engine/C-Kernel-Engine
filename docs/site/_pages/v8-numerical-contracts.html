@@ -13,6 +13,16 @@
 </style>
 
 <h1>v8 Numerical Contracts</h1>
+<h2 id="wav-header">Checking WAV frontend reductions</h2>
+<p>Run <code>python -m version.v8.scripts.audit_frontend_ownership_v8</code>
+to inspect each GraphIR WAV header through its log-Mel feature boundary.
+The report lists ordered operations, production kernel maps, reduction IDs
+and checkpoint names. Compare the preemphasis and STFT rows before sharing
+a frontend between checkpoints. Equal shapes can conceal different arithmetic.</p>
+<p>The audio contract suite rejects a missing selection, a provider swap,
+a stale checkpoint producer or a duplicated checkpoint. A successful resolution
+still requires replay of the generated C with the target weights. Archive-based
+window decoders have their own prefix contract and are outside this report.</p>
 
 <p>v8 now treats numerical behavior as compiler input. A circuit does not merely say “run attention.” It can require the query precision, K/V storage and compute precision, score accumulator, online-softmax state, value accumulator, partition threshold, partial storage, and merge order. Kernel maps state which complete contracts their implementations support. The DSL resolves one provider or fails before C is emitted.</p>
 
