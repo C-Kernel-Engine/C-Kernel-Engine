@@ -153,7 +153,12 @@ jobs:
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
           cmake --build build --target ggml-cpu -j2
       - name: Exercise affected generated consumers
-        run: python scripts/check_provider_consumers.py --changed-since HEAD^1
+        # Four concurrent Ryzen runners share 16 physical cores.
+        env:
+          REPLAY_JOBS: ${{ runner.environment == 'self-hosted' && '4' || '2' }}
+        run: |
+          python -m pytest -q tests/test_v8_provider_consumer_gate.py
+          python scripts/check_provider_consumers.py --changed-since HEAD^1 --jobs "$REPLAY_JOBS"
 
   provider-integration:
     name: Provider inventory contracts

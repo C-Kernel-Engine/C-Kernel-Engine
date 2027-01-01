@@ -2,7 +2,8 @@
 
 import argparse
 from functools import lru_cache
-from itertools import groupby
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 import json
 import os
 from pathlib import Path
@@ -61,18 +62,55 @@ def affected_maps(paths):
     return affected
 
 
-def observed_replays(nodes):
-    """Use the existing passing-test audit hook and fresh evidence for this invocation."""
-    with TemporaryDirectory() as directory:
-        # Isolate native libraries and bound argv size on large registry migrations.
-        for _, group in groupby(nodes, key=lambda node: node.partition("::")[0]):
-            cases = list(group)
-            for start in range(0, len(cases), 48):
-                subprocess.run(
-                    [sys.executable, "-m", "pytest", "-v", "-rs", "--", *cases[start:start + 48]],
-                    cwd=ROOT, env=dict(os.environ, CK_LOWERED_CONSUMER_DIR=directory),
-                    stdout=sys.stderr, check=True,
-                )
+# These modules invoke make against shared build/ outputs. Drain readers before
+# each writer. Keep chunks of the same module on a single worker.
+SHARED_BUILD = {
+    "tests/test_v8_causal_fp32_attention.py",
+    "tests/test_v8_intellect4_precision.py",
+    "tests/test_v8_muon_training.py",
+    "tests/test_v8_nemotron_decision.py",
+}
+
+
+def replay_module(cases, directory, stop):
+    for start in range(0, len(cases), 48):
+        if stop.is_set():
+            return
+        chunk = cases[start:start + 48]
+        with TemporaryDirectory(dir=directory) as tmp:
+            subprocess.run(
+                [sys.executable, "-m", "pytest", "-v", "-rs", "-o", f"cache_dir={tmp}/pytest-cache", "--", *chunk],
+                cwd=ROOT, env=dict(os.environ, CK_LOWERED_CONSUMER_DIR=directory, TMPDIR=tmp),
+                stdout=sys.stderr, check=True,
+            )
+
+
+def observed_replays(nodes, jobs=1):
+    """Run separate pytest processes. Only read fresh evidence once all succeed."""
+    modules = {}
+    for node in nodes:
+        modules.setdefault(node.partition("::")[0], []).append(node)
+    stop = Event()
+    with TemporaryDirectory() as directory, ThreadPoolExecutor(max_workers=jobs) as pool:
+        def run(cases):
+            if not stop.is_set():
+                try:
+                    replay_module(cases, directory, stop)
+                except Exception:
+                    stop.set()
+                    raise
+
+        pending = []
+        for module, cases in modules.items():
+            if module in SHARED_BUILD:
+                for task in pending:
+                    task.result()
+                pending.clear()
+                run(cases)
+            else:
+                pending.append(pool.submit(run, cases))
+        for task in pending:
+            task.result()
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         return {test: {Path(path).name for path in maps}
                 for test, maps in observed_maps(Path(directory), head).items()}
@@ -92,11 +130,15 @@ def main():
     parser.add_argument("--staged", action="store_true")
     parser.add_argument("--record", nargs="+", metavar="PYTEST_NODE",
                         help="run named tests and print their observed index entries as JSON")
+    parser.add_argument("--jobs", type=int, default=1, metavar="N",
+                        help="concurrent pytest modules (default 1, maximum 16)")
     args = parser.parse_args()
+    if not 1 <= args.jobs <= 16:
+        parser.error("--jobs must be between 1 and 16")
     if args.record:
         if args.paths or args.changed_since or args.staged or args.list:
             parser.error("--record takes only pytest node IDs")
-        observed = observed_replays(args.record)
+        observed = observed_replays(args.record, args.jobs)
         missing = set(args.record) - observed.keys()
         if missing:
             parser.exit(1, f"No passing checked-bundle observation for {sorted(missing)}\n")
@@ -164,7 +206,7 @@ def main():
         print(test, ", ".join(sorted(maps)), flush=True)
     if args.list:
         return 0
-    observed = observed_replays(list(hits))
+    observed = observed_replays(list(hits), args.jobs)
     ok = True
     for test in hits:
         actual = observed.get(test, set())
