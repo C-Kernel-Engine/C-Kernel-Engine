@@ -575,6 +575,24 @@ class V8CodegenBridgeTests(unittest.TestCase):
         self.assertEqual(by_op["mlp_gate_up"][0]["kernel"], "gemv_q5_0_q8_0")
         self.assertEqual(by_op["mlp_down"][0]["kernel"], "gemv_q6_k_q8_k")
 
+    def test_dense_split_slots_survive_prefill_and_decode_provider_changes(self):
+        # Synthetic storage tuple exercises GEMM and GEMV with the same circuit.
+        for name in ("qwen2", "qwen3", "llama", "ministral3", "phi3"):
+            manifest = _make_qwen2_decoder_manifest()
+            manifest["config"].update(model=name, arch=name)
+            manifest["template"] = build_ir_v8._load_builtin_template_doc(name)
+            for phase, kernel in (("prefill", "gemm_nt_q5_0_q8_0"), ("decode", "gemv_q5_0_q8_0")):
+                with self.subTest(circuit=name, phase=phase):
+                    ops = build_ir_v8.build_ir1_direct(
+                        manifest, ROOT / "tests" / f"{name}_manifest.synthetic.json", mode=phase,
+                    )
+                    by_op = {row["op"]: row for row in ops}
+                    self.assertEqual(by_op["out_proj"]["kernel"], kernel)
+                    for axis in ("q", "k", "v"):
+                        row = by_op[axis + "_proj"]
+                        self.assertEqual(row["graph_slots"]["outputs"], {"y": axis + "_scratch"})
+                        self.assertEqual(row["interface_validation"]["status"], "validated")
+
     def test_qwen3vl_decode_uses_resolved_mrope_and_attention_contracts(self) -> None:
         manifest = _make_qwen3vl_decoder_manifest()
 

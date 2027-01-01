@@ -1,5 +1,50 @@
 {
   "required_numerical_contracts": {
+    "audio_preemphasis": {
+      "op": "audio_preemphasis",
+      "template_ops": [
+        "audio_preemphasis"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_preemphasis_previous_sample_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_preemphasis_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_preemphasis.output",
+        "producer": "audio_preemphasis",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_preemphasis.fp32.previous_sample.v1"
+    },
+    "audio_stft_tables": {
+      "op": "audio_stft_tables",
+      "template_ops": [
+        "audio_stft_tables"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_periodic_hann_tables_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_precompute_tables_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_stft_tables.output",
+        "producer": "audio_stft_tables",
+        "logical_layout": "frequency_sample",
+        "axis_names": [
+          "frequency",
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_stft_tables.audio_stft_precompute_tables_f32.v1"
+    },
     "audio_fastconformer_block": {
       "op": "audio_fastconformer_block",
       "template_ops": [
