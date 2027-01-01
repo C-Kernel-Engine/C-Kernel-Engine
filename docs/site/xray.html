@@ -1609,7 +1609,12 @@ make xray-vision-parity BACKEND=pytorch CHECKPOINT=&lt;hf_ckpt&gt; RUNTIME_DIR=&
 <p>Changes to circuit definitions, compiler modules, contracts and code generation
 require fresh replay of the registered consumers. From the repository root, run
 <code>python scripts/check_provider_consumers.py version/v8/dsl_compiler/circuits.py</code>.
-Use <code>--list</code> to preview the selection. A listed test still needs a passing
+Use <code>--list</code> to preview the selection.
+Add <code>--jobs 4</code> to run up to four independent test modules at once.
+The default is one worker. On a dedicated 16-core machine, use up to
+<code>--jobs 16</code> if memory permits. Divide the budget among simultaneous
+jobs and account for native threads. Modules that rebuild shared libraries run alone.
+The same option works with <code>--record</code>. A listed test still needs a passing
 checked bundle that observes the expected maps. When replacing a test, preserve a
 passing consumer for each retained provider and refresh the index with
 <code>--record</code>.</p>
