@@ -241,6 +241,16 @@ def _projection(name, rng, data):
     ],
 )
 def test_composite_leaf(tmp_path, provider, monkeypatch):
+    phases = ("backward" if "backward" in provider else "decode" if "decode" in provider else "prefill",)
+    if provider in ("moe_swiglu_expert_forward_nvfp4", "moe_swiglu_shared_forward_nvfp4"):
+        phases = ("prefill", "decode")
+    for phase in phases:
+        work = tmp_path / phase
+        work.mkdir()
+        _composite_leaf_phase(work, provider, monkeypatch, phase)
+
+
+def _composite_leaf_phase(tmp_path, provider, monkeypatch, phase):
     from scripts.check_kernel_source_abi import signature
     from tests.test_v8_decision_provider_replay import _provider_call
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
@@ -270,7 +280,7 @@ def test_composite_leaf(tmp_path, provider, monkeypatch):
         tmp_path,
         {"function": "ck_composite_replay", "params": params},
         [call],
-        mode="backward" if "backward" in provider else "decode" if "decode" in provider else "prefill",
+        mode=phase,
         provider_warnings="report",
         target_isa="avx2_fma_f16c",
     )

@@ -107,6 +107,111 @@ def validate_forward_contracts(providers, doc):
             raise ValueError(f"{op} lacks backward operations for {name}")
 
 
+def shared_adjoints(providers, doc):
+    """Reverse explicit compiler bindings, preserving alternatives and reduction steps."""
+    maps = {p["id"]: p for p in providers}
+    groups = defaultdict(list)
+    for source in providers:
+        if not (source["declared_inference"] or source["declared_training_forward"]):
+            continue
+        kid = source["id"]
+        target = doc["broadcast_training_rewrites"].get(kid, kid)
+        broadcast = target != kid
+        target = doc["bf16_projection_rewrites"].get(target, target)
+        routes = [(name, "direct" if target == kid else "projection wrapper")
+                  for name in maps[target].get("gradient_rules", [])]
+        if target in doc["pointwise_training_rewrites"]:
+            # The default erf GELU uses its own checked rule.
+            if target != "gelu_rows_erf_checked_f32":
+                routes = [("activation_train_f32_backward", "FP32 saved input")]
+            routes.append(("activation_train_bf16_backward", "optional BF16 saved input"))
+        if target in doc["bf16_training_rewrites"]:
+            ports = doc["bf16_training_rewrites"][target]["ports"]
+            prefix = "unary" if len(ports) == 1 else "binary"
+            routes = [(prefix + "_bf16_train_backward", "BF16 operands")]
+        if broadcast:
+            routes = [(name, "broadcast addition") for name, _ in routes]
+            routes += [("indexed_rows_backward", "reduce shared input"),
+                       ("indexed_rows_weight_backward", "reduce shared parameter")]
+        for name, path in routes:
+            rule = doc["rules"].get(name, {})
+            if rule.get("status") != "ready" or not rule.get("backward_ops"):
+                raise ValueError(f"unresolved gradient route for {kid}: {name}")
+            for op in rule["backward_ops"]:
+                backward = op["kernel_id"]
+                if not maps.get(backward, {}).get("declared_backward"):
+                    raise ValueError(f"{kid} references undeclared backward map {backward}")
+                inputs, weights = [], []
+                for write in op["writes"]:
+                    if "target_input" in write:
+                        inputs.append(write["target_input"])
+                    if "target_weight" in write:
+                        weights.append(write["target_weight"] +
+                                       ("?" if write.get("optional_target_weight") else ""))
+                groups[backward].append(dict(forward=kid, family=source["family"],
+                                             inference=source["declared_inference"],
+                                             training=source["declared_training_forward"],
+                                             rule=name, path=path, inputs=inputs, weights=weights))
+    result = []
+    for backward, routes in groups.items():
+        forward = sorted({r["forward"] for r in routes})
+        inference = sorted({r["forward"] for r in routes if r["inference"]})
+        result.append(dict(backward=backward, family=maps[backward]["family"],
+                           forward=forward, inference=inference, routes=routes))
+    return sorted(result, key=lambda g: (-len(g["inference"]), -len(g["forward"]), g["backward"]))
+
+
+def _group_sources(rows):
+    """Count distinct sources per dtype and take the union across mixed paths."""
+    grouped = defaultdict(set)
+    for dtype, source in rows:
+        grouped[dtype].add(source)
+        grouped["All"].add(source)
+    return grouped
+
+
+def render_adjoints(ledger):
+    lines = ['<h2 id="shared-adjoints">Which forward maps share a backward kernel?</h2>',
+             '<p>Count each source once per backward kernel. The same source can use different saved '
+             'precisions or need a second kernel for a reduction. Only explicit compiler routes count. '
+             'A shared operation name alone gives no evidence of a binding.</p>',
+             '<table class="table"><thead><tr><th>Source family</th><th>Eligible training maps</th>'
+             '<th>Bound</th><th>Missing</th><th>Excluded</th><th>Bound inference maps</th>'
+             '<th>Distinct backward kernels for inference</th></tr></thead><tbody>']
+    groups = ledger["shared_adjoints"]
+    targets = {k for g in groups for k in g["forward"]}
+    training = _group_sources((p["family"], p["id"]) for p in ledger["providers"]
+                              if p["declared_training_forward"])
+    inference = _group_sources((r["family"], (r["forward"], g["backward"]))
+                               for g in groups for r in g["routes"] if r["inference"])
+    for family in ("fp32-tagged", "bf16-tagged", "quantized", "unspecified", "All"):
+        selected, pairs = training[family], inference[family]
+        excluded = selected.intersection(ledger["excluded_ids"])
+        eligible = selected - excluded
+        bound = eligible.intersection(targets)
+        values = (family, len(eligible), len(bound), len(eligible - bound), len(excluded),
+                  len({k for k, _ in pairs}), len({k for _, k in pairs}))
+        lines.append('<tr>' + ''.join(f'<td>{v}</td>' for v in values) + '</tr>')
+    lines += ['</tbody></table>',
+              '<p>Expand a kernel for the source maps, rules and gradient destinations. Roles use the '
+              'backward rule’s port names. A question mark marks an optional parameter. Frozen parameters '
+              'can still pass gradients to inputs. The inventory records bindings only. Verify the selected '
+              'geometry and roles with an executed numerical test before claiming training coverage.</p>']
+    for group in groups:
+        lines.append(f'<details><summary><code>{html.escape(group["backward"])}</code> '
+                     f'({group["family"]}) · {len(group["inference"])} inference maps · '
+                     f'{len(group["forward"])} distinct forward maps</summary>'
+                     '<table class="table"><thead><tr><th>Forward map</th><th>Family</th><th>Modes</th>'
+                     '<th>Rule</th><th>Path</th><th>Inputs</th><th>Parameters</th></tr></thead><tbody>')
+        for route in group["routes"]:
+            modes = ", ".join(m for m in ("inference", "training") if route[m])
+            cells = (route["forward"], route["family"], modes, route["rule"], route["path"],
+                     ", ".join(route["inputs"]), ", ".join(route["weights"]))
+            lines.append('<tr>' + ''.join(f'<td>{html.escape(v or "—")}</td>' for v in cells) + '</tr>')
+        lines.append('</tbody></table></details>')
+    return lines
+
+
 def inventory() -> dict[str, Any]:
     providers: list[dict[str, Any]] = []
     source_hash = hashlib.sha256()
@@ -200,6 +305,8 @@ def inventory() -> dict[str, Any]:
                            "authoring_module": "NOT_MAPPED_BY_MAP_INVENTORY",
                            "generated_training_evidence": "NOT_MEASURED_BY_MAP_INVENTORY"})
     return {"schema": "cke.v8.training_capability_ledger.v1",
+            "shared_adjoints": shared_adjoints(providers, doc),
+            "excluded_ids": sorted(doc["non_differentiable_providers"]),
             "source_sha256": source_hash.hexdigest(), "provider_count": len(providers),
             "execution_evidence": "NOT_MEASURED_BY_MAP_INVENTORY", "providers": providers,
             "authoring_source_sha256": authoring_hash, "authoring_modules": authoring_modules,
@@ -262,20 +369,22 @@ def render_html(ledger: dict[str, Any]) -> str:
                   sum(r['declared_training_forward'] for r in rows), sum(r['declared_backward'] for r in rows),
                   sum(r['backward_named_without_mode'] for r in rows), sum(r['registered_tests'] for r in rows))
         lines.append('<tr>' + ''.join(f'<td>{html.escape(str(value))}</td>' for value in values) + '</tr>')
-    lines += ['</tbody></table>', '<h2>Inference maps with explicit training bindings</h2>',
+    lines.append('</tbody></table>')
+    lines.extend(render_adjoints(ledger))
+    lines += ['<h2>Inference maps with explicit training bindings</h2>',
               '<p>This narrower count starts from maps declaring inference. Each map counts once if it '
               'has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. '
               'Specialized layouts can share a derivative. Cache updates and integer routing may need a '
-              'different training graph. An unpaired map needs review before a parity claim.</p>',
+              'different training graph. The review list includes frozen and stateful operations. Its length does not measure missing derivatives.</p>',
               '<table class="table"><thead><tr><th>Family</th><th>Inference maps</th>'
-              '<th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>']
+              '<th>Explicit binding</th><th>For review</th></tr></thead><tbody>']
     for family, bindings in ledger["inference_bindings"].items():
         matched, missing = len(bindings["paired"]), len(bindings["unpaired"])
         lines.append(f'<tr><td>{family}</td><td>{matched + missing}</td>'
                      f'<td>{matched}</td><td>{missing}</td></tr>')
     lines.append('</tbody></table>')
     for family, bindings in ledger["inference_bindings"].items():
-        lines.append(f'<details><summary>Unpaired {family} inference maps</summary><ul>')
+        lines.append(f'<details><summary>Review {family} inference maps without explicit bindings</summary><ul>')
         for kid in bindings["unpaired"]:
             lines.append(f'<li><code>{html.escape(kid)}</code></li>')
         lines.append('</ul></details>')
