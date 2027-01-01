@@ -6,6 +6,12 @@ decoder workers each retain one native model across independent recordings.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    import sys
+    print("DEPRECATED Python speech server. For generated speech packages use "
+          "./worker --server --port PORT. See docs/site/serving.html#speech-retirement.",
+          file=sys.stderr)
+
 import argparse
 import asyncio
 from concurrent.futures import Future
@@ -435,6 +441,8 @@ def create_app(factory: Callable[[], Any] | None = None, *, max_upload_bytes: in
         finally:
             await asyncio.to_thread(owner.close)
 
+    from server import warn_legacy_http
+    warn_legacy_http("asr")
     app = FastAPI(lifespan=lifespan)
     usage = SpeechUsage()
     service_instance_id = usage.boot_id

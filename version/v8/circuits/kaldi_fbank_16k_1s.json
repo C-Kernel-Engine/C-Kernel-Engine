@@ -1,0 +1,81 @@
+{
+  "version": 3,
+  "name": "kaldi_fbank_16k_1s",
+  "family": "bounded_graph",
+  "checked_native_entry": true,
+  "contract": {
+    "runtime_invariants": {
+      "inference_only": true,
+      "streaming": false,
+      "production_kernel_heap_allocation": false,
+      "sample_rate": 16000,
+      "tokens": 100,
+      "width": 80,
+      "heads": 1,
+      "mult": 1
+    }
+  },
+  "activation_buffers": {
+    "pcm": {"shape": [16000]},
+    "output": {"shape": [100, 80]}
+  },
+  "activation_bindings": {"pcm": "pcm", "output": "output"},
+  "native_entry": {
+    "function": "ck_kaldi_fbank_16k_1s",
+    "params": [
+      {"c_type": "uint8_t *", "name": "arena"},
+      {"c_type": "size_t", "name": "arena_bytes"}
+    ],
+    "arena": {"pointer": "arena", "bytes": "arena_bytes"}
+  },
+  "required_numerical_contracts": {
+    "audio_kaldi_fbank_checked": {
+      "op": "audio_kaldi_fbank_checked",
+      "template_ops": ["audio_kaldi_fbank_checked"],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_kaldi_fbank_povey_16k_80",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/audio_kaldi_fbank_16k_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "kaldi_fbank_16k_1s.audio_kaldi_fbank_checked.output",
+        "producer": "audio_kaldi_fbank_checked",
+        "logical_layout": "time_major",
+        "axis_names": ["frame", "mel"]
+      },
+      "operation_interface": "audio.kaldi_fbank.povey_16k_80.fp32.v1"
+    }
+  },
+  "sequence": ["features"],
+  "block_types": {
+    "features": {
+      "sequence": ["header", "body", "footer"],
+      "header": [],
+      "body": {
+        "type": "dense",
+        "ops": [
+          {
+            "id": "filterbank",
+            "op": "audio_kaldi_fbank_checked",
+            "kernel": "audio_kaldi_fbank_16k_f32_checked",
+            "returns_status": true,
+            "graph_slots": {
+              "inputs": {"pcm": "external:pcm"},
+              "outputs": {"output": "output"}
+            },
+            "params": {
+              "S": 16000, "R": 100, "C": 80, "W": 2448,
+              "call_constants": {
+                "pcm_elements": 16000, "output_elements": 8000,
+                "work_elements": 2448, "frames": 100, "channels": 80
+              }
+            }
+          }
+        ]
+      },
+      "footer": []
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "id": "audio_kaldi_fbank_16k_f32_checked",
+  "op": "audio_kaldi_fbank_checked",
+  "operation_interface": "audio.kaldi_fbank.povey_16k_80.fp32.v1",
+  "variant": "povey_16k_80_reflect",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "pcm",
+      "dtype": "fp32",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "C"
+      ],
+      "layout": "row_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "work",
+      "dtype": "fp32",
+      "shape": [
+        "W"
+      ],
+      "size_bytes": "4 * W",
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "alignment": 64,
+      "layout": "contiguous",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required"
+    }
+  ],
+  "dims": [
+    "S",
+    "R",
+    "C",
+    "W"
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "impl": {
+    "function": "audio_kaldi_fbank_16k_f32_checked",
+    "c_declaration": "int audio_kaldi_fbank_16k_f32_checked(const float *pcm, size_t pcm_elements, float *output, size_t output_elements, float *work, size_t work_elements, size_t frames, size_t channels);",
+    "sources": [
+      "src/kernels/audio_fbank_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "pcm",
+        "source": "activation:pcm",
+        "cast": "const float*",
+        "ports": [
+          "input:pcm"
+        ]
+      },
+      {
+        "name": "pcm_elements",
+        "source": "runtime:pcm_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "work",
+        "source": "scratch:work",
+        "cast": "float*"
+      },
+      {
+        "name": "work_elements",
+        "source": "runtime:work_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "frames",
+        "source": "runtime:frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:channels",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "S": "pcm_elements",
+      "R": "frames",
+      "C": "channels",
+      "W": "work_elements"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "pcm",
+        "elements": "pcm_elements",
+        "rows": 1,
+        "width": "pcm_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "frames",
+        "width": "channels",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_audio_kaldi_fbank.py"
+    ]
+  },
+  "notes": "Normalized mono 16 kHz PCM. Reflected edges, per-frame DC removal, 0.97 preemphasis, 400-sample Povey window, 160-sample shift, 512-point FFT, 80 mel bands from 20 to 7600 Hz. No dither. Work requires 2448 floats.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_kaldi_fbank_povey_16k_80",
+      "status": "observed",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_kaldi_fbank_16k_f32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

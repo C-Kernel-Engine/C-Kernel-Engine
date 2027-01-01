@@ -71,6 +71,15 @@ def generate(g,registry=REGISTRY):
 
 
 class PoolingContracts(unittest.TestCase):
+    def test_integer_metadata_does_not_excuse_broken_loss_seeds(self):
+        for field, value in (("role", "other"), ("forward_ref", 0), ("kernel_id", "other")):
+            ir = lower(fixture())
+            manifest = dict(config=ir["config"])
+            layout = base.planner.build_layout(ir, manifest, 64, strict=True)
+            ir["backward"][0][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "leading loss seed"):
+                base.codegen.generate_c(ir, REGISTRY, manifest=manifest, layout=layout)
+
     def test_named_integer_inputs_and_automatic_branch_gradients(self):
         g=fixture();original=deepcopy(g);source,report=generate(g)
         self.assertEqual(g,original);self.assertEqual(report['skipped_ops'],[])
@@ -119,19 +128,13 @@ class PoolingNative(unittest.TestCase):
     def test_gradients_updates_overlap_branch_join_and_reload(self):
         try:
             import numpy as np
-            import torch
+            from tests.v8_training_oracles import pooling
         except ImportError as exc:self.skipTest('independent PyTorch unavailable: '+str(exc))
         rng=np.random.default_rng(837)
         values=dict(features=np.eye(4,dtype='f'),bridge=np.eye(4,dtype='f')+rng.normal(0,.1,(4,4)).astype('f'),
                     up=rng.normal(0,.2,(4,4)).astype('f'),score=rng.normal(0,.2,(4,4)).astype('f'))
         def forward(p):
-            x=p['features']@p['up'].T
-            options=torch.nn.functional.gelu(torch.stack([x[a:b].mean(0) for a,b in SPANS]),approximate='none')
-            result=[];start=0
-            for q,n in enumerate(COUNTS):
-                o=options[start:start+n];prob=torch.softmax(o@x[q]/2,dim=0)
-                result.append((prob[:,None]*o).sum(0));start+=n
-            return torch.stack(result)@p['bridge'].T@p['score'].T
+            return pooling(p, SPANS, COUNTS)
         metadata=np.concatenate([np.array(SPANS,'i4').ravel(),np.array(COUNTS,'i4')])
         certify_training(self,lower(fixture()),REGISTRY,values,{'up','score'},forward,integer_inputs=metadata)
         wrong=fixture()
