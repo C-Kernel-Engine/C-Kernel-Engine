@@ -226,15 +226,13 @@ def test_full_muse15_iq_greedy(kind):
 
 def test_lowbit_gate_contract():
     pytest.importorskip("gguf")
-    from benchmarks.plan_lowbit_prefill import KINDS, WIDTHS, compare, lowbit_panel
+    from benchmarks.plan_lowbit_prefill import compare, geometries, lowbit_panel
 
     def fixture():
         runs = {}
-        for family, width in WIDTHS.items():
-            for kind in KINDS:
-                plan = lowbit_panel(kind, 32, 64, width)
-                runs[f"{family}/{kind}"] = dict(plan=plan, samples_ms=[1]*5,
-                                                 median_ms=1, output_sha256="a"*64)
+        for name, kind, m, n, k in geometries():
+            runs[name] = dict(plan=lowbit_panel(kind, m, n, k), samples_ms=[1]*5,
+                              median_ms=1, output_sha256="a"*64)
         return {"host": "fixture", "runs": runs}
 
     assert lowbit_panel("IQ3_S", 32, 64, 4096)["vnni_candidate_tile"] == [32, 4]
@@ -243,6 +241,12 @@ def test_lowbit_gate_contract():
         lowbit_panel("IQ3_S", 32, 64, 4095)
     before, after = fixture(), fixture()
     assert not compare(before, after, .15)
+    assert len(before["runs"]) == 100
+    for case in (before, after):
+        case["runs"]["nemotron9_attn_out/IQ3_S/m33"]["plan"]["shape"][0] = 32
+    with pytest.raises(ValueError, match="changed projection"):
+        compare(before, after, .15)
+    before, after = fixture(), fixture()
     row = after["runs"]["muse/IQ2_S"]
     row.update(samples_ms=[2]*5, median_ms=2)
     assert len(compare(before, after, .15)) == 1
@@ -580,6 +584,12 @@ def test_fixed_history_reports_independent_reference_failures(tmp_path, monkeypa
         "--reference", str(ref), "--ik-reference", str(ref), "--require-quality",
         "--database", str(tmp_path / "ledger"), "--reference-logits", str(tmp_path / "llama"),
         "--ik-logits", str(tmp_path / "ik")])
+    with monkeypatch.context() as partial:
+        partial.setattr(sys, "argv", sys.argv[:-2])
+        with pytest.raises(SystemExit) as missing:
+            bench.main()
+        assert missing.value.code == 2
+        assert "--ik-logits" in capsys.readouterr().err
     with pytest.raises(SystemExit, match="quality"):
         bench.main()
     report = json.loads(capsys.readouterr().out)

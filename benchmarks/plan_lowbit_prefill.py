@@ -18,12 +18,22 @@ sys.path.insert(0, str(ROOT))
 from benchmarks.run_muse_glimmer_gguf_v8 import Decoder, PROJECTIONS, bind_engine
 from version.v8.scripts.performance_planner_v8 import lowbit_panel, summarize
 
-WIDTHS = {"muse": 6656, "qwen3": 4096, "gemma3": 2560, "llama3": 4096}
+WIDTHS = {"muse": 6656, "qwen3": 4096, "gemma3": 2560, "llama3": 4096, "nemotron9_attn_out": 5120}
 KINDS = ("IQ1_S", "IQ1_M", "Q2_K", "IQ2_XXS", "IQ2_XS", "IQ2_S", "Q3_K", "IQ3_XXS", "IQ3_S", "IQ4_XS")
 
 
-def panel(lib, family, kind, repeats):
-    m, n, k = 32, 65 if family in ("gemma3", "llama3") else 64, WIDTHS[family]
+def geometries():
+    # Include the 32x4 tile boundaries and partial M/N tiles. Nemotron's
+    # 4480-wide embedding is not divisible by 256, so use its attention output.
+    for family, width in WIDTHS.items():
+        for kind in KINDS:
+            yield f"{family}/{kind}", kind, 32, 65 if family in ("gemma3", "llama3") else 64, width
+            if kind.startswith(("IQ2_", "IQ3_")):
+                for rows in (31, 33):
+                    yield f"{family}/{kind}/m{rows}", kind, rows, 67, width
+
+
+def panel(lib, kind, m, n, k, repeats):
     plan = lowbit_panel(kind, m, n, k)
     rng = np.random.default_rng(271)
     block, size = gguf.GGML_QUANT_SIZES[gguf.GGMLQuantizationType[kind]]
@@ -65,13 +75,14 @@ def panel(lib, family, kind, repeats):
 def compare(old, new, limit):
     if not math.isfinite(limit) or limit < 0 or old["host"] != new["host"]:
         raise ValueError("invalid threshold or unmatched host settings")
-    expected = {f"{family}/{kind}" for family in WIDTHS for kind in KINDS}
-    if set(old["runs"]) != expected or set(new["runs"]) != expected:
+    expected = {name: lowbit_panel(t, m, n, k) for name, t, m, n, k in geometries()}
+    if set(old["runs"]) != set(expected) or set(new["runs"]) != set(expected):
         raise ValueError("incomplete panel suite")
     failures = []
     for name, row in new["runs"].items():
         ref = old["runs"][name]
-        if ref["plan"] != row["plan"] or ref["output_sha256"] != row["output_sha256"]:
+        if (ref["plan"] != expected[name] or row["plan"] != expected[name]
+                or ref["output_sha256"] != row["output_sha256"]):
             raise ValueError(f"changed projection contract for {name}")
         for sample in (ref, row):
             samples = sample["samples_ms"]
@@ -103,7 +114,7 @@ def main():
         affinity=sorted(os.sched_getaffinity(0)),
         threads=os.environ["CK_NUM_THREADS"],
     )
-    runs = {f"{f}/{t}": panel(lib, f, t, args.iters) for f in WIDTHS for t in KINDS}
+    runs = {name: panel(lib, t, m, n, k, args.iters) for name, t, m, n, k in geometries()}
     report = dict(host=host, runs=runs, engine_sha256=hashlib.sha256(args.lib.read_bytes()).hexdigest())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n")

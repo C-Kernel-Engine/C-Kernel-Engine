@@ -12,10 +12,6 @@
 #define CK_BENCH_IK
 #endif
 
-#if defined(CK_MUSE_IK) && !defined(CK_BENCH_IK)
-#define CK_BENCH_IK 1
-#endif
-
 // IK requires an explicit starting position for each batch.
 static int evaluate(llama_context *ctx, llama_token *ids, int count, int pos) {
 #ifdef CK_BENCH_IK

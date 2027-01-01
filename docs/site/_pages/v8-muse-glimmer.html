@@ -372,8 +372,11 @@ See <code>docs/notes/artifacts/muse15_iq_ryzen_2026-12-27.json</code> for all
 post-change runs, the baseline, file hashes and individual timings.</p>
 <p>The performance planner accounts for weight blocks, Q8_K or FP32 activation storage,
 and FP32 output. This benchmark includes activation packing in each timed call.
-It checks 40 low-bit panels across Muse, Gemma3, Qwen3 and Llama3 against independent
-one-row calls. The 32 by 4 tile is a candidate on AVX-512 VNNI machines.
+It checks 100 synthetic panels against single-row calls at Muse, Gemma3, Qwen3,
+Llama3 and Nemotron Nano 9B attention output projection widths. IQ2 and IQ3 include
+31, 32 and 33 rows to exercise tile boundaries. This checks batching consistency.
+Full-model reference accuracy requires separate replay. Regenerate both reports
+with the same panel suite before comparing latency. The 32 by 4 tile is a candidate on AVX-512 VNNI machines.
 Capture the first report before rebuilding. The comparison fails if the outputs
 change or a panel's median latency increases by more than 15%.</p>
 <pre class="muse-command"><code>CK_NUM_THREADS=1 taskset -c 20 make performance-plan-lowbit PLAN_ARGS="--iters 15 --out build/before.json"
