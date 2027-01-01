@@ -15,11 +15,12 @@
     "position_encoding": "absolute"
   },
   "kernels": {
-    "audio_tdt_relu": "audio_relu_inplace_f32"
+    "audio_relu": "audio_relu_inplace_f32"
   },
   "contract": {
     "tokenizer_contract": {
       "tokenizer_type": "bpe",
+      "accepted_tokenizer_types": ["bpe", "sentencepiece"],
       "bos_policy": "decoder_start_token",
       "eos_policy": "model_defined",
       "special_tokens": {
@@ -218,7 +219,7 @@
     "audio.decoder.relu_activation": {
       "operation_interface": "audio.relu.inplace.fp32.v1",
       "op": "audio_relu",
-      "template_ops": ["audio_tdt_relu"],
+      "template_ops": ["audio_relu"],
       "selector": {
         "config_equals": {"decoder_activation": "relu"}
       },
@@ -271,6 +272,7 @@
         "bpe_tokenizer",
         "dense_embedding_lookup",
         "position_embeddings",
+        {"op":"residual_save", "when":{"config_key":"decoder_embedding_layernorm","equals":true}, "graph_slots":{"inputs":{"src":"main_stream"},"outputs":{"dst":"residual"}}},
         {
           "id": "embedding_layernorm",
           "op": "layernorm",
@@ -280,7 +282,7 @@
             "beta": "embedding_ln_bias"
           },
           "graph_slots": {
-            "inputs": {"input": "main_stream"},
+            "inputs": {"input": "residual"},
             "outputs": {"output": "main_stream"}
           }
         }
@@ -289,11 +291,11 @@
         "type": "dense",
         "ops": [
           "layernorm",
-          {"op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}},
-          {"op": "k_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "k_scratch"}}},
-          {"op": "v_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "v_scratch"}}},
+          {"op": "q_proj", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "q_scratch"}}},
+          {"op": "k_proj", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "k_scratch"}}},
+          {"op": "v_proj", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "v_scratch"}}},
           "attn",
-          {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
+          {"op": "out_proj", "graph_slots": {"inputs": {"A": "attn_scratch"}, "outputs": {"C": "main_stream"}}},
           "residual_add",
           "cross_attn_norm",
           "cross_q_proj",
@@ -303,7 +305,7 @@
           "cross_out_proj",
           "residual_add",
           "layernorm",
-          {"op": "mlp_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
+          {"op": "mlp_up", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "mlp_scratch"}}},
           {
             "id": "ffn_gelu",
             "op": "gelu",
@@ -311,21 +313,21 @@
           },
           {
             "id": "ffn_relu",
-            "op": "audio_tdt_relu",
+            "op": "audio_relu",
             "when": {"config_key": "decoder_activation", "equals": "relu"},
             "graph_slots": {
               "inputs": {"input": "mlp_scratch"},
               "outputs": {"output": "mlp_scratch"}
             }
           },
-          {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
+          {"op": "mlp_down", "graph_slots": {"inputs": {"A": "mlp_scratch"}, "outputs": {"C": "main_stream"}}},
           "residual_add"
         ]
       },
       "footer": [
         "layernorm",
         "weight_tying",
-        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}},
+        {"op": "logits", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "logits"}}},
         {
           "id": "logits_bias",
           "op": "bias_add",

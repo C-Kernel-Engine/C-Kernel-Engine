@@ -1,5 +1,28 @@
 {
   "required_numerical_contracts": {
+    "audio_fastconformer_subsampling": {
+      "op": "audio_fastconformer_subsampling",
+      "template_ops": [
+        "audio_fastconformer_subsampling"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_fastconformer_subsampling_pytorch_bf16_storage_onednn_3_12",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_asr_v2.audio_fastconformer_subsampling.output",
+        "producer": "audio_fastconformer_subsampling",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "audio_fastconformer_subsampling.three_stride2.pytorch_bf16_storage.v1"
+    },
     "audio_torch_cpu_randn": {
       "op": "audio_torch_cpu_randn",
       "template_ops": [
@@ -340,6 +363,35 @@
     "alignment": "ctc_80ms_boundary_10ms"
   },
   "contract": {
+    "serving": {
+      "provider": "audio_cached",
+      "family": "cohere_asr_v2",
+      "schema": "cke.asr.capabilities.v1",
+      "media": "audio/wav",
+      "post": "/v1/audio/transcriptions",
+      "alias": "/audio/transcriptions",
+      "sample_rate": 16000,
+      "max_frames": 448000,
+      "max_bytes": 1048576
+    },
+    "input_conversion": {
+      "input_modality": "wav_bytes",
+      "container": "riff_wave",
+      "sample_encoding": "pcm_s16_le",
+      "channel_layout": "mono_mean",
+      "resample": "hann_windowed_sinc",
+      "resample_identity_when_rate_matches": true,
+      "sample_rate": 16000,
+      "resample_radius": 16
+    },
+    "sequence_kernels": {
+      "audio_resample": "audio_resample_windowed_sinc_f32",
+      "audio_argmax": "audio_argmax_first_f32"
+    },
+    "native_backend": "avx512_onednn_3_12_mkl_sleef",
+    "prompt_slots": {
+      "transcript_mode": "verbatim"
+    },
     "source": {
       "architecture": "CohereAsrV2ForConditionalGeneration",
       "model_type": "cohere_asr_v2",

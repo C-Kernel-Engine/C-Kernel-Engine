@@ -568,6 +568,10 @@ OP_DATAFLOW = {
         },
         "outputs": {"output": {"slot": "audio_tdt_joint_hidden", "dtype": "fp32"}},
     },
+    "audio_relu": {
+        "inputs": {"input": "mlp_scratch"},
+        "outputs": {"output": {"slot": "mlp_scratch", "dtype": "fp32"}},
+    },
     "audio_tdt_relu": {
         "inputs": {"input": "audio_tdt_joint_hidden"},
         "outputs": {"output": {"slot": "audio_tdt_joint_hidden", "dtype": "fp32"}},

@@ -1,5 +1,28 @@
 {
   "required_numerical_contracts": {
+    "audio_fastconformer_subsampling": {
+      "op": "audio_fastconformer_subsampling",
+      "template_ops": [
+        "audio_fastconformer_subsampling"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_fastconformer_subsampling_three_stride2_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_fastconformer_subsampling_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "parakeet_tdt.audio_fastconformer_subsampling.output",
+        "producer": "audio_fastconformer_subsampling",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "audio_fastconformer_subsampling.three_stride2.fp32.v1"
+    },
     "audio_preemphasis": {
       "op": "audio_preemphasis",
       "template_ops": [
@@ -215,6 +238,30 @@
     "decoder": "tdt"
   },
   "contract": {
+    "serving": {
+      "provider": "audio_transducer",
+      "family": "parakeet_tdt",
+      "schema": "cke.asr.capabilities.v1",
+      "media": "audio/wav",
+      "post": "/v1/audio/transcriptions",
+      "alias": "/audio/transcriptions",
+      "sample_rate": 16000,
+      "max_frames": 448000,
+      "max_bytes": 1048576
+    },
+    "input_conversion": {
+      "input_modality": "wav_bytes",
+      "container": "riff_wave",
+      "sample_encoding": "pcm_s16_le",
+      "channel_layout": "mono_mean",
+      "resample": "hann_windowed_sinc",
+      "resample_identity_when_rate_matches": true,
+      "sample_rate": 16000,
+      "resample_radius": 16
+    },
+    "sequence_kernels": {
+      "audio_resample": "audio_resample_windowed_sinc_f32"
+    },
     "audio_frontend": {
       "input_modality": "wav_bytes",
       "container": "riff_wave",

@@ -6040,7 +6040,7 @@ $(BUILD_DIR)/ck-media-http-test: server/tests/fixtures/native_media.c
 .PHONY: worker-v8 worker-link-v8
 worker-v8: check-server-architecture-v8 ck-host-v8
 	@test -n "$(PACKAGE)" -a -n "$(OUT)" || { echo 'Set PACKAGE and OUT (new directory)' >&2; exit 2; }
-	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize) $(if $(INPUT_ADAPTER),--input-adapter "$(INPUT_ADAPTER)")
+	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize) $(if $(INPUT_ADAPTER),--input-adapter "$(INPUT_ADAPTER)") $(if $(filter 1,$(BUILD_COMPONENTS)),--build-components)
 
 worker-link-v8: $(LIB_TOKENIZER)
 	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
@@ -7577,6 +7577,7 @@ v8-validate-contracts:
 		version/v8/tools/open_ir_visualizer_v8.py
 
 v8-kernel-map-contracts: test-kernel-maps
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_generated_prefill_bindings.py
 	@$(PYTHON) -m unittest tests.test_build_ir_v8_scaffold
 
 .PHONY: test-kernel-maps test-v8-kernel-allocations v8-kernel-registry-freshness v8-model-memory-plans-nightly

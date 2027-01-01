@@ -1,0 +1,193 @@
+{
+  "id": "audio_hybrid_basis_f32",
+  "op": "audio_hybrid_basis",
+  "operation_interface": "audio.hybrid.basis.v1",
+  "variant": "audio_hybrid_basis_serial_v1",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "audio_hybrid_basis_serial_v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "i32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "types",
+      "dtype": "i32",
+      "shape": [
+        "blocks"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "basis",
+      "dtype": "fp32",
+      "shape": [
+        "coefficients"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "synth",
+      "dtype": "fp32",
+      "shape": [
+        "weights"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "blocks",
+    "coefficients",
+    "weights"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "Four Layer III windows each padded to 648 elements and a 64 by 32 synthesis matrix. All pointer spans must be disjoint."
+  },
+  "impl": {
+    "function": "audio_hybrid_basis_f32",
+    "c_declaration": "int audio_hybrid_basis_f32(const int32_t *types, float *basis, float *synth, size_t blocks, size_t coefficients, size_t weights);",
+    "sources": [
+      "src/kernels/audio_codec.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_hybrid_basis_serial_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_hybrid_basis_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "types",
+        "source": "activation:types",
+        "ports": [
+          "input:types"
+        ],
+        "cast": "const int32_t*"
+      },
+      {
+        "name": "basis",
+        "source": "output:basis",
+        "ports": [
+          "output:basis"
+        ],
+        "cast": "float*"
+      },
+      {
+        "name": "synth",
+        "source": "output:synth",
+        "ports": [
+          "output:synth"
+        ],
+        "cast": "float*"
+      },
+      {
+        "name": "blocks",
+        "source": "runtime:audio_hybrid_basis_blocks",
+        "value_type": "size_t"
+      },
+      {
+        "name": "coefficients",
+        "source": "runtime:audio_hybrid_basis_coefficients",
+        "value_type": "size_t"
+      },
+      {
+        "name": "weights",
+        "source": "runtime:audio_hybrid_basis_weights",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_codec.py"
+    ],
+    "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "blocks": "audio_hybrid_basis_blocks",
+      "coefficients": "audio_hybrid_basis_coefficients",
+      "weights": "audio_hybrid_basis_weights"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "types",
+        "elements": "audio_hybrid_basis_blocks",
+        "element_bytes": 4,
+        "storage_dtype": "i32",
+        "rows": 1,
+        "width": "audio_hybrid_basis_blocks"
+      },
+      {
+        "pointer": "basis",
+        "elements": "audio_hybrid_basis_coefficients",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_hybrid_basis_coefficients"
+      },
+      {
+        "pointer": "synth",
+        "elements": "audio_hybrid_basis_weights",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_hybrid_basis_weights"
+      }
+    ]
+  }
+}

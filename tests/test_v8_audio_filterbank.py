@@ -1,6 +1,5 @@
 """Independent transform checks and generated speech against FFmpeg (test only)."""
 import ctypes as ct
-import json
 import os
 from pathlib import Path
 import shutil
@@ -22,18 +21,12 @@ class Filterbank(unittest.TestCase):
     def setUpClass(cls):
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
+        from version.v8.scripts.compile_worker_v8 import audio_bindings, audio_header
+        (Path(temp.name) / "audio_bindings.h").write_text(
+            audio_header(audio_bindings("g711_pcm16") + audio_bindings("mp3_pcm16")))
         binary = Path(temp.name) / "filter.so"
-        from version.v8.scripts import compile_worker_v8 as compiler
-        profiles = json.loads((compiler.V8 / "contracts/worker_profiles.json").read_text())
-        profile = next(p for p in profiles if "mp3_pcm16" in p.get("input_adapters", []))
-        circuit = json.loads((compiler.V8 / "circuits" / (profile["circuit"] + ".json")).read_text())
-        profile["serving"] = compiler.serving_contract(profile, circuit)
-        compiler.bind_input_adapter(profile, "mp3_pcm16")
-        kernels = profile["serving"]["frontend"]["compressed"]["kernels"]
-        binding = Path(temp.name) / "dispatch.c"
-        binding.write_text(compiler.mp3_binding(kernels))
         subprocess.run(["cc", "-shared", "-fPIC", "-O2", "-std=c11", "-Wall", "-Werror",
-                        "-Iinclude", binding, "src/kernels/audio_filterbank.c", "version/v8/src/ck_mp3_v8.c",
+                        "-Iinclude", "-I", temp.name, "src/kernels/audio_codec.c", "src/kernels/audio_filterbank.c", "version/v8/src/ck_mp3_v8.c",
                         "-lm", "-o", binary], cwd=ROOT, check=True)
         cls.lib = ct.CDLL(str(binary))
         cls.lib.audio_filterbank_project_f32.argtypes = [F, N, F, N, F, N]

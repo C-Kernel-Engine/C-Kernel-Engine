@@ -1,5 +1,7 @@
 /* Native entry point for a compiler-bound, read-only Linux worker release. */
 #define _POSIX_C_SOURCE 200809L
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <limits.h>
 #include <openssl/evp.h>
 #include <stdio.h>
@@ -11,9 +13,39 @@ typedef struct { int count; const char *args[4]; } Command;
 #include "ck_worker_v8.h"
 #include "binding.h"
 
-static int verified(const char *path, const char *expected) {
-    FILE *file = fopen(path, "rb");
-    if (!file) return 0;
+/* Generated asset names are relative to the relocated executable. Walk each
+ * component without following links, including intermediate directories. */
+static int verified(int root, const char *path, const char *expected) {
+    char relative[PATH_MAX];
+    if (!*path || strlen(path) >= sizeof relative) return 0;
+    strcpy(relative, path);
+    int dir = dup(root);
+    if (dir < 0) return 0;
+    char *part = relative;
+    for (;;) {
+        char *slash = strchr(part, '/');
+        if (slash) *slash = 0;
+        if (!*part || !strcmp(part, ".") || !strcmp(part, "..")) {
+            close(dir);
+            return 0;
+        }
+        if (!slash) break;
+        int next = openat(dir, part, O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC);
+        close(dir);
+        if (next < 0) return 0;
+        dir = next;
+        part = slash + 1;
+    }
+    /* Reject links and non-regular replacements before reading (including FIFOs). */
+    int fd = openat(dir, part, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    close(dir);
+    if (fd < 0) return 0;
+    struct stat info;
+    FILE *file;
+    if (fstat(fd, &info) || !S_ISREG(info.st_mode) || !(file = fdopen(fd, "rb"))) {
+        close(fd);
+        return 0;
+    }
     EVP_MD_CTX *ctx = EVP_MD_CTX_new();
     unsigned char buffer[65536], digest[EVP_MAX_MD_SIZE];
     unsigned int length = 0;
@@ -48,10 +80,9 @@ static int allowed(int count, char **args) {
 }
 
 int main(int argc, char **argv) {
-    if (argc == 2 && !strcmp(argv[1], "--capabilities"))
-        return puts(manifest) < 0;
+    int capabilities = argc == 2 && !strcmp(argv[1], "--capabilities");
     int verify = argc == 2 && !strcmp(argv[1], "--verify");
-    if (!verify && !allowed(argc - 1, argv + 1)) {
+    if (!verify && !capabilities && !allowed(argc - 1, argv + 1)) {
         fprintf(stderr, "Use --capabilities for supported worker commands\n");
         return 2;
     }
@@ -62,15 +93,19 @@ int main(int argc, char **argv) {
     char *base = strrchr(path, '/');
     if (!base) return 1;
     size_t prefix = (size_t)(base + 1 - path);
+    path[prefix] = 0;
+    int root = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (root < 0) return 1;
     for (const Asset *a = assets; a->path; ++a) {
-        if (strlen(a->path) >= sizeof path - prefix) return 1;
-        strcpy(path + prefix, a->path);
-        if (!verified(path, a->digest)) {
+        if (!verified(root, a->path, a->digest)) {
+            close(root);
             fprintf(stderr, "Worker integrity failure on %s\n", a->path);
             return 1;
         }
     }
+    close(root);
     if (verify) return 0;
+    if (capabilities) return puts(manifest) < 0;
     if (sizeof "runtime" > sizeof path - prefix) return 1;
     strcpy(path + prefix, "runtime");
     int port = 0;

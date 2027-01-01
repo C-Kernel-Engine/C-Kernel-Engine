@@ -44,13 +44,15 @@ class WorkerTests(unittest.TestCase):
         return proc.stdout
 
     def test_binding(self):
-        asset = self.root / "weights"
+        folder = self.root / "assets"
+        folder.mkdir()
+        asset = folder / "weights"
         asset.write_bytes(b"original")
         profile = json.loads((V8 / "contracts/worker_profiles.json").read_text())[0]
         profile["serving"] = json.loads((V8 / "circuits" / (profile["circuit"] + ".json"))
                                         .read_text())["contract"]["serving"]
         manifest = json.dumps({"commands": [["--repl"], ["--audio", "*"], ["--server", "--port", "*"]]})
-        (self.root / "binding.h").write_text(header(profile, manifest, {"weights": sha(asset)}))
+        (self.root / "binding.h").write_text(header(profile, manifest, {"assets/weights": sha(asset)}))
         # Link only the selected provider. A dependency on CLI main or an unrelated
         # model adapter must break this build, even without installed checkpoints.
         stub = self.root / "stub.c"
@@ -72,7 +74,22 @@ int ck_worker_audio_pair(const CKWorkerPlanV8 *plan, const char *root, int port,
         for args in [(), ("--asr", "/other"), ("--audio",), ("--repl", "--server"),
                      ("--server", "--port", "0"), ("--server", "--port", "99999")]:
             self.invoke(*args, expected=2)
+        self.invoke("--verify")
+        moved = folder.rename(self.root / "moved")
+        folder.symlink_to(moved, target_is_directory=True)
+        self.invoke("--verify", expected=1)
+        folder.unlink()
+        moved.rename(folder)
+        original = asset.rename(self.root / "original")
+        asset.symlink_to(original)
+        self.invoke("--verify", expected=1)
+        asset.unlink()
+        os.mkfifo(asset)
+        self.invoke("--verify", expected=1)
+        asset.unlink()
         asset.write_bytes(b"modified")
+        for argv in [("--capabilities",), ("--server", "--port", "4567")]:
+            self.assertEqual(self.invoke(*argv, expected=1), "")
         self.invoke("--repl", expected=1)
         asset.unlink()
         self.invoke("--verify", expected=1)
@@ -114,6 +131,20 @@ int policy(float *scores, int *history, int n) {
                 expected = apply_timestamp_logits_contract(logits, history, config)
                 self.assertEqual(policy(logits, np.array(history, np.int32), len(history)), 0)
                 np.testing.assert_array_equal(logits, expected)
+
+    def test_sequence_contracts_fail_closed(self):
+        from version.v8.scripts.codegen_core_v8 import _validate_codegen_contract
+        for name, scope, section, key in (
+            ("parakeet_tdt", "audio_transducer", "transducer", "durations_config_key"),
+            ("cohere_asr_v2", "audio_transcription", "decoder", "cross_attention"),
+            ("audio_transformer_decoder", "audio_decoder", "audio_decoder", "encoder_memory"),
+        ):
+            with self.subTest(scope=scope):
+                contract = json.loads((V8 / "circuits" / (name + ".json")).read_text())["contract"]
+                config = dict(artifact_scope=scope, contract=contract)
+                self.assertEqual(_validate_codegen_contract(config), [])
+                del contract[section][key]
+                self.assertIn(f"missing contract field: {section}.{key}", _validate_codegen_contract(config))
 
     def test_contract_rejection(self):
         for profile in json.loads((V8 / "contracts/worker_profiles.json").read_text()):
@@ -207,6 +238,12 @@ int main(int argc, char **argv) {
                 asset.write_bytes(b"fixture")
                 group, key = source.split(".")
                 metadata[group][1][key] = sha(asset)
+            if profile["provider"] == "audio_cached":
+                metadata["model"][1]["vocab_size"] = 10
+                (package / "model/processor_config.json").write_text(json.dumps({
+                    "prompt_template": ["{transcript_mode}"],
+                    "prompt_slots": {"transcript_mode": {"values": ["verbatim"]}}}))
+                (package / "model/tokenizer.json").write_text(json.dumps({"model": {"vocab": {"verbatim": 3}}}))
             for file, fields in metadata.values():
                 file.write_text(json.dumps(fields))
             self.assertEqual(resolve(package)["circuit"], profile["circuit"])
@@ -215,7 +252,8 @@ int main(int argc, char **argv) {
                 with self.assertRaisesRegex(ValueError, "identity mismatch"):
                     resolve(package)
             for folder in package.iterdir():
-                folder.rename(self.root / folder.name)
+                if not (self.root / folder.name).exists():
+                    folder.rename(self.root / folder.name)
         with self.assertRaisesRegex(ValueError, "exactly one"):
             resolve(self.root)
 
@@ -268,6 +306,9 @@ int main(int argc, char **argv) {
             self.assertEqual(health["capabilities"]["schema"], health["http"]["schema"])
             self.assertEqual(health["http"], json.loads(self.invoke("--capabilities"))["http"])
             self.assertEqual(health["manifest_sha256"], sha(self.worker.parent / "manifest.json"))
+            with urlopen(Request(url + "/v1/capabilities", headers=auth), timeout=2) as response:
+                self.assertEqual(json.load(response), {key: health[key] for key in
+                                 ("service_instance_id", "manifest_sha256", "http")})
             yield url, health
         finally:
             worker.terminate()
@@ -299,10 +340,28 @@ int main(int argc, char **argv) {
                 self.assertEqual(response.headers["X-CKE-Request-ID"], "probe")
                 return response.read()
 
+    def sequence_release(self, key, adapter):
+        route = self.release(key, input_adapter=adapter)
+        clip, media = {
+            "": (V8 / "test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav", "audio/wav"),
+            "g711_pcm16": (Path(os.getenv("CK_WORKER_ASR_G711", "")), "audio/wav"),
+            "mp3_pcm16": (Path(os.getenv("CK_WORKER_ASR_MP3", "")), "audio/mpeg"),
+        }[adapter]
+        result = json.loads(self.request(route, clip.read_bytes(), media))
+        self.assertEqual((result["id"], result["stop"], result["complete"]), ("probe", "eos", True))
+        text = result["text"]
+        self.assertTrue(text.strip())
+        if not adapter:
+            self.assertIn("old portrait", text.lower())
+        self.assertEqual(json.loads(self.invoke("--audio", clip))["text"], text)
+        replies = self.invoke("--repl", lines=f"{clip}\n{clip}\n/exit\n")
+        self.assertEqual([json.loads(line)["text"] for line in replies.splitlines()], [text, text])
+
     def test_wave_input(self):
         probe = self.root / "wave"
+        (self.root / "audio_bindings.h").write_text(compiler.audio_header(compiler.audio_bindings("g711_pcm16")))
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Iinclude",
-                        "-Iversion/v8/src", "tests/test_v8_audio_input.c", "version/v8/media/codecs.c", "-lm", "-o", probe],
+                        "-Iversion/v8/src", "-I", self.root, "src/kernels/audio_codec.c", "tests/test_v8_audio_input.c", "-lm", "-o", probe],
                        cwd=ROOT, check=True)
         data = subprocess.check_output([probe], env=ENV)
         self.assertEqual(len(data), 1024)
@@ -337,9 +396,10 @@ int main(int argc, char **argv) {
                 compiler.bind_input_adapter(profile, "mp3_pcm16")
                 compressed = profile["serving"]["frontend"]["compressed"]
                 self.assertEqual([k["function"] for k in compressed["kernels"]],
-                                 ["audio_filterbank_project_f32", "audio_overlap_add_f32"])
-                with self.assertRaisesRegex(ValueError, "unexpected audio provider"):
-                    compiler.mp3_binding(reversed(compressed["kernels"]))
+                                 ["audio_filterbank_project_f32", "audio_overlap_add_f32", "audio_mid_side_f32",
+                                  "audio_power_four_thirds_f32", "audio_alias_butterfly_f32",
+                                  "audio_polyphase_window_f32", "audio_hybrid_basis_f32",
+                                  "audio_frequency_invert_f32"])
 
     @unittest.skipUnless(os.getenv("CK_WORKER_ASR_G711"), "provide a short G711 speech sample")
     def test_g711(self):
@@ -643,6 +703,16 @@ int main(int argc, char **argv) {
         self.invoke("--verify", expected=1)
         identity.unlink()
         self.invoke("--server", expected=1)
+
+SEQUENCE_CASES = {}
+for provider in ("transducer", "cross", "cached"):
+    for adapter in ("", "g711_pcm16", "mp3_pcm16"):
+        name = "test_" + provider + ("_" + adapter if adapter else "")
+        SEQUENCE_CASES[name] = "CK_WORKER_" + provider.upper()
+        def sequence_case(self, key=SEQUENCE_CASES[name], adapter=adapter):
+            self.sequence_release(key, adapter)
+        setattr(WorkerTests, name, sequence_case)
+
 
 def required_speech_releases():
     releases = set()
