@@ -24,6 +24,7 @@ import os
 import sys
 import json
 import base64
+import struct
 import re
 import html as html_mod
 import shutil
@@ -1558,6 +1559,141 @@ def _parse_merge_row(row) -> tuple[str, str]:
     return "", ""
 
 
+def _packed_vocabulary(root: Path, manifest: dict) -> str | None:
+    """Copy only a validated, contiguous BUMP vocabulary in token ID order."""
+    weights = root / "weights.bump"
+    size = manifest.get("vocab_size")
+    entries = manifest.get("entries")
+    if type(size) is not int or not 0 < size <= 1_000_000 or not isinstance(entries, list):
+        return None
+    if weights.is_symlink() or not weights.is_file():
+        return None
+    blocks = []
+    for name, dtype, limit in (("vocab_offsets", "i32", size * 4),
+                               ("vocab_strings", "u8", 32 << 20)):
+        matches = [e for e in entries if isinstance(e, dict) and e.get("name") == name]
+        if len(matches) != 1 or matches[0].get("dtype") != dtype:
+            return None
+        start, length = matches[0].get("file_offset"), matches[0].get("size")
+        if type(start) is not int or type(length) is not int or start < 0 or not 0 < length <= limit:
+            return None
+        blocks.append((start, length))
+    (index, index_size), (start, length) = blocks
+    if index_size != size * 4 or start < index + index_size or length < size:
+        return None
+    try:
+        with weights.open("rb") as src:
+            if start + length > os.fstat(src.fileno()).st_size:
+                return None
+            src.seek(index)
+            offsets = src.read(index_size)
+            src.seek(start)
+            strings = src.read(length)
+    except OSError:
+        return None
+    if len(offsets) != index_size or len(strings) != length:
+        return None
+    cursor = 0
+    for (offset,) in struct.iter_unpack("<I", offsets):
+        if offset != cursor:
+            return None
+        cursor = strings.find(b"\0", offset) + 1
+        if not cursor:
+            return None
+    if cursor != length:
+        return None
+    return base64.b64encode(strings).decode("ascii")
+
+
+def _generated_tokenizer_path(source: str) -> str | None:
+    """Identify unambiguous generated C call sites, without inferring from a family name."""
+    paths = []
+    if "ck_true_bpe_encode(" in source and "ck_true_bpe_decode(" in source:
+        paths.append("true_bpe")
+    if ("ck_tokenizer_create(CK_TOKENIZER_SPM)" in source and
+            "ck_tokenizer_encode(" in source and "ck_tokenizer_decode(" in source):
+        for mode in ("LLAMA", "UNIGRAM"):
+            if f"config.spm_mode = CK_SPM_MODE_{mode};" in source:
+                paths.append("spm_" + mode.lower())
+    return paths[0] if len(paths) == 1 else None
+
+
+def _bundle_tokenizer(root: Path, manifest: dict) -> dict:
+    """Read run-local data only. Report generation never loads a model library."""
+    def read(name, limit=512 * 1024):
+        path = root / name
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+                return None
+            with path.open("rb") as src:
+                raw = src.read(limit + 1)
+            if len(raw) <= limit:
+                return raw.decode("utf-8")
+        except (OSError, UnicodeError):
+            return None
+
+    def metadata(name):
+        try:
+            obj = json.loads(read(name) or "{}")
+            return obj if isinstance(obj, dict) else {}
+        except (ValueError, RecursionError):
+            return {}
+
+    contract = manifest.get("tokenizer_contract")
+    result = {}
+    packed = _packed_vocabulary(root, manifest)
+    if packed:
+        result["vocab_base64"] = packed
+    if packed or (isinstance(contract, dict) and contract):
+        result["contract"] = contract if isinstance(contract, dict) else {}
+        path = _generated_tokenizer_path(read("model_v8.c", 16 << 20) or "")
+        if path:
+            result["generated_path"] = path
+        for key in ("vocab_size", "num_merges", "special_tokens"):
+            if key in manifest:
+                result[key] = manifest[key]
+
+    source = "chat_template.jinja"
+    template = read(source)
+    if template is None and not (root / source).exists():
+        source = "tokenizer_config.json"
+        template = metadata(source).get("chat_template")
+        if isinstance(template, list):
+            defaults = [t.get("template") for t in template
+                        if isinstance(t, dict) and t.get("name") == "default"]
+            template = defaults[0] if len(defaults) == 1 else None
+        elif isinstance(template, dict):
+            template = template.get("default")
+    if isinstance(template, str) and template:
+        result["template"] = dict(source=source, text=template,
+                                  sha256=hashlib.sha256(template.encode()).hexdigest())
+
+    capture = metadata("tokenizer_examples.json")
+    runtime = root / "libmodel.so"
+    if capture and runtime.exists():
+        # A portable archive may deliberately omit the library.
+        if runtime.is_symlink() or not runtime.is_file() or runtime.stat().st_size > 64 * 1024 * 1024:
+            return result
+        if hashlib.sha256(runtime.read_bytes()).hexdigest() != capture.get("runtime_sha256"):
+            return result
+    if capture and "contract" in result:
+        raw = read("weights_manifest.json", 32 * 1024 * 1024)
+        samples, rows = capture.get("samples"), capture.get("rows")
+        size = result.get("vocab_size")
+        if (raw and hashlib.sha256(raw.encode()).hexdigest() == capture.get("manifest_sha256")
+                and isinstance(size, int) and isinstance(rows, list) and rows
+                and all(isinstance(r, dict) and type(r.get("id")) is int and 0 <= r["id"] < size
+                        and isinstance(r.get("piece"), str) for r in rows)):
+            ids = {r["id"] for r in rows}
+            if (len(ids) == len(rows) and isinstance(samples, list) and 0 < len(samples) <= 16
+                    and all(isinstance(s, dict) and isinstance(s.get("text"), str)
+                            and isinstance(s.get("decoded"), str) and isinstance(s.get("ids"), list)
+                            and 0 < len(s["ids"]) <= 256
+                            and all(type(i) is int and i in ids for i in s["ids"]) for s in samples)):
+                result.update(samples=samples, rows=rows, runtime_sha256=capture.get("runtime_sha256"))
+    return result
+
+
 def _build_tokenizer_preview(
     files: dict,
     ck_build_path: Path,
@@ -1720,7 +1856,7 @@ def _build_tokenizer_preview(
         }
         for idx, piece in vocab_items[:48]
     ]
-    token_lookup_row_limit = min(len(vocab_items), 50000)
+    token_lookup_row_limit = len(vocab_items)
     token_lookup_rows = [
         {
             "id": int(idx),
@@ -1956,7 +2092,7 @@ def _build_tokenizer_preview(
             "row_limit": int(token_lookup_row_limit),
             "total_vocab_size": int(len(vocab_items)),
             "truncated": bool(len(vocab_items) > token_lookup_row_limit),
-            "sample_policy": "head_by_token_id_capped",
+            "sample_policy": "all_by_token_id",
         },
         "token_index_path": str(token_index_path),
         "token_index_status": "ok" if token_index_error is None else "error",
@@ -4484,6 +4620,12 @@ def load_model_data(
         data['meta']['training_aliases'] = aliased_optional
         missing_optional = [k for k in missing_optional if k not in aliased_optional]
 
+    manifest = files.get("manifest")
+    local_manifest = isinstance(manifest, dict) and Path(loaded_paths.get("manifest", "")) == model_root / "weights_manifest.json"
+    bundle = _bundle_tokenizer(model_root, manifest if local_manifest else {})
+    if bundle:
+        files["bundle_tokenizer"] = bundle
+
     tokenizer_preview = _build_tokenizer_preview(data["files"], ck_build_path, model_root, run_dir=run_dir)
     if isinstance(tokenizer_preview, dict):
         data["files"]["tokenizer_preview"] = tokenizer_preview
@@ -5075,7 +5217,7 @@ def load_model_data(
             pe = int(prefill.get("error_count") or 0)
             pw = int(prefill.get("warning_count") or 0)
             data["meta"]["warnings"].append(
-                f"ERROR: Call-IR issues detected. decode(e={de}, w={dw}) prefill(e={pe}, w={pw})."
+                f"{'ERROR' if total_err else 'WARNING'}: Call-IR issues detected. decode(e={de}, w={dw}) prefill(e={pe}, w={pw})."
             )
             for mode_name, mode_payload in (("decode", decode), ("prefill", prefill)):
                 sample_errs = mode_payload.get("sample_errors")
@@ -5136,7 +5278,7 @@ def load_model_data(
     from version.v8.tools.visualizer_components import build_component_inventory
     # Keep this view confined to the selected root, independent of legacy aliases.
     data["files"]["component_inventory"] = build_component_inventory(
-        run_dir if run_dir is not None else model_root, V8_ROOT / "circuits")
+        run_dir if run_dir is not None else model_root)
 
     print(f"  Loaded {len(loaded)} files")
     return data
@@ -5260,7 +5402,7 @@ def generate_html_report(
     # Embed data safely for inline <script> context.
     # Prevent accidental </script> termination from embedded payloads (e.g., inline SVG/JS).
     data_json = json.dumps(data)
-    data_json = data_json.replace("</", "<\\/")
+    data_json = data_json.replace("<", "\\u003c")
     data_json = data_json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
     # Embed data

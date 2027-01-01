@@ -1365,6 +1365,7 @@
                 var(--dark-card);
         }
 
+        #tests pre { overflow-x: auto; }
         .tests-hero-grid {
             display: grid;
             grid-template-columns: 1.15fr 1fr;
@@ -2147,7 +2148,8 @@
                 justify-content: flex-start;
             }
 
-            .tests-hero-grid {
+            #tests pre { overflow-x: auto; }
+        .tests-hero-grid {
                 grid-template-columns: 1fr;
             }
 
@@ -2373,12 +2375,11 @@
         .dp-ascii-filter:hover { border-color: var(--orange); color: var(--text-secondary); }
         .dp-ascii-filter.active { background: var(--orange); color: var(--dark); border-color: var(--orange); font-weight: 600; }
         #components select { max-width:100%; padding:.55rem; background:var(--grey); color:inherit; border:1px solid #737373; border-radius:5px; }
-        #declaredStructure { overflow-wrap:anywhere; }
-        #declaredStructure details { margin:.6rem 0; border-left:3px solid #489aca; padding-left:.8rem; }
-        #declaredStructure summary { cursor:pointer; font-weight:600; }
-        #declaredStructure details div { margin-top:.75rem; }
-        #declaredStructure ol { display:flex; flex-wrap:wrap; gap:.4rem; padding:0; list-style:none; margin:.4rem 0; }
-        #declaredStructure li { background:rgba(80,155,205,.14); border-radius:5px; padding:.35rem .55rem; font-family:monospace; max-width:100%; }
+        .composition-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.75rem; margin:1rem 0; }
+        .composition-grid button { background:var(--dark-card); color:inherit; border:1px solid #646464; border-radius:8px; padding:1rem; text-align:left; cursor:pointer; }
+        .composition-grid strong { display:block; font-size:1.05rem; color:var(--orange); margin-bottom:.6rem; overflow-wrap:anywhere; }
+        .composition-grid button:hover { border-color:var(--orange); }
+        #modelComposition details { overflow-wrap:anywhere; cursor:pointer; }
     </style>
 </head>
 <body>
@@ -2427,7 +2428,7 @@
         <div class="tab" data-tab="xray" data-mode="inference,training" onclick="showTab('xray')">X-Ray</div>
         <div class="tab" data-tab="explain" data-mode="inference,training" onclick="showTab('explain')">Explain</div>
         <div class="tab" data-tab="dataflow" data-mode="inference" onclick="showTab('dataflow')">Dataflow Graph</div>
-        <button type="button" class="tab" data-tab="components" data-mode="inference,training" onclick="showTab('components')">Components &amp; Coverage</button>
+        <button type="button" class="tab" data-tab="components" data-mode="inference,training" onclick="showTab('components')">Model Composition</button>
         <div class="tab" data-tab="multimodal" data-mode="inference" onclick="showTab('multimodal')">Multimodal Bridge</div>
         <div class="tab" data-tab="tests" data-mode="inference" onclick="showTab('tests')">Tests</div>
         <div class="tab" data-tab="stats" data-mode="inference" onclick="showTab('stats')">Statistics</div>
@@ -3383,7 +3384,7 @@ python3 ck_test_runner.py --quick</pre>
             <!-- Common Workflows -->
             <div class="parity-section">
                 <h3><span class="badge badge-orange">Workflows</span> Common Debugging Workflows</h3>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem;">
                     <div style="background: var(--dark-card); padding: 1rem; border-radius: 6px;">
                         <h4 style="color: var(--orange); margin-bottom: 0.5rem;">New Runtime Issue</h4>
                         <pre style="font-size: 0.8rem;">
@@ -3478,21 +3479,14 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
         </div>
 
         <div id="components" class="panel">
-            <h2>Components &amp; Artifact Coverage</h2>
-            <p>Read-only view of text, vision, audio, speech and decision artifact components. No inference, compilation or profiler is launched by this tab.</p>
-            <label for="componentsSearch">Filter component, family, scope or provider</label>
-            <input id="componentsSearch" type="search" oninput="renderComponents()" placeholder="e.g. encoder, parakeet, instella, codec" style="width:100%;max-width:42rem;margin:0.5rem 0 1rem;padding:0.6rem;">
+            <h2>Model Composition</h2>
+            <section class="parity-section" id="modelComposition"></section>
+            <label for="componentsSearch">Filter this run by component, file or provider</label>
+            <input id="componentsSearch" type="search" oninput="renderComponents()" placeholder="e.g. encoder, prefill, rmsnorm" style="width:100%;max-width:42rem;margin:0.5rem 0 1rem;padding:0.6rem;">
             <details><summary>Plain-text summary for copying or speech</summary>
                 <label for="componentsSummary">Inventory summary</label>
                 <textarea id="componentsSummary" readonly rows="8" style="width:100%;"></textarea>
             </details>
-            <section class="parity-section">
-                <h3>Circuit templates</h3>
-                <p>Browse built-in declarations independently of the loaded model. Variants and branches describe possible paths. Inspect generated operations below to check the compiled path.</p>
-                <label for="declaredCircuit">Circuit and family</label>
-                <select id="declaredCircuit" onchange="renderDeclaredCircuit()"></select>
-                <div id="declaredStructure"></div>
-            </section>
             <section class="parity-section">
                 <h3>Component operation dependencies</h3>
                 <p>Inspect recorded operations within one artifact. This does not connect separate encoder, decoder or codec components automatically.</p>
@@ -3679,6 +3673,17 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 ← refine data → retrain → evaluate → the loop keeps tightening →
             </div>
 
+            <style>
+                .dpRunGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}
+                .dpRunCard {background:var(--bg-dark);border:1px solid var(--grey);border-radius:10px;padding:1rem;margin-bottom:1rem;color:var(--text-secondary);font-size:.78rem;overflow-wrap:anywhere}
+                #dpBundle pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--dark-card);padding:.65rem;line-height:1.55;border-radius:5px;max-height:28rem;overflow:auto}
+                #dpBundle select {margin:.65rem 0 0;background:var(--dark-card);color:var(--text-primary);border:1px solid var(--grey);border-radius:5px;padding:.5rem;width:100%}
+                .dpChips {display:flex;flex-wrap:wrap;gap:5px;margin:.8rem 0}
+                #data-pipeline summary {cursor:pointer;color:var(--orange);font-weight:600}
+            </style>
+            <div id="dpBundle"></div>
+            <details id="dpDemo" open>
+            <summary style="margin-bottom:1rem">Educational demo · illustrative tokenization rules</summary>
             <!-- ── ASCII Reference ── -->
             <div id="dpAsciiSection" style="margin-bottom:2rem;">
                 <h3 id="dpAsciiHeader" style="margin-bottom:0.5rem; display:flex; align-items:center; gap:0.5rem;">
@@ -3743,6 +3748,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 </div>
             </div>
 
+            </details>
             <!-- ── Data Prep Checklist ── -->
             <div style="margin-bottom:1.5rem;">
                 <h3 style="margin-bottom:0.5rem;">
@@ -3788,9 +3794,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                     <span style="color:#07adf8;">📋</span> Tokenizer Lineage &amp; Model Info
                 </h3>
                 <p style="color:var(--text-muted); font-size:0.78rem; margin-bottom:0.75rem;">
-                    The BPE demo above uses a <strong style="color:var(--orange);">hard-coded example merge table</strong> for visualization.
-                    Your actual model uses a HuggingFace-compatible <code>tokenizer.json</code> loaded by <code>ck_tokenizer.c</code>,
-                    which may be <strong>bytelevel BPE</strong>, <strong>SentencePiece</strong> (BPE/Unigram), or <strong>ascii_bpe</strong> (small-vocab trainer, default 1024 vocab).
+                    The educational demo uses illustrative rules. The ID map below uses recorded vocabulary data when available.
                 </p>
                 <div id="tokenizerLineageInfo" style="font-size:0.75rem;"></div>
             </div>
@@ -4592,7 +4596,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 { key: 'cachegrind_summary', label: 'cachegrind_summary.json', ready: Boolean(cachegrindSummaryData) },
                 { key: 'vtune_summary', label: 'vtune_summary.json', ready: Boolean(vtuneSummaryData) },
                 { key: 'advisor_summary', label: 'advisor_summary.json', ready: Boolean(advisorSummaryData) },
-                { key: 'likwid_summary', label: 'likwid_summary.json', ready: Boolean(likwidSummaryData) },
+                { key: 'likwid_summary', label: 'likwid_summary.json', ready: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
                 { key: 'memory_signoff', label: 'memory_signoff.json', ready: Boolean(memorySignoffData) },
                 { key: 'perf_gate_report', label: 'perf_gate_report.json', ready: Boolean(perfGateData) },
                 { key: 'multimodal_bridge_report', label: 'multimodal_bridge/bridge_report.json', ready: Boolean(bridgeView) },
@@ -5100,7 +5104,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                             { label: 'cachegrind', ready: Boolean(cachegrindSummaryData) },
                             { label: 'vtune', ready: Boolean(vtuneSummaryData) },
                             { label: 'advisor', ready: Boolean(advisorSummaryData) },
-                            { label: 'likwid', ready: Boolean(likwidSummaryData) },
+                            { label: 'likwid', ready: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
                         ])}
                     </div>`;
                 }
@@ -7138,24 +7142,14 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 if (e && e.name) byName[String(e.name)] = e;
             });
 
-            const modelType = String(cfg.model_type || cfg.architecture || (embeddedMeta && embeddedMeta.model) || '').toLowerCase();
             const mergesSize = Number((byName.vocab_merges && byName.vocab_merges.size) || 0);
             const vocabSize = Number(cfg.vocab_size || (byName.vocab_offsets && byName.vocab_offsets.size ? byName.vocab_offsets.size / 4 : 0) || 0);
             const stringsSize = Number((byName.vocab_strings && byName.vocab_strings.size) || 0);
 
             if (!stringsSize && !byName.vocab_offsets && !mergesSize) return null;
-            let tokenizerKind = 'SentencePiece';
-            let mode = mergesSize > 0 ? 'BPE merges' : 'Unigram/no-merges';
-
-            if (modelType.includes('qwen')) {
-                tokenizerKind = 'SentencePiece';
-                mode = mergesSize > 0 ? 'BPE merges' : mode;
-            } else if (modelType.includes('gemma')) {
-                tokenizerKind = 'SentencePiece';
-                mode = mergesSize > 0 ? mode : 'Unigram';
-            } else if (modelType.includes('llama')) {
-                tokenizerKind = 'SentencePiece';
-            }
+            const declared = manifestData?.tokenizer_contract?.tokenizer_type;
+            const tokenizerKind = declared === 'sentencepiece' ? 'SentencePiece' : declared === 'bpe' ? 'BPE' : 'Tokenizer';
+            const mode = mergesSize > 0 ? 'BPE merges' : 'No stored merges';
 
             return {
                 tokenizerKind,
@@ -7854,6 +7848,11 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             return null;
         }
 
+        window.addEventListener('load', () => {
+            const tab = /^#tab=([a-z-]+)$/.exec(location.hash);
+            if (tab && document.querySelector('.tabs [data-tab="' + tab[1] + '"]')?.offsetWidth) showTab(tab[1]);
+        });
+
         function componentText(value) {
             return value === null || value === undefined ? 'Not recorded' : String(value);
         }
@@ -7863,10 +7862,9 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 return 'No component inventory loaded. Generate an HTML-only report from the selected artifact directory.';
             }
             const components = Array.isArray(payload.components) ? payload.components : [];
-            const catalog = Array.isArray(payload.catalog) ? payload.catalog : [];
             const issues = Array.isArray(payload.issues) ? payload.issues : [];
             return [
-                `Artifact components: ${components.length}. Circuit declarations: ${catalog.length}.`,
+                `Artifact components: ${components.length}.`,
                 'Read-only inventory. Directory membership is not execution order. Execution is not independently verified.',
                 ...components.map(c => `${c.id}: ${(c.artifacts || []).length} JSON artifacts.`),
                 ...issues.map(issue => `Inventory gap: ${issue}`),
@@ -7880,7 +7878,6 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             const text = value => escapeHtml(componentText(value));
             const matches = value => JSON.stringify(value).toLowerCase().includes(query.toLowerCase());
             const components = (payload.components || []).filter(matches);
-            const catalog = (payload.catalog || []).filter(matches);
             const issues = payload.issues || [];
             const artifactRows = artifacts => artifacts.map(a => `
                 <tr><td><code>${text(a.path)}</code><details><summary>Identity and declared bindings</summary>
@@ -7898,19 +7895,12 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 <td>${a.reported_status == null ? 'No execution verdict' : `Reported ${text(a.reported_status)} — not independently verified`}</td></tr>`).join('');
             return `
                 <p><strong>${components.length} component directories shown.</strong> JSON artifacts are grouped by directory, not connected into an inferred execution graph.
-                Existing graph and X-Ray tabs retain their own evidence. Circuit declarations below are not loaded-model certification.</p>
+                Existing graph and X-Ray tabs retain their own evidence.</p>
                 ${issues.length ? `<details open><summary>Inventory gaps (${issues.length})</summary><ul>${issues.map(i => `<li>${text(i)}</li>`).join('')}</ul></details>` : '<p>No scan errors reported within the bounded search. This is not a completeness certificate.</p>'}
                 ${components.map(c => `<section class="parity-section"><h3>${text(c.id)}</h3>
                     <div style="overflow-x:auto"><table><thead><tr><th>Artifact</th><th>Schema</th><th>Phase</th><th>Declared model</th><th>Declared scope</th><th>Ops</th><th>Layout</th><th>Producer verdict</th></tr></thead>
                     <tbody>${artifactRows(c.artifacts || [])}</tbody></table></div></section>`).join('') || '<p>No matching component artifacts found.</p>'}
-                <details class="parity-section"><summary>Circuit declaration catalog (${catalog.length} shown; not execution evidence)</summary>
-                <div style="overflow-x:auto"><table><thead><tr><th>Circuit</th><th>Declared family</th><th>Contract sections</th><th>Serving profile declaration</th><th>Source and scope</th></tr></thead><tbody>
-                ${catalog.map(c => `<tr><td>${text(c.name)}</td><td>${text(c.family)}</td><td>${text((c.contract_sections || []).join(', '))}</td>
-                    <td>${text(c.serving_profile)}</td><td><details><summary>${text(c.path)}</summary><p>SHA-256: <code>${text(c.sha256)}</code></p>
-                    <p>Declared status: ${text(c.declared_status)}</p><p>Checked entry declaration: ${text(c.checked_native_entry)}</p>
-                    <pre>${text(Object.keys(c.runtime_invariants || {}).length ? JSON.stringify(c.runtime_invariants, null, 2) : null)}</pre></details></td></tr>`).join('')}
-                </tbody></table></div></details>
-                <p>Serving and harness lifecycle: no common request-timeline artifact is loaded by this view. No queue, tool call or streaming event is inferred from model IR.</p>`;
+                `;
         }
 
         function buildComponentOperationHTML(graph) {
@@ -7938,27 +7928,54 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             root.innerHTML = buildComponentOperationHTML(artifact && artifact.operation_graph);
         }
 
-        function renderDeclaredCircuit() {
-            const select = document.getElementById('declaredCircuit');
-            const root = document.getElementById('declaredStructure');
-            const catalog = getEmbeddedFiles().component_inventory?.catalog || [];
-            const circuit = catalog[select.value];
-            const structure = circuit?.structure;
-            if (!structure) {
-                root.replaceChildren();
-                return;
+        function renderModelComposition(files) {
+            const root = document.getElementById('modelComposition');
+            root.replaceChildren();
+            const training = window.__ckReportMode === 'training';
+            const phase = training ? 'train' : currentMode;
+            const call = training ? files.train_exec_plan : files['lowered_' + phase + '_call'];
+            const layout = files['layout_' + phase];
+            const config = call?.config || layout?.config || {};
+            const name = config.model_name || config.model || config.arch ||
+                files.run_config?.model || files.run_config?.template || 'Selected run';
+            flowElement(root, 'h3', name + ' · ' + (call?.mode || phase));
+            const grid = flowElement(root, 'div');
+            grid.className = 'composition-grid';
+            const card = (title, value, tab) => {
+                const button = flowElement(grid, 'button');
+                button.type = 'button';
+                flowElement(button, 'strong', value);
+                flowElement(button, 'span', title + ' →');
+                button.onclick = () => showTab(tab);
+            };
+            const ops = call?.operations || call?.ops;
+            if (Array.isArray(ops)) card('Kernel Flow', ops.length + ' calls', 'kernels');
+            const arena = layout?.memory?.arena?.total_size;
+            if (Number.isFinite(arena)) card('Planned arena', formatBytes(arena), 'memory');
+            const entries = files.manifest?.entries;
+            if (!training && Array.isArray(entries)) {
+                const types = [...new Set(entries.map(e => e?.dtype).filter(Boolean))];
+                if (types.length) card('Manifest data types', types.join(' · '), 'quantization');
             }
-            const text = escapeHtml;
-            root.innerHTML = `<p><strong>${text(circuit.family || 'Unspecified family')}</strong>
-                · ${structure.ordered ? 'Declared sequence' : 'Local definitions'}
-                ${structure.extends ? ' · Extends ' + text(structure.extends) + ' (parent blocks excluded)' : ''}</p>
-                ${structure.blocks.map((block, index) => `
-                <details ${index === 0 ? 'open' : ''}>
-                    <summary>${structure.ordered ? index + 1 + '. ' : ''}${text(block.name)}
-                        ${block.reference ? ' → ' + text(block.reference) : ''}</summary>
-                    ${block.groups.map(group => `<div><strong>${text(group.label)}</strong>
-                        <ol>${group.ops.map(op => `<li>${text(op)}</li>`).join('')}</ol></div>`).join('')}
-                </details>`).join('')}`;
+            const bridge = files.multimodal_bridge_report;
+            if (bridge && !training) {
+                card('Multimodal Bridge', bridge.prefix_tokens == null ? 'Recorded handoff' :
+                    bridge.prefix_tokens + ' prefix tokens', 'multimodal');
+                flowField(root, 'Prefix source', bridge.prefix_source);
+                flowField(root, 'Decoder input width', bridge.decoder_input_embed_dim);
+            }
+            const buffers = layout?.memory?.activations?.buffers;
+            if (Array.isArray(buffers)) {
+                const state = buffers.filter(b => b.lifetime === 'sequence');
+                if (state.length) {
+                    const details = flowDetails(root, state.length + (state.length === 1 ? ' sequence buffer' : ' sequence buffers'));
+                    for (const b of state) flowField(details, b.name, [
+                        b.dtype, b.shape?.join?.(' × '), Number.isFinite(b.size) ? formatBytes(b.size) : '',
+                        b.abs_offset == null ? '' : 'offset ' + b.abs_offset
+                    ].filter(Boolean).join(' · '));
+                }
+            }
+            return training ? 'train_exec_plan.json' : 'lowered_' + phase + '_call.json';
         }
 
         function renderComponents() {
@@ -7966,25 +7983,23 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             if (!root) return;
             const payload = getEmbeddedFiles().component_inventory;
             const search = document.getElementById('componentsSearch');
-            const chooser = document.getElementById('declaredCircuit');
-            const selected = chooser.value;
+            const preferred = renderModelComposition(getEmbeddedFiles());
             const query = search.value.trim().toLowerCase();
-            chooser.replaceChildren(new Option('Choose a circuit template', ''));
-            for (const [index, circuit] of (payload?.catalog || []).entries()) {
-                if (circuit.structure && (!query || JSON.stringify(circuit).toLowerCase().includes(query)))
-                    chooser.add(new Option(circuit.name + ' · ' + circuit.family, index));
-            }
-            chooser.value = selected;
-            if (chooser.selectedIndex < 0) chooser.selectedIndex = 0;
-            renderDeclaredCircuit();
             root.innerHTML = buildComponentInventoryHTML(payload, search ? search.value : '');
             const artifacts = (payload && payload.components || []).flatMap(c => c.artifacts || []);
             const select = document.getElementById('componentOperationSelect');
             if (select) {
-                const previous = select.value;
+                const previous = select.dataset.phase === preferred ? select.value : '';
+                select.dataset.phase = preferred;
                 select.innerHTML = '<option value="-1">Select a generated IR artifact</option>' + artifacts.map((a, i) =>
-                    a.operation_graph && a.operation_graph.total_operations ? `<option value="${i}">${escapeHtml(a.path)}</option>` : '').join('');
-                if (Array.from(select.options).some(o => o.value === previous)) select.value = previous;
+                    a.operation_graph?.nodes?.length && (!query || JSON.stringify(a).toLowerCase().includes(query)) ? `<option value="${i}">${escapeHtml(a.path)}</option>` : '').join('');
+                const choices = Array.from(select.options).slice(1);
+                select.value = (choices.find(o => o.value === previous) ||
+                    choices.find(o => o.text === preferred) || choices.find(o => o.text === 'call.json') ||
+                    choices.find(o => o.text.endsWith('/' + preferred)) ||
+                    choices.find(o => o.text.split('/').pop() === 'lowered_' + currentMode + '.json') ||
+                    choices.find(o => o.text.split('/').pop() === 'ir1_' + currentMode + '.json') ||
+                    choices.find(o => artifacts[Number(o.value)].phase === currentMode) || choices[0])?.value ?? '-1';
             }
             renderComponentOperations();
             const summary = document.getElementById('componentsSummary');
@@ -12639,7 +12654,7 @@ function renderProfileHowTo() {
         { name: 'perf_gate_report.json', ok: Boolean(perfGateData) },
         { name: 'vtune_summary.json', ok: Boolean(vtuneSummaryData) },
         { name: 'advisor_summary.json', ok: Boolean(advisorSummaryData) },
-        { name: 'likwid_summary.json', ok: Boolean(likwidSummaryData) },
+        { name: 'likwid_summary.json', ok: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
     ];
     const optionalDepChips = [];
     if (hasTrainRuntimeContext || Boolean(asanSummaryData)) {
@@ -13044,7 +13059,7 @@ function renderProfileHowTo() {
         { label: 'Gate',      filled: Boolean(perfGateData) },
         { label: 'VTune',     filled: Boolean(vtuneSummaryData) },
         { label: 'Advisor',   filled: Boolean(advisorSummaryData) },
-        { label: 'LIKWID',    filled: Boolean(likwidSummaryData) },
+        { label: 'LIKWID',    filled: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
     ];
     const storyArcHtml = storySteps.map((s, i) => {
         const dot = `<div class="profile-story-arc-step"><div class="profile-story-arc-dot ${s.filled ? 'filled' : ''}"></div><div class="profile-story-arc-label">${escapeHtml(s.label)}</div></div>`;
@@ -15168,7 +15183,7 @@ function renderProfileHowTo() {
                     : '<span style="color:var(--text-muted);">No Advisor report links found.</span>';
                 advisorPanelHtml = `
                     <div class="profile-artifact-panel" style="margin-top:0.8rem;">
-                        <h3><span class="badge badge-blue">Advisor</span> Roofline Summary</h3>
+                        <h3><span class="badge badge-blue">Advisor</span> ${advisorSummaryData.analysis === 'survey' ? 'Survey' : 'Roofline'} Summary</h3>
                         <table class="profile-hotspot-table">
                             <tbody>
                                 <tr><td>Generated</td><td>${escapeHtml(String(advisorGenerated))}</td></tr>
@@ -15946,6 +15961,10 @@ function renderProfileHowTo() {
                 previewModelType: previewModelType || '',
             });
 
+            // The editable simulator has no native tokenizer. Captures render separately.
+            if (files.bundle_tokenizer?.contract) {
+                return {type:'ascii_bpe', name:'Illustrative BPE', vocabSize:0, detected:false, special:[]};
+            }
             // Explicit mode wins
             if (explicitMode === 'ascii_bpe') {
                 return { ...TOKENIZER_FAMILIES.ascii_bpe_small, vocabSize, tokPath, detected: true, matchKey: 'ascii_bpe_small' };
@@ -15990,27 +16009,7 @@ function renderProfileHowTo() {
                 }
             }
 
-            // Infer from vocab size
-            if (vocabSize > 0) {
-                for (const [k, fam] of Object.entries(TOKENIZER_FAMILIES)) {
-                    if (vocabSize >= fam.minVocab && vocabSize <= fam.maxVocab) {
-                        return { ...fam, vocabSize, tokPath, detected: true, matchKey: k };
-                    }
-                }
-                if (hasSentencePieceModel && configModelType === 'llama') {
-                    return buildSentencePieceInfo('bpe', `SentencePiece BPE (${vocabSize.toLocaleString()})`);
-                }
-                // Large vocab → bytelevel, small → ascii
-                if (vocabSize > 10000) {
-                    return { type: 'bytelevel_bpe', name: `Custom BPE (${vocabSize.toLocaleString()})`,
-                             byteBase: 256, mergeCountTypical: `~${Math.round(vocabSize/1000)}K`,
-                             preTokenizer: 'ByteLevel (inferred)', special: [],
-                             vocabSize, tokPath, detected: true, matchKey: 'bytelevel_generic' };
-                }
-                return { ...TOKENIZER_FAMILIES.ascii_bpe_small, vocabSize, tokPath, detected: true, matchKey: 'ascii_bpe_small' };
-            }
-
-            // No model loaded
+            // Vocabulary capacity does not identify a tokenizer or its rules.
             return { type: 'ascii_bpe', name: 'Demo (no model loaded)', byteBase: 128,
                      mergeCountTypical: '?', preTokenizer: 'Character-level (demo)',
                      special: [], vocabSize: 0, tokPath: '', detected: false, matchKey: 'demo' };
@@ -16149,7 +16148,7 @@ function renderProfileHowTo() {
         /* ── Mini Spectrum Strip ── */
         const DP_STAGES = [
             { id:'data',      num:1, icon:'📦', label:'Data',           sub:'Raw corpus',          color:'#e74c3c', tab:null },
-            { id:'tokenizer', num:2, icon:'🔤', label:'Tokenizer',     sub:'BPE encode/decode',   color:'#ff8c00', tab:null },
+            { id:'tokenizer', num:2, icon:'🔤', label:'Tokenizer',     sub:'Encode / decode',   color:'#ff8c00', tab:null },
             { id:'dataprep',  num:3, icon:'⚙️', label:'Data Prep',     sub:'Batch, seq-len, split',color:'#ffb400', tab:null },
             { id:'model',     num:4, icon:'🧠', label:'AI Algorithm',  sub:'Transformer IR',      color:'#47b475', tab:'memory' },
             { id:'forward',   num:5, icon:'▶️', label:'Forward',       sub:'Matmul, attention',   color:'#07adf8', tab:'kernels' },
@@ -16209,8 +16208,8 @@ function renderProfileHowTo() {
                 },
                 {
                     label: 'Tokenizer Source',
-                    state: (dataLab.tokenizer_json_path || files.tokenizer_preview || trainPipelineData?.tokenizer_lineage) ? 'ready' : 'missing',
-                    detail: 'Tokenizer lineage and source JSON',
+                    state: (files.bundle_tokenizer?.contract || dataLab.tokenizer_json_path || files.tokenizer_preview || trainPipelineData?.tokenizer_lineage) ? 'ready' : 'missing',
+                    detail: files.bundle_tokenizer?.contract ? 'Run tokenizer contract' : 'Tokenizer lineage and source JSON',
                 },
                 {
                     label: 'Encode Fidelity',
@@ -16763,7 +16762,7 @@ function renderProfileHowTo() {
                                 ${pieceRows.map((row) => `
                                     <tr>
                                         <td>${htmlEscape(String(row.id ?? '-'))}</td>
-                                        <td><code>${htmlEscape(String(row.piece ?? '-'))}</code></td>
+                                        <td><code style="white-space:pre-wrap;overflow-wrap:anywhere">${htmlEscape(String(row.piece ?? '-'))}</code></td>
                                         <td><code>${htmlEscape(String(row.bytes_hex ?? '-'))}</code></td>
                                     </tr>
                                 `).join('')}
@@ -16862,6 +16861,151 @@ function renderProfileHowTo() {
         }
 
         /* ── Master render for the Data & Tokenizer tab ── */
+        function renderTokenizerGuide(host, path) {
+            const guides = {
+                true_bpe: [
+                    'Byte pair encoding (BPE)',
+                    'Separate registered special tokens. Split ordinary text using the configured rules, then merge adjacent pieces in priority order. Look up each resulting ID.',
+                    'Read the pieces for each ID, apply the decoder’s special-token rules and undo byte mapping. Join the resulting bytes to recover text.',
+                    ['true_bpe.c',1549,'ck_true_bpe_encode'], ['true_bpe.c',1244,'Merge priority'], ['true_bpe.c',1649,'ck_true_bpe_decode']
+                ],
+                spm_llama: [
+                    'SentencePiece · score-based merging',
+                    'Mark spaces with ▁. Start with character units and repeatedly combine the adjacent pair with the highest vocabulary score. Leftmost wins ties. The scores supply the ordering even with zero stored BPE merges.',
+                    'Look up each ID, convert ▁ back to spaces, restore byte fallback pieces such as <0x41> and join the text. Special pieces such as <bos> can remain visible.',
+                    ['tokenizer_spm.c',807,'ck_tokenizer_encode_spm_dispatch'], ['tokenizer_spm.c',291,'Pair scoring'], ['tokenizer.c',671,'ck_tokenizer_decode']
+                ],
+                spm_unigram: [
+                    'SentencePiece · Unigram',
+                    'Mark spaces with ▁. Dynamic programming tracks the highest total score for every reachable boundary. Trace back the winning sequence of pieces to get the IDs.',
+                    'Look up each ID, restore space markers and byte fallback pieces, then join the text.',
+                    ['tokenizer_spm.c',489,'Unigram scoring'], ['tokenizer.c',671,'ck_tokenizer_decode']
+                ]
+            };
+            const detail = document.createElement('details');
+            detail.className = 'dpRunCard';
+            host.append(detail);
+            if (!Object.hasOwn(guides, path)) {
+                detail.outerHTML = '<p class="dpRunCard">The generated encoding and decoding path could not be identified from this run.</p>';
+                return;
+            }
+            const [title, encode, decode, ...refs] = guides[path];
+            const base = 'https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/a655af7b7c3cf993b84aca79b86d07777106036c/src/tokenizer/';
+            detail.innerHTML = `<summary>How it works · ${escapeHtml(title)}</summary>
+                <div class="dpRunGrid" style="line-height:1.6;margin:1rem 0">
+                <div><strong style="color:var(--orange)">Encode · text → IDs</strong><br>${escapeHtml(encode)}</div>
+                <div><strong style="color:#47b475">Decode · IDs → text</strong><br>${escapeHtml(decode)}</div></div>
+                <p>Path identified in model_v8.c. Reference C source on GitHub</p>
+                ${refs.map(([file,line,label])=>`<a style="color:#07adf8" target="_blank" rel="noopener" href="${base}${file}#L${line}">${label} ↗</a>`).join(' · ')}`;
+        }
+
+        // Decode only when this tab is opened. Preserve the stored bytes even for
+        // pieces that are not individually valid UTF-8.
+        const vocabTables = new WeakMap();
+        function bundleVocabulary(bundle) {
+            if (!bundle?.vocab_base64) return bundle?.rows;
+            if (vocabTables.has(bundle)) return vocabTables.get(bundle);
+            const bytes = atob(bundle.vocab_base64);
+            const hex = Array.from({length:256}, (_,i)=>i.toString(16).padStart(2,'0'));
+            const decoder = new TextDecoder('utf-8', {ignoreBOM:true});
+            const rows = [];
+            let start = 0;
+            for (let id=0; id<bundle.vocab_size; id++) {
+                const end = bytes.indexOf('\0', start);
+                if (end < 0) return bundle.rows;
+                const raw = new Uint8Array(end-start);
+                let bytes_hex = '';
+                for (let i=start; i<end; i++) {
+                    const b = bytes.charCodeAt(i);
+                    raw[i-start] = b;
+                    bytes_hex += (i === start ? '' : ' ') + hex[b];
+                }
+                rows.push({id, piece:decoder.decode(raw), byte_len:raw.length, bytes_hex});
+                start = end+1;
+            }
+            if (start !== bytes.length) return bundle.rows;
+            vocabTables.set(bundle, rows);
+            return rows;
+        }
+
+        function renderBundleTokenizer(bundle) {
+            const host = document.getElementById('dpBundle');
+            host.replaceChildren();
+            const demo = document.getElementById('dpDemo');
+            demo.open = !bundle?.contract;
+            if (!bundle) return;
+            const {contract, template, special_tokens: special = {}, samples = [], rows = []} = bundle;
+            const pieces = new Map(rows.map(row => [row.id, row.piece]));
+            for (const p of special.gguf_pieces || []) {
+                if (!pieces.has(p.id)) pieces.set(p.id, p.content);
+            }
+            const chip = (id, i, label = '') => {
+                const color = DP_TOKEN_COLORS[i % DP_TOKEN_COLORS.length];
+                return `<span style="display:inline-grid;text-align:center;background:${color}15;color:${color};border:1px solid ${color}55;padding:5px 9px;border-radius:6px">
+                    <code>${escapeHtml(String(pieces.get(id) ?? '—').replaceAll('\n','↵').replaceAll(' ', '␣').replaceAll('\t','⇥'))}</code><small>${escapeHtml(label)} #${escapeHtml(String(id))}</small></span>`;
+            };
+            if (contract) {
+                const kind = contract.tokenizer_type || 'Type undeclared';
+                const name = kind === 'sentencepiece' ? 'SentencePiece' : kind === 'bpe' ? 'BPE' : kind;
+                const tags = Object.entries(special).filter(([k,v]) => k.endsWith('_token_id') && Number.isInteger(v) && v >= 0);
+                const flags = Object.entries(special).filter(([k,v]) => k.startsWith('add_') && typeof v === 'boolean')
+                    .map(([k,v]) => k.slice(4).replaceAll('_',' ').replace(/bos|eos/g, v => v.toUpperCase()) + (v ? ' on' : ' off'));
+                const stop = special.stop_token_ids;
+                if (Array.isArray(stop) && stop.length) flags.push('stop IDs ' + stop.join(', '));
+                const stats = [[name, contract.source || 'weights_manifest.json'], [bundle.vocab_size, 'Vocabulary'], [bundle.num_merges, 'Stored merges']];
+                host.innerHTML = `<div class="dpRunGrid"><div class="dpRunCard">
+                    <strong style="color:var(--orange)">Native CKE · captured examples</strong>
+                    <div id="dpExamples"></div></div>
+                    <div class="dpRunCard">
+                    <div style="display:flex;flex-wrap:wrap;gap:1rem">${stats.filter(([v])=>v!=null).map(([v,label]) =>
+                        `<div><strong style="color:#07adf8;font-size:1rem">${escapeHtml(String(v.toLocaleString()))}</strong><br>${escapeHtml(label)}</div>`).join('')}</div>
+                    <div class="dpChips">${tags.map(([k,v],i)=>chip(v,i,k.slice(0,-9).toUpperCase())).join('')}</div>
+                    ${escapeHtml(flags.join(' · '))}
+                    ${bundle.vocab_base64 ? '<p><button style="cursor:pointer;background:transparent;color:#07adf8;border:none;padding:0" onclick="document.getElementById(&quot;tokenLineageSearch&quot;).focus()">Browse all token IDs ↓</button></p>' : ''}</div></div>`;
+                const examples = host.querySelector('#dpExamples');
+                if (!samples.length) {
+                    examples.textContent = 'No native examples recorded for this run. The demonstration below uses illustrative rules.';
+                } else {
+                    examples.innerHTML = `<select aria-label="Native tokenizer example"></select><div class="dpChips"></div><div id="dpComparison"></div>`;
+                    const select = examples.querySelector('select');
+                    samples.forEach(s => select.add(new Option(s.text)));
+                    const show = () => {
+                        const sample = samples[select.selectedIndex];
+                        examples.querySelector('.dpChips').innerHTML = sample.ids.map((id,i)=>chip(id,i)).join('');
+                        const bos = special.add_bos_token && sample.ids[0] === special.bos_token_id && pieces.get(special.bos_token_id);
+                        const status = sample.text === sample.decoded ? 'Exact roundtrip'
+                            : bos && bos + sample.text === sample.decoded ? 'Decoded with BOS' : 'Decoded text differs';
+                        examples.querySelector('#dpComparison').innerHTML = `<strong>${sample.ids.length} tokens · ${status}</strong>
+                            <div class="dpRunGrid"><div>Original<pre></pre></div><div>Decoded<pre></pre></div></div>`;
+                        const [original, decoded] = examples.querySelectorAll('pre');
+                        original.textContent = sample.text;
+                        decoded.textContent = sample.decoded;
+                    };
+                    select.onchange = show;
+                    show();
+                }
+            }
+            if (contract) renderTokenizerGuide(host, bundle.generated_path);
+            const detail = document.createElement('details');
+            detail.className = 'dpRunCard';
+            host.append(detail);
+            if (!template) {
+                detail.outerHTML = '<p class="dpRunCard">No Jinja source available in this run.</p>';
+                return;
+            }
+            detail.innerHTML = '<summary></summary><pre id="dpJinja"></pre><small></small>';
+            detail.querySelector('summary').textContent = 'Chat template · ' + template.source + ' · ' + template.text.split('\n').length + ' lines';
+            detail.querySelector('small').textContent = 'Source only · SHA-256 ' + template.sha256;
+            const code = detail.querySelector('pre');
+            for (const part of template.text.split(/({%[\s\S]*?%}|{{[\s\S]*?}}|{#[\s\S]*?#})/g)) {
+                const span = document.createElement('span');
+                span.style.color = part.startsWith('{%') ? '#ffb400' : part.startsWith('{{') ? '#07adf8'
+                    : part.startsWith('{#') ? 'var(--text-muted)' : 'var(--text-primary)';
+                span.textContent = part;
+                code.append(span);
+            }
+        }
+
         function renderDataPipeline() {
             const tokInfo = detectTokenizerType();
             const runPart = (name, fn) => {
@@ -16872,11 +17016,13 @@ function renderProfileHowTo() {
                 }
             };
 
-            runPart('banner', () => renderDpModelBanner(tokInfo));
+            const bundle = getEmbeddedFiles().bundle_tokenizer;
+            runPart('bundle', () => renderBundleTokenizer(bundle));
+            if (!bundle?.contract) runPart('banner', () => renderDpModelBanner(tokInfo));
             runPart('control-spectrum', () => renderDpFullStackSpectrum());
             runPart('mini-spectrum', () => renderDpSpectrum());
 
-            const showByteLevel = shouldRenderByteLevelSection(tokInfo);
+            const showByteLevel = !bundle?.contract && shouldRenderByteLevelSection(tokInfo);
             if (showByteLevel) {
                 runPart('bytelevel-base', () => renderDpByteLevelSection(tokInfo));
             } else {
@@ -17418,17 +17564,16 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 TOKENIZER_LINEAGE_TABLE.page = 1;
                 return;
             }
-            TOKENIZER_LINEAGE_TABLE.filteredIdx = rows
-                .map((row, idx) => ({ row, idx }))
-                .filter(({ row }) => {
-                    if (!row || typeof row !== 'object') return false;
-                    const id = String(row.id ?? '');
-                    const piece = String(row.piece ?? '').toLowerCase();
-                    const bytes = String(row.bytes_hex ?? '').toLowerCase();
-                    const byteLen = String(tokenizerLineageByteCount(row));
-                    return id.includes(q) || piece.includes(q) || bytes.includes(q) || byteLen.includes(q);
-                })
-                .map(({ idx }) => idx);
+            const matches = [];
+            const exact = /^#\d+$/.test(q) ? Number(q.slice(1)) : null;
+            rows.forEach((row, idx) => {
+                if (exact !== null ? row.id === exact :
+                    String(row.id).includes(q) || String(row.piece).toLowerCase().includes(q) ||
+                    String(row.bytes_hex).toLowerCase().includes(q) || String(tokenizerLineageByteCount(row)).includes(q)) {
+                    matches.push(idx);
+                }
+            });
+            TOKENIZER_LINEAGE_TABLE.filteredIdx = matches;
             tokenizerLineageApplySort();
             TOKENIZER_LINEAGE_TABLE.page = 1;
         }
@@ -17475,7 +17620,7 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? slice.map((row) => `
                     <tr style="border-bottom:1px solid var(--grey);">
                         <td style="padding:4px 6px;">${htmlEscape(String(row.id ?? '-'))}</td>
-                        <td style="padding:4px 6px;"><code>${htmlEscape(String(row.piece ?? '-'))}</code></td>
+                        <td style="padding:4px 6px;"><code style="white-space:pre-wrap;overflow-wrap:anywhere">${htmlEscape(String(row.piece ?? '-'))}</code></td>
                         <td style="padding:4px 6px; text-align:right;"><code>${htmlEscape(String(tokenizerLineageByteCount(row)))}</code></td>
                         <td style="padding:4px 6px;"><code>${htmlEscape(String(row.bytes_hex ?? '-'))}</code></td>
                     </tr>
@@ -17541,7 +17686,12 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
             const files = (window.EMBEDDED_IR_DATA && window.EMBEDDED_IR_DATA.files)
                 ? window.EMBEDDED_IR_DATA.files
                 : {};
-            const tokenizerPreview = (files.tokenizer_preview && typeof files.tokenizer_preview === 'object')
+            const captured = files.bundle_tokenizer;
+            const storedRows = bundleVocabulary(captured);
+            const tokenizerPreview = storedRows ? {
+                token_lookup_rows: storedRows,
+                token_lookup_meta: {total_vocab_size: captured.vocab_size, truncated: storedRows.length < captured.vocab_size}
+            } : (files.tokenizer_preview && typeof files.tokenizer_preview === 'object')
                 ? files.tokenizer_preview
                 : {};
             const vocabSize = tokInfo.vocabSize || '?';
@@ -17576,16 +17726,16 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? `
                 <div style="margin-top:0.75rem; background:var(--bg-dark); border:1px solid var(--grey); border-radius:8px; padding:0.65rem 0.75rem;">
                     <div style="display:flex; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; align-items:baseline; margin-bottom:0.45rem;">
-                        <strong style="font-size:0.78rem; color:${modeColor};">Actual Token ID Map (from tokenizer.json)</strong>
+                        <strong style="font-size:0.78rem; color:${modeColor};">Actual Token ID Map (${storedRows ? 'weights.bump' : 'tokenizer.json'})</strong>
                         <span style="font-size:0.66rem; color:var(--text-muted);">
-                            loaded ${tokenPreviewRows.toLocaleString()}${tokenIndexRows !== null ? ` of ${tokenIndexRows.toLocaleString()}` : ''} rows${tokenPreviewTruncated ? ' (preview cap)' : ''}
+                            loaded ${tokenPreviewRows.toLocaleString()}${tokenIndexRows !== null ? ` of ${tokenIndexRows.toLocaleString()}` : ''} rows${tokenPreviewTruncated ? ' (preview)' : ' (complete)'}
                         </span>
                     </div>
                     <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:0.45rem;">
                         <input
                             id="tokenLineageSearch"
                             type="text"
-                            placeholder="Search token id / piece / bytes..."
+                            placeholder="Search piece, bytes or #123 for exact ID"
                             oninput="tokLineageSearch(this.value)"
                             style="flex:1; min-width:220px; padding:0.38rem 0.55rem; background:var(--dark-card); color:var(--text-primary); border:1px solid var(--grey); border-radius:6px; font-size:0.7rem;"
                         />
@@ -17638,11 +17788,11 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 `
                 : `
                 <div style="margin-top:0.75rem; font-size:0.7rem; color:var(--text-muted); background:var(--bg-dark); border:1px solid var(--grey); border-radius:8px; padding:0.55rem 0.75rem;">
-                    Token ID map preview unavailable. Regenerate report to populate tokenizer preview rows.
+                    Token ID map preview unavailable. Include a vocabulary preview or capture examples from a trusted run.
                 </div>
                 `;
 
-            el.innerHTML = `
+            el.innerHTML = captured?.contract || !tokInfo.detected ? tokenLookupBlock : `
                 <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:0.5rem;">
                     <div style="background:var(--dark-card); border:1px solid var(--grey); border-radius:6px; padding:0.5rem 0.75rem;">
                         <div style="font-size:0.65rem; color:var(--text-muted);">Model / Family</div>
@@ -18244,7 +18394,7 @@ ${globalRefreshCmd}</pre>
             const schema = String(report.schema || '');
             if (schema === 'cke.whisper_encoder_pytorch_xray') return 'PyTorch';
             if (schema === 'cke.xray.decoder_pytorch') return 'PyTorch';
-            if (schema === 'cke.xray_ranking_report') return 'ggml-oracle';
+            if (schema === 'cke.xray_ranking_report') return String(report.oracle?.backend || report.oracle_backend || 'unknown');
             if (schema === 'cke.xray_execution_trace') return String(report.backend || 'unknown');
             const oracle = report.oracle_backend
                 || (report.final_report && report.final_report.oracle_backend)
