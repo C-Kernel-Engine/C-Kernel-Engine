@@ -1746,7 +1746,7 @@ def _serving_flags(adapter):
             or adapter["abi"] != 1 or not isinstance(adapter.get("protocol"), str)
             or not adapter["protocol"].strip()):
         raise ValueError("invalid generated serving adapter contract")
-    return ["-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1", f"-I{V8_ROOT / 'dsl_compiler'}", "-ljson-c"]
+    return ["-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1", f"-I{V8_ROOT / 'dsl_compiler'}"]
 
 
 def step_compile(
@@ -1782,7 +1782,7 @@ def step_compile(
     if "CK_F16_FP32_INPUT=1" in kernel_build_args:
         kernel_lib = BUILD_DIR / "fp32-input" / kernel_lib.name
     arm_engine_args = _arm_engine_make_args(machine, compiler)
-    # Only generated tool adapters require the worker's json-c dependency.
+    # Tool adapters receive JSON operations from the native host at runtime.
     init_path = output_dir / "init_call.json"
     init = json.loads(init_path.read_text()) if init_path.is_file() else {}
     serving = next((op["c_code"]["serving_adapter"] for op in init.get("operations", [])

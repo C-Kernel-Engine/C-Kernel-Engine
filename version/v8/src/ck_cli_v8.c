@@ -46,6 +46,9 @@
 #include "ck_session_v8.h"
 #if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
+#ifdef CK_NATIVE_HTTP
+#include "ck_serving_json_v8.h"
+#endif
 #include "tokenizer/utf8.h"
 #endif
 #include "ck_session_internal_v8.h"
@@ -5669,7 +5672,17 @@ const CKServingV1 *ck_session_v8_serving(CKSessionV8 *session) {
     if (!api || api->version != 1 || api->size != sizeof(*api) || !api->render || !api->finish ||
         !api->protocol || !declared || !*declared || strcmp(api->protocol, declared) ||
         (api->stop_after && !*api->stop_after)) return NULL;
+#ifdef CK_NATIVE_HTTP
+    static const struct CKServingJsonV1 host = {
+#define CK_JSON_FN(name) .name = name,
+#include "ck_serving_json_v8.def"
+#undef CK_JSON_FN
+    };
+    if (!api->bind_json || !api->bind_json(&host, sizeof(host))) return NULL;
     return api;
+#else
+    return NULL;
+#endif
 }
 
 const char *ck_session_v8_tool_protocol(CKSessionV8 *session) {

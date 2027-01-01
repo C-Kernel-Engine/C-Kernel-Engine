@@ -1,5 +1,9 @@
 /* Verify codec boundaries without model weights or external image fixtures. */
 #include "ck_image_input_v8.h"
+#ifdef CK_HTTP_CODECS
+#include <png.h>
+#include <jpeglib.h>
+#endif
 #include <assert.h>
 
 static int reads;

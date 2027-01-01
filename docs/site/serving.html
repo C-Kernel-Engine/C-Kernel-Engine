@@ -1082,9 +1082,9 @@ make test-cli-chat-v8</code></pre>
 calls and declares stop boundaries. The C host owns HTTP, authentication,
 request budgets, tool selection, streaming and cancellation. Clients execute
 the selected tools. Python and Jinja are build and verification tools.</p>
-<p>Build tool-enabled models with json-c development headers. Deploy the matching
-json-c runtime with the model and worker. Plain models do not acquire a codec
-dependency. The HTTP host itself still requires json-c and libmicrohttpd.
+<p>Build tool-enabled models with json-c development headers. The native HTTP
+host supplies an immutable JSON function table to the generated codec. Model
+libraries load independently of json-c. Deploy json-c and libmicrohttpd with the host.
 Regenerate older tool bundles and set <code>CK_NATIVE_REQUIRE_TOOLS=1</code>
 to fail startup if the serving ABI or declared protocol does not match.
 Test the host with <code>make ck-host-v8 &amp;&amp; python -m unittest
