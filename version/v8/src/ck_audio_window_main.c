@@ -130,7 +130,7 @@ static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char 
     CKAudioWavInfo info;
     if (strcmp(source, "-")) {
         wav = read_file(source, 128L << 20, &bytes);
-        if (!wav || audio_wav_parse_memory(wav, bytes, &info) || info.sample_rate != RATE ||
+        if (!wav || CK_PARSE_WAV(wav, bytes, &info) || info.sample_rate != RATE ||
             info.channels != 1)
             goto done;
     }
