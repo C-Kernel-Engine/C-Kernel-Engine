@@ -39829,7 +39829,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "attention_gate_softplus_head_scalar_fp32_output",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -53434,7 +53434,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_istft_complex_window_bf16_fold",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -191553,6 +191553,37 @@
         ]
       },
       "notes": "Expand BF16 weights into planner scratch and apply the checked FP32 linear projection. Stage results before publication.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "bf16_expand_fp32_scalar_fp64_accumulation",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_linear_rows_bf16_weight_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "runtime",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "linear_rows_bf16_weight_checked_f32",
       "_source_file": "linear_rows_bf16_weight_checked_f32.json"
     },
@@ -214359,7 +214390,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "nvfp4_q8_0_routed_swiglu_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -222664,7 +222695,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "nvfp4_q8_0_shared_swiglu_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -290861,7 +290892,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_channelmix_decode",
@@ -291136,7 +291167,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_channelmix_decode",
@@ -291305,7 +291336,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_kk_factor",
@@ -291712,7 +291743,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_lora_gates",
@@ -291876,7 +291907,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_norm_kk",
@@ -292062,7 +292093,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_scale_k",
@@ -292471,7 +292502,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_time_mix_shifts",
@@ -293378,7 +293409,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_vgate_produce",
@@ -293674,7 +293705,7 @@
             "decode",
             "prefill"
           ],
-          "status": "observed"
+          "status": "validated"
         }
       ],
       "op": "rwkv7_vgate_vmix",
