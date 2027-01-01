@@ -2002,7 +2002,7 @@ test-v8-cohere-laguna-contracts:
 .PHONY: test-v8-artifact-compile-matrix
 test-v8-artifact-compile-matrix: $(BUILD_DIR)/libckernel_engine.so $(BUILD_DIR)/libckernel_tokenizer.so
 	@echo "Running real-manifest lowering, link, and load matrix..."
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_artifact_compile_matrix.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_artifact_compile_matrix.py tests/test_v8_bert_encoder.py tests/test_v8_embedding_batch.py
 
 .PHONY: test-v8-muse-glimmer-contracts
 test-v8-muse-glimmer-contracts: $(BUILD_DIR)/libckernel_engine.so
