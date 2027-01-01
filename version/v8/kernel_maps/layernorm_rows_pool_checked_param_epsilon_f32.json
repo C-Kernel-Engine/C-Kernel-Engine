@@ -263,5 +263,36 @@
     ],
     "oracle": "Pinned independent Kokoro/PyTorch 2.8 first-layer operation captures; live PyTorch at small widths and SIMD tails; bounds, padding, rejection and repeated calls"
   },
-  "notes": "The checked FP32 row uses the same four-value FP32 pairwise variance chunks and ascending FP64 merge on every compiler target. Independent native-versus-PyTorch contract uses the existing FP32 LayerNorm family 1e-5 absolute bound; this is not the AdaLN reproducibility bound. Backward support is explicitly uncertified. Complete native model remains NOT_TESTED. This map variant binds epsilon per call from the circuit. Independent row ranges share the CKE worker pool; use sequential external math."
+  "notes": "The checked FP32 row uses the same four-value FP32 pairwise variance chunks and ascending FP64 merge on every compiler target. Independent native-versus-PyTorch contract uses the existing FP32 LayerNorm family 1e-5 absolute bound; this is not the AdaLN reproducibility bound. Backward support is explicitly uncertified. Complete native model remains NOT_TESTED. This map variant binds epsilon per call from the circuit. Independent row ranges share the CKE worker pool; use sequential external math.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "layernorm_fp32_fixed_four_pairwise_fp64_merge",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_layernorm_rows_pool_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "ascending_chunk",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ]
 }

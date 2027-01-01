@@ -353,7 +353,7 @@
     },
     "audio_spectrum_cartesian_fp32": {
       "operator_family": "audio_spectral_head_mag_phase",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -392,7 +392,7 @@
     },
     "audio_istft_complex_window_fp64_fold": {
       "operator_family": "audio_istft_mag_phase",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -621,7 +621,7 @@
     },
     "tensor_biasnorm_serial_f32": {
       "operator_family": "tensor_biasnorm",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "fp32",
@@ -659,7 +659,7 @@
     },
     "tensor_bypass_serial_f32": {
       "operator_family": "tensor_bypass",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "fp32",
@@ -696,7 +696,7 @@
     },
     "tensor_channel_copy_serial_f32": {
       "operator_family": "tensor_channel_copy",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -733,7 +733,7 @@
     },
     "tensor_edge_conv_serial_f32": {
       "operator_family": "tensor_edge_conv",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "fp32",
@@ -847,7 +847,7 @@
     },
     "tensor_group4_serial_f32": {
       "operator_family": "tensor_group4",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "int8",
@@ -885,7 +885,7 @@
     },
     "tensor_head_mix_serial_f32": {
       "operator_family": "tensor_head_mix",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -923,7 +923,7 @@
     },
     "tensor_log_position_serial_f32": {
       "operator_family": "tensor_log_position",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -998,7 +998,7 @@
     },
     "tensor_pool_logits_serial_f32": {
       "operator_family": "tensor_pool_logits",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "fp32",
@@ -1112,7 +1112,7 @@
     },
     "tensor_relative_probs_serial_f32": {
       "operator_family": "tensor_relative_probs",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1187,7 +1187,7 @@
     },
     "tensor_split_gate_serial_f32": {
       "operator_family": "tensor_split_gate",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1261,7 +1261,7 @@
     },
     "tensor_swoosh_serial_f32": {
       "operator_family": "tensor_swoosh",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1335,7 +1335,7 @@
     },
     "tensor_tanh_serial_f32": {
       "operator_family": "tensor_tanh",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1372,7 +1372,7 @@
     },
     "tensor_transducer_step_serial_f32": {
       "operator_family": "tensor_transducer_step",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1409,7 +1409,7 @@
     },
     "audio_kaldi_fbank_povey_16k_80": {
       "operator_family": "audio_log_mel",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1490,7 +1490,7 @@
     },
     "audio_linear_half_pixel_fp32": {
       "operator_family": "audio_upsample_linear",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -2619,44 +2619,6 @@
       "threading": {"work_partition": "independent_rows", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Full unmasked attention with online 512-key tiles and BF16 narrowing of unnormalized exponentials only in the value numerator, compared with the PyTorch 2.6 CPU flash path. Does not claim an identical reduction backend."
-    },
-    "bf16_expand_fp32_scalar_fp64_accumulation": {
-      "operator_family": "linear_rows_checked",
-      "status": "validated",
-      "storage": {
-        "input": "fp32",
-        "weight": "bf16",
-        "output": "fp32"
-      },
-      "compute": {
-        "input": "fp32",
-        "weight": "fp32",
-        "accumulator": "fp64",
-        "contraction": "disabled",
-        "evaluation_order": "expand_bf16_weights_exactly_then_fp64_bias_first_ascending_channels_then_fp32_staged_commit"
-      },
-      "rounding": {
-        "mode": "rne",
-        "points": [
-          "weighted_product",
-          "reduction_update",
-          "output_store"
-        ]
-      },
-      "reduction": {
-        "kind": "sum",
-        "order": "left_to_right",
-        "partial_accumulator": "fp64",
-        "merge_order": "none"
-      },
-      "threading": {
-        "work_partition": "serial",
-        "split_strategy": "serial",
-        "deterministic": true,
-        "thread_count_changes_arithmetic_order": false
-      },
-      "position_transform": null,
-      "description": "Exact BF16 expansion followed by checked linear rows. The bias seeds a serial FP64 sum. Independent rows and channels may vectorize. The caller receives staged FP32 output only on success."
     },
     "linear_rows_checked_f32_scalar_fp64_accumulation": {
       "operator_family": "linear_rows_checked",
@@ -5358,7 +5320,7 @@
       "operator_family": "layernorm"
     },
     "layernorm_bf16_storage_fp32_compute_aten_avx2_welford_bf16_output": {
-      "status": "observed",
+      "status": "validated",
       "operator_family": "layernorm",
       "compute": {
         "input": "fp32",
@@ -6618,7 +6580,7 @@
     },
     "instella_farskip_bf16_shared_swiglu_fp32_two_stream": {
       "operator_family": "farskip_shared_swiglu",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "bf16",
@@ -6652,7 +6614,7 @@
     },
     "llama_full_softmax_topk_selected_renorm_fp32_avx2": {
       "operator_family": "moe_router",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -6959,7 +6921,7 @@
     },
     "ple_gate_conv_inject_llama_fp32_activation_fp16_conv": {
       "operator_family": "ple_gate_conv_inject",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input":"fp32","weight":"fp16","output":"fp32"},
       "compute": {
         "input": "fp32",
@@ -6976,7 +6938,7 @@
     },
     "ple_gate_conv_inject_llama_fp32_activation_bf16_conv": {
       "operator_family": "ple_gate_conv_inject",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input":"fp32","weight":"bf16","output":"fp32"},
       "compute": {
         "input": "fp32",
@@ -10418,6 +10380,160 @@
       },
       "position_transform": null,
       "description": "Pointwise sum of two contiguous FP32 spans."
+    },
+    "bf16_expand_fp32_scalar_fp64_accumulation": {
+      "operator_family": "linear_rows_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "bf16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "expand_bf16_weights_exactly_then_fp64_bias_first_ascending_channels_then_fp32_staged_commit"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Exact BF16 expansion followed by checked linear rows. The bias seeds a serial FP64 sum. Independent rows and channels may vectorize. The caller receives staged FP32 output only on success."
+    },
+    "layernorm_fp32_fixed_four_pairwise_fp64_merge": {
+      "status": "validated",
+      "operator_family": "layernorm",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp64",
+        "contraction": "enabled",
+        "evaluation_order": "ascending_fp64_sum_to_fp32_mean_then_fp32_centered_squares_pairwise_four_then_ascending_fp64_chunk_merge_and_scalar_tail_then_fp32_variance_scale_affine"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_finalize",
+          "activation_intermediate_store",
+          "reciprocal_sqrt",
+          "affine_normalization",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "ascending_chunk"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Independent rows. Round each centered square to FP32, merge (0+1)+(2+3) in FP32 per group of four, then add groups and remaining squares in FP64. Round variance after dividing by channel count. Affine output may contract."
+    },
+    "ssm_conv1d_checked_overlap_grad_ordered_fp32": {
+      "operator_family": "ssm_conv1d",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_sequence_token_channel_tap_fp32_product_then_fp32_add_to_kernel_and_input_gradients"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked serial build with contraction disabled. Accumulate input gradients in ascending token order and kernel gradients in ascending sequence then token order. Zero both destinations first."
+    },
+    "ssm_conv1d_checked_tap_ordered_fp32": {
+      "operator_family": "ssm_conv1d",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_kernel_rounded_multiply_then_add"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked serial build with contraction disabled. Accumulate each depthwise dot in ascending tap order. Round each product and update to FP32."
     }
   }
 }

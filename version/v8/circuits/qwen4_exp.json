@@ -205,7 +205,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_flash_auto_qtile64"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Quantized Qwen4-Exp writes K/V through llama.cpp-compatible FP16 cache storage before full-attention prefill."
         },
         "decode": {
@@ -216,7 +216,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_online_fp32_merge"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Quantized Qwen4-Exp decode reads the same llama.cpp-compatible FP16 K/V cache."
         }
       }
@@ -330,12 +330,12 @@
       "phases": {
         "prefill": {
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_fp16_conv",
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Q4 layer-1 X-Ray is exact through the PLE projections and identifies grouped llama RMSNorm as the next required FP32 boundary."
         },
         "decode": {
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_fp16_conv",
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "The quantized decode graph preserves the same PLE FP32 activation and FP16 convolution-weight contract."
         }
       },
@@ -357,12 +357,12 @@
       "phases": {
         "prefill": {
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "The GGUF PLE convolution consumes BF16 weights and rounds its im2col operand to BF16."
         },
         "decode": {
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Cached decode preserves the same BF16 convolution operands and FP32 residual."
         }
       },

@@ -289,6 +289,18 @@
     "linear_rows_bias_bf16_avx2_panel_checked.json",
     "linear_rows_bias_bf16_checked.json"
   ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[flash-decode]": [
+    "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract.json"
+  ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[flash-prefill]": [
+    "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract.json"
+  ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[math-decode]": [
+    "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract.json"
+  ],
+  "tests/test_v8_bfserve_leaf_replay.py::test_bf16_cache_selector[math-prefill]": [
+    "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract.json"
+  ],
   "tests/test_v8_bfserve_leaf_replay.py::test_bfserve_dispatch[attention_forward_causal_head_major_gqa_muse_eager_bf16_storage]": [
     "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage.json"
   ],
@@ -500,17 +512,59 @@
   "tests/test_v8_capacity_leaf_replay.py::test_capacity_leaf[moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes]": [
     "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes.json"
   ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-llama32_1b_instruct]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-llama32_3b_instruct]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-llama]": [
     "attention_decode_flash_f16kv_fp32.json"
   ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-ministral3]": [
     "attention_decode_flash_f16kv.json"
   ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-ministral3_3b_instruct]": [
+    "attention_decode_flash_f16kv.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-mistral_7b_instruct_v03]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-mixtral]": [
     "attention_decode_flash_f16kv.json"
   ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-nanbeige41_3b]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-phi3]": [
     "attention_decode_flash_f16kv_fp32_prescale.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-phi3_mini_4k_instruct]": [
+    "attention_decode_flash_f16kv_fp32_prescale.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-smollm2_135m_instruct]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-smollm2_1_7b_instruct]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-smollm2_360m_instruct]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-smollm3]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-tinyllama_1_1b_chat]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-yi_1_5_6b_chat]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-llama32_1b_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-llama32_3b_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
   ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-llama]": [
     "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
@@ -518,11 +572,41 @@
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-ministral3]": [
     "attention_forward_causal_head_major_gqa_flash_strided_f16kv.json"
   ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-ministral3_3b_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-mistral_7b_instruct_v03]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-mixtral]": [
     "attention_forward_causal_head_major_gqa_flash_strided_f16kv.json"
   ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-nanbeige41_3b]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
   "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-phi3]": [
     "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-phi3_mini_4k_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-smollm2_135m_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-smollm2_1_7b_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-smollm2_360m_instruct]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-smollm3]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-tinyllama_1_1b_chat]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-yi_1_5_6b_chat]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
   ],
   "tests/test_v8_circuit_training_lowering.py::CircuitTrainingTests::test_bf16_inference_pointwise_training": [
     "add_rows_backward_train_f32.json",
@@ -2726,6 +2810,12 @@
     "linear_rows_checked_f32.json",
     "runtime_extent_scale_i32.json",
     "runtime_extent_sum_i32.json"
+  ],
+  "tests/test_v8_layernorm_replay.py::test_fixed_four_order[ck_layernorm_row_fixed_chunk4_f32]": [
+    "ck_layernorm_row_fixed_chunk4_f32.json"
+  ],
+  "tests/test_v8_layernorm_replay.py::test_fixed_four_order[layernorm_rows_pool_checked_param_epsilon_f32]": [
+    "layernorm_rows_pool_checked_param_epsilon_f32.json"
   ],
   "tests/test_v8_layernorm_replay.py::test_layernorm_replay[layernorm_bf16_pytorch_welford]": [
     "layernorm_bf16_pytorch_welford.json"
@@ -5323,6 +5413,27 @@
   ],
   "tests/test_v8_workspace_leaf_replay.py::test_workspace_leaf[moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes]": [
     "moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_ordered_ssm[ssm_conv1d_backward_ref]": [
+    "ssm_conv1d_backward_ref.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_ordered_ssm[ssm_conv1d_forward]": [
+    "ssm_conv1d_forward.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_ordered_ssm[ssm_conv1d_forward_llama_production_serial]": [
+    "ssm_conv1d_forward_llama_production_serial.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_ordered_ssm[ssm_conv1d_forward_ref]": [
+    "ssm_conv1d_forward_ref.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_serial_oracle[audio_istft_complex_window_f32_checked]": [
+    "audio_istft_complex_window_f32_checked.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_serial_oracle[audio_spectrum_cartesian_f32_checked]": [
+    "audio_spectrum_cartesian_f32_checked.json"
+  ],
+  "tests/test_v8_xray_kernel_ledger.py::test_serial_oracle[audio_upsample_linear_frames_f32_checked]": [
+    "audio_upsample_linear_frames_f32_checked.json"
   ],
   "tests/test_v8_zaya_attention.py::test_generated_zaya_attention": [
     "attention_ranges_checked_bf16.json",
