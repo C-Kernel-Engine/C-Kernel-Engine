@@ -920,6 +920,18 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 		mv "$$tmp" "$@"; \
 	fi
 
+# Isolated calibration library. A profile build must start from a fresh target.
+Q8_PROFILE_HEADER ?=
+$(BUILD_DIR)/q8-ordered/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels/q8_serial_panel.h Makefile $(Q8_PROFILE_HEADER) FORCE_BUILD_FLAGS
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_EXPERIMENT_Q8_SERIAL_PANEL=1 $(if $(Q8_PROFILE_HEADER),-include "$(Q8_PROFILE_HEADER)") -shared -Wl,-soname,libckernel_engine.so -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
+# Opt-in block reduction for the generated-session qualification job.
+# Keep the default engine and the strict-parity fallback intact.
+$(BUILD_DIR)/q8-block16/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels/q8_block16.h Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_EXPERIMENT_Q8_BLOCK16=1 -shared -Wl,-soname,libckernel_engine.so -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
 # A separate numerical contract for newer GGML. Never overwrite the default library.
 WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
 $(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
@@ -1439,6 +1451,7 @@ test-audio: $(LIB_AUDIO) $(LIB_ATTENTION) $(LIB_GELU)
 	$(MAKE) --no-print-directory test-audio-v8-contracts
 
 test-audio-v8-contracts:
+	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_wav_header_gate -v
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_intake.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_conversion.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_frontend.py
@@ -8480,12 +8493,16 @@ v7-visualizer-generated-e2e:
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
 
+.PHONY: ir-gallery
+ir-gallery: ## Archive standalone v8 reports and browse all circuit templates
+	@$(PYTHON) version/v8/tools/ir_gallery.py $(if $(IR_ROOT),--root "$(IR_ROOT)") $(if $(IR_OUT),--out "$(IR_OUT)") $(if $(filter 1,$(OPEN)),--open)
+
 .PHONY: test-v8-ir-browser
 test-v8-ir-browser:
 	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
-	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py
+	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py tests/test_v8_ir_gallery.py tests/test_v8_cachegrind_artifacts.py
 	@echo "Running visualizer health checks..."
 	@$(PYTHON) version/v8/scripts/test_visualizer_health_v8.py --source --json-out $(V8_REPORT_DIR)/visualizer_health_latest.json
 	@echo "Running visualizer JS unit tests..."

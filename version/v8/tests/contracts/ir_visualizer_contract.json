@@ -104,10 +104,10 @@
     },
     {
       "id": "components",
-      "label": "Components & Coverage",
+      "label": "Model Composition",
       "render_fn": "renderComponents",
       "panel_id": "components",
-      "description": "Read-only bounded component artifacts and circuit declarations; no execution or inferred wiring"
+      "description": "Run-local operation dependencies, memory, manifest types and recorded bridge evidence"
     }
   ],
   "required_functions": {
@@ -476,9 +476,14 @@
             "expect": "PyTorch"
           },
           {
-            "name": "ranking_oracle",
+            "name": "ranking_missing_oracle",
             "call": "xrayBackendLabel({schema:'cke.xray_ranking_report'})",
-            "expect": "ggml-oracle"
+            "expect": "unknown"
+          },
+          {
+            "name": "ranking_oracle",
+            "call": "xrayBackendLabel({schema:'cke.xray_ranking_report',oracle:{backend:'CKE original bundle'}})",
+            "expect": "CKE original bundle"
           },
           {
             "name": "orch_llamacpp",

@@ -46,6 +46,9 @@ class CliChatTests(unittest.TestCase):
             root = Path(tmp)
             src = root / "version/v8/src"
             src.mkdir(parents=True)
+            (src.parent / "kernel_maps").mkdir()
+            (src.parent / "kernel_maps/KERNEL_REGISTRY.json").write_text(
+                '{"kernels":[{"impl":{"function":"custom_projection","sources":["impl.c"]}}]}')
             (src.parent / "circuits").mkdir()
             (src.parent / "circuits/qwen3.json").touch()
             (src / "ck_cli_v8.c").write_text('#include "helper.h"')
@@ -61,6 +64,12 @@ class CliChatTests(unittest.TestCase):
                             'opt->eos_ids[0] = 123;', 'detect_chat_template(path)'):
                 helper.write_text(example)
                 with self.subTest(example=example), self.assertRaisesRegex(ValueError, "helper.h"):
+                    check(root)
+            for code in ("void *f = &custom_projection;", "return custom_projection(x);",
+                         "float y = cosf /* moved */ (x);", "png_image_begin_read_from_memory(&p,b,n);",
+                         "for (int i=0;i<n;i++) samples[i] = input[i] / 32768.0f;"):
+                helper.write_text(code)
+                with self.subTest(code=code), self.assertRaisesRegex(ValueError, "helper.h"):
                     check(root)
             helper.unlink()
             (root / "include").mkdir()
@@ -86,6 +95,17 @@ class CliChatTests(unittest.TestCase):
             (src / "ck_http_v8.c").write_text('MHD_start_daemon(0); MHD_start_daemon(1);')
             with self.assertRaisesRegex(ValueError, "unregistered"):
                 check(root)
+
+    def test_memory_rejects_prompt_file_before_model_load(self):
+        cli = ROOT / "build/ck-cli-v8"
+        if not cli.is_file():
+            subprocess.run(["make", "ck-cli-v8"], cwd=ROOT, check=True)
+        for flags in (["--memory", "--prompt-file", "prompt.txt"],
+                      ["--prompt-file", "prompt.txt", "--memory"]):
+            result = subprocess.run([cli, "--lib", "missing.so", "--weights", "unused", *flags],
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("--memory requires an interactive text chat template", result.stderr)
 
     def test_missing_descriptor_fails_before_initialization(self):
         if not (ROOT / "build/ck-cli-v8").is_file():
