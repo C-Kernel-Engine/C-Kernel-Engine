@@ -22,6 +22,8 @@ def checkout(tmp_path, monkeypatch):
         (maps / f"{name}.json").write_text(json.dumps({"impl": {"sources": ["kernel.c"]}}))
     index = tmp_path / gate.INDEX
     index.parent.mkdir(parents=True)
+    (index.parent / "selection_replays.tsv").touch()
+    (index.parent / "reduction_replays.tsv").write_text("p\tbackward\ta::test_0\n")
     index.write_text(json.dumps({"tests/test_fixture.py::test_a": ["covered.json"]}))
     for args in (["init", "-q"], ["add", "."], ["-c", "user.email=test@local",
                  "-c", "user.name=test", "commit", "-qm", "base"]):
@@ -83,7 +85,7 @@ def test_stitching_changes_require_fresh_generated_replays(checkout, monkeypatch
     monkeypatch.setattr(sys, "argv", ["check", str(source)])
     with patch.object(gate, "observed_replays", return_value={}) as replay:
         assert gate.main() == 1
-    replay.assert_called_once_with(["tests/test_fixture.py::test_a"])
+    replay.assert_called_once_with(["tests/test_fixture.py::test_a"], 1)
 
 
 @pytest.mark.parametrize("providers", [["legacy.json"], ["missing.json"], ["covered.json", "covered.json"]])
@@ -94,3 +96,98 @@ def test_lost_or_invalid_consumer_fails_selection(checkout, monkeypatch, provide
     with pytest.raises(SystemExit) as failure:
         gate.main()
     assert failure.value.code != 0
+
+
+@pytest.mark.parametrize("count", [0, -1, 17])
+def test_invalid_parallelism(monkeypatch, count):
+    monkeypatch.setattr(sys, "argv", ["check", "--jobs", str(count), "--record", "a::b"])
+    with pytest.raises(SystemExit) as failure:
+        gate.main()
+    assert failure.value.code == 2
+
+
+def test_parallel_replays_and_build_barrier(checkout, monkeypatch):
+    from threading import Barrier
+
+    pair = Barrier(2, timeout=10)
+    writer = sorted(gate.SHARED_BUILD)[0] + "::build"
+    completed = []
+
+    def run(cases, directory, stop):
+        if cases[0] == writer:
+            assert sorted(completed) == ["a::1", "a::2", "b::1"]
+        elif cases[0] == "c::1":
+            assert completed[-1] == writer
+        else:
+            pair.wait()
+        completed.extend(cases)
+
+    monkeypatch.setattr(gate, "replay_module", run)
+    gate.observed_replays(["a::1", "b::1", "a::2", writer, "c::1"], 2)
+    assert completed[-2:] == [writer, "c::1"]
+
+
+def test_worker_failure_prevents_evidence_collection(checkout, monkeypatch):
+    def fail(*args):
+        raise subprocess.CalledProcessError(1, "pytest")
+
+    monkeypatch.setattr(gate, "replay_module", fail)
+    with patch.object(gate, "observed_maps") as collect:
+        with pytest.raises(subprocess.CalledProcessError):
+            gate.observed_replays(["a::1", "b::1"], 2)
+        collect.assert_not_called()
+
+
+def test_parallel_chunks_preserve_evidence_and_clean_up(checkout, monkeypatch):
+    from pathlib import Path
+    from uuid import uuid4
+
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout, text=True).strip()
+    nodes = [f"a::test_{i}" for i in range(49)] + ["b::test_b"]
+    calls = []
+
+    def pytest_run(cmd, *, cwd, env, **kwargs):
+        cases = cmd[cmd.index("--") + 1:]
+        tmp = Path(env["TMPDIR"])
+        assert tmp.is_dir()
+        calls.append((tmp, len(cases)))
+        run = Path(env["CK_LOWERED_CONSUMER_DIR"]) / f"run-{uuid4()}"
+        run.mkdir()
+        for i, node in enumerate(cases):
+            record = {"revision": revision, "format": "cke.lowered-consumers.v1", "test": node,
+                      "builds": [{"phase": "backward", "build": "fixture",
+                                  "providers": {"p": {"map": "maps/covered.json", "calls": 1}}}]}
+            (run / f"{i}.json").write_text(json.dumps(record))
+
+    with patch.object(gate.subprocess, "check_output", return_value=revision):
+        monkeypatch.setattr(gate.subprocess, "run", pytest_run)
+        assert gate.observed_replays(nodes, 2) == {node: {"covered.json"} for node in nodes}
+    assert sorted(n for _, n in calls) == [1, 1, 48]
+    assert len({tmp for tmp, _ in calls}) == 3
+    assert all(not tmp.exists() for tmp, _ in calls)
+
+
+def test_sixteen_independent_modules_can_overlap(checkout, monkeypatch):
+    from threading import Barrier
+
+    started = Barrier(16, timeout=15)
+    nodes = [f"module_{i}.py::test" for i in range(16)]
+    finished = []
+
+    def run(cases, directory, stop):
+        started.wait()
+        finished.extend(cases)
+
+    monkeypatch.setattr(gate, "replay_module", run)
+    gate.observed_replays(nodes, 16)
+    assert sorted(finished) == sorted(nodes)
+
+
+@pytest.mark.parametrize("options, workers", [([], 4), (["--jobs", "2"], 2)])
+def test_ci_budget_and_explicit_override(monkeypatch, options, workers):
+    node = "fixture.py::test_a"
+    monkeypatch.setenv("CKE_REPLAY_JOBS", "4")
+    monkeypatch.setattr(sys, "argv", ["check", *options, "--record", node])
+    with patch.object(gate, "observed_replays", return_value={node: {"a.json"}}) as replay:
+        assert gate.main() == 0
+    replay.assert_called_once_with([node], workers)

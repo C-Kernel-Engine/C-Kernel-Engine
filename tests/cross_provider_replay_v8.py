@@ -24,7 +24,7 @@ def _provider_mode(provider):
     return "decode" if provider.get("selection", {}).get("phases") == ["decode"] else "prefill"
 
 
-def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_workspace=False):
+def replay_vnni(directory, entry, operation, args, buffers, *, mode=None, reject_short_workspace=False):
     """Keep the native check on capable hosts and use the same generated call under SDE elsewhere."""
     from checked_bundle_evidence_v8 import checked_target_flags
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
@@ -38,7 +38,7 @@ def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_work
             key = operation["call_abi"]["kernel_id"]
             provider = next(row for row in build_ir_v8.load_kernel_registry()["kernels"] if row["id"] == key)
             *_, run = compile_checked_provider_replay(
-                directory, entry, [operation], mode=_provider_mode(provider),
+                directory, entry, [operation], mode=_provider_mode(provider) if mode is None else mode,
                 target_isa="avx_vnni", provider_warnings="report")
             if reject_short_workspace:
                 before = buffers["output"].tobytes()
@@ -57,7 +57,7 @@ def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_work
         if not typ.startswith("const"):
             outputs.append(array)
     data = replay_cross(directory, entry, operation, values, "avx_vnni",
-                        reject_short_workspace=reject_short_workspace)
+                        mode=mode, reject_short_workspace=reject_short_workspace)
     for array in outputs:
         view = memoryview(array).cast("B")
         view[:] = data[:len(view)]
@@ -65,13 +65,13 @@ def replay_vnni(directory, entry, operation, args, buffers, *, reject_short_work
     assert not data
 
 
-def replay_cross(directory, entry, operation, values, target, *, reject_short_workspace=False):
+def replay_cross(directory, entry, operation, values, target, *, mode=None, reject_short_workspace=False):
     """Pass fixed-width arguments via stdin and return every writable buffer."""
     directory = Path(directory)
     key = operation["call_abi"]["kernel_id"]
     providers = {row["id"]: row for row in build_ir_v8.load_kernel_registry()["kernels"]}
     provider = providers[key]
-    plan = dict(entry=entry, mode=_provider_mode(provider), operations=[operation],
+    plan = dict(entry=entry, mode=_provider_mode(provider) if mode is None else mode, operations=[operation],
                 runtime_extent_contract=dict(version=1, runtime_lengths={}))
     generated = emit_checked_calls(plan, ROOT, provider_replay=True)
     # A dispatch wrapper may also have a separate emulated test target.
