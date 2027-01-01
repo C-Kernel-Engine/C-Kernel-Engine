@@ -1,6 +1,6 @@
-"""Bounded, unpadded GPT-2 prefill with learned positions and a tied LM head.
+"""Bounded GPT-2 prefill and cached decode with learned positions and a tied LM head.
 
-Token and position IDs and the two-range causal mask are external int32 ports.
+Prefill uses explicit causal ranges. Decode appends to sequence-owned KV banks.
 All transformer arithmetic runs through checked generated operations.
 """
 
@@ -9,7 +9,10 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+from version.v8.scripts.attention_positions_v8 import visibility_ranges
 from version.v8.scripts.strict_json_v8 import load_unique_json
+from version.v8.scripts.checked_cached_attention_v8 import append_attention
+from version.v8.scripts.checked_token_readout_v8 import greedy_readout
 from version.v8.scripts.checked_circuit_authoring_v8 import Graph, linear, linear_fp64_contract
 
 CONFIG = Draft202012Validator({
@@ -28,7 +31,7 @@ CONFIG = Draft202012Validator({
 })
 
 
-def build_circuit(config, tokens):
+def build_circuit(config, tokens, *, cached=False):
     """Declare the graph and publisher tensor views (source, slice, transpose)."""
     if not CONFIG.is_valid(config):
         raise ValueError("expected tied GPT-2 with standard scaled attention and GELU-new")
@@ -41,7 +44,12 @@ def build_circuit(config, tokens):
             or t > p or c % h or type(eps) not in (int, float)
             or not math.isfinite(eps) or eps <= 0):
         raise ValueError("invalid decoder geometry or epsilon")
-    g = Graph("gpt2_forward", t, c, h, i)
+    capacity = tokens
+    if cached:
+        t = 1
+    g = Graph("gpt2_decode" if cached else "gpt2_forward", t, c, h, i)
+    if cached:
+        g.circuit["native_entry"]["params"].append({"c_type": "size_t", "name": "position"})
     rules = load_unique_json(Path(__file__).resolve().parents[1] /
                              "circuits/shared/gpt2_forward_contracts.json")
     rules["linear_rows_checked"] = linear_fp64_contract()
@@ -57,7 +65,8 @@ def build_circuit(config, tokens):
              dict(id_elements=t, table_elements=count*c, vocabulary=count, channels=c,
                   table_stride=c, output_elements=t*c, tokens=t, output_stride=c),
              refs={"table": g.weight(table, count, c)}, T=t, V=count, C=c)
-    g.buffers["ranges"] = {"shape": [t, 4]}
+    if not cached:
+        g.buffers["ranges"] = {"shape": [t, 4]}
     g.add("embedded", "word", "position", c)
     x = "embedded"
 
@@ -74,12 +83,15 @@ def build_circuit(config, tokens):
         qkv = {role: stem + role for role in ("query", "key", "value")}
         for part, name in enumerate(qkv.values()):
             conv1d(name, stem + "norm1", c, c, prefix + "attn.c_attn", part)
-        g.op(stem + "context", "attention_ranges_checked", "attention_ranges_checked_f32",
-             dict(qkv, ranges="external:ranges"), c,
-             dict(query_elements=t*c, key_elements=t*c, value_elements=t*c,
-                  output_elements=t*c, scratch_elements=t*c+t, range_elements=4*t,
-                  query_tokens=t, memory_tokens=t, heads=h, kv_heads=h, head_dim=c//h),
-             Q=t, S=t, H=h, G=h, D=c//h, X=t*c+t, scale=(c//h)**-0.5)
+        if cached:
+            append_attention(g, stem, **qkv, heads=h, head_dim=c//h, capacity=capacity)
+        else:
+            g.op(stem + "context", "attention_ranges_checked", "attention_ranges_checked_f32",
+                 dict(qkv, ranges="external:ranges"), c,
+                 dict(query_elements=t*c, key_elements=t*c, value_elements=t*c,
+                      output_elements=t*c, scratch_elements=t*c+t, range_elements=4*t,
+                      query_tokens=t, memory_tokens=t, heads=h, kv_heads=h, head_dim=c//h),
+                 Q=t, S=t, H=h, G=h, D=c//h, X=t*c+t, scale=(c//h)**-0.5)
         conv1d(stem + "attn", stem + "context", c, c, prefix + "attn.c_proj")
         g.add(stem + "skip", x, stem + "attn", c)
         g.norm(stem + "norm2", stem + "skip", c, prefix + "ln_2", epsilon=eps)
@@ -97,24 +109,28 @@ def build_circuit(config, tokens):
     del head["weight_refs"]["bias"], head["params"]["call_constants"]["linear_bias_elements"]
     g.buffers["logits"] = {"shape": [t, v]}
     g.ops.append(head)
+    if cached:
+        greedy_readout(g, v)
     source = dict(model=g.circuit["name"], arch=g.circuit["name"], num_layers=1,
                   embed_dim=c, num_heads=h, num_kv_heads=h, head_dim=c//h, intermediate_size=i,
-                  context_length=t, max_seq_len=t, vocab_size=v, epsilon=eps,
-                  activation_buffer_dtypes=dict(word_ids="i32", position_ids="i32", ranges="i32"))
+                  context_length=capacity, max_seq_len=capacity, vocab_size=v, epsilon=eps,
+                  activation_buffer_dtypes={k: "i32" for k in ("word_ids", "position_ids", "ranges", "next_token") if k in g.buffers})
     return g.finish(), source, {k: views.get(k, (k, None, False)) for k in g.weights}
 
 
-def compile_checkpoint(folder, checkpoint, tokens, **policy):
+def compile_checkpoint(folder, checkpoint, tokens, *, cached=False, **policy):
     """Stream SafeTensors into a checked graph and initialize fixed causal inputs.
 
-    Fill the int32 word_ids port before invoking the native entry. The arena
-    retains position_ids and ranges across runs of the same sequence length.
+    In cached mode tokens is the cache capacity. Set word_ids and position_ids
+    for each token. The native position argument is the zero-based append slot.
+    Learned position IDs may differ from cache slots, as in the publisher API.
+    To begin an independent sequence overwrite the cache from slot zero.
     """
     from version.v8.scripts.convert_safetensors_to_bump_v8 import dense_checkpoint_reader, is_causal_triangle
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
     config = load_unique_json(checkpoint / "config.json")
-    graph, source, views = build_circuit(config, tokens)
+    graph, source, views = build_circuit(config, tokens, cached=cached)
     names, read = dense_checkpoint_reader(checkpoint)
     # GPT2Model and GPT2LMHeadModel publish different roots. Select one
     # complete namespace before loading any tensor, never per-key fallbacks.
@@ -151,10 +167,11 @@ def compile_checkpoint(folder, checkpoint, tokens, **policy):
 
     bundle = compile_checked_weight_graph(folder, graph.circuit, None, graph.weights,
                                           source_config=source, weight_loader=load, **policy)
+    if cached:
+        return bundle
     _, _, view, _ = bundle
     positions = view("position_ids", "int32")
     positions[:] = range(tokens)
     ranges = view("ranges", "int32")
-    ranges[:, 0] = 0
-    ranges[:, 1:] = positions[:, None] + 1
+    ranges[:] = visibility_ranges(tokens, right=0)
     return bundle

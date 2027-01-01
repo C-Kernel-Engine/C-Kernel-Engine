@@ -108,3 +108,63 @@ def test_publisher_prefill(tmp_path):
     model = GPT2LMHeadModel.from_pretrained(checkpoint, local_files_only=True,
                                             attn_implementation="eager").eval()
     check_logits(tmp_path, checkpoint, model, 5e-4)
+
+
+def check_cached(folder, checkpoint, model, atol):
+    import torch
+
+    capacity = len(IDS)
+    run, arena, view, library = compile_checkpoint(folder, checkpoint, capacity, cached=True)
+    assert library is not None
+    ids = view("word_ids", np.int32)
+    positions = view("position_ids", np.int32)
+    # Start a second sequence with different inputs and position offsets on
+    # the same arena. Its logits must be independent of the longer stale tail.
+    for sequence, offset in ((IDS, 0), ([6, 11, 47], 2)):
+        learned = list(range(offset, len(sequence) + offset))
+        with torch.inference_mode():
+            expected = model(torch.tensor([sequence]), position_ids=torch.tensor([learned]),
+                             use_cache=False).logits[0].numpy()
+        actual = np.empty_like(expected)
+        for slot, token in enumerate(sequence):
+            ids[0] = token
+            positions[0] = learned[slot]
+            assert run(arena, len(arena), slot) == 0
+            actual[slot] = view("logits")[0]
+        error = np.abs(actual - expected)
+        print(f"cached GPT-2 {actual.size} logits, max abs={error.max():.8g}")
+        np.testing.assert_allclose(actual, expected, atol=atol, rtol=0)
+        np.testing.assert_array_equal(actual.argmax(1), expected.argmax(1))
+
+    banks = [view(f"layer_{layer}_cache_{key}") for layer in range(model.config.n_layer)
+             for key in ("k", "v")]
+    before = [bank.copy() for bank in banks]
+    for token, position, slot in [(0, 0, capacity), (0, model.config.n_positions, 0),
+                                  (model.config.vocab_size, 0, 0), (0, -1, 0)]:
+        ids[0], positions[0] = token, position
+        assert run(arena, len(arena), slot) != 0
+        for bank, saved in zip(banks, before):
+            np.testing.assert_array_equal(bank, saved)
+
+
+def test_generated_cached_logits(tmp_path):
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    config = transformers.GPT2Config(**CONFIG, initializer_range=.08)
+    config._attn_implementation = "eager"
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(41)
+        model = transformers.GPT2LMHeadModel(config).eval()
+    checkpoint = tmp_path / "checkpoint"
+    model.save_pretrained(checkpoint)
+    check_cached(tmp_path, checkpoint, model, 2e-5)
+
+
+@pytest.mark.skipif(not os.getenv("CK_GPT2_CHECKPOINT"), reason="provide local GPT-2 SafeTensors")
+def test_publisher_cached(tmp_path):
+    from transformers import GPT2LMHeadModel
+
+    checkpoint = Path(os.environ["CK_GPT2_CHECKPOINT"])
+    model = GPT2LMHeadModel.from_pretrained(checkpoint, local_files_only=True,
+                                            attn_implementation="eager").eval()
+    check_cached(tmp_path, checkpoint, model, 5e-4)

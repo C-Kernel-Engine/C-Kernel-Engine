@@ -866,6 +866,11 @@ def pack_weight_rows(a, dtype):
     return out
 
 
+def fp32_table(values):
+    """Materialize fixed circuit constants as a dense FP32 tensor."""
+    return np.asarray(values, dtype=np.float32)
+
+
 def zero_table(rows: int, width: int):
     """Neutral FP32 table for an absent additive embedding component."""
     return np.zeros((rows, width), dtype=np.float32)

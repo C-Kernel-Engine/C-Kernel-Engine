@@ -1,9 +1,11 @@
 """GPT-NeoX/Pythia FP32 cached token circuit with parallel residual branches."""
-import json
+from version.v8.scripts.strict_json_v8 import load_unique_json
 import math
 
 from jsonschema import Draft202012Validator
 
+from version.v8.scripts.checked_cached_attention_v8 import append_attention
+from version.v8.scripts.checked_token_readout_v8 import greedy_readout
 from version.v8.scripts.checked_circuit_authoring_v8 import Graph, linear
 
 
@@ -73,20 +75,8 @@ def decoder(config, capacity):
                           rotary_dim=rotary, capacity=capacity),
                      H=h, D=d, RD=rotary, S=capacity, freq_base=float(theta))
                 g.buffers[p+side+"_rope"]["shape"] = [h, d]
-        cache = {name: "external:"+p+name for name in ("cache_k", "cache_v")}
-        for name in cache:
-            g.buffers[p+name] = dict(shape=[h, capacity, d], lifetime="sequence", mutable=True)
-        g.buffers[p+"scores"] = {"shape": [h, capacity]}
-        g.buffers[p+"staged"] = {"shape": [h, d]}
-        g.op(p+"context", "attention_decode_append_checked",
-             "attention_decode_append_entry_position_checked_f32",
-             dict(q=p+"q_rope", k_new=p+"k_rope", v_new=p+"v", **cache), w,
-             dict(heads=h, kv_heads=h, head_dim=d, cache_capacity=capacity, q_elements=w,
-                  k_new_elements=w, v_new_elements=w, k_cache_elements=w*capacity,
-                  v_cache_elements=w*capacity, score_elements=h*capacity,
-                  staged_output_elements=w, output_elements=w), H=h, KV=h, S=capacity, D=d)
-        g.ops[-1]["graph_slots"]["outputs"] = dict(
-            work_scores=p+"scores", staged=p+"staged", out=p+"context", **cache)
+        append_attention(g, p, p+"q_rope", p+"k_rope", p+"v",
+                         heads=h, head_dim=d, capacity=capacity)
         g.project(p+"attn", p+"context", w, w, key+"attention.dense")
 
         # Both normalizations consume the same residual stream.
@@ -109,9 +99,10 @@ def decoder(config, capacity):
                 weight_refs={"weight": g.weight("embed_out.weight", v, w)})
     del head["params"]["call_constants"]["linear_bias_elements"]
     g.ops.append(head)
+    greedy_readout(g, v)
     source = dict(num_layers=1, embed_dim=w, num_heads=h, num_kv_heads=h, head_dim=d,
                   intermediate_size=n, context_length=capacity, max_seq_len=capacity,
-                  vocab_size=v, activation_buffer_dtypes={"token": "i32"})
+                  vocab_size=v, activation_buffer_dtypes={"token": "i32", "next_token": "i32"})
     return g.finish(), source
 
 
@@ -120,7 +111,7 @@ def compile_checkpoint(folder, checkpoint, capacity, **build_policy):
     from version.v8.scripts.convert_safetensors_to_bump_v8 import dense_checkpoint_reader
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
-    graph, source = decoder(json.loads((checkpoint / "config.json").read_text()), capacity)
+    graph, source = decoder(load_unique_json(checkpoint / "config.json"), capacity)
     names, read = dense_checkpoint_reader(checkpoint)
     missing = graph.weights.keys() - names
     if missing:
