@@ -1,6 +1,6 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>c10430dae31a65b5a17d038f391e5f00fb3710b1d2c28317e36f30ce250be591</code>; provider maps: 1593.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>e9124a9840fde80e2c04ec5b2b32455f36662c3042a0f287b866da4544a0067b</code>; provider maps: 1593.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 destinations and accumulate in FP32 for mixed destinations. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
@@ -49,7 +49,7 @@
 </tbody></table></details>
 <details><summary><code>add_rows_backward_train_f32</code> (fp32-tagged) · 3 inference maps · 3 distinct forward maps</summary><table class="table"><thead><tr><th>Forward map</th><th>Family</th><th>Modes</th><th>Rule</th><th>Path</th><th>Inputs</th><th>Parameters</th></tr></thead><tbody>
 <tr><td>add_rows_checked_f32</td><td>fp32-tagged</td><td>inference</td><td>add_rows_checked_backward</td><td>direct</td><td>left, right</td><td>—</td></tr>
-<tr><td>add_weight_vector_checked_f32</td><td>fp32-tagged</td><td>inference</td><td>add_rows_checked_backward</td><td>direct</td><td>left, right</td><td>—</td></tr>
+<tr><td>add_weight_vector_checked_f32</td><td>fp32-tagged</td><td>inference</td><td>add_weight_vector_backward</td><td>direct</td><td>left</td><td>right</td></tr>
 <tr><td>broadcast_add_rows_checked_f32</td><td>fp32-tagged</td><td>inference</td><td>add_rows_checked_backward</td><td>broadcast addition</td><td>left, right</td><td>—</td></tr>
 </tbody></table></details>
 <details><summary><code>linear_rows_backward_train_f32</code> (fp32-tagged) · 3 inference maps · 3 distinct forward maps</summary><table class="table"><thead><tr><th>Forward map</th><th>Family</th><th>Modes</th><th>Rule</th><th>Path</th><th>Inputs</th><th>Parameters</th></tr></thead><tbody>
@@ -1139,7 +1139,7 @@
 <tr><td>fp32-tagged</td><td>activation_train_f32_forward</td><td>activation_train_f32_backward</td></tr>
 <tr><td>fp32-tagged</td><td>adamw_update_f32</td><td>optimizer update</td></tr>
 <tr><td>fp32-tagged</td><td>add_rows_checked_f32</td><td>add_rows_checked_backward</td></tr>
-<tr><td>fp32-tagged</td><td>add_weight_vector_checked_f32</td><td>add_rows_checked_backward</td></tr>
+<tr><td>fp32-tagged</td><td>add_weight_vector_checked_f32</td><td>add_weight_vector_backward</td></tr>
 <tr><td>fp32-tagged</td><td>attention_cross_token_major_checked_f32</td><td>attention_cross_backward</td></tr>
 <tr><td>bf16-tagged</td><td>binary_bf16_train_forward</td><td>binary_bf16_train_backward</td></tr>
 <tr><td>fp32-tagged</td><td>decoder_features_sequence_checked_f32</td><td>stop-gradient at external frozen decoder with integer IDs</td></tr>
