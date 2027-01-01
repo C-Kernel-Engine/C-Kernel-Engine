@@ -351,6 +351,11 @@ def render_html(ledger: dict[str, Any]) -> str:
              'and hidden inputs receive gradients. Integer expert choices stay fixed. The generated test '
              '<code>test_generated_expert_training</code> includes repeated expert selections and shared input '
              'gradients. Hidden and intermediate widths are capped at 16,384 to bound native stack arrays.</p>',
+             '<p><strong>Frozen eight-bit LoRA bases.</strong> Use <code>quant="int8"</code> for signed '
+              'bytes with zero point zero or <code>quant="fp8_e4m3fn"</code> for finite E4M3FN bytes. '
+              'Provide row-major weights and a positive FP32 <code>tensor_scale</code> multiplier. '
+              'Both paths compute input gradients in FP32 and train FP32 adapters. GGML Q8_0 uses '
+              'separate block scales. ModelOpt activation rounding and E5M2 are outside this contract.</p>',
              '<p><strong>Authoring, lowering, and execution are separate.</strong> The public '
              '<code>cke.nn</code> module list below comes from its Python source. A class existing there does '
              'not establish that v8 can lower it, select a backward provider, or certify a generated training '
