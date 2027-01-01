@@ -22,6 +22,8 @@ def checkout(tmp_path, monkeypatch):
         (maps / f"{name}.json").write_text(json.dumps({"impl": {"sources": ["kernel.c"]}}))
     index = tmp_path / gate.INDEX
     index.parent.mkdir(parents=True)
+    (index.parent / "selection_replays.tsv").touch()
+    (index.parent / "reduction_replays.tsv").write_text("p\tbackward\ta::test_0\n")
     index.write_text(json.dumps({"tests/test_fixture.py::test_a": ["covered.json"]}))
     for args in (["init", "-q"], ["add", "."], ["-c", "user.email=test@local",
                  "-c", "user.name=test", "commit", "-qm", "base"]):
@@ -153,7 +155,8 @@ def test_parallel_chunks_preserve_evidence_and_clean_up(checkout, monkeypatch):
         run.mkdir()
         for i, node in enumerate(cases):
             record = {"revision": revision, "format": "cke.lowered-consumers.v1", "test": node,
-                      "builds": [{"providers": {"p": {"map": "maps/covered.json"}}}]}
+                      "builds": [{"phase": "backward", "build": "fixture",
+                                  "providers": {"p": {"map": "maps/covered.json", "calls": 1}}}]}
             (run / f"{i}.json").write_text(json.dumps(record))
 
     with patch.object(gate.subprocess, "check_output", return_value=revision):
@@ -178,3 +181,13 @@ def test_sixteen_independent_modules_can_overlap(checkout, monkeypatch):
     monkeypatch.setattr(gate, "replay_module", run)
     gate.observed_replays(nodes, 16)
     assert sorted(finished) == sorted(nodes)
+
+
+@pytest.mark.parametrize("options, workers", [([], 4), (["--jobs", "2"], 2)])
+def test_ci_budget_and_explicit_override(monkeypatch, options, workers):
+    node = "fixture.py::test_a"
+    monkeypatch.setenv("CKE_REPLAY_JOBS", "4")
+    monkeypatch.setattr(sys, "argv", ["check", *options, "--record", node])
+    with patch.object(gate, "observed_replays", return_value={node: {"a.json"}}) as replay:
+        assert gate.main() == 0
+    replay.assert_called_once_with([node], workers)

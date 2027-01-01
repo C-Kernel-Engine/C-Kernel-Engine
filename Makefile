@@ -1451,6 +1451,7 @@ test-audio: $(LIB_AUDIO) $(LIB_ATTENTION) $(LIB_GELU)
 	$(MAKE) --no-print-directory test-audio-v8-contracts
 
 test-audio-v8-contracts:
+	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_wav_header_gate -v
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_intake.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_conversion.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_frontend.py

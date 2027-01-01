@@ -130,8 +130,8 @@ def main():
     parser.add_argument("--staged", action="store_true")
     parser.add_argument("--record", nargs="+", metavar="PYTEST_NODE",
                         help="run named tests and print their observed index entries as JSON")
-    parser.add_argument("--jobs", type=int, default=1, metavar="N",
-                        help="concurrent pytest modules (default 1, maximum 16)")
+    parser.add_argument("--jobs", type=int, default=os.environ.get("CKE_REPLAY_JOBS", "1"), metavar="N",
+                        help="concurrent pytest modules (default CKE_REPLAY_JOBS or 1, maximum 16)")
     args = parser.parse_args()
     if not 1 <= args.jobs <= 16:
         parser.error("--jobs must be between 1 and 16")
