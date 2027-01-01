@@ -15,6 +15,7 @@ static void *probe_dst;
 
 int ck_get_num_threads(void) { return requested_workers; }
 int ck_get_physical_cores(void) { return requested_workers; }
+int ck_strict_parity_enabled(void) { return 0; }
 
 void __real_pack_q4_k_to_packed_meta_x8(const void *, void *, int, int);
 void __wrap_pack_q4_k_to_packed_meta_x8(const void *src, void *dst, int n, int k)

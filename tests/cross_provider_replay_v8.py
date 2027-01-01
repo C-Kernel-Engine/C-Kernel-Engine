@@ -18,7 +18,13 @@ def replay_aarch64(directory, entry, operation, values):
     return replay_cross(directory, entry, operation, values, "armv8.2-dotprod")
 
 
-def replay_vnni(directory, entry, operation, args, buffers, *, mode="prefill", reject_short_workspace=False):
+def _provider_mode(provider):
+    if provider["modes"].get("backward"):
+        return "backward"
+    return "decode" if provider.get("selection", {}).get("phases") == ["decode"] else "prefill"
+
+
+def replay_vnni(directory, entry, operation, args, buffers, *, mode=None, reject_short_workspace=False):
     """Keep the native check on capable hosts and use the same generated call under SDE elsewhere."""
     from checked_bundle_evidence_v8 import checked_target_flags
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
@@ -29,8 +35,11 @@ def replay_vnni(directory, entry, operation, args, buffers, *, mode="prefill", r
             if "unavailable on this host" not in str(exc):
                 raise
         else:
+            key = operation["call_abi"]["kernel_id"]
+            provider = next(row for row in build_ir_v8.load_kernel_registry()["kernels"] if row["id"] == key)
             *_, run = compile_checked_provider_replay(
-                directory, entry, [operation], target_isa="avx_vnni", provider_warnings="report")
+                directory, entry, [operation], mode=_provider_mode(provider) if mode is None else mode,
+                target_isa="avx_vnni", provider_warnings="report")
             if reject_short_workspace:
                 before = buffers["output"].tobytes()
                 assert run(*args[:-1], 1) != 0
@@ -48,7 +57,7 @@ def replay_vnni(directory, entry, operation, args, buffers, *, mode="prefill", r
         if not typ.startswith("const"):
             outputs.append(array)
     data = replay_cross(directory, entry, operation, values, "avx_vnni",
-                        reject_short_workspace=reject_short_workspace)
+                        mode=mode, reject_short_workspace=reject_short_workspace)
     for array in outputs:
         view = memoryview(array).cast("B")
         view[:] = data[:len(view)]
@@ -56,18 +65,14 @@ def replay_vnni(directory, entry, operation, args, buffers, *, mode="prefill", r
     assert not data
 
 
-def replay_cross(directory, entry, operation, values, target, *, mode="prefill", reject_short_workspace=False):
+def replay_cross(directory, entry, operation, values, target, *, mode=None, reject_short_workspace=False):
     """Pass fixed-width arguments via stdin and return every writable buffer."""
     directory = Path(directory)
-    plan = dict(entry=entry, mode=mode, operations=[operation],
-                runtime_extent_contract=dict(version=1, runtime_lengths={}))
     key = operation["call_abi"]["kernel_id"]
     providers = {row["id"]: row for row in build_ir_v8.load_kernel_registry()["kernels"]}
     provider = providers[key]
-    if provider["modes"].get("backward"):
-        plan["mode"] = "backward"
-    elif provider.get("selection", {}).get("phases") == ["decode"]:
-        plan["mode"] = "decode"
+    plan = dict(entry=entry, mode=_provider_mode(provider) if mode is None else mode, operations=[operation],
+                runtime_extent_contract=dict(version=1, runtime_lengths={}))
     generated = emit_checked_calls(plan, ROOT, provider_replay=True)
     # A dispatch wrapper may also have a separate emulated test target.
     # This never changes the host ABI, resolver status or production selection.
