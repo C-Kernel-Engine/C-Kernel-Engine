@@ -12,7 +12,9 @@ V8 = Path(__file__).resolve().parents[1] / "version/v8"
 
 def reference(pcm):
     # Independent dense mel projection and NumPy real FFT.
-    padded = np.pad(pcm, (120, 120), mode="symmetric")
+    count = (len(pcm) + 80) // 160
+    right = (count - 1) * 160 + 400 - 120 - len(pcm)
+    padded = np.pad(pcm, (120, right), mode="symmetric")
     frames = np.lib.stride_tricks.sliding_window_view(padded, 400)[::160]
     centered = frames - frames.cumsum(axis=1)[:, -1:] / 400
     emphasized = centered - 0.97 * np.pad(centered, ((0, 0), (1, 0)), mode="edge")[:, :-1]
@@ -52,3 +54,14 @@ def test_generated_filterbank(tmp_path):
         pcm[-1] = bad
         assert call(arena, len(arena)) != 0
         np.testing.assert_array_equal(output, saved)
+
+
+def test_generated_short_filterbank(tmp_path):
+    """Exercise the declared 7,480-sample tail and its asymmetric reflection."""
+    graph = json.loads((V8 / "circuits/kaldi_fbank_16k_47.json").read_text())
+    call, arena, view, _ = compile_declared_f32_graph(tmp_path, graph, {})
+    pcm = view("pcm").reshape(-1)
+    assert pcm.size == 7480
+    pcm[:] = np.random.default_rng(47).uniform(-0.5, 0.5, pcm.size)
+    assert call(arena, len(arena)) == 0
+    np.testing.assert_allclose(view("output").reshape(47, 80), reference(pcm), atol=1e-4, rtol=0)
