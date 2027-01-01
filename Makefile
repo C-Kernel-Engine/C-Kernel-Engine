@@ -7494,6 +7494,7 @@ v8-validate-contracts:
 		version/v8/tools/open_ir_visualizer_v8.py
 
 v8-kernel-map-contracts: test-kernel-maps
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_generated_prefill_bindings.py
 	@$(PYTHON) -m unittest tests.test_build_ir_v8_scaffold
 
 .PHONY: test-kernel-maps test-v8-kernel-allocations v8-kernel-registry-freshness v8-model-memory-plans-nightly

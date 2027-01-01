@@ -1212,6 +1212,11 @@ def generate_ir_lower_2(
                     "v_cache": "v",
                 }
                 circuit_name = circuit_ports.get((ir_op.get("kernel"), "inputs", input_name))
+                # A validated provider port owns its edge. Its circuit spelling
+                # can also be a legacy default bound to unrelated storage.
+                join = ir_op.get("interface_validation") or {}
+                if join.get("status") == "validated" and input_name in join.get("inputs", {}):
+                    circuit_name = input_name
                 dataflow_name = _resolve_planner_io_name(
                     circuit_name or input_name,
                     using_dataflow_inputs,
@@ -2014,12 +2019,35 @@ def generate_ir_lower_2(
     # This catches silent mis-routing bugs where kernel I/O names aren't mapped
     # to dataflow names, causing operations to read/write wrong buffers.
     # ==========================================================================
+    validate_fp32_activation_storage(lowered_ir)
     validate_weight_kernel_dtypes(lowered_ir)
     validate_sparse_attention_cache_dtypes(lowered_ir, registry)
     if mode == "decode":
         validate_buffer_assignments(lowered_ir)
 
     return lowered_ir
+
+
+def validate_fp32_activation_storage(lowered_ir: Dict) -> None:
+    """Check the physical arena independently of the logical activation dtype."""
+    buffers = lowered_ir["memory"]["activations"]["buffers"]
+    storage = {buf["name"]: buf.get("dtype") for buf in buffers}
+    for op in lowered_ir["operations"]:
+        join = op.get("interface_validation") or {}
+        if join.get("status") != "validated":
+            continue
+        for name, dtype in join.get("port_dtypes", {}).get("inputs", {}).items():
+            if dtype != "fp32":
+                continue
+            binding = op.get("activations", {}).get(name, {})
+            buffer = binding.get("buffer")
+            if storage.get(buffer) in {"q8_0", "q8_k"}:
+                raise RuntimeError(
+                    "HARD ACTIVATION STORAGE FAULT: "
+                    f"mode={lowered_ir['mode']} layer={op.get('layer')} op={op['op']} "
+                    f"kernel={op['kernel']} port={name} expected=fp32 "
+                    f"buffer={buffer} physical={storage[buffer]}"
+                )
 
 
 def validate_sparse_attention_cache_dtypes(lowered_ir: Dict, registry: Dict) -> None:

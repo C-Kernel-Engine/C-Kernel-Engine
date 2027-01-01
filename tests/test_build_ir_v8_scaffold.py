@@ -117,25 +117,43 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     v8_doc.get("projection_inputs"),
                     {op: {"x": "main_stream_q8"} for op in projections},
                 )
-                if name in ("llama", "qwen2", "qwen3"):
-                    block = v8_doc["block_types"]["decoder"]
-                    edges = {
-                        "out_proj": ("attn_scratch", "main_stream"),
-                        "mlp_gate_up": ("main_stream", "mlp_scratch"),
-                        "mlp_down": ("mlp_scratch", "main_stream"),
-                        "logits": ("main_stream", "logits"),
-                    }
-                    # Verify every new edge before comparing the inherited op sequence.
-                    for ops in (block["body"]["ops"], block["footer"]):
-                        for index, node in enumerate(ops):
-                            if isinstance(node, dict) and node.get("op") in edges:
-                                op = node["op"]
-                                source, target = edges.pop(op)
-                                self.assertEqual(node, {"op": op, "graph_slots": {
-                                    "inputs": {"A": source}, "outputs": {"C": target},
-                                }})
-                                ops[index] = op
-                    self.assertFalse(edges)
+                # Derive the expected v8 graph from the independent v7 seed.
+                # Preserve its conditions and pin the semantic slots, including
+                # the split Q/K/V destinations. Provider names belong in maps.
+                block = v7_doc["block_types"]["decoder"]
+                edges = {
+                    "out_proj": ("attn_scratch", "main_stream"),
+                    "mlp_gate_up": ("main_stream", "mlp_scratch"),
+                    "mlp_down": ("mlp_scratch", "main_stream"),
+                    "logits": ("main_stream", "logits"),
+                }
+                if name == "qwen35":
+                    edges.update({
+                        "q_gate_proj": ("main_stream", "attn_q_gate_packed"),
+                        "k_proj": ("main_stream", "k_scratch"),
+                        "v_proj": ("main_stream", "v_scratch"),
+                        "recurrent_qkv_proj": ("main_stream", "recurrent_qkv_packed"),
+                        "recurrent_gate_proj": ("main_stream", "recurrent_z"),
+                        "recurrent_alpha_proj": ("main_stream", "recurrent_alpha"),
+                        "recurrent_beta_proj": ("main_stream", "recurrent_beta"),
+                        "recurrent_out_proj": ("recurrent_normed", "main_stream"),
+                    })
+                    sequences = list(block["body"]["ops_by_kind"].values())
+                else:
+                    sequences = [block["body"]["ops"]]
+                for ops in [*sequences, block["footer"]]:
+                    for index, node in enumerate(ops):
+                        item = node if isinstance(node, dict) else {"op": node}
+                        op = item["op"]
+                        if op == "qkv_proj":
+                            ops[index] = dict(item, graph_slots={"inputs": {"x": "main_stream"}},
+                                              split_outputs={f"{k}_proj": {"y": f"{k}_scratch"}
+                                                             for k in "qkv"})
+                        elif op in edges:
+                            source, target = edges[op]
+                            ops[index] = dict(item, graph_slots={
+                                "inputs": {"x": source}, "outputs": {"y": target},
+                            })
                 if name == "llama":
                     # These v8-only bindings are absent from the v7 seed. Pin the
                     # complete digest-to-renderer table including whitespace and stops.
