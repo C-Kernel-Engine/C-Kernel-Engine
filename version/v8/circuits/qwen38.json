@@ -173,7 +173,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_sdpa"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Qwen3Next BF16 full-attention prefill preserves BF16 Q/K/V storage and uses the PyTorch SDPA arithmetic contract."
         },
         "decode": {
@@ -184,7 +184,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_sdpa"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Qwen3Next DynamicCache preserves BF16 K/V storage during incremental decode."
         }
       }

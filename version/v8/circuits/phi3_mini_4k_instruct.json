@@ -199,8 +199,8 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_kv_fp32_causal_prescale"
           },
-          "validation": "observed",
-          "evidence": "tests/test_v8_causal_fp32_attention.py and tests/test_v8_provisioned_first_token.py"
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-phi3_mini_4k_instruct] (operator only)"
         },
         "decode": {
           "requires": {
@@ -210,8 +210,8 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_kv_fp32_causal_prescale"
           },
-          "validation": "observed",
-          "evidence": "tests/test_v8_causal_fp32_attention.py and tests/test_v8_provisioned_first_token.py"
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-phi3_mini_4k_instruct] (operator only)"
         }
       }
     }

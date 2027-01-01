@@ -214,3 +214,29 @@ def test_training_observation_needs_one_native_step_in_forward_reverse_order(tmp
             observe(events)
     for events in (step[1:], [(0, 1), (2, 0)], [(1, 7), (0, 1), (2, 0)]):
         assert not observe(events)
+
+
+def test_bringup_blocks_even_without_strict_mode():
+    report = sample()
+    report["circuits"][0]["bringup"] = 1
+    assert any("bring-up" in error for error in standards.check(report, []))
+
+
+def test_strict_includes_unselected_contracts():
+    report = sample()
+    report["numerical_contracts"] = {"selected": "validated", "pending": "observed"}
+    assert not standards.check(report, [])
+    assert any("pending" in e for e in standards.check(report, [], strict=True))
+    assert "| Validated numerical execution contracts | 1 | 1 | 2 |" in standards.markdown(report, [])
+
+
+def test_numerical_debt_cannot_move_between_providers():
+    from scripts.check_provider_consumers import check_numerical_debt
+
+    before = {"a": {"status": "observed"}, "b": {"status": "validated"}}
+    after = {"b": before["a"], "a": before["b"]}
+    with pytest.raises(ValueError, match="contracts=.*b"):
+        check_numerical_debt(before, after, [], [])
+    with pytest.raises(ValueError, match="logical sites=.*new"):
+        check_numerical_debt(before, before, ["old"], ["new"])
+    check_numerical_debt(before, {"b": before["b"]}, ["old"], [])

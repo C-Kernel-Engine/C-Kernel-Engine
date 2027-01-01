@@ -415,6 +415,8 @@ class AttentionContractV8Tests(unittest.TestCase):
         )
 
     def test_production_rejects_unvalidated_circuit_request(self) -> None:
+        self.circuit = copy.deepcopy(self.circuit)
+        self.circuit["required_contracts"][QWEN3VL_FP16_ATTENTION]["phases"]["decode"]["validation"] = "observed"
         with self.assertRaisesRegex(resolver.ContractError, "Production contract resolution rejected"):
             self.resolve("decode", mode="production")
 
@@ -695,7 +697,7 @@ class AttentionContractV8Tests(unittest.TestCase):
         self.assertEqual(abi["kv_stride_tokens"]["source"], "dim:seq_len")
         self.assertEqual(
             kernel["supported_reductions"]["f16_online_single_range"]["status"],
-            "observed",
+            "validated",
         )
 
     def test_gemma3_regular_prefill_declares_bounded_parallel_workspace(self) -> None:
