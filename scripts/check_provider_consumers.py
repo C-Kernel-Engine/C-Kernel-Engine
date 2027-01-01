@@ -124,6 +124,17 @@ def changed_paths(base, staged, *flags):
     return {os.fsdecode(path) for path in output.split(b"\0") if path}
 
 
+def check_numerical_debt(old_contracts, new_contracts, old_sites, new_sites):
+    """Compare identities so closing one gap cannot conceal another."""
+    def pending(contracts):
+        return {name for name, spec in contracts.items() if spec["status"] != "validated"}
+
+    observed = pending(new_contracts) - pending(old_contracts)
+    logical = set(new_sites) - set(old_sites)
+    if logical or observed:
+        raise ValueError(f"New numerical debt: logical sites={sorted(logical)}, contracts={sorted(observed)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", type=Path)
@@ -155,6 +166,16 @@ def main():
         base = subprocess.check_output(["git", "rev-parse", "--verify", args.changed_since + "^{commit}"],
                                        cwd=ROOT, text=True).strip()
         paths.update(changed_paths(base, args.staged))
+
+    contract_path = "version/v8/contracts/numerical_execution.json"
+    sites_path = "version/v8/contracts/logical_reductions.tsv"
+    if args.changed_since and paths.intersection({contract_path, sites_path}):
+        def original(path):
+            return subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=ROOT, text=True)
+
+        check_numerical_debt(json.loads(original(contract_path))["contracts"],
+                             json.loads((ROOT / contract_path).read_text())["contracts"],
+                             original(sites_path).splitlines(), (ROOT / sites_path).read_text().splitlines())
 
     gradient_path = "version/v8/regression/gradient_replays.tsv"
     selection_path = "tests/fixtures/v8_numerical_coverage.tsv"
