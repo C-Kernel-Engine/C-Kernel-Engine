@@ -114,7 +114,21 @@ def test_factored_recursive_theta(engine):
         theta *= step
 
 
-@pytest.mark.parametrize("family", ["llama", "phi3", "mixtral", "ministral3"])
+@pytest.mark.parametrize("family", [
+    "llama", "phi3", "mixtral", "ministral3",
+    "llama32_1b_instruct",
+    "llama32_3b_instruct",
+    "ministral3_3b_instruct",
+    "mistral_7b_instruct_v03",
+    "nanbeige41_3b",
+    "phi3_mini_4k_instruct",
+    "smollm2_135m_instruct",
+    "smollm2_1_7b_instruct",
+    "smollm2_360m_instruct",
+    "smollm3",
+    "tinyllama_1_1b_chat",
+    "yi_1_5_6b_chat",
+])
 @pytest.mark.parametrize("phase", ["prefill", "decode"])
 def test_lowered_causal_attention(engine, tmp_path, family, phase):
     """Compile the resolved call with packed KV and compare with independent causal GQA."""
@@ -130,12 +144,12 @@ def test_lowered_causal_attention(engine, tmp_path, family, phase):
         operation="decoder.attention", phase=phase, mode="production", source_circuit_path=path,
     )
     kid = selection["kernel"]["id"]
-    assert kid.endswith("_prescale") == (family == "phi3")
+    assert kid.endswith("_prescale") == (family in {"phi3", "phi3_mini_4k_instruct"})
     abi = load_kernel_call_abis(legacy_bindings={})[kid]
     provider = json.loads((v8 / "kernel_maps" / abi["source_file"]).read_text())
     contract = selection["reduction"]["id"]
     rounded = contract == "f16_online_single_range"
-    assert rounded == (family in {"mixtral", "ministral3"})
+    assert rounded == (family in {"mixtral", "ministral3", "ministral3_3b_instruct"})
     for t, d in ([(9, 128)] if rounded else [(7, 96), (9, 128)]):
         work = tmp_path / str(d)
         work.mkdir()

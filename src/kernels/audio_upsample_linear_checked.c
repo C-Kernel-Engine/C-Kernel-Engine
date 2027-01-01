@@ -29,8 +29,11 @@ int audio_upsample_linear_frames_f32_checked(
             size_t right = left + 1 < frames ? left + 1 : left;
             float weight = (float)(position - (double)left);
             for (size_t c = 0; c < channels; ++c) {
-                float value = (1.0f - weight) * input[left * channels + c]
-                    + weight * input[right * channels + c];
+                /* Both products must round before the sum, including when the
+                 * enclosing library allows floating-point contraction. */
+                volatile float a = (1.0f - weight) * input[left * channels + c];
+                volatile float b = weight * input[right * channels + c];
+                float value = a + b;
                 if (!isfinite(value)) return -3;
                 if (pass) output[row * channels + c] = value;
             }
