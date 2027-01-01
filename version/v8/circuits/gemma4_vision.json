@@ -292,18 +292,9 @@
             "id": "attn_norm",
             "op": "rmsnorm"
           },
-          {
-            "id": "q_proj",
-            "op": "q_proj"
-          },
-          {
-            "id": "k_proj",
-            "op": "k_proj"
-          },
-          {
-            "id": "v_proj",
-            "op": "v_proj"
-          },
+          {"id": "q_proj", "op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}},
+          {"id": "k_proj", "op": "k_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "k_scratch"}}},
+          {"id": "v_proj", "op": "v_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "v_scratch"}}},
           {
             "id": "v_norm",
             "op": "v_norm"
@@ -326,10 +317,7 @@
             "id": "attn",
             "op": "attn"
           },
-          {
-            "id": "attn_out_proj",
-            "op": "out_proj"
-          },
+          {"id": "attn_out_proj", "op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
           {
             "id": "attn_post_norm",
             "op": "post_attention_norm"
@@ -342,18 +330,12 @@
             "id": "ffn_norm",
             "op": "rmsnorm"
           },
-          {
-            "id": "mlp_gate_up",
-            "op": "mlp_gate_up"
-          },
+          {"id": "mlp_gate_up", "op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
           {
             "id": "mlp_geglu",
             "op": "geglu"
           },
-          {
-            "id": "mlp_down",
-            "op": "mlp_down"
-          },
+          {"id": "mlp_down", "op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
           {
             "id": "ffn_post_norm",
             "op": "post_ffn_norm"

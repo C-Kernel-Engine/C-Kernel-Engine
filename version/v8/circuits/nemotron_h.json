@@ -219,7 +219,7 @@
             "mamba_dt_softplus",
             "mamba_selective_scan",
             "mamba_rmsnorm_gate",
-            "mamba_out_proj",
+            {"op": "mamba_out_proj", "graph_slots": {"inputs": {"x": "recurrent_normed"}, "outputs": {"y": "main_stream"}}},
             "residual_add"
           ],
           "attention": [
@@ -258,7 +258,7 @@
               }
             },
             "attn",
-            "out_proj",
+            {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
             "residual_add"
           ],
           "mlp": [
@@ -275,7 +275,7 @@
               }
             },
             "relu2",
-            "mlp_down",
+            {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
             "residual_add"
           ],
           "moe": [
@@ -305,7 +305,7 @@
       "footer": [
         "final_rmsnorm",
         "lm_head",
-        "logits"
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}
       ]
     }
   }
