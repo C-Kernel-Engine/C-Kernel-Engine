@@ -999,6 +999,10 @@
         .badge-blue { background: var(--blue); color: white; }
 
         /* Operator snapshot */
+        #worker-capacity .brief-subtitle, #worker-capacity .brief-label { color: #bac5cf; }
+        #worker-capacity td { color: #f4f7fa; font-weight: 600; }
+        #worker-capacity td .brief-subtitle { font-weight: 400; }
+
         .operator-brief {
             margin: 0 0 1.5rem;
             padding: 1rem;
@@ -2435,6 +2439,7 @@
 
     <main>
         <div id="memory" class="panel active">
+            <!-- CKE_WORKER_PROFILE -->
             <div class="operator-brief">
                 <div class="brief-head">
                     <div>
@@ -5313,7 +5318,13 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             return false;
         }
 
+        // A capacity measurement belongs only to the original embedded bundle.
+        document.addEventListener("change", function (event) {
+            if (event.target.type === "file") document.getElementById("worker-capacity")?.remove();
+        }, true);
+
         async function loadFromCache() {
+            document.getElementById('worker-capacity')?.remove();
             const select = document.getElementById('modeSelect');
             const mode = normalizeMode(select ? select.value : currentMode);
 
