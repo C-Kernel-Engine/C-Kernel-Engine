@@ -8,6 +8,19 @@ static int unexpected(const float *in, int n, int rate, float *out, int length, 
 }
 
 int main(void) {
+    const float levels[] = {-2, 2, 0.5f / 32768, -0.5f / 32768, NAN};
+    uint8_t packed[10];
+    assert(ck_media_pack_s16le(levels, 4, packed, 7));
+    assert(ck_media_pack_s16le(levels, 5, packed, sizeof packed));
+    assert(!ck_media_pack_s16le(levels, 4, packed, sizeof packed));
+    const uint8_t expected[] = {0, 128, 255, 127, 1, 0, 255, 255};
+    assert(!memcmp(packed, expected, sizeof expected));
+    const uint8_t stereo[] = {0, 128};
+    float mono;
+    assert(ck_media_g711_mono(stereo, 1, 7, 2, &mono, 1));
+    assert(ck_media_g711_mono(stereo, 2, 7, 0, &mono, 1));
+    assert(!ck_media_g711_mono(stereo, 2, 7, 2, &mono, 1) && mono == 0);
+
     uint8_t clip[44+256] = "RIFF....WAVEfmt ";
     audio_le32(clip+4, sizeof clip-8);
     audio_le32(clip+16, 16);

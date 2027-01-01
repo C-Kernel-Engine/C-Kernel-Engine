@@ -71,6 +71,15 @@ def generate(g,registry=REGISTRY):
 
 
 class PoolingContracts(unittest.TestCase):
+    def test_integer_metadata_does_not_excuse_broken_loss_seeds(self):
+        for field, value in (("role", "other"), ("forward_ref", 0), ("kernel_id", "other")):
+            ir = lower(fixture())
+            manifest = dict(config=ir["config"])
+            layout = base.planner.build_layout(ir, manifest, 64, strict=True)
+            ir["backward"][0][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "leading loss seed"):
+                base.codegen.generate_c(ir, REGISTRY, manifest=manifest, layout=layout)
+
     def test_named_integer_inputs_and_automatic_branch_gradients(self):
         g=fixture();original=deepcopy(g);source,report=generate(g)
         self.assertEqual(g,original);self.assertEqual(report['skipped_ops'],[])

@@ -5973,7 +5973,7 @@ test-native-responses-v8: test-server-architecture-v8 ck-host-v8 test-native-med
 
 .PHONY: test-native-media-v8
 test-native-media-v8: $(BUILD_DIR)/ck-media-http-test
-	$(CC) $(CFLAGS) -UNDEBUG -Iversion/v8/src $(CK_IMAGE_FLAGS) tests/test_v8_native_image_input.c -o $(BUILD_DIR)/ck-image-test $(CK_IMAGE_LIBS)
+	$(CC) $(CFLAGS) -UNDEBUG -Iversion/v8/src $(CK_IMAGE_FLAGS) tests/test_v8_native_image_input.c $(CK_MEDIA_SRC) -o $(BUILD_DIR)/ck-image-test $(CK_IMAGE_LIBS) -lm
 	$(BUILD_DIR)/ck-image-test
 	CK_MEDIA_TEST_HOST="$(abspath $<)" $(PYTHON) -m pytest -q tests/test_v8_native_speech_interfaces.py -k media_contract
 
@@ -6032,7 +6032,8 @@ CK_IMAGE_LIBS ?= $(shell pkg-config --libs libpng libjpeg 2>/dev/null)
 ifneq ($(strip $(CK_IMAGE_LIBS)),)
 CK_IMAGE_FLAGS := -DCK_HTTP_CODECS=1 $(CK_IMAGE_CFLAGS)
 endif
-CK_HTTP_SOURCES := version/v8/src/ck_http_document_v8.h version/v8/src/ck_http_stream_v8.h version/v8/src/ck_asr_catalog_v8.h version/v8/src/ck_image_input_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h include/ck_serving_v8.h include/ck_serving_json_v8.h include/ck_serving_json_v8.def version/v8/src/serving/validation.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+CK_MEDIA_SRC := version/v8/media/codecs.c
+CK_HTTP_SOURCES := $(CK_MEDIA_SRC) include/ck_media_v8.h version/v8/src/ck_http_document_v8.h version/v8/src/ck_http_stream_v8.h version/v8/src/ck_asr_catalog_v8.h version/v8/src/ck_image_input_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h include/ck_serving_v8.h include/ck_serving_json_v8.h include/ck_serving_json_v8.def version/v8/src/serving/validation.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 $(BUILD_DIR)/ck-media-http-test: CKE_MEDIA_TEST_FLAGS := -DCK_CLI_V8_NO_MAIN -Iversion/v8/src server/tests/fixtures/native_media.c
 $(BUILD_DIR)/ck-media-http-test: server/tests/fixtures/native_media.c
 # Compile the existing host with one immutable, circuit-selected service binding.
@@ -6047,12 +6048,12 @@ worker-link-v8: $(LIB_TOKENIZER)
 	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections -Xlinker --gc-sections -I$(WORKER_BUILD) -Iversion/v8/src version/v8/src/ck_worker_v8.c $(WORKER_INPUT_SOURCES))
 
 define link-native-host
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 $(CK_IMAGE_FLAGS) -o $(1) version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 $(CK_IMAGE_FLAGS) -o $(1) version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_MEDIA_SRC) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(2) $(CK_IMAGE_LIBS) $(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 endef
 
-$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h version/v8/src/ck_worker_audio_input_v8.h include/ck_wave_parse.h
+$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: $(CK_MEDIA_SRC) include/ck_media_v8.h version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h version/v8/src/ck_worker_audio_input_v8.h include/ck_wave_parse.h
 
 $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-media-http-test: $(CK_HTTP_SOURCES)
 	@mkdir -p $(BUILD_DIR)
@@ -6061,14 +6062,14 @@ $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-media-http-test: $(CK_HTTP_SOURCES)
 # v8 Native CLI
 $(BUILD_DIR)/ck-cli-v8: version/v8/src/ck_image_input_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_IMAGE_FLAGS) -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
+	$(CC) $(CFLAGS) $(CK_IMAGE_FLAGS) -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_MEDIA_SRC) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
 		-Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(CK_IMAGE_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
 $(BUILD_DIR)/libck_session_v8.so: $(CK_CLI_V8) include/ck_features.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -fPIC -shared -DCK_CLI_V8_NO_MAIN=1 -Wl,-soname,libck_session_v8.so \
-		-o $@ $(CK_CLI_V8) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
+		-o $@ $(CK_CLI_V8) $(CK_MEDIA_SRC) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
 		-Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		-ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
@@ -6079,7 +6080,7 @@ V8_STATIC_DIR := $(BUILD_DIR)/static-session
 # Select v8's loader and the same C tokenizer as the shared-library session.
 V8_STATIC_SRCS := $(filter-out src/ckernel_model_load.c src/ck_tokenizer.c,$(SRCS)) \
 	$(SRCS_TOKENIZER) version/v8/src/ckernel_model_load_v8.c \
-	$(CK_SAMPLER_V8) $(CK_CLI_V8) version/v8/src/ck_static_chat_v8.c
+	$(CK_SAMPLER_V8) $(CK_CLI_V8) $(CK_MEDIA_SRC) version/v8/src/ck_static_chat_v8.c
 V8_STATIC_OBJS := $(V8_STATIC_SRCS:%.c=$(V8_STATIC_DIR)/%.o)
 V8_STATIC_FLAGS := -ffunction-sections -fdata-sections -Iversion/v8/src \
 	-DCK_SESSION_STATIC -DCK_CLI_V8_NO_MAIN=1
