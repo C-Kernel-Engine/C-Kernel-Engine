@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1562,
+      "total": 1563,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -292,6 +292,7 @@
         "im2patch": 1,
         "image_concat_hwc_f32_checked": 1,
         "image_conv_hwc_f32_checked": 1,
+        "image_masked_replace_rgba8_checked": 1,
         "image_nearest2x_chw_checked": 1,
         "image_nearest2x_hwc_f32_checked": 1,
         "image_patchify_rgb8_bf16_checked": 1,
@@ -174601,6 +174602,244 @@
       },
       "name": "image_conv_hwc_f32",
       "_source_file": "image_conv_hwc_f32.json"
+    },
+    {
+      "id": "image_masked_replace_rgba8_checked",
+      "op": "image_masked_replace_rgba8_checked",
+      "operation_interface": "vision.masked_replace.rgba8.checked.v1",
+      "variant": "straight_rgba8_premultiplied_interpolation",
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "u8"
+      },
+      "inputs": [
+        {
+          "name": "original",
+          "dtype": "u8",
+          "shape": [
+            "N",
+            4
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "candidate",
+          "dtype": "u8",
+          "shape": [
+            "N",
+            4
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mask",
+          "dtype": "u8",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "u8",
+          "shape": [
+            "N",
+            4
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "N"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_image_masked_replace_rgba8_checked",
+        "sources": [
+          "src/kernels/image_masked_replace_rgba8_checked.c"
+        ],
+        "c_declaration": "int ck_image_masked_replace_rgba8_checked(const uint8_t *original, const uint8_t *candidate, const uint8_t *mask, uint8_t *output, size_t original_elements, size_t candidate_elements, size_t mask_elements, size_t output_elements, size_t pixels);"
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "original",
+            "source": "activation:original",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:original"
+            ]
+          },
+          {
+            "name": "candidate",
+            "source": "activation:candidate",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:candidate"
+            ]
+          },
+          {
+            "name": "mask",
+            "source": "activation:mask",
+            "cast": "const uint8_t*",
+            "ports": [
+              "input:mask"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "uint8_t*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "original_elements",
+            "source": "runtime:original_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "candidate_elements",
+            "source": "runtime:candidate_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "mask_elements",
+            "source": "runtime:mask_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "pixels",
+            "source": "runtime:pixels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "pixels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "original",
+            "elements": "original_elements",
+            "rows": 1,
+            "width": "original_elements",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "exact_elements_product": [
+              "pixels",
+              4
+            ]
+          },
+          {
+            "pointer": "candidate",
+            "elements": "candidate_elements",
+            "rows": 1,
+            "width": "candidate_elements",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "exact_elements_product": [
+              "pixels",
+              4
+            ]
+          },
+          {
+            "pointer": "mask",
+            "elements": "mask_elements",
+            "rows": 1,
+            "width": "mask_elements",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "exact_elements_product": [
+              "pixels"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "exact_elements_product": [
+              "pixels",
+              4
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_masked_rgba.py"
+        ],
+        "oracle": "NumPy byte-exact premultiplied interpolation"
+      },
+      "notes": "Mask 0 preserves every original byte, 255 replaces all four channels. Partial masks use stored RGB and round nearest, ties up. Two transparent inputs retain original hidden RGB for partial masks.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "rgba8_masked_replace_premultiplied_int32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_image_masked_replace_rgba8_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "name": "image_masked_replace_rgba8_checked",
+      "_source_file": "image_masked_replace_rgba8_checked.json"
     },
     {
       "id": "image_nearest2x_chw_f32",
