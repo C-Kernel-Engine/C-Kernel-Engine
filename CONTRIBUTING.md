@@ -13,6 +13,32 @@ Run `make xray-discover` before adding a diagnostic. Search with
 `make xray-discover XRAY_QUERY=pytorch` or use `XRAY_FORMAT=json` for agents.
 The [X-Ray guide](docs/site/xray.html#discovery) explains coverage and evidence.
 
+## Compiler ownership and differentiation
+
+CKE is a declarative numerical compiler with backpropagation. Every new
+computation starts as a circuit, authored directly or emitted by a generator.
+Compose registered operations through explicit tensor edges. New primitives
+belong in reusable kernel maps and shared lowering. Keep reference math in
+independent tests.
+
+A forward result establishes only forward behavior. Declare which inputs and
+weights are differentiable, the saved operands, the gradient rule and its
+backward providers. Explicitly identify frozen parameters and stop-gradient
+boundaries. A frozen parameter can still lie on a differentiable path.
+
+For new or changed numerical selections, register the exact generated test and
+phase in `version/v8/regression/selection_replays.tsv`. For a new ready training
+pair, register a test in `version/v8/regression/gradient_replays.tsv` that runs
+both calls in one generated training library against an independent oracle.
+The dash in historical rows identifies outstanding evidence. New pairs cannot
+use it. Partial work must keep unsupported differentiation explicit.
+
+The provider gate checks emitted calls, phase and the backward reference to
+the forward call. The nightly standards report lists outstanding pairs.
+Performance plans must preserve the verified numerical behavior of both
+traversals. Keep operator comparisons, connected training checks and full
+model certification separate.
+
 ## Git Workflow (v6.6+)
 
 All code changes must go through branches and pass tests before merging to `main`.

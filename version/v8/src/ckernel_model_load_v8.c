@@ -73,13 +73,14 @@ static uint64_t ck_read_memory_counter(const char *path, int *valid)
         return 0;
     }
     fclose(file);
-    if (strncmp(value, "max", 3) == 0) {
+    if (strcmp(value, "max\n") == 0 || strcmp(value, "max") == 0) {
         if (valid) *valid = 1;
         return UINT64_MAX;
     }
     errno = 0;
+    if (value[0] < '0' || value[0] > '9') return 0;
     parsed = strtoull(value, &end, 10);
-    if (errno != 0 || end == value) return 0;
+    if (errno != 0 || end == value || (*end && strcmp(end, "\n"))) return 0;
     if (valid) *valid = 1;
     return (uint64_t)parsed;
 }
@@ -111,25 +112,70 @@ static uint64_t ck_host_available_memory(void)
     return available;
 }
 
+/* A service may have an unlimited leaf and a constrained parent. Charge
+ * each ancestor against its own usage, which includes sibling services. */
+static uint64_t ck_v2_headroom(const char *root, const char *membership, int *found)
+{
+    char dir[PATH_MAX], file[PATH_MAX];
+    uint64_t smallest = UINT64_MAX;
+    *found = 0;
+    if (!membership || membership[0] != '/' || strstr(membership, "/.."))
+        membership = "/";
+    int n = snprintf(dir, sizeof(dir), "%s%s", root, membership);
+    if (n < 0 || (size_t)n >= sizeof(dir) - sizeof("/memory.current"))
+        return 0;
+    const size_t base = strlen(root);
+    while (n > (int)base && dir[n-1] == '/') dir[--n] = 0;
+    for (;;) {
+        int valid;
+        memcpy(file, dir, (size_t)n);
+        strcpy(file+n, "/memory.max");
+        uint64_t limit = ck_read_memory_counter(file, &valid);
+        if (valid) {
+            *found = 1;
+            if (limit != UINT64_MAX) {
+                strcpy(file+n, "/memory.current");
+                uint64_t used = ck_read_memory_counter(file, &valid);
+                if (!valid || used >= limit) return 0;
+                if (limit-used < smallest) smallest = limit-used;
+            }
+        }
+        if ((size_t)n <= base) break;
+        while (n > (int)base && dir[--n] != '/') {}
+    }
+    return smallest;
+}
+
 size_t ck_model_preparation_budget(size_t map_max_bytes,
                                    size_t min_remaining_memory_bytes)
 {
     uint64_t available = ck_host_available_memory();
-    int limit_valid = 0;
-    int current_valid = 0;
-    uint64_t limit = ck_read_memory_counter("/sys/fs/cgroup/memory.max", &limit_valid);
-    uint64_t current = ck_read_memory_counter("/sys/fs/cgroup/memory.current", &current_valid);
-
-    if (!(limit_valid && current_valid)) {
-        limit = ck_read_memory_counter(
+    char line[PATH_MAX] = {0};
+    FILE *groups = fopen("/proc/self/cgroup", "r");
+    const char *membership = "/";
+    if (groups) {
+        while (fgets(line, sizeof(line), groups)) {
+            if (strncmp(line, "0::/", 4) == 0) {
+                line[strcspn(line, "\n")] = 0;
+                membership = line + 3;
+                break;
+            }
+        }
+        fclose(groups);
+    }
+    int found;
+    uint64_t remaining = ck_v2_headroom("/sys/fs/cgroup", membership, &found);
+    if (!found && remaining != 0) {
+        int limit_valid, current_valid;
+        uint64_t limit = ck_read_memory_counter(
             "/sys/fs/cgroup/memory/memory.limit_in_bytes", &limit_valid);
-        current = ck_read_memory_counter(
+        uint64_t current = ck_read_memory_counter(
             "/sys/fs/cgroup/memory/memory.usage_in_bytes", &current_valid);
+        if (limit_valid && current_valid && limit != UINT64_MAX)
+            remaining = limit > current ? limit-current : 0;
     }
-    if (limit_valid && current_valid && limit != UINT64_MAX) {
-        uint64_t cgroup_available = limit > current ? limit - current : 0;
-        if (available == 0 || cgroup_available < available) available = cgroup_available;
-    }
+    if (remaining != UINT64_MAX && (available == 0 || remaining < available))
+        available = remaining;
     if (available == 0 || available <= (uint64_t)min_remaining_memory_bytes) return 0;
 
     available -= (uint64_t)min_remaining_memory_bytes;

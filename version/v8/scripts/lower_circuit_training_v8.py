@@ -185,13 +185,14 @@ def lower_circuit_training(
             d_table_elements=capacity * cols,
             scratch_elements=capacity * cols,
         )
+        provider = "indexed_rows_weight_train_f32" if as_weight else "indexed_rows_train_f32"
         return emit(
             name,
-            "indexed_rows_weight_train_f32" if as_weight else "indexed_rows_train_f32",
+            provider,
             dict(ids=ids) if as_weight else dict(table=table, ids=ids),
             out,
             const,
-            "indexed_rows_weight_backward" if as_weight else "indexed_rows_backward",
+            gradient_document["training_provider_rules"][provider],
             ws=dict(table=table) if as_weight else {},
             saved=dict(ids=ids),
         )

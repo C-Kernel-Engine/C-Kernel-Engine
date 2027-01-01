@@ -54,6 +54,7 @@ def test_dossier_file_preserves_all_bytes(monkeypatch, tmp_path):
     body = 'CPU — ' * 45000 + 'final task'
     def intercept(command, **kwargs):
         assert '--prompt' not in command
+        assert command[command.index('--max-tokens')+1] == '1024'
         path = Path(command[command.index('--prompt-file')+1])
         assert path.read_bytes() == body.encode()
         raise RuntimeError('command checked')

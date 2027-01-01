@@ -1,0 +1,182 @@
+{
+  "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+  "op": "attention",
+  "operation_interface": "attention.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window.v1",
+  "variant": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "q_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp16",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp16",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "q_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "q_tokens",
+    "past_tokens",
+    "cache_capacity",
+    "head_dim",
+    "aligned_head_dim",
+    "window"
+  ],
+  "params": [],
+  "impl": {
+    "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+    "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int window);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "cast": "const uint16_t *",
+        "source": "activation:k_cache",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "cast": "const uint16_t *",
+        "source": "activation:v_cache",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "output",
+        "cast": "float *",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "q_tokens",
+        "source": "dim:q_tokens"
+      },
+      {
+        "name": "past_tokens",
+        "source": "dim:past_tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:cache_capacity"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "window",
+        "source": "dim:window"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_leaf_replay.py"
+    ],
+    "oracle": "Independent NumPy reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window]"
+  }
+}

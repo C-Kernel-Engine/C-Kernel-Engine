@@ -1,0 +1,128 @@
+{
+  "id": "ck_q4_vnni_x8_decode",
+  "op": "gemm",
+  "operation_interface": "gemm.ck_q4_vnni_x8_decode.v1",
+  "variant": "ck_q4_vnni_x8_decode",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_q4_vnni_x8_decode",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "u8",
+    "activation": "q8_k",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "q8_k",
+      "shape": [
+        "k"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weights",
+      "dtype": "u8",
+      "shape": [
+        "(n + 7) / 8",
+        "k / 256",
+        "1192"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n",
+    "k"
+  ],
+  "params": [],
+  "impl": {
+    "replay_target": "avx_vnni",
+    "function": "ck_q4_vnni_x8_decode",
+    "c_declaration": "void ck_q4_vnni_x8_decode(const void *input, const void *weights, float *out, int n, int k);",
+    "sources": [
+      "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "cast": "const void *",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "weights",
+        "cast": "const void *",
+        "source": "weight:weights",
+        "ports": [
+          "weight:weights"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      },
+      {
+        "name": "k",
+        "source": "dim:k"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_tiles_leaf_replay.py"
+    ],
+    "oracle": "Independent NumPy reference in tests/test_v8_tiles_leaf_replay.py::test_tiles_leaf[ck_q4_vnni_x8_decode]"
+  }
+}

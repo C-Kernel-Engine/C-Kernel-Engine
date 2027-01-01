@@ -92,6 +92,21 @@ void ck_unload_manifest_map(ck_manifest_map_t *manifest);
  */
 ck_weight_info_t *ck_get_weight_info(ck_manifest_map_t *manifest, const char *name);
 
+/* Price padded Q4 panels before taking ownership. Zero rejects invalid or
+ * unrepresentable geometry. Each lane holds 149 bytes per 256 weights. */
+static inline size_t ck_model_q4_panel_bytes(int64_t rows, int64_t width,
+                                             int64_t experts, unsigned lanes,
+                                             unsigned copies)
+{
+    if (rows <= 0 || width <= 0 || experts <= 0 || width > INT32_MAX ||
+        rows > INT32_MAX / experts || width % 256 ||
+        (lanes != 8 && lanes != 16) || (copies != 1 && copies != 2)) return 0;
+    const size_t padded = ((size_t)(rows * experts) + lanes - 1) / lanes * lanes;
+    const size_t blocks = (size_t)width / 256;
+    if (padded > SIZE_MAX / blocks / 149 / copies) return 0;
+    return padded * blocks * 149 * copies;
+}
+
 /* Bound optional prepared-weight memory by current host/cgroup headroom. */
 size_t ck_model_preparation_budget(size_t map_max_bytes,
                                    size_t min_remaining_memory_bytes);

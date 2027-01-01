@@ -2354,6 +2354,16 @@ static void ck_audio_conformer_relative_attention_f32_row_range(
     }
 }
 
+/* Every row traverses the same number of keys. Assign contiguous rows so
+ * each active worker owns a nonempty range even on a busy shared host. */
+static void ck_audio_conformer_relative_attention_worker(int ith, int nth, void *opaque)
+{
+    const ck_audio_conformer_relative_attention_f32_args_t *args = opaque;
+    const int64_t rows = (int64_t)args->heads * args->frames;
+    ck_audio_conformer_relative_attention_f32_row_range(
+        (int)(rows * ith / nth), (int)(rows * (ith + 1) / nth), opaque);
+}
+
 int audio_conformer_relative_attention_f32(
     const float *query,
     const float *key,
@@ -2410,9 +2420,8 @@ int audio_conformer_relative_attention_f32(
     if ((size_t)active > scratch_slots) active = (int)scratch_slots;
     if (active > rows) active = rows;
     if (pool != NULL && active > 1) {
-        ck_threadpool_parallel_for_n(
-            pool, active, 0, rows, 1,
-            ck_audio_conformer_relative_attention_f32_row_range, &args);
+        ck_threadpool_dispatch_n(
+            pool, active, ck_audio_conformer_relative_attention_worker, &args);
     } else {
         ck_audio_conformer_relative_attention_f32_row_range(0, rows, &args);
     }
