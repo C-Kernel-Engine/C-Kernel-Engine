@@ -66,6 +66,22 @@ class V8NativeSamplerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid greedy logits"):
             greedy_replay(self.library, [float("nan"), 0], 1, advance)
 
+    def test_resumable_trace_limits_and_stop(self):
+        from benchmarks.native_feedback import GreedyTrace
+        trace = GreedyTrace(self.library, 3, {2})
+        self.assertEqual(trace.advance([1, 1, 0]), 0)
+        with self.assertRaisesRegex(ValueError, "vocabulary"):
+            trace.advance([1])
+        with self.assertRaisesRegex(ValueError, "invalid greedy logits"):
+            trace.advance([1, float("inf"), 2])
+        self.assertIsNone(trace.advance([0, 0, 2]))
+        with self.assertRaises(ValueError):
+            trace.advance([0, 1, 0])
+        self.assertEqual(trace.result(), [0, 2])
+        one = GreedyTrace(self.library, 1)
+        self.assertIsNone(one.advance([0, 2]))
+        self.assertEqual(one.result(), [1])
+
     def _sample(
         self,
         logits: list[float],
