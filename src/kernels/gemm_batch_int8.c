@@ -34,10 +34,23 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
 #include <math.h>
 #include "ckernel_quant.h"
+#ifdef CK_Q8_SERIAL_PROFILE_V1
+#include "ck_threadpool.h"
+#endif
+#if defined(CK_EXPERIMENT_Q8_BLOCK16) && CK_EXPERIMENT_Q8_BLOCK16 && \
+    defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__F16C__)
+#include "q8_block16.h"
+extern int ck_strict_parity_enabled(void);
+#define CK_HAVE_Q8_BLOCK16 1
+#elif defined(CK_EXPERIMENT_Q8_BLOCK16) && CK_EXPERIMENT_Q8_BLOCK16
+#error "Q8 block16 requires AVX-512 VNNI, AVX-512 BW and F16C"
+#endif
 
 /* SIMD headers */
 #if defined(__AVX512F__) || defined(__AVX2__) || defined(__AVX__) || defined(__SSE4_1__)
@@ -516,8 +529,11 @@ void gemm_nt_q8_0_q8_0(
     float *C,
     int M, int N, int K)
 {
-#ifdef CK_Q8_SERIAL_PANEL_ENABLED
-    if (!bias && ck_q8_try_serial_panel(A, B, C, M, N, K)) return;
+#ifdef CK_HAVE_Q8_BLOCK16
+    /* Only the explicitly relaxed build may change the accumulation order. */
+    const char *block16 = M >= 8 ? getenv("CK_Q8_BLOCK16") : NULL;
+    if (block16 && strcmp(block16, "1") == 0 && !ck_strict_parity_enabled() && !getenv("CK_DEBUG_Q8_0_Q8_0_REF") &&
+        ck_q8_block16(A, B, bias, C, M, N, K)) return;
 #endif
     /* First compute GEMM */
 #if defined(__AVX2__)
@@ -529,7 +545,20 @@ void gemm_nt_q8_0_q8_0(
      * row to the certified x4 provider, which also uses VNNI instructions when
      * they are available while preserving the declared reduction order.
      */
-    gemm_nt_q8_0_q8_0_avx2(A, B, C, M, N, K);
+#ifdef CK_Q8_SERIAL_PANEL_ENABLED
+    /* Use the same bias epilogue as x4, after the ordered lane reduction. */
+    if (M >= 16 && !getenv("CK_DISABLE_Q8_SERIAL_PANEL") &&
+#ifdef CK_Q8_SERIAL_PROFILE_V1
+        ck_q8_serial_profile_v1(M, N, K, ck_threadpool_n_threads(ck_threadpool_global()), bias != NULL) &&
+#endif
+        ck_q8_try_serial_panel(A, B, C, M, N, K)) {
+        if (getenv("CK_TRACE_Q8_SERIAL_PANEL"))
+            fprintf(stderr, "q8_panel %d %d %d %d\n", M, N, K, bias != NULL);
+    } else
+#endif
+    {
+        gemm_nt_q8_0_q8_0_avx2(A, B, C, M, N, K);
+    }
 #elif defined(__AVX__)
     gemm_nt_q8_0_q8_0_avx(A, B, C, M, N, K);
 #else
