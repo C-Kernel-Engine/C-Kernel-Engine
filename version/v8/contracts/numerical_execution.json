@@ -6309,6 +6309,17 @@
       "position_transform": null,
       "description": "Exact checked copy of a nonempty contiguous int32 span into disjoint caller-owned storage. Validates offsets, capacities and overlap before writes; preserves untouched destination elements. Inference only."
     },
+    "l2_rows_fp64_norm_epsilon_1e_minus_12_f32_v1": {
+      "operator_family": "l2_normalize_rows_f32",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "none", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "ascending_channel_fp64_sum_of_squares_sqrt_clamp_divide_then_fp32_store"},
+      "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "reduction_finalize", "output_divide", "output_store"]},
+      "reduction": {"kind": "sum", "order": "ascending_index", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "FP64 sum of squares in channel order. Divide by max(norm, 1e-12), then round to FP32."
+    },
     "token_span_mean_fp64_accumulation_f32_output": {
       "operator_family": "token_span_mean_checked",
       "status": "validated",
@@ -6330,6 +6341,17 @@
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Checked final valid row copy. Externally supplied span must equal [valid_tokens-1, valid_tokens); wrong but in-bounds spans reject before writes."
+    },
+    "prefix_mask_right_padded_i32_v1": {
+      "operator_family": "prefix_mask_ranges_i32",
+      "status": "validated",
+      "storage": {"input": "int32", "weight": "none", "output": "int32"},
+      "compute": {"input": "int32", "weight": "none", "accumulator": "int32", "contraction": "disabled", "evaluation_order": "validate_prefix_then_emit_per_query_ranges_and_per_sequence_spans"},
+      "rounding": {"mode": "none", "points": ["input_load", "output_store"]},
+      "reduction": {"kind": "none", "order": "none", "partial_accumulator": "none", "merge_order": "none"},
+      "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Right-padded binary prefix per sequence. Reject empty rows. Half-open key ranges and mean or first-token spans."
     },
     "expand_group_row_indices_checked_exact_i32": {
       "operator_family": "expand_group_row_indices_checked",
