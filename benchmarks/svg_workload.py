@@ -43,6 +43,9 @@ def run(a):
                context=a.context, workers=workers, cli=ledger.fingerprint(a.ck_cli),
                files={f: ledger.fingerprint(d/f) for f in ('libmodel.so', 'weights.bump',
                       'weights_manifest.map', 'libckernel_engine.so', 'libckernel_tokenizer.so')})
+    if getattr(a, 'feedback_trial', None):
+        from benchmarks.svg_feedback import feedback
+        task['text'] = feedback(text, ctx, a.feedback_trial)
     env = dict(os.environ, LD_LIBRARY_PATH=str(d), CK_NUM_THREADS=str(workers),
                OMP_NUM_THREADS=str(workers))
     opts = argparse.Namespace(ck_cli=a.ck_cli.resolve(), quality_timeout=a.timeout,
@@ -59,7 +62,8 @@ def run(a):
                     raw=ledger.fingerprint(row['raw_output_path']), trace=ledger.fingerprint(row['trace_path']))
     from benchmarks.score_svg_workload import score
     evidence['assessment'] = score(Path(row['raw_output_path']).read_text(), a.task, a.out/'preview.png')
-    key = ledger.save(a.model, 'svg_generation', ctx, samples, evidence)
+    phase = 'svg_feedback' if ctx.get('feedback_parent') else 'svg_generation'
+    key = ledger.save(a.model, phase, ctx, samples, evidence)
     (a.out/'trial.id').write_text(key+'\n')
     print(json.dumps(dict(id=key, timing=row['timing'], status=row['status'], stop=trace['stop_reason'])))
 
@@ -72,6 +76,7 @@ if __name__ == '__main__':
     p.add_argument('--task', choices=CATALOG, default='rope_simd')
     p.add_argument('--corpus', type=Path, default=TASKS)
     p.add_argument('--context', required=True, type=int)
+    p.add_argument('--feedback-trial', help='retry from a matching direct SQLite trial ID')
     p.add_argument('--limit', required=True, type=int)
     p.add_argument('--timeout', type=int, default=43200)
     a = p.parse_args()

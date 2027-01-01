@@ -108,7 +108,7 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT / "build/q4-plan.json")
     parser.add_argument("--header", type=Path)
     parser.add_argument("--probe-decode", action="store_true",
-                        help="also test reusing prepared x16 weights in repacked GEMV")
+                        help="also test reusing prepared x16 or x8 weights in repacked GEMV")
     parser.add_argument("--family", choices=list(SHAPES), action="append")
     parser.add_argument("--tokens", type=int, default=32)
     parser.add_argument("--workers", type=int, default=16)

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1590,
+      "total": 1593,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -37,7 +37,7 @@
         "argmax_last_row_checked": 1,
         "argmax_values_bf16_checked": 1,
         "assistant_layer_scale": 1,
-        "attention": 83,
+        "attention": 85,
         "attention_additive_bias_f32_checked": 1,
         "attention_backward_causal_head_major_gqa_bf16": 1,
         "attention_causal_bounded": 1,
@@ -248,7 +248,7 @@
         "gelu_erf": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
-        "gemm": 142,
+        "gemm": 143,
         "gemm_backward": 1,
         "gemm_backward_bf16_mixed": 1,
         "gemm_backward_input_accum64_f32": 1,
@@ -21493,6 +21493,190 @@
       },
       "name": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule",
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule.json"
+    },
+    {
+      "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+      "op": "attention",
+      "operation_interface": "attention.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window.v1",
+      "variant": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "q_tokens",
+        "past_tokens",
+        "cache_capacity",
+        "head_dim",
+        "aligned_head_dim",
+        "window"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+        "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int window);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "q_tokens",
+            "source": "dim:q_tokens"
+          },
+          {
+            "name": "past_tokens",
+            "source": "dim:past_tokens"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "window",
+            "source": "dim:window"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_attention_leaf_replay.py"
+        ],
+        "oracle": "Independent NumPy reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window]"
+      },
+      "name": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window",
+      "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window.json"
     },
     {
       "tests": {
@@ -72366,6 +72550,180 @@
       "_source_file": "ck_attention_bf16_pytorch_gqa_available.json"
     },
     {
+      "id": "ck_attention_decode_f16kv_fp32_partitioned",
+      "op": "attention",
+      "operation_interface": "attention.ck_attention_decode_f16kv_fp32_partitioned.v1",
+      "variant": "ck_attention_decode_f16kv_fp32_partitioned",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_attention_decode_f16kv_fp32_partitioned",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "fp32",
+          "shape": [
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "keys",
+          "dtype": "fp32",
+          "shape": [
+            "kv_heads",
+            "stride",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "FP16-rounded values in FP32 storage, live suffix first"
+        },
+        {
+          "name": "values",
+          "dtype": "fp32",
+          "shape": [
+            "kv_heads",
+            "stride",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "FP16-rounded values in FP32 storage, live suffix first"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "heads",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "heads",
+        "kv_heads",
+        "live",
+        "stride",
+        "dim",
+        "total"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_attention_decode_f16kv_fp32_partitioned",
+        "c_declaration": "int ck_attention_decode_f16kv_fp32_partitioned(const float *query, const float *keys, const float *values, float *out, int heads, int kv_heads, int live, int stride, int dim, int total);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "cast": "const float *",
+            "source": "activation:query",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "keys",
+            "cast": "const float *",
+            "source": "activation:keys",
+            "ports": [
+              "input:keys"
+            ]
+          },
+          {
+            "name": "values",
+            "cast": "const float *",
+            "source": "activation:values",
+            "ports": [
+              "input:values"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "kv_heads",
+            "source": "dim:kv_heads"
+          },
+          {
+            "name": "live",
+            "source": "dim:live"
+          },
+          {
+            "name": "stride",
+            "source": "dim:stride"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "total",
+            "source": "dim:total"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_attention_leaf_replay.py"
+        ],
+        "oracle": "Independent NumPy reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[ck_attention_decode_f16kv_fp32_partitioned]"
+      },
+      "name": "ck_attention_decode_f16kv_fp32_partitioned",
+      "_source_file": "ck_attention_decode_f16kv_fp32_partitioned.json"
+    },
+    {
       "id": "ck_attention_full_ggml_graph_oracle_multihead",
       "op": "attention_oracle",
       "operation_interface": "attention_oracle.ck_attention_full_ggml_graph_oracle_multihead.v1",
@@ -76723,6 +77081,136 @@
       },
       "name": "ck_q4_vnni_panel16",
       "_source_file": "ck_q4_vnni_panel16.json"
+    },
+    {
+      "id": "ck_q4_vnni_x8_decode",
+      "op": "gemm",
+      "operation_interface": "gemm.ck_q4_vnni_x8_decode.v1",
+      "variant": "ck_q4_vnni_x8_decode",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q4_vnni_x8_decode",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "u8",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weights",
+          "dtype": "u8",
+          "shape": [
+            "(n + 7) / 8",
+            "k / 256",
+            "1192"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n",
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "replay_target": "avx_vnni",
+        "function": "ck_q4_vnni_x8_decode",
+        "c_declaration": "void ck_q4_vnni_x8_decode(const void *input, const void *weights, float *out, int n, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const void *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "const void *",
+            "source": "weight:weights",
+            "ports": [
+              "weight:weights"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_tiles_leaf_replay.py"
+        ],
+        "oracle": "Independent NumPy reference in tests/test_v8_tiles_leaf_replay.py::test_tiles_leaf[ck_q4_vnni_x8_decode]"
+      },
+      "name": "ck_q4_vnni_x8_decode",
+      "_source_file": "ck_q4_vnni_x8_decode.json"
     },
     {
       "id": "ck_q4k_packed_vnni_x16_available",

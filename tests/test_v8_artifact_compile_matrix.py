@@ -42,6 +42,54 @@ CASES = (
 )
 
 
+def assert_mixed_bindings(manifest, operations):
+    """Each packed tensor must reach both phases with its own storage contract."""
+    entries = manifest["entries"]
+    base = min(e["file_offset"] for e in entries)
+    assert len({e["name"] for e in entries}) == len(entries)
+    packed = {e["name"]: (e["dtype"], e["size"], e["file_offset"] - base) for e in entries
+              if e["dtype"].startswith(("q", "iq"))}
+    formats = {kind for kind, _, _ in packed.values()}
+    assert "q4_k" in formats and len(formats) > 1, formats
+    seen = set()
+    for op in operations:
+        for weight in op.get("weights", {}).values():
+            name = weight["name"]
+            if name in packed or weight["dtype"].startswith(("q", "iq")):
+                assert name in packed, (op["kernel"], name)
+                bound = weight["dtype"], weight["size"], weight["bump_offset"]
+                assert bound == packed[name], (op["kernel"], name, bound, packed[name])
+                seen.add(name)
+    assert seen == packed.keys(), sorted(packed.keys() - seen)
+
+
+def test_provisioned_mixed_bindings():
+    location = os.environ.get("CK_Q4_K_M_RUN")
+    if not location:
+        pytest.skip("set CK_Q4_K_M_RUN to a converted Q4_K_M directory")
+    root = Path(location)
+    manifest = json.loads((root / "weights_manifest.json").read_text())
+    for mode in ("prefill", "decode"):
+        lowered = json.loads((root / f"lowered_{mode}.json").read_text())
+        assert lowered["mode"] == mode
+        assert_mixed_bindings(manifest, lowered["operations"])
+
+
+def test_mixed_binding_faults():
+    manifest = {"entries": [
+        dict(name="a", dtype="q4_k", size=144, file_offset=200),
+        dict(name="b", dtype="q6_k", size=210, file_offset=344),
+    ]}
+    a = dict(name="a", dtype="q4_k", size=144, bump_offset=0)
+    b = dict(name="b", dtype="q6_k", size=210, bump_offset=144)
+    for fault in (None, dict(b, dtype="q4_k"), dict(b, size=144), dict(b, bump_offset=0)):
+        weights = {"a": a}
+        if fault:
+            weights["b"] = fault
+        with pytest.raises(AssertionError):
+            assert_mixed_bindings(manifest, [dict(kernel="test", weights=weights)])
+
+
 def _load_ck_run_v8():
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))

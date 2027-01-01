@@ -1,0 +1,172 @@
+{
+  "id": "ck_attention_decode_f16kv_fp32_partitioned",
+  "op": "attention",
+  "operation_interface": "attention.ck_attention_decode_f16kv_fp32_partitioned.v1",
+  "variant": "ck_attention_decode_f16kv_fp32_partitioned",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_attention_decode_f16kv_fp32_partitioned",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "query",
+      "dtype": "fp32",
+      "shape": [
+        "heads",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "keys",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "stride",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "FP16-rounded values in FP32 storage, live suffix first"
+    },
+    {
+      "name": "values",
+      "dtype": "fp32",
+      "shape": [
+        "kv_heads",
+        "stride",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "FP16-rounded values in FP32 storage, live suffix first"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "heads",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "heads",
+    "kv_heads",
+    "live",
+    "stride",
+    "dim",
+    "total"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_attention_decode_f16kv_fp32_partitioned",
+    "c_declaration": "int ck_attention_decode_f16kv_fp32_partitioned(const float *query, const float *keys, const float *values, float *out, int heads, int kv_heads, int live, int stride, int dim, int total);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "query",
+        "cast": "const float *",
+        "source": "activation:query",
+        "ports": [
+          "input:query"
+        ]
+      },
+      {
+        "name": "keys",
+        "cast": "const float *",
+        "source": "activation:keys",
+        "ports": [
+          "input:keys"
+        ]
+      },
+      {
+        "name": "values",
+        "cast": "const float *",
+        "source": "activation:values",
+        "ports": [
+          "input:values"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "heads",
+        "source": "dim:heads"
+      },
+      {
+        "name": "kv_heads",
+        "source": "dim:kv_heads"
+      },
+      {
+        "name": "live",
+        "source": "dim:live"
+      },
+      {
+        "name": "stride",
+        "source": "dim:stride"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "total",
+        "source": "dim:total"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_attention_leaf_replay.py"
+    ],
+    "oracle": "Independent NumPy reference in tests/test_v8_attention_leaf_replay.py::test_attention_leaf[ck_attention_decode_f16kv_fp32_partitioned]"
+  }
+}
