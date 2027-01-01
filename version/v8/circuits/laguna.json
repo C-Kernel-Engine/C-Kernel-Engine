@@ -225,8 +225,8 @@
       "operation_interface": "attn_gate_softplus_mul.fp32.v1",
       "template_ops": ["attn_gate_softplus_mul"],
       "phases": {
-        "prefill": {"contract_id": "attention_gate_softplus_head_scalar_fp32_output", "validation": "observed", "evidence": "Real Laguna artifact shape and isolated softplus broadcast test."},
-        "decode": {"contract_id": "attention_gate_softplus_head_scalar_fp32_output", "validation": "observed", "evidence": "Real Laguna artifact shape and isolated softplus broadcast test."}
+        "prefill": {"contract_id": "attention_gate_softplus_head_scalar_fp32_output", "validation": "validated", "evidence": "Real Laguna artifact shape and isolated softplus broadcast test."},
+        "decode": {"contract_id": "attention_gate_softplus_head_scalar_fp32_output", "validation": "validated", "evidence": "Real Laguna artifact shape and isolated softplus broadcast test."}
       },
       "checkpoint": {"id": "decoder.layer.{layer}.attention_gate.output", "producer": "attn_gate_softplus_mul", "logical_layout": "token_head_channel", "axis_names": ["token", "head", "channel"]}
     }

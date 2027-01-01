@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.mochi_attention_reference import additive_attention, scaled_attention
 from tests.replay_mochi_v8 import buckets, schedule, time_features
 from version.v8.scripts.build_mochi_v8 import decoder, denoiser, text_encoder
 
@@ -98,13 +99,11 @@ def conditioning_examples():
     )
     bias = rng.normal(size=(4, 4, 2))
     q, k, v = (a.reshape(4, 2, 3) for a in (x, y, z))
-    logits = np.einsum("ihd,jhd->ijh", q, k) + bias
-    p = np.exp(logits - logits.max(1, keepdims=True))
     yield (
         "attention_additive_bias",
         [q, k, v, bias],
         [4, 2, 3],
-        np.einsum("ijh,jhd->ihd", p / p.sum(1, keepdims=True), v),
+        additive_attention(q, k, v, bias),
     )
 
 
@@ -365,6 +364,18 @@ def test_compact_projection(tmp_path):
     weight = rng.normal(size=(71, 63)).astype(np.float32)
     packed = (weight.view(np.uint32) >> 16).astype(np.uint16)
     expanded = (packed.astype(np.uint32) << 16).view(np.float32)
+    # Distinguish ascending FP64 accumulation from FP32 and from a
+    # reassociated FP64 sum. Both rows use exactly representable BF16 weights.
+    x[0, :], x[1, :] = 0, 0
+    x[0, :3] = [2**25, 1, -(2**25)]
+    x[1, :3] = [2**55, 1, -(2**55)]
+    expanded[0, :3] = 1
+    packed[0, :3] = 0x3f80
+    bias[0] = 0
+    reference = np.broadcast_to(bias, (5, 71)).astype(np.float64)
+    for k in range(x.shape[1]):
+        reference += x[:, k, None].astype(np.float64) * expanded[None, :, k].astype(np.float64)
+    np.testing.assert_array_equal(reference[:2, 0], [1, 0])
     results = []
     for compact in (False, True):
         g = Circuit("projection", 63, 1, 63, 5)
@@ -380,8 +391,9 @@ def test_compact_projection(tmp_path):
         assert run(arena, len(arena)) == 0
         results.append(view(g.output).flatten())
     np.testing.assert_array_equal(*results)
+    np.testing.assert_array_equal(results[1], reference.astype("f4").ravel())
     np.testing.assert_allclose(
-        results[1], (x @ expanded.T + bias).ravel(), atol=1e-5, rtol=2e-6
+        results[1].reshape(5, 71)[2:], x[2:] @ expanded.T + bias, atol=1e-5, rtol=2e-6
     )
 
 
@@ -556,10 +568,7 @@ def test_video_sgemm_attention(tmp_path, lp64_blas):
     for name, value in zip("qkv", (q, k, v), strict=True):
         view(name)[:] = value.ravel()
     assert run(arena, len(arena)) == 0
-    logits = np.einsum("qhd,khd->hqk", q, k, dtype=np.float64) / 4
-    probs = np.exp(logits - logits.max(axis=-1, keepdims=True))
-    probs /= probs.sum(axis=-1, keepdims=True)
-    expected = np.einsum("hqk,khd->qhd", probs, v)
+    expected = scaled_attention(q, k, v)
     np.testing.assert_allclose(view(g.output), expected.ravel(), atol=1e-6, rtol=1e-6)
 
 

@@ -1450,7 +1450,7 @@
     },
     "audio_istft_complex_window_bf16_fold": {
       "operator_family": "audio_istft_mag_phase",
-      "status": "observed",
+      "status": "validated",
       "storage": {
         "input": "fp32",
         "weight": "none",
@@ -1948,7 +1948,7 @@
     },
     "rwkv7_time_mix_shifts_fp32": {
       "operator_family": "rwkv7_time_mix_shifts",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
@@ -1959,29 +1959,29 @@
     },
     "rwkv7_lora_gates_fp32": {
       "operator_family": "rwkv7_lora_gates",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
       "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp32", "merge_order": "none"},
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
-      "description": "RWKV-7 unfused FP32 LoRA chains w_log/a/g. Observed vs torch e2e; promotion to validated pending oracle entry."
+      "description": "RWKV-7 unfused FP32 LoRA chains w_log/a/g. Generated phase calls compared against PyTorch."
     },
     "rwkv7_vgate_vmix_fp32": {
       "operator_family": "rwkv7_vgate_vmix",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
       "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp32", "merge_order": "none"},
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
-      "description": "RWKV-7 value-residual gate and mix. Layer 0 produce path (optional ports omitted, NULL-bound in lowering); layer>0 consume path. Observed; promotion pending."
+      "description": "RWKV-7 value-residual gate and mix. Layer 0 produce path (optional ports omitted, NULL-bound in lowering); layer>0 consume path. Generated prefill and decode provider comparisons."
     },
     "rwkv7_kk_factor_fp32": {
       "operator_family": "rwkv7_kk_factor",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
@@ -1992,18 +1992,18 @@
     },
     "rwkv7_norm_kk_fp32": {
       "operator_family": "rwkv7_norm_kk",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_head_row_column"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
       "reduction": {"kind": "normalization", "order": "ascending_k", "partial_accumulator": "fp32", "merge_order": "none"},
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
-      "description": "RWKV-7 per-head L2 normalize of kk, divisor max(norm,1e-12); kk=0 stays zero. Observed; promotion pending."
+      "description": "RWKV-7 per-head L2 normalize of kk, divisor max(norm,1e-12); kk=0 stays zero. Generated prefill and decode provider comparisons."
     },
     "rwkv7_scale_k_fp32": {
       "operator_family": "rwkv7_scale_k",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
@@ -2014,7 +2014,7 @@
     },
     "rwkv7_channelmix_decode_bf16": {
       "operator_family": "rwkv7_channelmix_decode",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
@@ -2025,14 +2025,14 @@
     },
     "rwkv7_channelmix_decode_fp32": {
       "operator_family": "rwkv7_channelmix_decode",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
       "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32", "contraction": "enabled", "evaluation_order": "serial_channel_ascending"},
       "rounding": {"mode": "rne", "points": ["input_load", "reduction_update", "output_store"]},
       "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp32", "merge_order": "none"},
       "threading": {"work_partition": "serial", "split_strategy": "serial", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
-      "description": "RWKV-7 squared-ReLU feedforward decode step with caller scratch; shift_out or out may alias x. Observed full-block wiring parity; boundary dims pending."
+      "description": "RWKV-7 squared-ReLU feedforward decode step with caller scratch; shift_out or out may alias x. Generated calls compared with PyTorch at widths 1, 17, 64 and 65."
     },
     "audio_conv1d_checked_scalar_fma_fp32": {
       "operator_family": "audio_conv1d",
@@ -2619,6 +2619,44 @@
       "threading": {"work_partition": "independent_rows", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Full unmasked attention with online 512-key tiles and BF16 narrowing of unnormalized exponentials only in the value numerator, compared with the PyTorch 2.6 CPU flash path. Does not claim an identical reduction backend."
+    },
+    "bf16_expand_fp32_scalar_fp64_accumulation": {
+      "operator_family": "linear_rows_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "bf16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "expand_bf16_weights_exactly_then_fp64_bias_first_ascending_channels_then_fp32_staged_commit"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Exact BF16 expansion followed by checked linear rows. The bias seeds a serial FP64 sum. Independent rows and channels may vectorize. The caller receives staged FP32 output only on success."
     },
     "linear_rows_checked_f32_scalar_fp64_accumulation": {
       "operator_family": "linear_rows_checked",
@@ -6757,7 +6795,7 @@
     },
     "nvfp4_q8_0_routed_swiglu_fp32": {
       "operator_family": "moe_swiglu_expert",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "nvfp4", "output": "fp32"},
       "compute": {
         "input": "int8",
@@ -6774,7 +6812,7 @@
     },
     "nvfp4_q8_0_shared_swiglu_fp32": {
       "operator_family": "moe_shared_swiglu",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "nvfp4", "output": "fp32"},
       "compute": {
         "input": "int8",
@@ -6833,7 +6871,7 @@
     },
     "attention_gate_softplus_head_scalar_fp32_output": {
       "operator_family": "attention_gate",
-      "status": "observed",
+      "status": "validated",
       "storage": {"input": "fp32", "weight": "none", "output": "fp32"},
       "compute": {
         "input": "fp32",

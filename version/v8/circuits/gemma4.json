@@ -194,7 +194,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_flash_auto_qtile64_regular_tail_noscale"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Gemma4 uses unit-scale attention and persistent FP16 K/V across multimodal prefill segments."
         },
         "decode": {
@@ -205,7 +205,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_regular_fp32_noscale"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Gemma4 decode retains unit-scale attention over the persistent FP16 cache."
         }
       }
@@ -223,7 +223,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_flash_auto_qtile64_regular_tail_noscale"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Gemma4 sliding prefill uses the layer-declared live range of the persistent FP16 cache."
         },
         "decode": {
@@ -234,7 +234,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_regular_fp32_noscale"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Gemma4 sliding decode uses the layer-declared live cache range with unit attention scale."
         }
       }

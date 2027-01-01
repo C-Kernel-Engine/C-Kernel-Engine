@@ -28,9 +28,9 @@ class _Consumers:
 
     def observe(self, event, args):
         if event == "cke.training.certified" and self.builds is not None:
-            providers, identity = args
+            providers, identity, edges = args
             self.builds[identity] = dict(circuit="native_training", entry="ck_train_step_ex",
-                                         phase="training", build=identity, providers=providers)
+                                         phase="training", build=identity, providers=providers, gradient_edges=edges)
         if event in ("cke.checked_bundle.loaded", "cke.init.replayed", "cke.attention.replayed", "cke.cross.replayed") and self.builds is not None:
             from version.v8.scripts.lowered_consumers_v8 import summarize
             graph, plan, providers, identity = args
