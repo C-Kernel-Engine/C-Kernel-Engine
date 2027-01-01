@@ -896,6 +896,42 @@ def q8_column_header(routes):
         'ck_q8_wide_v1', 'ck_q8_octets_v1')
 
 
+def serving_window(streams):
+    """Use common client clocks for aggregate rates and native clocks per stream.
+
+    Prompt delivery includes first-token latency. It is an observable proxy,
+    never a pure kernel prefill rate. Count only deltas after the first for
+    steady streaming. Reject disjoint streams, dropped deltas and cache hits.
+    """
+    if not streams:
+        raise ValueError("empty serving window")
+    users = []
+    for s in streams:
+        start, first, last, end = (s[k] for k in ("start", "first", "last", "end"))
+        perf, usage = s["performance"], s["usage"]
+        prompt, output = usage["input_tokens"], usage["output_tokens"]
+        if (not all(isfinite(t) for t in (start, first, last, end)) or
+                not start < first < last <= end or prompt <= 0 or output < 2 or
+                s["events"] != output or usage["input_tokens_details"]["cached_tokens"] != 0 or
+                not all(isfinite(perf[k]) and perf[k] > 0 for k in ("prefill_ms", "decode_ms"))):
+            raise ValueError("need timed, uncached streams with one delta per output token")
+        if len(streams) > 1 and perf["shared_decode_steps"] <= 0:
+            raise ValueError("no shared execution")
+        users.append(dict(prefill_tps=prompt * 1000 / perf["prefill_ms"],
+                          decode_tps=output * 1000 / perf["decode_ms"],
+                          ttft_ms=(first - start) * 1000))
+    if max(s["first"] for s in streams) >= min(s["last"] for s in streams):
+        raise ValueError("output streams did not overlap")
+    start = min(s["start"] for s in streams)
+    output = sum(s["usage"]["output_tokens"] for s in streams)
+    return dict(users=users,
+                prompt_delivery_tps=sum(s["usage"]["input_tokens"] for s in streams) /
+                (max(s["first"] for s in streams) - start),
+                streaming_tps=(output - len(streams)) /
+                (max(s["last"] for s in streams) - min(s["first"] for s in streams)),
+                end_to_end_tps=output / (max(s["end"] for s in streams) - start))
+
+
 def routed_mapping_plan(*, layer_bytes, experts, top_k, steps, fixed_bytes,
                         byte_budget=None):
     """Bound simultaneous file mappings with one uniform per-layer LRU limit.
