@@ -347,6 +347,17 @@ int main(int argc, char **argv) {
             "g711_pcm16": (Path(os.getenv("CK_WORKER_ASR_G711", "")), "audio/wav"),
             "mp3_pcm16": (Path(os.getenv("CK_WORKER_ASR_MP3", "")), "audio/mpeg"),
         }[adapter]
+        if key == "CK_WORKER_CACHED" and not adapter:
+            engine = self.worker.parent / "runtime/model/libckernel_engine.so"
+            dynamic = subprocess.check_output(["readelf", "-dW", engine], text=True)
+            for library in ("libdnnl.so.3", "libmkl_rt.so.3", "libsleef.so.3"):
+                self.assertIn(f"[{library}]", dynamic)
+            self.assertIn("$ORIGIN/../math", dynamic)
+            override = subprocess.run(self.command("--audio", clip), cwd=self.root.parent,
+                                      env=dict(ENV, CK_MKL_LIBRARY="/tmp/foreign.so"),
+                                      capture_output=True, timeout=30)
+            self.assertNotEqual(override.returncode, 0)
+            self.assertFalse(override.stdout)
         result = json.loads(self.request(route, clip.read_bytes(), media))
         self.assertEqual((result["id"], result["stop"], result["complete"]), ("probe", "eos", True))
         text = result["text"]

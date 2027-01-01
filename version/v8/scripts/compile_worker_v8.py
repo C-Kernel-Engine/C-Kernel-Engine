@@ -433,7 +433,11 @@ def stage_math_runtime(stage, profile):
     if b"[libdnnl.so.3]" not in subprocess.check_output(["readelf", "-dW", engine]):
         raise ValueError("engine lacks required oneDNN backend")
     engine.chmod(0o644)
-    subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/../math", engine], check=True)
+    # Bind the circuit's existing attention and activation providers locally.
+    # Missing libraries must fail at load time, before the first request.
+    subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/../math",
+                    "--add-needed", "libmkl_rt.so.3", "--add-needed", "libsleef.so.3",
+                    engine], check=True)
     engine.chmod(0o444)
 
 
@@ -552,7 +556,8 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
                 (path / "audio_bindings.h").write_text(audio_header(bindings))
                 sources = "src/kernels/audio_codec.c " + INPUT_ADAPTERS[input_adapter].sources
             if profile["provider"] in SEQUENCES:
-                sources += " version/v8/src/ck_worker_sequence_v8.c"
+                sources += (" version/v8/src/ck_worker_sequence_v8.c"
+                            " version/v8/src/ck_audio_encoder_decoder_transcribe_v8.c")
             if window:
                 shutil.copyfile(window / "window.o", path / "window.o")
                 sources += " " + str(path.relative_to(ROOT) / "window.o")

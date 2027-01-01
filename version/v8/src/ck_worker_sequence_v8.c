@@ -3,7 +3,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "ck_http_v8.h"
 #include "ck_worker_audio_input_v8.h"
-#include <dlfcn.h>
+#include "ck_audio_component_v8.h"
 #include <stdio.h>
 #include <json-c/json.h>
 
@@ -18,7 +18,7 @@ struct Sequence {
 };
 
 #define LOAD(handle, type, name, ...) \
-    type (*name)(__VA_ARGS__) = dlsym(handle, "ck_model_" #name); \
+    type (*name)(__VA_ARGS__) = ck_symbol(handle, "ck_model_" #name); \
     if (!name) { fprintf(stderr, "Missing generated ABI %s\n", #name); return -1; }
 
 static int render(void *model, int32_t *ids, int count, char **out) {
@@ -213,24 +213,12 @@ static int file(Sequence *s, const char *path) {
     return rc;
 }
 
-static void *open_model(const char *root, const char *lib, const char *weights, const char *manifest) {
+static int open_model(CKComponent *component, const char *root, const char *lib, const char *weights, const char *manifest) {
     char a[PATH_MAX], b[PATH_MAX], c[PATH_MAX];
     if (snprintf(a, sizeof a, "%s/%s", root, lib) >= PATH_MAX ||
         snprintf(b, sizeof b, "%s/%s", root, weights) >= PATH_MAX ||
-        snprintf(c, sizeof c, "%s/%s", root, manifest) >= PATH_MAX) return NULL;
-    void *m = dlopen(a, RTLD_LOCAL | RTLD_NOW);
-    if (!m) { fprintf(stderr, "%s\n", dlerror()); return NULL; }
-    int (*init)(const char *, const char *) = dlsym(m, "ck_model_init_with_manifest");
-    if (init && dlsym(m, "ck_model_free") && !init(b, c)) return m;
-    dlclose(m);
-    return NULL;
-}
-
-static void close_model(void *m) {
-    if (!m) return;
-    void (*release)(void) = dlsym(m, "ck_model_free");
-    release();
-    dlclose(m);
+        snprintf(c, sizeof c, "%s/%s", root, manifest) >= PATH_MAX) return -1;
+    return ck_open_component(component, a, b, c);
 }
 
 /* Reject missing execution providers during the loader probe, before HTTP
@@ -242,15 +230,16 @@ static int probe_encoder(void *m) {
 
 static int serve(const CKWorkerPlanV8 *p, const char *root, int port, int argc, char **argv, Infer *infer) {
     Sequence s = {.plan = p, .infer = infer};
-    s.encoder = open_model(root, p->encoder_lib, p->encoder_weights, p->encoder_manifest);
-    if (!s.encoder) return 1;
+    CKComponent encoder = {0}, decoder = {0};
+    if (open_model(&encoder, root, p->encoder_lib, p->encoder_weights, p->encoder_manifest)) return 1;
+    s.encoder = encoder.handle;
     int rc = 1;
     if (p->decoder_lib) {
-        s.decoder = open_model(root, p->decoder_lib, p->decoder_weights, p->decoder_manifest);
-        if (!s.decoder) goto done;
+        if (open_model(&decoder, root, p->decoder_lib, p->decoder_weights, p->decoder_manifest)) goto done;
+        s.decoder = decoder.handle;
     }
-    s.resample = dlsym(s.encoder, p->audio_resample);
-    if (p->audio_argmax) s.argmax = dlsym(s.encoder, p->audio_argmax);
+    s.resample = ck_symbol(s.encoder, p->audio_resample);
+    if (p->audio_argmax) s.argmax = ck_symbol(s.encoder, p->audio_argmax);
     if (!s.resample || (p->audio_argmax && !s.argmax)) goto done;
     if (s.argmax && probe_encoder(s.encoder)) {
         fprintf(stderr, "No encoder workspace available for this backend\n");
@@ -268,7 +257,7 @@ static int serve(const CKWorkerPlanV8 *p, const char *root, int port, int argc, 
         }
     }
 done:
-    close_model(s.decoder); close_model(s.encoder);
+    ck_close_component(&decoder); ck_close_component(&encoder);
     return rc;
 }
 #define ENTRY(name, infer) \
@@ -283,10 +272,14 @@ int ck_worker_audio_cached(const CKWorkerPlanV8 *p, const char *root, int port, 
 #else
     return 1;
 #endif
-    char mkl[PATH_MAX], sleef[PATH_MAX];
-    if (snprintf(mkl, sizeof mkl, "%s/math/libmkl_rt.so.3", root) >= PATH_MAX ||
-        snprintf(sleef, sizeof sleef, "%s/math/libsleef.so.3", root) >= PATH_MAX ||
-        setenv("CK_MKL_LIBRARY", mkl, 1) || setenv("CK_SLEEF_LIBRARY", sleef, 1) ||
-        setenv("MKL_THREADING_LAYER", "GNU", 1)) return 1;
+    /* The compiler binds the existing backend into the engine's ELF scope.
+     * Refuse host overrides of any compiled numerical library. */
+    extern char **environ;
+    for (char **v = environ; *v; ++v) {
+        const char *eq = strchr(*v, '=');
+        if (eq && eq - *v >= 11 && !strncmp(*v, "CK_", 3) &&
+            !memcmp(eq - 8, "_LIBRARY", 8)) return 1;
+    }
+    if (setenv("MKL_THREADING_LAYER", "GNU", 1)) return 1;
     return serve(p, root, port, argc, argv, infer_cached);
 }
