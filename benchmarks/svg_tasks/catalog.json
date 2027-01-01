@@ -1,0 +1,50 @@
+{
+  "system-overview": {
+    "prompt": "prompt.txt",
+    "sha256": "3ba5df355f0d3de38957f0ef412920cf44cacdf3278a21a7d6b9f40be9401ac4",
+    "asset": "qwen38-generated-system-overview.svg",
+    "asset_sha256": "15df1242411b32a0e6b5cb89ecee112b4b31e9d425fbb05785ce70353db47a2a",
+    "task": "Using the complete reference dossier above, create a polished, information-dense standalone SVG infographic titled \"CKE Long-Context CPU Inference: Keeping Compute, Cache, DRAM, and Storage in Flow\".\n\nThe infographic must explain: generated model circuits; kernel-map provider selection; prefill versus decode; recurrent and full-attention layers; quantized Q4/Q5/Q6 weights and prepared representations; persistent thread pools; planner-owned scratch; X-Ray numerical parity; DRAM/L3/compute constraints; NVMe Memory Tetris; and weight-sharded ZIP distributed CPU execution. Show a left-to-right execution pipeline, a memory hierarchy, a recurrent/full-attention layer timeline, and a two-node ZIP reduction diagram. Clearly distinguish measured evidence from future architecture. Use a 1600 by 1100 viewBox, accessible title and description, readable labels, restrained professional colors, arrow markers, and no scripts, foreignObject, external assets, animation, or raster images. Include a compact legend and a footer saying \"Generated from a 128K-token CKE reference dossier\". Return only complete SVG markup after thinking. Ensure every opened element is closed.\n"
+  },
+  "cke-vs-llamacpp": {
+    "prompt": "queue/cke-vs-llamacpp/prompt.txt",
+    "sha256": "db79263915df42e145f0e7579a5914a95edf3bbd1a69b7ea5fc1a69dc229fc50",
+    "asset": "qwen38-generated-cke-llamacpp-128k.svg",
+    "asset_sha256": "4f958d4811a1cafaa9d4b10bc887ecdfa541582cd9c272fb29d214b044644dfa",
+    "task": "Create a complete standalone docs-ready SVG titled \"CKE and llama.cpp at 128K: Matched CPU Performance and Parity\". Permit claims only when model, quant, tokens, context, threads, and wall scope match. Show matched 128K repeated-token measurements: llama.cpp 5362.45 s/24.44 tok/s; CKE baseline 4199.72 s/31.21 tok/s; CKE FP32-pool 4067.91 s/32.22 tok/s. Separately label realistic-dossier CKE 4013.10 s/32.66 tok/s as non-matched input evidence. Explain consumed-token hashes, full-logit SHA/top-1 checks, X-Ray divergence localization, provider timing, occupancy, regression gates, and fair accelerator comparison. Use viewBox 0 0 1600 1100, accessible title/description, practical tables, and no script, foreignObject, external asset, animation, or raster image. Return complete SVG after thinking and stop naturally.\n"
+  },
+  "core-saturation-scheduling": {
+    "prompt": "queue/core-saturation-scheduling/prompt.txt",
+    "sha256": "fd6d6cc52ecb3da4706ec34c7bd3c707d828d512a7c41a0673906f331feee479",
+    "asset": "qwen38-generated-core-scheduling.svg",
+    "asset_sha256": "11d3067256e3222978b1d5f4464b73ef30c4f1994daef50d77e2d13add1e137b",
+    "task": "Create a complete standalone docs-ready SVG titled \"Sustaining 16 Zen 5 Cores: CKE Scheduling from Prefill to Decode\". Show two eight-core CCD/L3 domains, sixteen pinned cores, persistent workers, dynamic tiles, deterministic output-range reductions, barriers, and topology-weighted assignment. Contrast earlier 70-80% prefill use with improved 91-97% intervals and occasional 100%. Show the diagnostic decode snapshot: CPUs 0-7 about 66-69%, CPUs 8-15 about 91-98%, explicitly not a final causal claim. Include worker timelines, queue depth, barrier wait, tile ownership, exactness, and kernel-map topology metadata. Use viewBox 0 0 1600 1100, accessible title/description, restrained colors, and no script, foreignObject, external asset, animation, or raster image. Return complete SVG after thinking and stop naturally.\n"
+  },
+  "qwen38-cpu-optimization": {
+    "prompt": "queue/qwen38-cpu-optimization/prompt.txt",
+    "sha256": "62d1791259bdcd07e4fafab3a1f38c2d26fd5668556779ebc7f86c2177efdf65",
+    "asset": "qwen38-generated-cpu-optimization.svg",
+    "asset_sha256": "7954e1212f7fe25b1e5d16391f16db00bfa326d45b14ea411a0b3a1ddade4cc5",
+    "task": "Create a complete standalone docs-ready SVG titled \"Running Qwen3.8 27B Dense at 128K on One Ryzen CPU\". Explain the qwen38 circuit, Q4_K_M weights, prepared Q4/Q5/Q6, AVX-512/VNNI, exact FP32 alpha/beta output-range parallelism, four-row Q8_K quantization, persistent 16-thread pools, planner scratch, 4096-token chunks, attention scaling, and greedy decode. Show matched repeated-token results: CKE baseline 4199.72 s/31.21 tok/s; CKE FP32-pool 4067.91 s/32.22 tok/s; llama.cpp 5362.45 s/24.44 tok/s. Separately label realistic-dossier CKE 4013.10 s/32.66 tok/s as a different input, not a matched comparison. Include parity hashes, utilization, decode imbalance, and future work. Use viewBox 0 0 1600 1100, accessible title/description, practical typography, and no script, foreignObject, external asset, animation, or raster image. Return complete SVG after thinking and stop naturally.\n"
+  },
+  "rope-long-context": {
+    "prompt": "queue/rope-long-context/prompt.txt",
+    "sha256": "ee400fc6a4a9eeac392db860a9c4771ba6d9b2c16d14625b16be8b59faca51f0",
+    "asset": "qwen38-generated-rope-128k.svg",
+    "asset_sha256": "a692ea875c0dddbead9522e8be98dbf5dd3e171f587c33ba03242031c8bea4db",
+    "task": "Create a complete standalone docs-ready SVG titled \"RoPE at 128K: Position Across Recurrent and Full-Attention Layers\". Explain rotary dimension versus head dimension, theta, Q/K rotation, four KV heads shared by twenty-four query heads, chunked-prefill position continuity, recurrent layers versus every-fourth full-attention layer, KV-cache addressing, numerical contracts, and X-Ray validation. Include an equation panel, head-layout panel, 0-to-128K timeline, and failures for off-by-one, segment reset, wrong stride, and incompatible providers. Use viewBox 0 0 1600 1100, accessible title/description, readable labels, restrained colors, arrows, and no script, foreignObject, external asset, animation, or raster image. Distinguish measured behavior from future work. Return complete SVG markup after thinking and then stop naturally.\n"
+  },
+  "theory-of-constraints": {
+    "prompt": "queue/theory-of-constraints/prompt.txt",
+    "sha256": "6a24d8fff8978cd0d821220947da70c893c328286a68b9eb0f0b9eb223a05436",
+    "asset": "qwen38-generated-constraint-flow.svg",
+    "asset_sha256": "c376811abd8b6343d93de8384abc22572100e4d8d2017321bb4874a42f92adb7",
+    "task": "Create a complete standalone docs-ready SVG titled \"Theory of Constraints for CPU AI: Compute, Cache, DRAM, and NVMe in Flow\". Show wall time as serial work plus max(overlapped compute,memory) plus exposed stalls. Diagram compact quant weights, prepared representations, L3 prefetch, SIMD unpack/dot products, persistent workers, barriers, planner scratch, and NVMe Memory Tetris. Contrast stop-and-go with balanced flow. Include measured evidence: about 56 GB/s DRAM ceiling, workloads below it, 93-97% prefill core occupancy after fixes, about 82-83% decode occupancy with an eight-core-group imbalance, and no I/O wait. Explain why DRAM saturation alone is not the goal and how kernel maps select shape/topology providers. Use viewBox 0 0 1600 1100, accessible title/description, readable labels, and no script, foreignObject, external asset, animation, or raster image. Return complete SVG after thinking and stop naturally.\n"
+  },
+  "rope_simd": {
+    "prompt": "rope_simd.txt",
+    "sha256": "194f3c4f3c985440eae42f33b0d7356cc050d988048baf744bb4572fa883a656",
+    "asset": "qwen38-generated-rope-simd.svg",
+    "asset_sha256": "57cd78c57efc79e9ef6cf100d1c2d21bb5cb1921e1599f6c89e797485364266d"
+  }
+}

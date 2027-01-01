@@ -236,7 +236,7 @@
           "sliding_attention": [
             {"op":"residual_save","graph_slots":{"inputs":{"src":"main_stream"},"outputs":{"dst":"attention_residual"}}},
             {"op":"layernorm","auto_residual_save":false,"graph_slots":{"inputs":{"input":"main_stream"},"outputs":{"output":"normalized_stream"}}},
-            {"op":"qkv_proj","graph_slots":{"inputs":{"x":"normalized_stream"}}},
+            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "normalized_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
             "rope_qk",
             "attn_sliding",
             {"op":"out_proj","graph_slots":{"inputs":{"x":"attn_scratch"},"outputs":{"y":"attention_output"}}},
@@ -249,7 +249,7 @@
           "full_attention": [
             {"op":"residual_save","graph_slots":{"inputs":{"src":"main_stream"},"outputs":{"dst":"attention_residual"}}},
             {"op":"layernorm","auto_residual_save":false,"graph_slots":{"inputs":{"input":"main_stream"},"outputs":{"output":"normalized_stream"}}},
-            {"op":"qkv_proj","graph_slots":{"inputs":{"x":"normalized_stream"}}},
+            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "normalized_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
             "attn",
             {"op":"out_proj","graph_slots":{"inputs":{"x":"attn_scratch"},"outputs":{"y":"attention_output"}}},
             {"op":"mlp_gate_up","graph_slots":{"inputs":{"x":"normalized_stream"},"outputs":{"y":"mlp_scratch"}}},
@@ -263,7 +263,7 @@
       "footer": [
         "layernorm",
         "weight_tying",
-        "logits",
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}},
         "final_logit_scale"
       ]
     }
