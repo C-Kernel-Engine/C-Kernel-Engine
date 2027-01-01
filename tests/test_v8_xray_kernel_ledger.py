@@ -10,7 +10,8 @@ import pytest
 from tests.test_v8_decision_provider_replay import _provider_call
 from tests.test_v8_audio_linear_upsample import oracle as interpolate
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
-from version.v8.scripts.xray_kernel_ledger_v8 import compare_serial, history, inventory
+from tests.v8_kernel_oracle_evidence import compare_serial
+from version.v8.scripts.xray_kernel_ledger_v8 import history, inventory
 
 
 def case(provider):
