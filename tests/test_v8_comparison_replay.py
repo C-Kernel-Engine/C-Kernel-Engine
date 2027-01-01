@@ -222,7 +222,7 @@ CASES = {
 def test_generated_comparison(tmp_path, provider, engine, monkeypatch):
     phases = ("prefill", "decode") if provider in {
         "moe_softmax_topk_router_llama_f32", "ple_gate_conv_inject_llama_bf16",
-        "ple_gate_conv_inject_llama_fp16",
+        "ple_gate_conv_inject_llama_fp16", "swiglu_forward_ggml",
     } else (None,)
     for phase in phases:
         work = tmp_path / (phase or "default")

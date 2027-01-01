@@ -199,6 +199,12 @@ def gguf_ck_artifact_contract(
     if not variants or metadata is None:
         return contract
 
+    # Match publisher text by digest without duplicating Jinja in the map.
+    metadata = dict(metadata)
+    template = _normalize_gguf_chat_template(metadata.get("tokenizer.chat_template"))
+    metadata["tokenizer.chat_template.sha256"] = (
+        hashlib.sha256(template.encode()).hexdigest() if template else None
+    )
     matches: list[Dict[str, Any]] = []
     for variant in variants:
         if not isinstance(variant, dict):
@@ -925,13 +931,34 @@ def read_native_chat_template_from_gguf(gguf_path: str) -> Optional[str]:
         return native_template
 
 
+def _circuit_jinja(template_data, meta):
+    """Bind source metadata to the circuit-owned publisher text before lowering."""
+    native = _normalize_gguf_chat_template(meta.get("tokenizer.chat_template"))
+    serving = (template_data or {}).get("serving") or {}
+    digest = serving.get("publisher_template_sha256")
+    if digest is None:
+        return native
+    declared = serving.get("chat_template")
+    if not native or declared != native or hashlib.sha256(native.encode()).hexdigest() != digest:
+        raise GGUFError("publisher Jinja does not match the circuit template digest")
+    if digest not in template_data.get("contract", {}).get("chat_contract_by_template_sha256", {}):
+        raise GGUFError("publisher Jinja lacks a native chat declaration")
+    return declared
+
+
+def _bind_serving_identity(manifest, circuit):
+    # Keep the publisher tag in model_type. Serving owns the circuit identity.
+    if circuit and circuit.get("serving"):
+        manifest["model"] = circuit["name"]
+
+
 def _extract_chat_contract(
     template_data: Optional[dict],
     meta: dict,
 ) -> Optional[dict]:
     return build_chat_contract(
         template_data=template_data,
-        chat_template=_normalize_gguf_chat_template(meta.get("tokenizer.chat_template")),
+        chat_template=_circuit_jinja(template_data, meta),
         finetune=meta.get("general.finetune"),
         model_name=meta.get("general.name"),
         model_type=meta.get("general.architecture") or meta.get("general.type"),
@@ -1091,7 +1118,7 @@ def _gguf_pretokenizer_profile(meta: dict) -> Optional[str]:
     tag = str(meta.get(_GGUF_PRETOKENIZER_KEY) or "").strip().lower()
     # This GGUF tag declares the byte-level regex without GPT-2's newline
     # attachment. Keep the mapping at the tokenizer-asset boundary.
-    if tag == "llama-bpe":
+    if tag in {"llama-bpe", "smaug-bpe"}:
         return "digit_triples"
     if tag == "command-r":
         return "bytelevel_simple"
@@ -4435,6 +4462,8 @@ def main() -> None:
             except ValueError:
                 raise
             except Exception as e:
+                if artifact_contract.get("artifact_variant"):
+                    raise
                 print(f"[template] Warning: Could not load template for {template_probe_arch}: {e}")
 
         if args.inspect or args.list:
@@ -8887,6 +8916,7 @@ def main() -> None:
             "total_vocab_bytes": total_vocab_bytes,
             "entries": manifest_entries,
         }
+        _bind_serving_identity(manifest, template_data)
         if args.bump_version != BUMP_VERSION_V5:
             for key in ("config", "template", "quant_summary"):
                 manifest.pop(key, None)
@@ -8895,7 +8925,7 @@ def main() -> None:
             mf.write("\n")
         print(f"[manifest] Written: {args.manifest_out} ({len(manifest_entries)} entries)")
         _write_native_chat_template_sidecar(
-            _normalize_gguf_chat_template(meta.get("tokenizer.chat_template")),
+            _circuit_jinja(template_data, meta),
             gguf_path=args.gguf,
             manifest_out=args.manifest_out,
             config_out=args.config_out,
