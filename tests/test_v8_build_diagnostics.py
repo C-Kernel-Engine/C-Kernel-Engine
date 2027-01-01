@@ -64,7 +64,7 @@ def test_interface_failure_writes_structured_partial_build_artifact(tmp_path: Pa
         "ops_by_kind"
     ]["attention"]
     v_proj = next(op for op in attention_ops if isinstance(op, dict) and op["op"] == "v_proj")
-    v_proj["graph_slots"]["inputs"] = {"x": "main_stream_q8"}
+    v_proj["graph_slots"]["inputs"] = {"undeclared_input": "main_stream_q8"}
 
     broken_manifest = tmp_path / "weights_manifest.json"
     broken_manifest.write_text(json.dumps(manifest), encoding="utf-8")
@@ -100,7 +100,7 @@ def test_interface_failure_writes_structured_partial_build_artifact(tmp_path: Pa
     assert failure["location"]["provider"]
     assert "unknown input ports" in failure["summary"]
     assert "A" in failure["expected"]["canonical_ports"]
-    assert failure["observed"]["unknown_ports"] == ["x"]
+    assert failure["observed"]["unknown_ports"] == ["undeclared_input"]
     assert "canonical operation interface" in failure["remediation"]
     assert "CircuitInterfaceError" in diagnostic["traceback"]
 
