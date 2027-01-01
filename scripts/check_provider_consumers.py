@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.check_kernel_representation import implementation
-from scripts.contract_replays import verify_run
+from scripts.contract_replays import check_changes, gradient_cases, requirements, verify_run
 from version.v8.scripts.lowered_consumers_v8 import observed_maps
 
 MAPS = Path("version/v8/kernel_maps")
@@ -161,6 +161,27 @@ def main():
                                        cwd=ROOT, text=True).strip()
         paths.update(changed_paths(base, args.staged))
 
+    gradient_path = "version/v8/regression/gradient_replays.tsv"
+    selection_path = "tests/fixtures/v8_numerical_coverage.tsv"
+    phase_path = "version/v8/regression/selection_replays.tsv"
+    reduction_path = "version/v8/regression/reduction_replays.tsv"
+    if args.changed_since and paths.intersection({gradient_path, selection_path, phase_path, reduction_path}):
+        def previous(path):
+            if not subprocess.check_output(["git", "ls-tree", base, "--", path], cwd=ROOT):
+                return None
+            content = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=ROOT, text=True)
+            return [line.split("\t") for line in content.splitlines()]
+
+        old = previous(gradient_path)
+        cases = gradient_cases(ROOT)
+        before = {tuple(row[:3]): row[3] for row in old} if old is not None else cases
+        current = (ROOT / selection_path).read_text().splitlines()[1:]
+        check_changes(before, cases, (previous(selection_path) or [])[1:],
+                      [line.split("\t") for line in current], requirements(ROOT),
+                      old_requests=previous(phase_path) or (),
+                      retained_reductions={row[0] for row in previous(reduction_path) or ()
+                                           if (ROOT / MAPS / (row[0] + ".json")).is_file()})
+
     index = json.loads((ROOT / INDEX).read_text())
     if not isinstance(index, dict) or not index:
         parser.error("empty generated consumer index")
@@ -179,8 +200,10 @@ def main():
     affected = affected_maps(paths)
     hits = {}
     recheck_index = bool(paths.intersection({
+        gradient_path, "version/v8/scripts/grad_rules_v8.json", "tests/v8_training_test_helpers.py",
+        "version/v8/scripts/lower_circuit_training_v8.py", "version/v8/scripts/lower_ir2_backward_v8.py",
         str(INDEX), "scripts/check_provider_consumers.py", "scripts/contract_replays.py",
-        "version/v8/regression/reduction_replays.tsv", "version/v8/regression/selection_replays.tsv",
+        reduction_path, phase_path,
         "tests/fixtures/v8_numerical_coverage.tsv", "tests/fixtures/v8_reduction_maps.tsv", "tests/conftest.py",
         "version/v8/scripts/lowered_consumers_v8.py",
     })) or any(p.startswith(("version/v8/scripts/build_", "version/v8/scripts/codegen_",
