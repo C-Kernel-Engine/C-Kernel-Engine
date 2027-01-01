@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 import torch
 
+from tests.v8_causal_attention_reference import f16kv_reference
 from tests.v8_provider_helpers import bf16_bits, engine, invoke, values, last_logits_runtime, tokenizer_runtime
 
 
@@ -86,19 +87,6 @@ def test_mrope(engine, variant):
         a, b = x.chunk(2, -1)
         ref = torch.cat((a * theta.cos() - b * theta.sin(), b * theta.cos() + a * theta.sin()), -1)
         torch.testing.assert_close(actual, ref, atol=3e-6, rtol=1e-6)
-
-
-def f16kv_reference(q, keys, vals):
-    # Prefix maxima give the rescaling coefficients independently of the
-    # kernel's running softmax. Round each value update to FP16.
-    scores = (q[:, None] * keys).sum(-1, keepdim=True) / 4
-    peaks = scores.cummax(1).values
-    weights = (scores - peaks).exp()
-    acc = vals[:, 0]
-    for i in range(1, keys.shape[1]):
-        acc = (acc * (peaks[:, i - 1] - peaks[:, i]).exp()).half().float()
-        acc = (acc + weights[:, i] * vals[:, i]).half().float()
-    return acc / (scores - peaks[:, -1:]).exp().sum(1)
 
 
 DECODE = "attention_forward_decode_head_major_gqa_flash_"

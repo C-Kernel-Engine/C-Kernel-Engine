@@ -11443,10 +11443,10 @@
       },
       "supported_reductions": {
         "f16_online_single_range": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_flash_f16kv",
           "explicit_selector": true,
-          "notes": "Single-range FP16-rounded Q/K/V compatibility route; dedicated oracle promotion remains open."
+          "notes": "Single-range FP16-rounded Q/K/V compatibility route; generated prefill and decode compared with a per-update FP16 rounding oracle."
         }
       },
       "implementation": {
@@ -11646,7 +11646,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_flash_f16kv_fp32",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -11865,7 +11865,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal_prescale": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_flash_f16kv_fp32_prescale",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -14482,10 +14482,10 @@
       },
       "supported_reductions": {
         "f16_online_single_range": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace",
           "explicit_selector": true,
-          "notes": "Single-range FP16-rounded Q/K/V compatibility route; dedicated oracle promotion remains open."
+          "notes": "Single-range FP16-rounded Q/K/V compatibility route; generated prefill and decode compared with a per-update FP16 rounding oracle."
         }
       },
       "implementation": {
@@ -14805,7 +14805,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -15102,7 +15102,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal_prescale": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale_workspace",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
