@@ -14,7 +14,7 @@ from typing import Callable, NamedTuple
 V8 = Path(__file__).resolve().parents[1]
 ROOT = V8.parents[1]
 sys.path.insert(0, str(ROOT))
-from server.native.stage_worker import dependencies
+from server.native.stage_worker import check_native_payload, dependencies
 
 
 def sha(path):
@@ -37,6 +37,9 @@ class Adapter(NamedTuple):
 
 # Registered adapter ABI. Only these trusted C symbols can appear in emitted code.
 ADAPTERS = {
+    "wordpiece_embeddings": Adapter(
+        "ck_worker_embeddings", "application/json", 65536, {"encoder_weights", "lexicon"},
+        [["--probe"]], {}),
     "audio_window": Adapter(
         "ck_worker_audio_window", "audio/wav", 1048576, {"archive"},
         [["--audio", "*", "--language", "*"], ["--pcm", "*", "--language", "*"], ["--repl", "--language", "*"]],
@@ -181,6 +184,11 @@ def resolve(package):
             metadata[path.parent.name] = obj
         else:
             matches.append((profile, metadata))
+    if (package / "embedding.json").is_file():
+        if matches:
+            raise ValueError("ambiguous service package")
+        from version.v8.scripts.bind_embedding_worker_v8 import resolve_embedding
+        return resolve_embedding(package, sha, serving_contract)
     if len(matches) != 1:
         raise ValueError("expected exactly one supported native worker profile")
     profile, metadata = matches[0]
@@ -350,25 +358,6 @@ def header(profile, manifest, hashes, policy=""):
     return '\n'.join(lines + ['    {0}', '};', ''])
 
 
-def check_native_payload(root):
-    """Check staged files before running even the loader probe."""
-    for path in root.rglob("*"):
-        if path.is_symlink():
-            raise ValueError(f"linked worker asset: {path.name}")
-        if path.is_dir():
-            continue
-        if not path.is_file() or path.suffix.lower() in {".py", ".pyc", ".pyo", ".pyz", ".whl"}:
-            raise ValueError(f"non-native worker asset: {path.name}")
-        with path.open("rb") as handle:
-            magic = handle.read(4)
-        if magic == b"\x7fELF":
-            dynamic = subprocess.check_output(["readelf", "-dW", path])
-            if b"libpython" in dynamic.lower():
-                raise ValueError(f"Python dependency: {path.name}")
-        elif magic.startswith(b"#!") or path.stat().st_mode & 0o111:
-            raise ValueError(f"non-native executable: {path.name}")
-
-
 def inventory(root):
     return {p.relative_to(root).as_posix(): sha(p) for p in sorted(root.rglob("*")) if p.is_file()}
 
@@ -409,7 +398,8 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             profile["serving"]["generation_sha256"] = sha(config)
         inspection = stage / "inspection"
         inspection.mkdir()
-        circuit = V8 / "circuits" / (profile["circuit"] + ".json")
+        circuit = (package / profile["package_circuit"] if "package_circuit" in profile
+                   else V8 / "circuits" / (profile["circuit"] + ".json"))
         shutil.copyfile(circuit, inspection / "circuit.json")
         reports = []
         window = None
@@ -462,6 +452,10 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             path = Path(build)
             (path / "binding.h").write_text(header(profile, manifest, hashes, policy))
             sources = INPUT_ADAPTERS[input_adapter].sources if input_adapter else ""
+            if "binding" in profile:
+                from version.v8.scripts.bind_embedding_worker_v8 import emit_binding
+                sources = emit_binding(path, profile, package, sha)
+                shutil.copyfile(path / "embedding_ports.h", inspection / "embedding_ports.h")
             if window:
                 shutil.copyfile(window / "window.o", path / "window.o")
                 sources += " " + str(path.relative_to(ROOT) / "window.o")
