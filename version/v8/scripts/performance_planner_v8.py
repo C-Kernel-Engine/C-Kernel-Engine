@@ -896,6 +896,157 @@ def q8_column_header(routes):
         'ck_q8_wide_v1', 'ck_q8_octets_v1')
 
 
+def mixed_ring_work(rows, pos, capacity, window, sliding, heads, kv_heads, dim):
+    """Combine full and sliding FP32 layers without counting expired KV pairs."""
+    if (not sliding or any(type(x) is not bool for x in sliding)
+            or type(capacity) is not int or type(window) is not int
+            or type(pos) is not int or type(rows) is not int or pos+rows > capacity):
+        raise ValueError('invalid layer pattern or context')
+    full = gqa_ring_plan(rows, heads, kv_heads, dim, pos, capacity)
+    local = gqa_ring_plan(rows, heads, kv_heads, dim, pos, min(capacity, window))
+    n = sum(sliding)
+    def total(key):
+        return n*local[key] + (len(sliding)-n)*full[key]
+    # A full layer never wraps inside the session. Preserve just the
+    # live part of each sliding ring when branching at the end of this call.
+    saved = n * min(window, pos+rows) * 2 * kv_heads * dim * 4
+    return dict(cache_bytes=total('cache_bytes'), snapshot_bytes=saved,
+                restore_traffic_bytes=2*saved, query_key_pairs=total('query_key_pairs'),
+                dot_and_value_ops=total('dot_and_value_ops'),
+                overwrite_barriers=total('overwrite_barriers'))
+
+
+def ring_chunk_forecast(history, upcoming):
+    """Robust local trend after window rollover, fixed-size contiguous chunks only.
+
+    Each observation is (position, work dictionary, seconds). The local anchor
+    includes projection, sliding-window and synchronization cost. Project only
+    the next block of the same schedule; never select dispatch from this fit.
+    """
+    if len(history) < 8 or not upcoming or len(upcoming) > len(history):
+        raise ValueError('need at least eight past chunks and a bounded horizon')
+    rows = history[1][0]-history[0][0]
+    if type(rows) is not int or rows <= 0:
+        raise ValueError('invalid chunk length')
+    first = history[0][1]
+    work = []
+    for i, (pos, item) in enumerate([(p,w) for p,w,_ in history]+list(upcoming)):
+        if (type(pos) is not int or pos != history[0][0]+i*rows or pos < 0
+                or any(item[k] != first[k] for k in ('cache_bytes', 'overwrite_barriers'))
+                or not item['overwrite_barriers']):
+            raise ValueError('changed geometry or incomplete window rollover')
+        work.append(item['query_key_pairs'])
+    stride = work[1]-work[0]
+    if stride <= 0 or any(v != work[0]+i*stride for i,v in enumerate(work)):
+        raise ValueError('need steady mixed attention growth')
+    seconds = [t for _,_,t in history]
+    if any(type(t) not in (int,float) or not isfinite(t) or t <= 0 for t in seconds):
+        raise ValueError('invalid latency')
+    slope = max(0., median((t-seconds[j])/(work[i]-work[j])
+                           for i,t in enumerate(seconds) for j in range(i)))
+    # Anchor within the observed range. Clipping an extrapolated intercept
+    # at zero inflates every estimate when recent bandwidth pressure rises.
+    anchor = work[len(seconds)//2]
+    base = median(t-slope*(w-anchor) for t,w in zip(seconds,work))
+    if base <= 0:
+        raise ValueError('invalid local fit')
+    forecast = [base+slope*(w-anchor) for w in work[len(seconds):]]
+    return dict(anchor_pairs=anchor, anchor_seconds=base, seconds_per_pair=slope, forecast_seconds=forecast,
+                advisory=True)
+
+
+def decode_residency(*, private_bytes, mapped_weights, reserve_bytes, budget_bytes):
+    """Check room for raw decode weights after prefill in an isolated process.
+
+    The measured private footprint already includes packed panels. Count the
+    mapped file once, even when some of its pages are currently resident.
+    Reserve covers future allocations, including decode-only representations.
+    """
+    if (any(type(v) is not int or v < 0 for v in
+            (private_bytes, mapped_weights, reserve_bytes, budget_bytes))
+            or not mapped_weights or not budget_bytes):
+        raise ValueError('invalid decode memory budget')
+    needed = private_bytes + mapped_weights + reserve_bytes
+    return dict(private_bytes=private_bytes, mapped_weights=mapped_weights,
+                reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
+                required_bytes=needed, deficit_bytes=max(0, needed-budget_bytes),
+                release_transient=needed > budget_bytes)
+
+
+def q4_tail_schedule(tokens, projections, *, chunk=256, panel_budget):
+    """X8 VNNI prefill with a distinct metadata panel for GEMV residuals.
+
+    projections contains (N,K) once per distinct Q4 weight pointer. Budget
+    covers Q4 panels only. Assumes threaded dispatch with a 16-row threshold.
+    """
+    if (type(tokens) is not int or tokens <= 0 or type(chunk) is not int
+            or chunk < 32 or chunk % 4 or type(panel_budget) is not int or panel_budget < 0):
+        raise ValueError('invalid prefill geometry or panel budget')
+    sizes = []
+    for n, k in projections:
+        if n < 512 or k < 1024:
+            raise ValueError('outside threaded x8 geometry')
+        sizes.append(packed_q4_plan(1, n, k, 8)['payload_bytes']['q4_k_interleaved'])
+    if not sizes:
+        raise ValueError('no Q4 projections')
+    full, tail = divmod(tokens, chunk)
+    batches = [chunk]*full
+    if tail:
+        # Move a whole set of four-row groups. Keep the last batch on the
+        # same matrix route and preserve the global residual positions.
+        if full and tail < 16:
+            batches[-1] -= 16
+            tail += 16
+        batches.append(tail)
+    dual = batches[-1] >= 16 and tokens % 4 != 0
+    body = sum(sizes)
+    cached = body * (2 if dual else 1)
+    bounded = body + (max(sizes) if dual else 0)
+    transient = dual and cached > panel_budget
+    return dict(batches=batches, residual_rows=tokens % 4, panel_budget=panel_budget,
+                cached_peak=cached, transient_peak=bounded, transient_tail=transient,
+                deficit=max(0, (bounded if transient else cached)-panel_budget))
+
+
+def q4_replay_schedule(tokens, projections, *, panel_budget, reuse_tail=False):
+    """Fixed 256-row numerical replay with borrowed VNNI x8 decode panels.
+
+    Budget covers the supplied block projections only. A short final append
+    cannot be rebalanced because changing the attention tile changes logits.
+    """
+    projections = list(projections)
+    plan = q4_tail_schedule(tokens, projections, panel_budget=panel_budget)
+    full, tail = divmod(tokens, 256)
+    plan["batches"] = [256]*full + ([tail] if tail else [])
+    if type(reuse_tail) is not bool:
+        raise ValueError("expected a boolean x8 tail capability")
+    plan["reuse_x8_tail"] = reuse_tail and tail >= 16 and tail % 4 != 0
+    if full and 1 < tail < 16:
+        # The small GEMM fallback requires metadata for every projection.
+        # Unlike a residual attached to a VNNI body, it retains the layout.
+        peak = 2 * sum(packed_q4_plan(1, n, k, 8)["payload_bytes"]["q4_k_interleaved"]
+                       for n, k in projections)
+        plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
+                    deficit=max(0, peak-panel_budget))
+    elif (full and tail == 1) or plan["reuse_x8_tail"]:
+        # A singleton append or a bias-free VNNI residual can use one panel.
+        peak = plan["cached_peak"] // 2
+        plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
+                    deficit=max(0, peak-panel_budget))
+    plan["probe_x8_decode"] = tokens >= 16
+    return plan
+
+
+def arena_admission(arena_bytes, budget_bytes, reserve_bytes):
+    """Lower bound from generated BUMP_TOTAL_SIZE plus caller-specified overhead."""
+    if (any(type(x) is not int or x < 0 for x in (arena_bytes, budget_bytes, reserve_bytes))
+            or not arena_bytes or not budget_bytes):
+        raise ValueError('invalid arena budget')
+    needed = arena_bytes + reserve_bytes
+    return dict(arena_bytes=arena_bytes, reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
+                deficit_bytes=max(0, needed-budget_bytes), fits=needed <= budget_bytes)
+
+
 def serving_window(streams):
     """Use common client clocks for aggregate rates and native clocks per stream.
 

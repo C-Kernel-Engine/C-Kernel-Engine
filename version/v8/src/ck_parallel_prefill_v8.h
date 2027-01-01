@@ -39,6 +39,8 @@ void ck_parallel_prefill_shutdown(void);
 
 /** Release provider caches owned by a completed prefill phase before decode. */
 void ck_parallel_prefill_release_transient_caches(void);
+/** Number of owned residual panels freed by this submitting thread. */
+size_t ck_q4k_transient_tail_releases(void);
 
 /* Exact row-parallel providers for prefill operations whose canonical
  * arithmetic is serial within each independent row. */

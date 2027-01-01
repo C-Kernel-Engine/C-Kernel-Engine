@@ -37,3 +37,35 @@ def greedy_replay(runtime, seed, steps, decode, stops=()):
             raise errors[0]
         raise ValueError("invalid greedy logits")
     return tokens[:size]
+
+
+class GreedyTrace:
+    """Feed diagnostic observations to the native sampler without callbacks."""
+
+    def __init__(self, runtime, steps, stops=()):
+        if not 1 <= steps <= 2147483647:
+            raise ValueError("invalid greedy replay")
+        self.feed = runtime.ck_greedy_feed_v8
+        ints = ct.POINTER(ct.c_int)
+        self.feed.argtypes = [ct.c_void_p, ct.c_int, ct.c_int, ints, ct.c_int, ints, ints]
+        self.feed.restype = ct.c_int
+        self.stops = (ct.c_int * len(stops))(*sorted(stops))
+        self.tokens = (ct.c_int * steps)()
+        self.written = ct.c_int()
+        self.vocab = None
+
+    def advance(self, logits):
+        values = np.ascontiguousarray(logits, dtype=np.float32)
+        if values.ndim != 1 or not 1 <= values.size <= 2147483647:
+            raise ValueError("invalid greedy logits")
+        if self.vocab is not None and values.size != self.vocab:
+            raise ValueError("decoder vocabulary changed")
+        self.vocab = values.size
+        more = self.feed(values.ctypes.data, self.vocab, len(self.tokens), self.stops,
+                         len(self.stops), self.tokens, ct.byref(self.written))
+        if more < 0:
+            raise ValueError("invalid greedy logits or completed trace")
+        return self.tokens[self.written.value - 1] if more else None
+
+    def result(self):
+        return self.tokens[:self.written.value]

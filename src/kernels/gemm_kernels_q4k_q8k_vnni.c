@@ -988,7 +988,7 @@ static inline void accum_q4_k_packed_meta_x8_q8_k_superblock_rows(
 static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
         float acc[4][8], float acc_min[4][8],
         const block_q4_K_packed_vnni_x8 *w,
-        const block_q8_K *x[4], int rows)
+        const block_q8_K *x[4], int rows, int gemv)
 {
 #if defined(CK_HAS_AVX_VNNI_256)
 #if defined(__F16C__)
@@ -1006,6 +1006,9 @@ static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
 #endif
     const __m256i nibble_mask = _mm256_set1_epi8(0x0f);
 
+    /* A singleton GEMV accumulates all four pairs as integers before
+     * rescaling. GEMM retains its per-pair FP32 updates. */
+    __m256i dot = _mm256_setzero_si256(), correction = _mm256_setzero_si256();
     for (int pair = 0; pair < QK_K / 64; ++pair) {
         const int j = pair * 64;
         const int is = pair * 2;
@@ -1047,7 +1050,7 @@ static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
                 _mm_loadl_epi64((const __m128i *)w->m[is + 1]));
 
         for (int row = 0; row < rows; ++row) {
-            const __m256i weighted = _mm256_add_epi32(
+            __m256i weighted = _mm256_add_epi32(
                     _mm256_mullo_epi32(sum_lo[row], scale_lo),
                     _mm256_mullo_epi32(sum_hi[row], scale_hi));
             const int32_t bsum_lo =
@@ -1056,9 +1059,16 @@ static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
             const int32_t bsum_hi =
                     (int32_t)x[row]->bsums[(j + 32) / 16] +
                     (int32_t)x[row]->bsums[(j + 32) / 16 + 1];
-            const __m256i weighted_min = _mm256_add_epi32(
+            __m256i weighted_min = _mm256_add_epi32(
                     _mm256_mullo_epi32(min_lo, _mm256_set1_epi32(bsum_lo)),
                     _mm256_mullo_epi32(min_hi, _mm256_set1_epi32(bsum_hi)));
+            if (gemv) {
+                dot = _mm256_add_epi32(dot, weighted);
+                correction = _mm256_add_epi32(correction, weighted_min);
+                if (pair + 1 < QK_K / 64) continue;
+                weighted = dot;
+                weighted_min = correction;
+            }
             const __m256 row_scale = _mm256_set1_ps(x[row]->d);
             const __m256 value = _mm256_fmadd_ps(
                     _mm256_cvtepi32_ps(weighted),
@@ -1078,6 +1088,7 @@ static inline void accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
     (void)w;
     (void)x;
     (void)rows;
+    (void)gemv;
 #endif
 }
 
@@ -2877,6 +2888,37 @@ static void gemm_q4_packed_meta_x8_split_min_8m_range(
     }
 }
 
+static void ck_q4_vnni_x8_decode_work(int ith, int nth, void *opaque)
+{
+    const gemm_q4_packed_vnni_x8_thread_work_t *job = opaque;
+    const int begin = (int)((int64_t)job->groups * ith / nth);
+    const int end = (int)((int64_t)job->groups * (ith + 1) / nth);
+    for (int g = begin; g < end; ++g) {
+        float acc[4][8] = {{0}}, mins[4][8] = {{0}};
+        for (int b = 0; b < job->blocks_per_row; ++b) {
+            const block_q8_K *x[4] = {job->A + b};
+            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(
+                acc, mins, job->W + (size_t)g * job->blocks_per_row + b, x, 1, 1);
+        }
+        for (int i = 0; i < 8 && g * 8 + i < job->N; ++i)
+            job->C[g * 8 + i] = acc[0][i] - mins[0][i];
+    }
+}
+
+/* Called only with an existing VNNI x8 panel and a single Q8_K vector. */
+void ck_q4_vnni_x8_decode(const void *input, const void *weights, float *out, int n, int k)
+{
+    gemm_q4_packed_vnni_x8_thread_work_t job = {
+        .A = input, .W = weights, .C = out, .M = 1, .N = n,
+        .blocks_per_row = k / QK_K, .groups = (n + 7) / 8,
+    };
+    ck_threadpool_t *pool = ck_threadpool_global();
+    if (pool && !ck_threadpool_in_dispatch(pool))
+        ck_threadpool_dispatch(pool, ck_q4_vnni_x8_decode_work, &job);
+    else
+        ck_q4_vnni_x8_decode_work(0, 1, &job);
+}
+
 static inline void gemm_q4_packed_vnni_x8_q8k_4m_job(
         gemm_q4_packed_vnni_x8_thread_work_t *a,
         int job,
@@ -2905,9 +2947,9 @@ static inline void gemm_q4_packed_vnni_x8_q8k_4m_job(
         }
         /* Give the compiler a fixed trip count for the common full tile. */
         if (rows == 4)
-            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(acc, acc_min, weights, x, 4);
+            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(acc, acc_min, weights, x, 4, 0);
         else
-            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(acc, acc_min, weights, x, rows);
+            accum_q4_k_packed_vnni_x8_q8_k_4m_superblock(acc, acc_min, weights, x, rows, 0);
     }
 
     for (int row = 0; row < rows; ++row) {
