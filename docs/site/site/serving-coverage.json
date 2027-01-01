@@ -1,11 +1,11 @@
 {
   "chat_scope_counts": {
-    "component": 17,
+    "component": 18,
     "linked_chat_declaration": 9,
     "text_decoder_candidate": 13,
-    "unassessed": 5
+    "unassessed": 7
   },
-  "circuit_count": 44,
+  "circuit_count": 47,
   "circuit_linked_count": 9,
   "rows": [
     {
@@ -493,7 +493,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "gemma4",
       "circuit_path": "version/v8/circuits/gemma4.json",
-      "circuit_sha256": "26dd53b6b86631996b70089126e2616f9ebecc59b7fb9a3a3cef8eed27f84c8e",
+      "circuit_sha256": "8065fed5ef6722ead06c665f05fd8e5b4e94966714d01292c8799d3af8f377b8",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -733,6 +733,82 @@
         "revision": null,
         "tokenizer_sha256": null
       },
+      "chat_scope": "component",
+      "chat_scope_reason": "no independent text-decoder serving path declared",
+      "circuit": "kaldi_fbank_16k_1s",
+      "circuit_path": "version/v8/circuits/kaldi_fbank_16k_1s.json",
+      "circuit_sha256": "1ec160dad42c80ec77e614754542b997f712ce8d19b6da59547e42a6fd242ecc",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "bounded_graph",
+      "input_modalities": null,
+      "output_protocol": null,
+      "profile_id": null,
+      "profile_ref": null,
+      "profile_sha256": null,
+      "publisher_template": null,
+      "reasoning_protocol": null,
+      "renderer": null,
+      "serving_declaration": "missing",
+      "stop_policy": null,
+      "tool_template": null,
+      "variant": null
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "component",
+      "chat_scope_reason": "no independent text-decoder serving path declared",
+      "circuit": "kaldi_fbank_16k_47",
+      "circuit_path": "version/v8/circuits/kaldi_fbank_16k_47.json",
+      "circuit_sha256": "133aa9298ddfc870efe45c1b43be1c6461041d280b8020a99991d61e5b470d82",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "bounded_graph",
+      "input_modalities": null,
+      "output_protocol": null,
+      "profile_id": null,
+      "profile_ref": null,
+      "profile_sha256": null,
+      "publisher_template": null,
+      "reasoning_protocol": null,
+      "renderer": null,
+      "serving_declaration": "missing",
+      "stop_policy": null,
+      "tool_template": null,
+      "variant": null
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
       "chat_scope": "text_decoder_candidate",
       "chat_scope_reason": "text decoder and token/logit contracts; serving unlinked",
       "circuit": "kimi_vl",
@@ -813,7 +889,7 @@
       "chat_scope_reason": "no independent text-decoder serving path declared",
       "circuit": "kokoro_runtime_waveform_bounded",
       "circuit_path": "version/v8/circuits/kokoro_runtime_waveform_bounded.json",
-      "circuit_sha256": "3e322572168bea72ee64529674ddc0ed9b710b4e4a115b62b12158339b2b9cbc",
+      "circuit_sha256": "8025c923d62fabefee6f67bf25407c3ecfc566ca24c109828af1f21dfd30b3cc",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1446,7 +1522,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "qwen38",
       "circuit_path": "version/v8/circuits/qwen38.json",
-      "circuit_sha256": "82a336a5ba39d8ed839ad3fb5dba334847b205fee384cf9057ccceccbd19c2d7",
+      "circuit_sha256": "bfbd2146e174b06ee28cad6a25bf4ee6055021617124f9be343fd098bc5b3fd6",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1726,11 +1802,11 @@
         "revision": null,
         "tokenizer_sha256": null
       },
-      "chat_scope": "component",
-      "chat_scope_reason": "no independent text-decoder serving path declared",
+      "chat_scope": "unassessed",
+      "chat_scope_reason": "independent chat-serving path not established by circuit metadata",
       "circuit": "whisper_audio_frontend",
       "circuit_path": "version/v8/circuits/whisper_audio_frontend.json",
-      "circuit_sha256": "f4ae55e5b6d9822a4fda19a718bf27a50ff90073114598cba33fa306d2bcde53",
+      "circuit_sha256": "83efd2acdbf6dab37f3966461309a9784480472a1101115182f0026e8219b74b",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1742,6 +1818,44 @@
         "tool_round_trip": "not_assessed"
       },
       "family": "audio_transformer_frontend",
+      "input_modalities": null,
+      "output_protocol": null,
+      "profile_id": null,
+      "profile_ref": null,
+      "profile_sha256": null,
+      "publisher_template": null,
+      "reasoning_protocol": null,
+      "renderer": null,
+      "serving_declaration": "missing",
+      "stop_policy": null,
+      "tool_template": null,
+      "variant": null
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "unassessed",
+      "chat_scope_reason": "independent chat-serving path not established by circuit metadata",
+      "circuit": "zipformer_1s",
+      "circuit_path": "version/v8/circuits/zipformer_1s.json",
+      "circuit_sha256": "9261d5fae5877d3e89a0e6a8b96b8f6aea0ccd95c967b385ad17e2c61ea07be3",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "bounded_graph",
       "input_modalities": null,
       "output_protocol": null,
       "profile_id": null,

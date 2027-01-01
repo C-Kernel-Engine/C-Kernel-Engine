@@ -85,5 +85,48 @@ class AudioTranscriptionQualityHarnessTest(unittest.TestCase):
                 quality.candidate_row("whisper", path, "one two")
 
 
+class CorpusQualityTest(unittest.TestCase):
+    def test_character_policy(self):
+        from version.v8.scripts.replay_speech_corpus_v8 import quality as score
+        self.assertEqual(score("¡Hola, niño!", "hola nino"),
+                         {"word_errors": 1, "words": 2, "char_errors": 1, "characters": 8})
+        self.assertEqual(score("one two", "")["word_errors"], 2)
+        with self.assertRaises(ValueError):
+            score("...", "one")
+
+    def test_stream_rejects_revised_tokens_and_frames(self):
+        from unittest.mock import patch
+        from io import BytesIO
+        from version.v8.scripts import replay_speech_corpus_v8 as corpus
+        health = {"service_instance_id": "local",
+                  "http": {"pcm_sessions": 2, "pcm_media": "audio/pcm", "post": "/asr"}}
+        partial = dict(id="clip", language="en", service_instance_id="local",
+                       complete=False, chunk=0, token_ids=[12], frames=[5])
+        for change in (dict(token_ids=[1]), dict(frames=[6]), dict(frames=[]),
+                       dict(chunk=0), dict(complete=False), dict(service_instance_id="other")):
+            final = dict(partial, complete=True, chunk=1)
+            final.update(change)
+            replies = [BytesIO(json.dumps(x).encode()) for x in (partial, final)]
+            with self.subTest(change=change), patch.object(corpus, "urlopen", side_effect=replies):
+                with self.assertRaises(ValueError):
+                    corpus.recognize("http://localhost", health, "clip", "en", bytes(4), 3)
+
+    def test_reject_changed_pcm_before_inference(self):
+        from unittest.mock import patch
+        from io import BytesIO
+        from version.v8.scripts import replay_speech_corpus_v8 as corpus
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test.jsonl"
+            path.write_text(json.dumps({"id": "one", "language": "en", "pcm": "clip.pcm",
+                                         "reference": "hello", "sha256": "0"*64}))
+            (path.parent / "clip.pcm").write_bytes(bytes(6))
+            health = {"http": {"pcm": {"format": "s16le", "rate": 16000, "channels": 1},
+                               "languages": ["en"], "max_bytes": 64, "max_frames": 32}}
+            with patch.object(corpus, "urlopen", return_value=BytesIO(json.dumps(health).encode())) as get:
+                with self.assertRaisesRegex(ValueError, "digest"):
+                    corpus.replay(path, 8110)
+                get.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

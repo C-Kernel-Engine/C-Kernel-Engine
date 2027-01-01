@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "ck_model_abi_v8.h"
+#include "ck_serving_v8.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -191,9 +192,12 @@ int ck_session_v8_decode(
 int ck_session_v8_get_stop_token_ids(
     CKSessionV8 *session, int32_t *output, int32_t capacity);
 
+/* Immutable generated tool adapter, or NULL if absent or incompatible. */
+const CKServingV1 *ck_session_v8_serving(CKSessionV8 *session);
+const char *ck_session_v8_tool_protocol(CKSessionV8 *session);
+
 /* Optional generated formatter. Turns alternate user/assistant and end
  * on a user. Size query excludes the trailing NUL. */
-const char *ck_session_v8_tool_protocol(CKSessionV8 *session);
 int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,
                                const char *const *turns, int count, char *output, int capacity);
 
@@ -328,6 +332,10 @@ int ck_session_v8_checkpoint_requirements(CKSessionV8 *session,
                                           size_t *bytes, size_t *alignment);
 int ck_session_v8_checkpoint_save(CKSessionV8 *session,
                                   void *snapshot, size_t snapshot_bytes);
+/* Restore the default sequence from a complete generated checkpoint and
+ * issue a fresh resident ticket only if its evaluated cursor matches. */
+int ck_session_v8_checkpoint_resume(CKSessionV8 *session, const void *snapshot,
+                                    size_t bytes, int position, CKSessionResidentV8 *out);
 int ck_session_v8_checkpoint_restore(CKSessionV8 *session,
                                      const void *snapshot,
                                      size_t snapshot_bytes);
