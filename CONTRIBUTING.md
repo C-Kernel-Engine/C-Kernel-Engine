@@ -1,5 +1,10 @@
 # Contributing to CK-Engine
 
+All serving changes belong in native C. Python serving is frozen for
+decommissioning across the repository. Run `make server-discover` and
+`make test-python-server-freeze` before submitting. See the
+[serving policy](server/README.md) for scope and retirement instructions.
+
 For numerical mismatches or slow generated code, follow the [oracle replay procedure for contributors and agents](docs/site/v8-runbook.html#oracle-replay).
 
 For model changes, follow the [agent bring-up checklist](docs/site/v8-runbook.html#model-bringup) and record the evidence in your PR.

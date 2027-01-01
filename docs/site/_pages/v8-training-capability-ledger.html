@@ -1,6 +1,6 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>5ffef17d1fe65afa6709e65b60d40e169c2615d979434300e130a4a30ae4e55e</code>; provider maps: 1565.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>0c050db9e2f5b4f080804c820a16c1948c6ffa4e855042bf7fda2ad2c0395a6f</code>; provider maps: 1590.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 destinations and accumulate in FP32 for mixed destinations. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
@@ -8,9 +8,9 @@
 <p><strong>Frozen eight-bit LoRA bases.</strong> Use <code>quant="int8"</code> for signed bytes with zero point zero or <code>quant="fp8_e4m3fn"</code> for finite E4M3FN bytes. Provide row-major weights and a positive FP32 <code>tensor_scale</code> multiplier. Both paths compute input gradients in FP32 and train FP32 adapters. GGML Q8_0 uses separate block scales. ModelOpt activation rounding and E5M2 are outside this contract.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>727</td><td>646</td><td>38</td><td>81</td><td>0</td><td>727</td></tr>
+<tr><td>fp32-tagged</td><td>750</td><td>669</td><td>38</td><td>81</td><td>0</td><td>750</td></tr>
 <tr><td>bf16-tagged</td><td>326</td><td>293</td><td>7</td><td>33</td><td>0</td><td>326</td></tr>
-<tr><td>quantized</td><td>449</td><td>425</td><td>1</td><td>24</td><td>0</td><td>449</td></tr>
+<tr><td>quantized</td><td>451</td><td>427</td><td>1</td><td>24</td><td>0</td><td>451</td></tr>
 <tr><td>unspecified</td><td>63</td><td>63</td><td>1</td><td>0</td><td>0</td><td>63</td></tr>
 </tbody></table>
 <h2 id="shared-adjoints">Which forward maps share a backward kernel?</h2>
@@ -159,7 +159,7 @@
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. The review list includes frozen and stateful operations. Its length does not measure missing derivatives.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>For review</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>638</td><td>30</td><td>608</td></tr>
+<tr><td>fp32-tagged</td><td>661</td><td>30</td><td>631</td></tr>
 <tr><td>bf16-tagged</td><td>288</td><td>12</td><td>276</td></tr>
 </tbody></table>
 <details><summary>Review fp32-tagged inference maps without explicit bindings</summary><ul>
@@ -283,6 +283,7 @@
 <li><code>audio_fastconformer_block_f32</code></li>
 <li><code>audio_fastconformer_subsampling_f32</code></li>
 <li><code>audio_feature_normalize_per_feature_f32</code></li>
+<li><code>audio_filterbank_project_f32</code></li>
 <li><code>audio_glu_split_channel_major_f32</code></li>
 <li><code>audio_hann_window_f32</code></li>
 <li><code>audio_harmonic_source_checked_f32</code></li>
@@ -290,6 +291,7 @@
 <li><code>audio_istft_complex_window_f32_checked</code></li>
 <li><code>audio_istft_mag_phase_f32</code></li>
 <li><code>audio_istft_mag_phase_plan_f32</code></li>
+<li><code>audio_kaldi_fbank_16k_f32_checked</code></li>
 <li><code>audio_log_mel_time_major_f32</code></li>
 <li><code>audio_log_mel_time_major_model_filter_f32</code></li>
 <li><code>audio_lstm_bidirectional_scan_f32</code></li>
@@ -298,6 +300,7 @@
 <li><code>audio_masked_group_norm_channel_major_f32</code></li>
 <li><code>audio_mel_filters_slaney_round_triangle_f32</code></li>
 <li><code>audio_noise_counter_gaussian_f32</code></li>
+<li><code>audio_overlap_add_f32</code></li>
 <li><code>audio_pad_or_truncate_f32</code></li>
 <li><code>audio_pcm_s16_to_mono_f32</code></li>
 <li><code>audio_preemphasis_f32</code></li>
@@ -748,16 +751,36 @@
 <li><code>swiglu_forward_ggml_split</code></li>
 <li><code>tanh_strided_poly9_f32_checked</code></li>
 <li><code>tensor_axis_f32_checked</code></li>
+<li><code>tensor_biasnorm_f32_checked</code></li>
+<li><code>tensor_biasnorm_poly_f32_checked</code></li>
 <li><code>tensor_binary_f32_checked</code></li>
+<li><code>tensor_bypass_f32_checked</code></li>
+<li><code>tensor_channel_copy_f32_checked</code></li>
 <li><code>tensor_constant_f32_checked</code></li>
 <li><code>tensor_conv_f32_checked</code></li>
+<li><code>tensor_edge_conv_f32_checked</code></li>
 <li><code>tensor_expand_f32_checked</code></li>
+<li><code>tensor_group4_f32_checked</code></li>
+<li><code>tensor_head_mix_f32_checked</code></li>
 <li><code>tensor_join_f32_checked</code></li>
+<li><code>tensor_log_position_f32_checked</code></li>
 <li><code>tensor_mm_f32_checked</code></li>
 <li><code>tensor_pick_f32_checked</code></li>
 <li><code>tensor_pool_f32_checked</code></li>
+<li><code>tensor_pool_logits_f32_checked</code></li>
+<li><code>tensor_pool_logits_poly_f32_checked</code></li>
+<li><code>tensor_relative_probs_f32_checked</code></li>
 <li><code>tensor_select_f32_checked</code></li>
+<li><code>tensor_split_gate_f32_checked</code></li>
+<li><code>tensor_split_gate_poly_f32_checked</code></li>
+<li><code>tensor_swoosh_f32_checked</code></li>
+<li><code>tensor_swoosh_poly_f32_checked</code></li>
+<li><code>tensor_tanh_f32_checked</code></li>
+<li><code>tensor_tanh_poly_f32_checked</code></li>
+<li><code>tensor_transducer_step_f32_checked</code></li>
 <li><code>tensor_unary_f32_checked</code></li>
+<li><code>tensor_window_probs_f32_checked</code></li>
+<li><code>tensor_window_probs_poly_f32_checked</code></li>
 <li><code>threshold_rows_checked_f32</code></li>
 <li><code>topk_batched_f32</code></li>
 <li><code>topk_f32</code></li>
@@ -1431,16 +1454,19 @@
 <tr><td>fp32-tagged</td><td>audio_fastconformer_subsampling</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_feature_normalize</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_feature_window</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>audio_filterbank_project</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_glu</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_hann_window</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_harmonic_source_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_istft_complex_window_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_istft_mag_phase</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>audio_kaldi_fbank_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_log_mel</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_lstm</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_masked_group_norm</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_mel_filters</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_noise_counter_gaussian</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>audio_overlap_add</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_pad_or_truncate</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_pcm_decode</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>audio_preemphasis</td><td>2</td><td>—</td><td>—</td></tr>
@@ -1735,16 +1761,30 @@
 <tr><td>fp32-tagged</td><td>swiglu_backward</td><td>1</td><td>swiglu_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tanh_strided_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_axis</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_biasnorm</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_binary</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_bypass</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_channel_copy</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_constant</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_conv</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_edge_conv</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_expand</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_group4</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_head_mix</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_join</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_log_position</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_mm</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_pick</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_pool</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_pool_logits</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_relative_probs</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_select</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_split_gate</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_swoosh</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_tanh</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_transducer_step</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_unary</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_window_probs</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>threshold_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>time_mix</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>token_head_layout_checked</td><td>2</td><td>—</td><td>—</td></tr>
@@ -1854,6 +1894,8 @@
 <tr><td>quantized</td><td>shared_relu2_expert_mlp</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>shared_swiglu_expert_mlp</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>swiglu</td><td>3</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>tensor_q4_a8</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>tensor_q8_a8</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>weight_pack</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>workspace_size</td><td>9</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>attention</td><td>7</td><td>—</td><td>—</td></tr>
@@ -1886,7 +1928,7 @@
 <tr><td>unspecified</td><td>wav_parse</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1565 provider maps</summary>
+<details><summary>All 1590 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2102,6 +2144,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes.json">version/v8/kernel_maps/audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes.json</a></td><td>audio_fastconformer_subsampling_pytorch_bf16_storage_workspace_bytes</td><td>workspace_size</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_fastconformer_subsampling_workspace_bytes.json">version/v8/kernel_maps/audio_fastconformer_subsampling_workspace_bytes.json</a></td><td>audio_fastconformer_subsampling_workspace_bytes</td><td>workspace_size</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_feature_normalize_per_feature_f32.json">version/v8/kernel_maps/audio_feature_normalize_per_feature_f32.json</a></td><td>audio_feature_normalize_per_feature_f32</td><td>audio_feature_normalize</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_filterbank_project_f32.json">version/v8/kernel_maps/audio_filterbank_project_f32.json</a></td><td>audio_filterbank_project_f32</td><td>audio_filterbank_project</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_glu_split_channel_major_f32.json">version/v8/kernel_maps/audio_glu_split_channel_major_f32.json</a></td><td>audio_glu_split_channel_major_f32</td><td>audio_glu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_hann_window_f32.json">version/v8/kernel_maps/audio_hann_window_f32.json</a></td><td>audio_hann_window_f32</td><td>audio_hann_window</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_harmonic_source_checked_f32.json">version/v8/kernel_maps/audio_harmonic_source_checked_f32.json</a></td><td>audio_harmonic_source_checked_f32</td><td>audio_harmonic_source_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2111,6 +2154,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_istft_complex_window_plan.json">version/v8/kernel_maps/audio_istft_complex_window_plan.json</a></td><td>audio_istft_complex_window_plan</td><td>audio_extent</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_istft_mag_phase_f32.json">version/v8/kernel_maps/audio_istft_mag_phase_f32.json</a></td><td>audio_istft_mag_phase_f32</td><td>audio_istft_mag_phase</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_istft_mag_phase_plan_f32.json">version/v8/kernel_maps/audio_istft_mag_phase_plan_f32.json</a></td><td>audio_istft_mag_phase_plan_f32</td><td>audio_extent</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_kaldi_fbank_16k_f32_checked.json">version/v8/kernel_maps/audio_kaldi_fbank_16k_f32_checked.json</a></td><td>audio_kaldi_fbank_16k_f32_checked</td><td>audio_kaldi_fbank_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_log_mel_time_major_f32.json">version/v8/kernel_maps/audio_log_mel_time_major_f32.json</a></td><td>audio_log_mel_time_major_f32</td><td>audio_log_mel</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_log_mel_time_major_model_filter_f32.json">version/v8/kernel_maps/audio_log_mel_time_major_model_filter_f32.json</a></td><td>audio_log_mel_time_major_model_filter_f32</td><td>audio_log_mel</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_lstm_bidirectional_scan_f32.json">version/v8/kernel_maps/audio_lstm_bidirectional_scan_f32.json</a></td><td>audio_lstm_bidirectional_scan_f32</td><td>audio_lstm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2119,6 +2163,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_masked_group_norm_channel_major_f32.json">version/v8/kernel_maps/audio_masked_group_norm_channel_major_f32.json</a></td><td>audio_masked_group_norm_channel_major_f32</td><td>audio_masked_group_norm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_mel_filters_slaney_round_triangle_f32.json">version/v8/kernel_maps/audio_mel_filters_slaney_round_triangle_f32.json</a></td><td>audio_mel_filters_slaney_round_triangle_f32</td><td>audio_mel_filters</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_noise_counter_gaussian_f32.json">version/v8/kernel_maps/audio_noise_counter_gaussian_f32.json</a></td><td>audio_noise_counter_gaussian_f32</td><td>audio_noise_counter_gaussian</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_overlap_add_f32.json">version/v8/kernel_maps/audio_overlap_add_f32.json</a></td><td>audio_overlap_add_f32</td><td>audio_overlap_add</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_pad_or_truncate_f32.json">version/v8/kernel_maps/audio_pad_or_truncate_f32.json</a></td><td>audio_pad_or_truncate_f32</td><td>audio_pad_or_truncate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_pcm_s16_to_mono_f32.json">version/v8/kernel_maps/audio_pcm_s16_to_mono_f32.json</a></td><td>audio_pcm_s16_to_mono_f32</td><td>audio_pcm_decode</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/audio_preemphasis_f32.json">version/v8/kernel_maps/audio_preemphasis_f32.json</a></td><td>audio_preemphasis_f32</td><td>audio_preemphasis</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3389,16 +3434,38 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_f32_checked.json">version/v8/kernel_maps/tanh_strided_f32_checked.json</a></td><td>tanh_strided_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_poly9_f32_checked.json">version/v8/kernel_maps/tanh_strided_poly9_f32_checked.json</a></td><td>tanh_strided_poly9_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_axis_f32_checked.json">version/v8/kernel_maps/tensor_axis_f32_checked.json</a></td><td>tensor_axis_f32_checked</td><td>tensor_axis</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_biasnorm_f32_checked.json">version/v8/kernel_maps/tensor_biasnorm_f32_checked.json</a></td><td>tensor_biasnorm_f32_checked</td><td>tensor_biasnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_biasnorm_poly_f32_checked.json">version/v8/kernel_maps/tensor_biasnorm_poly_f32_checked.json</a></td><td>tensor_biasnorm_poly_f32_checked</td><td>tensor_biasnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_binary_f32_checked.json">version/v8/kernel_maps/tensor_binary_f32_checked.json</a></td><td>tensor_binary_f32_checked</td><td>tensor_binary</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_bypass_f32_checked.json">version/v8/kernel_maps/tensor_bypass_f32_checked.json</a></td><td>tensor_bypass_f32_checked</td><td>tensor_bypass</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_channel_copy_f32_checked.json">version/v8/kernel_maps/tensor_channel_copy_f32_checked.json</a></td><td>tensor_channel_copy_f32_checked</td><td>tensor_channel_copy</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_constant_f32_checked.json">version/v8/kernel_maps/tensor_constant_f32_checked.json</a></td><td>tensor_constant_f32_checked</td><td>tensor_constant</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_conv_f32_checked.json">version/v8/kernel_maps/tensor_conv_f32_checked.json</a></td><td>tensor_conv_f32_checked</td><td>tensor_conv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_edge_conv_f32_checked.json">version/v8/kernel_maps/tensor_edge_conv_f32_checked.json</a></td><td>tensor_edge_conv_f32_checked</td><td>tensor_edge_conv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_expand_f32_checked.json">version/v8/kernel_maps/tensor_expand_f32_checked.json</a></td><td>tensor_expand_f32_checked</td><td>tensor_expand</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_group4_f32_checked.json">version/v8/kernel_maps/tensor_group4_f32_checked.json</a></td><td>tensor_group4_f32_checked</td><td>tensor_group4</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_head_mix_f32_checked.json">version/v8/kernel_maps/tensor_head_mix_f32_checked.json</a></td><td>tensor_head_mix_f32_checked</td><td>tensor_head_mix</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_join_f32_checked.json">version/v8/kernel_maps/tensor_join_f32_checked.json</a></td><td>tensor_join_f32_checked</td><td>tensor_join</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_log_position_f32_checked.json">version/v8/kernel_maps/tensor_log_position_f32_checked.json</a></td><td>tensor_log_position_f32_checked</td><td>tensor_log_position</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_mm_f32_checked.json">version/v8/kernel_maps/tensor_mm_f32_checked.json</a></td><td>tensor_mm_f32_checked</td><td>tensor_mm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_pick_f32_checked.json">version/v8/kernel_maps/tensor_pick_f32_checked.json</a></td><td>tensor_pick_f32_checked</td><td>tensor_pick</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_pool_f32_checked.json">version/v8/kernel_maps/tensor_pool_f32_checked.json</a></td><td>tensor_pool_f32_checked</td><td>tensor_pool</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_pool_logits_f32_checked.json">version/v8/kernel_maps/tensor_pool_logits_f32_checked.json</a></td><td>tensor_pool_logits_f32_checked</td><td>tensor_pool_logits</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_pool_logits_poly_f32_checked.json">version/v8/kernel_maps/tensor_pool_logits_poly_f32_checked.json</a></td><td>tensor_pool_logits_poly_f32_checked</td><td>tensor_pool_logits</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_q4_a8_f32_checked.json">version/v8/kernel_maps/tensor_q4_a8_f32_checked.json</a></td><td>tensor_q4_a8_f32_checked</td><td>tensor_q4_a8</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_q8_a8_f32_checked.json">version/v8/kernel_maps/tensor_q8_a8_f32_checked.json</a></td><td>tensor_q8_a8_f32_checked</td><td>tensor_q8_a8</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_relative_probs_f32_checked.json">version/v8/kernel_maps/tensor_relative_probs_f32_checked.json</a></td><td>tensor_relative_probs_f32_checked</td><td>tensor_relative_probs</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_select_f32_checked.json">version/v8/kernel_maps/tensor_select_f32_checked.json</a></td><td>tensor_select_f32_checked</td><td>tensor_select</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_split_gate_f32_checked.json">version/v8/kernel_maps/tensor_split_gate_f32_checked.json</a></td><td>tensor_split_gate_f32_checked</td><td>tensor_split_gate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_split_gate_poly_f32_checked.json">version/v8/kernel_maps/tensor_split_gate_poly_f32_checked.json</a></td><td>tensor_split_gate_poly_f32_checked</td><td>tensor_split_gate</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_swoosh_f32_checked.json">version/v8/kernel_maps/tensor_swoosh_f32_checked.json</a></td><td>tensor_swoosh_f32_checked</td><td>tensor_swoosh</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_swoosh_poly_f32_checked.json">version/v8/kernel_maps/tensor_swoosh_poly_f32_checked.json</a></td><td>tensor_swoosh_poly_f32_checked</td><td>tensor_swoosh</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_tanh_f32_checked.json">version/v8/kernel_maps/tensor_tanh_f32_checked.json</a></td><td>tensor_tanh_f32_checked</td><td>tensor_tanh</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_tanh_poly_f32_checked.json">version/v8/kernel_maps/tensor_tanh_poly_f32_checked.json</a></td><td>tensor_tanh_poly_f32_checked</td><td>tensor_tanh</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_transducer_step_f32_checked.json">version/v8/kernel_maps/tensor_transducer_step_f32_checked.json</a></td><td>tensor_transducer_step_f32_checked</td><td>tensor_transducer_step</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_unary_f32_checked.json">version/v8/kernel_maps/tensor_unary_f32_checked.json</a></td><td>tensor_unary_f32_checked</td><td>tensor_unary</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_window_probs_f32_checked.json">version/v8/kernel_maps/tensor_window_probs_f32_checked.json</a></td><td>tensor_window_probs_f32_checked</td><td>tensor_window_probs</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_window_probs_poly_f32_checked.json">version/v8/kernel_maps/tensor_window_probs_poly_f32_checked.json</a></td><td>tensor_window_probs_poly_f32_checked</td><td>tensor_window_probs</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/threshold_rows_checked_f32.json">version/v8/kernel_maps/threshold_rows_checked_f32.json</a></td><td>threshold_rows_checked_f32</td><td>threshold_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/token_span_mean_backward_checked_bf16.json">version/v8/kernel_maps/token_span_mean_backward_checked_bf16.json</a></td><td>token_span_mean_backward_checked_bf16</td><td>token_span_mean_backward_checked</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/token_span_mean_backward_checked_f32.json">version/v8/kernel_maps/token_span_mean_backward_checked_f32.json</a></td><td>token_span_mean_backward_checked_f32</td><td>token_span_mean_backward_checked</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>

@@ -581,6 +581,873 @@
       "position_transform": null,
       "description": "Checked nonaliasing token-major pairwise rotation with explicit position tables. Each product and sum rounds in FP32 with FMA disabled; no cache generation or position policy."
     },
+    "tensor_biasnorm_poly_f32": {
+      "operator_family": "tensor_biasnorm",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_biasnorm_poly_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "BiasNorm with an eight-lane sum of squares and polynomial exponential. Exponential uses base-two range reduction clamped to [-126,126] and a degree-five polynomial."
+    },
+    "tensor_biasnorm_serial_f32": {
+      "operator_family": "tensor_biasnorm",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_biasnorm_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Ordered sum of squared differences from channel biases, reciprocal RMS multiplied by exponential log scale, applied to the original input."
+    },
+    "tensor_bypass_serial_f32": {
+      "operator_family": "tensor_bypass",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_bypass_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Per-channel interpolation of the new value minus the original value, then addition to the original."
+    },
+    "tensor_channel_copy_serial_f32": {
+      "operator_family": "tensor_channel_copy",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_channel_copy_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Nearest-neighbor temporal repetition with channel truncation or right zero extension."
+    },
+    "tensor_edge_conv_serial_f32": {
+      "operator_family": "tensor_edge_conv",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_edge_conv_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Ascending causal and centered depthwise tap sums with independent gains at both edges."
+    },
+    "tensor_q4_a8_serial_f32": {
+      "operator_family": "tensor_q4_a8",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "int8",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "int8",
+        "weight": "int4",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_q4_a8_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Quantize activations by absolute maximum to signed INT8, rounding ties away from zero. Accumulate INT32 products per group and add scaled groups in order, then add FP32 bias. INT4 groups of 64. Rows with incomplete groups retain FP32 activations."
+    },
+    "tensor_q8_a8_serial_f32": {
+      "operator_family": "tensor_q8_a8",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "int8",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "int8",
+        "weight": "int8",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_q8_a8_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Quantize activations by absolute maximum to signed INT8, rounding ties away from zero. Accumulate INT32 products per group and add scaled groups in order, then add FP32 bias. Signed INT8 weights with one scale per row."
+    },
+    "tensor_group4_serial_f32": {
+      "operator_family": "tensor_group4",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "int8",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "int4",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_group4_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Low-nibble-first offset-binary INT4 codes with FP32 scales in 64-column groups. Accumulate FP32 products in ascending input order starting with bias. Skip padded columns."
+    },
+    "tensor_head_mix_serial_f32": {
+      "operator_family": "tensor_head_mix",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_head_mix_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Head-major probability rows times time-major value channels in ascending key order."
+    },
+    "tensor_log_position_serial_f32": {
+      "operator_family": "tensor_log_position",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_log_position_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Signed logarithmic positions, atan compression and paired cosine and sine features, with final unit coordinate."
+    },
+    "tensor_pool_logits_poly_f32": {
+      "operator_family": "tensor_pool_logits",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_pool_logits_poly_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Max shifted exponential weights and ordered weighted sum. Exponential uses base-two range reduction clamped to [-126,126] and a degree-five polynomial."
+    },
+    "tensor_pool_logits_serial_f32": {
+      "operator_family": "tensor_pool_logits",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_pool_logits_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Max-shifted softmax of logits and weighted sum in ascending order with repeated final source row."
+    },
+    "tensor_window_probs_poly_f32": {
+      "operator_family": "tensor_window_probs",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_window_probs_poly_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Left history mask, suffix queries, projected relative offsets, max shift and eight-lane normalized probabilities. Exponential uses base-two range reduction clamped to [-126,126] and a degree-five polynomial."
+    },
+    "tensor_window_probs_serial_f32": {
+      "operator_family": "tensor_window_probs",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_window_probs_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Mask unused left-cache slots with -1000 before softmax. Suffix query-key dot product, projected relative offset terms, then max-shifted row softmax in ascending order."
+    },
+    "tensor_relative_probs_serial_f32": {
+      "operator_family": "tensor_relative_probs",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_relative_probs_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Unscaled query-key dot product, projected relative offset terms, then max-shifted row softmax in ascending order."
+    },
+    "tensor_split_gate_poly_f32": {
+      "operator_family": "tensor_split_gate",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_split_gate_poly_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Contiguous slice product with polynomial sigmoid or tanh. Exponential uses base-two range reduction clamped to [-126,126] and a degree-five polynomial."
+    },
+    "tensor_split_gate_serial_f32": {
+      "operator_family": "tensor_split_gate",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_split_gate_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Sigmoid or tanh gating of contiguous slices of each row."
+    },
+    "tensor_swoosh_poly_f32": {
+      "operator_family": "tensor_swoosh",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_swoosh_poly_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Swoosh with polynomial log and exponential. Exponential uses base-two range reduction clamped to [-126,126] and a degree-five polynomial."
+    },
+    "tensor_swoosh_serial_f32": {
+      "operator_family": "tensor_swoosh",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_swoosh_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Stable shifted softplus minus a linear term and offset. Shifts one and four select right and left variants."
+    },
+    "tensor_tanh_poly_f32": {
+      "operator_family": "tensor_tanh",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_tanh_poly_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "One minus twice the sigmoid of the negated double input. Exponential uses base-two range reduction clamped to [-126,126] and a degree-five polynomial."
+    },
+    "tensor_tanh_serial_f32": {
+      "operator_family": "tensor_tanh",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_tanh_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Elementwise hyperbolic tangent."
+    },
+    "tensor_transducer_step_serial_f32": {
+      "operator_family": "tensor_transducer_step",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tensor_transducer_step_serial_f32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Blank-aware shift of bounded integral FP32 symbol history and publication to a fixed trace slot."
+    },
+    "audio_kaldi_fbank_povey_16k_80": {
+      "operator_family": "audio_log_mel",
+      "status": "observed",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "serial_mean_povey_radix2_fft_power_ascending_bin_mel_log_floor"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "fft_projection",
+          "square_product",
+          "reduction_update",
+          "mel_projection",
+          "logarithm",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Per-frame DC subtraction and preemphasis, reflected edges, Povey window, radix-2 FFT, power, ascending-bin mel projection and natural log with FP32 epsilon floor. Window, twiddle and mel coefficients computed in FP64 then rounded to FP32."
+    },
     "audio_istft_complex_window_bf16_fold": {
       "operator_family": "audio_istft_mag_phase",
       "status": "validated",
@@ -1752,44 +2619,6 @@
       "threading": {"work_partition": "independent_rows", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Full unmasked attention with online 512-key tiles and BF16 narrowing of unnormalized exponentials only in the value numerator, compared with the PyTorch 2.6 CPU flash path. Does not claim an identical reduction backend."
-    },
-    "bf16_expand_fp32_scalar_fp64_accumulation": {
-      "operator_family": "linear_rows_checked",
-      "status": "validated",
-      "storage": {
-        "input": "fp32",
-        "weight": "bf16",
-        "output": "fp32"
-      },
-      "compute": {
-        "input": "fp32",
-        "weight": "fp32",
-        "accumulator": "fp64",
-        "contraction": "disabled",
-        "evaluation_order": "expand_bf16_weights_exactly_then_fp64_bias_first_ascending_channels_then_fp32_staged_commit"
-      },
-      "rounding": {
-        "mode": "rne",
-        "points": [
-          "weighted_product",
-          "reduction_update",
-          "output_store"
-        ]
-      },
-      "reduction": {
-        "kind": "sum",
-        "order": "left_to_right",
-        "partial_accumulator": "fp64",
-        "merge_order": "none"
-      },
-      "threading": {
-        "work_partition": "serial",
-        "split_strategy": "serial",
-        "deterministic": true,
-        "thread_count_changes_arithmetic_order": false
-      },
-      "position_transform": null,
-      "description": "Exact BF16 expansion followed by checked linear rows. The bias seeds a serial FP64 sum. Independent rows and channels may vectorize. The caller receives staged FP32 output only on success."
     },
     "linear_rows_checked_f32_scalar_fp64_accumulation": {
       "operator_family": "linear_rows_checked",
@@ -9477,6 +10306,119 @@
       "position_transform": null,
       "description": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64."
     },
+    "audio_filterbank_project_fp64_serial": {
+      "operator_family": "audio_filterbank_project",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_bin_fp64_product_and_sum_then_fp32_store"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "ascending_k",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Row-major filterbank projection with FP32 inputs and serial FP64 dot products."
+    },
+    "audio_overlap_add_fp32_pair": {
+      "operator_family": "audio_overlap_add",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tail_plus_head_fp32"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Pointwise sum of two contiguous FP32 spans."
+    },
+    "bf16_expand_fp32_scalar_fp64_accumulation": {
+      "operator_family": "linear_rows_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "bf16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "expand_bf16_weights_exactly_then_fp64_bias_first_ascending_channels_then_fp32_staged_commit"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Exact BF16 expansion followed by checked linear rows. The bias seeds a serial FP64 sum. Independent rows and channels may vectorize. The caller receives staged FP32 output only on success."
+    },
     "layernorm_fp32_fixed_four_pairwise_fp64_merge": {
       "status": "validated",
       "operator_family": "layernorm",
@@ -9517,44 +10459,6 @@
       "position_transform": null,
       "description": "Independent rows. Round each centered square to FP32, merge (0+1)+(2+3) in FP32 per group of four, then add groups and remaining squares in FP64. Round variance after dividing by channel count. Affine output may contract."
     },
-    "ssm_conv1d_checked_tap_ordered_fp32": {
-      "operator_family": "ssm_conv1d",
-      "status": "validated",
-      "storage": {
-        "input": "fp32",
-        "weight": "fp32",
-        "output": "fp32"
-      },
-      "compute": {
-        "input": "fp32",
-        "weight": "fp32",
-        "accumulator": "fp32",
-        "contraction": "disabled",
-        "evaluation_order": "ascending_kernel_rounded_multiply_then_add"
-      },
-      "rounding": {
-        "mode": "rne",
-        "points": [
-          "weighted_product",
-          "reduction_update",
-          "output_store"
-        ]
-      },
-      "reduction": {
-        "kind": "dot_product",
-        "order": "left_to_right",
-        "partial_accumulator": "fp32",
-        "merge_order": "none"
-      },
-      "threading": {
-        "work_partition": "serial",
-        "split_strategy": "serial",
-        "deterministic": true,
-        "thread_count_changes_arithmetic_order": false
-      },
-      "position_transform": null,
-      "description": "Checked serial build with contraction disabled. Accumulate each depthwise dot in ascending tap order. Round each product and update to FP32."
-    },
     "ssm_conv1d_checked_overlap_grad_ordered_fp32": {
       "operator_family": "ssm_conv1d",
       "status": "validated",
@@ -9592,6 +10496,44 @@
       },
       "position_transform": null,
       "description": "Checked serial build with contraction disabled. Accumulate input gradients in ascending token order and kernel gradients in ascending sequence then token order. Zero both destinations first."
+    },
+    "ssm_conv1d_checked_tap_ordered_fp32": {
+      "operator_family": "ssm_conv1d",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_kernel_rounded_multiply_then_add"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked serial build with contraction disabled. Accumulate each depthwise dot in ascending tap order. Round each product and update to FP32."
     }
   }
 }

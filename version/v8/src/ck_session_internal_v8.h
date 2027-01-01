@@ -116,6 +116,7 @@ typedef struct {
     format_chat_t format_chat;
     format_turns_t format_turns;
     const char *(*tool_protocol)(void);
+    const CKServingV1 *(*serving)(void);
     get_int_t get_num_stop_tokens;
     get_stop_tokens_t get_stop_tokens;
     is_stop_token_t is_stop_token;
