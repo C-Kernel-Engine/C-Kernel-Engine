@@ -534,6 +534,27 @@
     "builder": "tts/build_qwen3_tts_two_frame_waveform_circuit.py",
     "sha256": "fe4eb5687b0b0c5ff3d7af9a3e2f3c5ca888c2b5d83eea283743bf25b1df4c2f"
   },
+  "relative_encoder": {
+    "builder": "scripts/mpnet_encoder_v8.py",
+    "entry": "encoder",
+    "kwargs": {
+      "tokens": 4,
+      "config": {
+        "hidden_act": "gelu",
+        "hidden_size": 32,
+        "num_attention_heads": 2,
+        "intermediate_size": 64,
+        "num_hidden_layers": 2,
+        "vocab_size": 37,
+        "max_position_embeddings": 8,
+        "layer_norm_eps": 1e-05,
+        "model_type": "mpnet",
+        "relative_attention_num_buckets": 32,
+        "pad_token_id": 1
+      }
+    },
+    "sha256": "2caafff393192f34b5ccee2d3da4cb3eb4b4abb6f340d5f3ca3d536aee6bd240"
+  },
   "unlimited_ocr_cached_logits": {
     "builder": "scripts/unlimited_ocr_decoder_v8.py",
     "entry": "unlimited_ocr_cached_logits_circuit",
