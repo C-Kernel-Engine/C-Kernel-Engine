@@ -521,12 +521,75 @@ class CircuitTrainingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "output ports"):
             lower_circuit_training(graph, weights, **args)
 
+    def test_containers_do_not_change_forward_or_backward_ir(self):
+        graph, weights, args = fixture()
+        block = graph["block_types"]["component"]
+        ops = block["body"]["ops"]
+        registry = training_registry()
+        rules = json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text())
+
+        def lower():
+            forward = lower_circuit_training(graph, weights, **args)
+            backward = backend.backward.synthesize_ir2_backward(
+                deepcopy(forward), registry, backend.BINDINGS, rules,
+                strict=True, allow_partial=False, checkpoint_policy="none",
+            )
+            return forward, backward
+
+        reference = lower()
+        for left in range(len(ops) + 1):
+            for right in range(left, len(ops) + 1):
+                with self.subTest(header_end=left, body_end=right):
+                    block.update(header=ops[:left], body=dict(ops=ops[left:right]), footer=ops[right:])
+                    self.assertEqual(lower(), reference)
+
+    def test_training_external_edge_between_blocks(self):
+        graph, weights, args = fixture()
+        expected = lower_circuit_training(graph, weights, **args)
+        ops = graph["block_types"]["component"]["body"]["ops"]
+        graph["sequence"] = ["first", "second"]
+        graph["block_types"] = {
+            "first": dict(body=dict(ops=ops[:2])),
+            "second": dict(body=dict(ops=ops[2:])),
+        }
+        ops[2]["graph_slots"]["inputs"]["input"] = "external:up"
+        self.assertEqual(lower_circuit_training(graph, weights, **args), expected)
+        graph["sequence"].reverse()
+        with self.assertRaisesRegex(ValueError, "read before production"):
+            lower_circuit_training(graph, weights, **args)
+
+    def test_training_rejects_consumer_moved_before_producer(self):
+        graph, weights, args = fixture()
+        block = graph["block_types"]["component"]
+        block["header"] = [block["body"]["ops"].pop(1)]
+        with self.assertRaisesRegex(ValueError, "read before production"):
+            lower_circuit_training(graph, weights, **args)
+
+    def test_training_rejects_inconsistent_phase_order(self):
+        graph, weights, args = fixture()
+        graph["block_types"]["component"]["sequence"] = ["body", "header", "footer"]
+        with self.assertRaisesRegex(ValueError, "execution order"):
+            lower_circuit_training(graph, weights, **args)
+
     def test_native_non_model_specific_composition(self):
+        self.check_native_composition(False)
+
+    def test_native_gradient_across_stage_and_block_boundaries(self):
+        self.check_native_composition(True)
+
+    def check_native_composition(self, split):
         try:
             import torch
         except ImportError as exc:
             self.skipTest("independent PyTorch comparison unavailable: " + str(exc))
         graph, weights, args = residual_fixture()
+        if split:
+            embed, up, bridge, *joins, score = graph["block_types"]["component"]["body"]["ops"]
+            graph["sequence"] = ["features", "classifier"]
+            graph["block_types"] = {
+                "classifier": dict(header=[], body=dict(ops=[score]), footer=[]),
+                "features": dict(header=[embed], body=dict(ops=[up]), footer=[bridge, *joins]),
+            }
         ir = lower_circuit_training(graph, weights, **args)
         registry = training_registry()
         rules = json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text())

@@ -352,18 +352,27 @@ class Cohere2MoeContractTests(unittest.TestCase):
         out_proj = layer_zero["out_proj"]
         k_arg = next(arg for arg in out_proj["args"] if arg["name"] == "K")
         self.assertEqual(k_arg["expr"], str(manifest["config"]["attn_out_dim"]))
+        def quant_arg(op, source):
+            # Follow the map-owned ABI even when the C argument spelling changes.
+            self.assertEqual(op["call_abi"]["owner"], "kernel_map")
+            kernel_id = op["call_abi"]["kernel_id"]
+            kernel, = (item for item in registry["kernels"] if item["id"] == kernel_id)
+            param, = (p for p in kernel["call_abi"]["params"] if p["source"] == source)
+            arg, = (a for a in op["args"] if a["name"] == param["name"])
+            return arg
+
         out_quant = layer_zero["quantize_out_proj_input"]
-        quant_input = next(arg for arg in out_quant["args"] if arg["name"] == "x")
-        quant_output = next(arg for arg in out_quant["args"] if arg["name"] == "y")
+        quant_input = quant_arg(out_quant, "activation:input")
+        quant_output = quant_arg(out_quant, "output:output")
         self.assertEqual(quant_input["buffer_ref"], "attn_scratch")
         self.assertEqual(quant_output["buffer_ref"], "main_stream_q8")
         self.assertNotEqual(quant_input["buffer_ref"], quant_output["buffer_ref"])
-        quant_k = next(arg for arg in out_quant["args"] if arg["name"] == "k")
+        quant_k = quant_arg(out_quant, "dim:_input_dim")
         self.assertEqual(quant_k["expr"], str(manifest["config"]["attn_out_dim"]))
 
         down_quant = layer_zero["quantize_mlp_down_input"]
-        down_input = next(arg for arg in down_quant["args"] if arg["name"] == "x")
-        down_output = next(arg for arg in down_quant["args"] if arg["name"] == "y")
+        down_input = quant_arg(down_quant, "activation:input")
+        down_output = quant_arg(down_quant, "output:output")
         self.assertEqual(down_input["buffer_ref"], "mlp_scratch")
         self.assertEqual(down_output["buffer_ref"], "main_stream_q8")
         self.assertNotEqual(down_input["buffer_ref"], down_output["buffer_ref"])

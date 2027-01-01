@@ -1,5 +1,11 @@
 """Serve local ASR bundles on loopback through the existing speech queue."""
 
+if __name__ == "__main__":
+    import sys
+    print("DEPRECATED Python speech server. For generated speech packages use "
+          "./worker --server --port PORT. See docs/site/serving.html#speech-retirement.",
+          file=sys.stderr)
+
 import argparse
 from functools import partial
 import json

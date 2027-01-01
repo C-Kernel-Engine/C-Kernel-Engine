@@ -280,6 +280,18 @@ int tensor_conv_f32_checked(const float *a, const float *b, const float *c,
           iw + 2 * px >= kw);
   size_t oh = (ih + 2 * py - kh) / sy + 1, ow = (iw + 2 * px - kw) / sx + 1;
   REQUIRE(SHAPE(output_n, batch, oc, oh, ow));
+  // A pointwise convolution on a single spatial site is a row projection.
+  // Keep the bias-first, ascending-channel accumulation of the general path.
+  if (groups == 1 && ih == 1 && iw == 1 && kh == 1 && kw == 1) {
+    for (size_t n = 0; n < batch; ++n)
+      for (size_t o = 0; o < oc; ++o) {
+        float value = c[o];
+        for (size_t k = 0; k < ic; ++k)
+          value += a[n * ic + k] * b[o * ic + k];
+        output[n * oc + o] = value;
+      }
+    return 0;
+  }
   for (size_t n = 0; n < batch; n++)
     for (size_t o = 0; o < oc; o++) {
       float *dst = output + (n * oc + o) * oh * ow;

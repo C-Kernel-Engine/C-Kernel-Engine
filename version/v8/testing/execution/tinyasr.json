@@ -1,0 +1,23 @@
+{
+  "model": "TelegramMessenger/TinyASR en-es-it-pt",
+  "capability": "Fixed-language streaming greedy recognition and bounded native CLI, REPL and HTTP requests with windowed state",
+  "circuit": "zipformer_1s",
+  "status": "partial",
+  "stages": [
+    "audio-filterbank",
+    "convolutional-embedding",
+    "zipformer-encoder",
+    "prediction-network",
+    "joiner",
+    "greedy-decoding",
+    "declared-stream-state",
+    "native-frontend",
+    "registry-selected-window-resampling",
+    "registry-selected-wave-parser",
+    "relocated-worker",
+    "request-cancellation",
+    "ordered-pcm-requests",
+    "session-state-isolation"
+  ],
+  "remaining": "One pinned TZF3 package. No automatic language identification, in-stream language changes, VAD, beam search, full-duplex HTTP streaming or representative corpus certification."
+}

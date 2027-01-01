@@ -1,0 +1,67 @@
+{
+  "name": "kokoro_runtime_waveform_bounded",
+  "native_entry": {
+    "function": "ck_kokoro_runtime_waveform_bounded",
+    "params": [
+      {
+        "c_type": "uint8_t *",
+        "name": "arena"
+      },
+      {
+        "c_type": "size_t",
+        "name": "arena_bytes"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_tokens"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_residual_elements"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_frames"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_upsampled_frames"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_generator_frames"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_source_samples"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_stft_frames"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_stage1_deconv_frames"
+      },
+      {
+        "c_type": "int32_t *",
+        "name": "out_stage1_frames"
+      }
+    ],
+    "arena": {
+      "pointer": "arena",
+      "bytes": "arena_bytes"
+    },
+    "runtime_length_outputs": {
+      "valid_tokens": "out_tokens",
+      "valid_residual_elements": "out_residual_elements",
+      "expanded_frames": "out_frames",
+      "upsampled_frames": "out_upsampled_frames",
+      "generator_stage0_frames": "out_generator_frames",
+      "source_samples": "out_source_samples",
+      "source_stft_frames": "out_stft_frames",
+      "generator_stage1_deconv_frames": "out_stage1_deconv_frames",
+      "generator_stage1_frames": "out_stage1_frames"
+    }
+  }
+}
