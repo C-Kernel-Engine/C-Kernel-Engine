@@ -57,9 +57,14 @@ class ServingOwnership(unittest.TestCase):
                     self.assertIn("ck_model_serving_v1", source)
                     flags = _serving_flags({"abi": 1, "protocol": protocol})
                     subprocess.run(["cc", "-std=c11", "-Werror=implicit-function-declaration",
-                                    "-shared", "-fPIC", "-I", ROOT / "include", "-I", SOURCE,
+                                    "-shared", "-fPIC", "-Wl,-z,defs", "-I", ROOT / "include", "-I", SOURCE,
                                     "-x", "c", "-", "-o", Path(tmp) / "model.so", *flags],
                                    input=source, text=True, check=True)
+                    dynamic = subprocess.check_output(["readelf", "-d", Path(tmp) / "model.so"], text=True)
+                    self.assertNotIn("libjson-c", dynamic)
+                    subprocess.run([sys.executable, "-c",
+                                    "import ctypes, sys; ctypes.CDLL(sys.argv[1])",
+                                    Path(tmp) / "model.so"], check=True)
 
     def test_no_undeclared_or_incomplete_tool_grammar(self):
         self.assertEqual(generate_serving_adapter("", {}), "")

@@ -50,8 +50,26 @@ def generate_serving_adapter(protocol, contract):
             stop = _literal(entry["stop_after"])
         else:
             before, after = entry
+    # Scope the host imports to the generated codec, including shared validation.
+    slots = (HERE.parents[2] / "include/ck_serving_json_v8.def").read_text().splitlines()
+    names = [re.fullmatch(r"CK_JSON_FN\((json_\w+)\)", slot)[1] for slot in slots]
+    imports = "\n".join(f"#define {name} (ck_json_host->{name})" for name in names)
+    cleanup = "\n".join(f"#undef {name}" for name in names)
     return f"""
 #ifdef CK_BUILD_SERVING_V1
+#include <stdatomic.h>
+#include "ck_serving_json_v8.h"
+/* Multiple sessions may share a DSO. Publish one immutable host per load. */
+static _Atomic(const struct CKServingJsonV1 *) ck_json_host;
+static int ck_bind_json(const struct CKServingJsonV1 *host, size_t size) {{
+    if (!host || size != sizeof(*host)) return 0;
+#define CK_JSON_FN(name) if (!host->name) return 0;
+#include "ck_serving_json_v8.def"
+#undef CK_JSON_FN
+    const struct CKServingJsonV1 *expected = NULL;
+    return atomic_compare_exchange_strong(&ck_json_host, &expected, host) || expected == host;
+}}
+{imports}
 #define CK_SELECTED_CODEC {provider}
 static const char ck_tools_before[] = {_literal(before)};
 static const char ck_tools_after[] = {_literal(after)};
@@ -60,10 +78,11 @@ static const char ck_call_close[] = {_literal(tagged['call_close'])};
 static const char ck_result_open[] = {_literal(tagged['result_open'])};
 static const char ck_result_close[] = {_literal(tagged['result_close'])};
 #include "serving/codec.h"
+{cleanup}
 CK_EXPORT const CKServingV1 *ck_model_serving_v1(void) {{
     static const CKServingV1 adapter = {{
         1, sizeof(CKServingV1), {_literal(protocol)}, CK_SELECTED_CODEC == MUSE_ATEM,
-        {stop}, ck_render_tools, ck_finish_tools
+        {stop}, ck_render_tools, ck_finish_tools, ck_bind_json
     }};
     return &adapter;
 }}

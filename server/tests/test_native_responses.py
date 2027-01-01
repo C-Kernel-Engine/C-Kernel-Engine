@@ -78,7 +78,7 @@ class NativeHTTP(unittest.TestCase):
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
             formatter = ["-DGENERATED_CHAT", "-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1",
-                         "-I", ROOT / "version/v8/src", "-I", ROOT / "version/v8/dsl_compiler", source, "-ljson-c"]
+                         "-I", ROOT / "version/v8/src", "-I", ROOT / "version/v8/dsl_compiler", source]
             if options.pop("legacy_protocol_only", False):
                 formatter.remove("-DCK_BUILD_SERVING_V1")
             if options.pop("mismatch", False):
