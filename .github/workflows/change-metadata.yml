@@ -127,7 +127,7 @@ jobs:
         run: python3 -m pip install -c .github/requirements-nightly-constraints.txt 'jsonschema>=4.18'
       - name: Enforce Python serving freeze
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           # The initial migration PR creates the inventory.
           if git cat-file -e "$BASE_SHA:server/python-serving-freeze.json"; then

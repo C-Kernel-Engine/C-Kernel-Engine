@@ -1043,6 +1043,118 @@ kernel library and runtime; serving is a layer on top of the generated model, no
 of the project. This page documents how HTTP serving actually executes today, what the merged
 two-slot batch decode does and does not do, and what true continuous batching still requires.</p>
 
+<section id="compiled-speech-worker">
+<h2>Compile a native speech worker</h2>
+<p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>
+<h4 id="native-mp3">MP3 speech in a generated ASR worker</h4>
+<pre><code>make worker-v8 INPUT_ADAPTER=mp3_pcm16 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-mp3
+/tmp/asr-mp3/worker --capabilities
+/tmp/asr-mp3/worker --audio recording.mp3
+/tmp/asr-mp3/worker --repl
+/tmp/asr-mp3/worker --server --port 8100</code></pre>
+<p>For HTTP, send the complete file as <code>audio/mpeg</code> to the advertised transcription route. Use <code>http.full_file</code> for longer recordings. CLI and REPL use the short limits. Upload bytes and decoded duration are bounded separately. Each request owns the bit reservoir, transform overlap and synthesis delay line. A request never continues a previous file. WAV support includes PCM16 and G.711.</p>
+<p>Supported inputs include MPEG-1 and MPEG-2 Layer III at 16, 22.05, 24, 32, 44.1 and 48 kHz, variable or constant bitrate, mono, independent stereo and mid/side. Input must start at a frame boundary after optional ID3v2 metadata. The decoder handles Xing/Info counts and LAME/Lavc gapless metadata. Without padding metadata it retains coded samples. MPEG-2.5, free-format, CRC-protected frames, intensity stereo, emphasis, raw network fragments and changing channel count or rate are unsupported. A missing frame at an exact boundary cannot always be detected on streams without a frame count.</p>
+<p>The compiler resolves the projection and overlap contracts in <code>contracts/mp3_pcm16.json</code> in production mode. The generated release records the provider symbols, numerical contract IDs and map digests under <code>http.frontend.compressed.kernels</code>. The same projection kernel applies a windowed IMDCT basis and the synthesis cosine basis. The frontend averages stereo channels and uses the encoder's resampling kernel before producing PCM16. No codec library or subprocess is required.</p>
+<p>Run <code>python -m unittest tests.test_v8_audio_filterbank</code> with FFmpeg on the test machine for speech comparisons. The reference uses an explicit arithmetic mean. Limits are 2e-6 peak absolute error and 1e-7 RMS on normalized samples before resampling, both below a PCM16 step. These comparisons cover the repository speech fixture. They do not establish conformance for every encoder. Set <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_ASR_MP3</code> to test a relocated worker with a short speech file via <code>make test-native-responses-v8</code>.</p>
+<p>Table provenance follows ISO/IEC 11172-3 Annex B. To reproduce the compiled constants, pass the pinned <a href="https://github.com/joncampbell123/iso-dist10/tree/ea3c5ee5fada34e7a53ed1e3fdd447fe11267dca/dist10/lsf/encoder/tables">ISO reference data directory</a> to <code>version/v8/scripts/gen_mp3_tables_v8.py</code> and compare stdout with <code>version/v8/src/ck_mp3_tables.inc</code>. The generator checks both input digests.</p>
+<h4 id="speech-retirement">Certifying speech workers without a Python runtime</h4>
+<p>For a generated Whisper pair or bounded Kokoro package, run <code>./worker --verify</code> and <code>./worker --server --port 8110</code> from the release. Assign a different port to each worker. Clients should read the routes and limits from <code>./worker --capabilities</code>. Send each request ID, service instance ID and content type at most once. Duplicate headers return HTTP 400 before admission.</p>
+<p>Python still builds and tests the package. The compiler uses <code>readelf</code> to reject linked libpython dependencies and checks for scripts, Python assets and symbolic links before probing the staged release. For release certification, run on Linux with binutils, strace, the native build dependencies and permission to trace child processes. Use short, nonprivate speech samples with intelligible speech. The G.711 sample must be a WAV file.</p>
+<pre><code>CK_TZF3_ARCHIVE=/path/to/model.tzf \
+CK_WORKER_ASR_PAIR=/path/to/whisper-pair \
+CK_WORKER_TTS_PACKAGE=/path/to/kokoro-package \
+CK_WORKER_ASR_G711=/path/to/speech-g711.wav \
+CK_WORKER_ASR_MP3=/path/to/speech.mp3 \
+make certify-native-speech-v8</code></pre>
+<p>The gate builds and relocates seven releases, including the <a href="tinyasr-replay.html#generated-worker">TinyASR window worker</a> with three frontend configurations. It checks HTTP, CLI and REPL with an empty executable search path. It follows workers and their children, checks executed files against the release directory and rejects observed Python file access. Temporary traces may include arguments and paths and are deleted after testing. The gate fails on missing fixtures, skipped cases or incomplete traces. This is evidence for the exercised paths on trusted packages, not a sandbox or a guarantee for arbitrary shared objects.</p>
+<p>Certification compares the observed worker manifests with the speech circuits and input adapters in <code>version/v8/contracts/worker_profiles.json</code>. A new profile accepting audio or declaring an output sample rate needs a provisioned replay for the default binding and each declared input adapter. A standalone CLI replay alone cannot satisfy this gate.</p>
+<p>When adding a streaming recognizer, share decoding, mixing and resampling across CLI, REPL and HTTP. Compare the normalized samples first, then check model-specific features, token IDs and timestamps across arbitrary chunk boundaries and isolated sessions. Keep VAD and language identification as optional circuits with their own state. Selecting one language at startup does not establish safe language switching during a stream.</p>
+<p>Nightly runs the traced synthetic worker and negative controls even without model weights. That run alone cannot certify a release. The legacy Python launchers warn on startup and remain available for compatibility, including catalog workflows. Retire each deployment only after checking its providers, client requests, streaming and limits against the generated worker. The single-package gate does not certify a multi-model catalog.</p>
+
+<h4 id="native-g711">Compressed speech in generated ASR workers</h4>
+<p>Add <code>INPUT_ADAPTER=g711_pcm16</code> to the build below for A-law and μ-law WAV. The compiler checks the worker profile against the circuit’s audio frontend and records <code>http.wave_encodings</code> and <code>http.frontend</code> in <code>worker --capabilities</code>. The default remains PCM16. No additional library is required.</p>
+<p>Use <code>worker --audio call.wav</code>, enter its path in <code>worker --repl</code>, or POST the file as <code>audio/wav</code>. Short request byte and duration limits apply to local compressed input. Use the full-file endpoint for longer recordings. The adapter mixes one or two channels, resamples the entire recording from 8–48 kHz to the declared rate as needed and passes PCM16 to the existing encoder. This option accepts RIFF/WAVE files. The G.711 option excludes raw telephone packets and MP3.</p>
+<pre><code>make worker-v8 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-release IR=1
+cd /tmp/asr-release
+sha256sum -c SHA256SUMS
+./worker --capabilities
+./worker --verify
+./worker --audio /path/to/clip.wav
+./worker --repl
+./worker --server --port 8080</code></pre>
+<p>Whisper pairs contain <code>encoder/</code> and <code>decoder/</code>. Send a WAV body with <code>Content-Type: audio/wav</code> to <code>POST /v1/audio/transcriptions</code>. For the bounded Kokoro 64 package, pass the directory containing <code>frontend/</code> and <code>bundle/</code>. Try <code>./worker --prompt "Hello there." --output sample.wav</code> or <code>./worker --output-dir /tmp/speech</code> with an existing output directory. Send JSON <code>{"input":"Hello there."}</code> to <code>POST /v1/audio/speech</code>.</p>
+<p>Copy the complete release to a compatible Linux host. The worker locates assets relative to its executable and runs without Python. The host supplies the system loader, libc, libcrypto, OpenMP and system dependencies of the bundled HTTP libraries. Confirm the CPU supports the original package and build flags. The architecture string alone cannot certify ISA compatibility. Keep releases read-only and trusted. Checksums detect drift, including before model loading. They provide no publisher authentication. Shared libraries can load before main. Keep inspection files private.</p>
+<p>Desktop orchestrators can read <code>manifest.json</code> offline or call <code>--capabilities</code> for the compiled route, command patterns, file identities and optional report paths. A star accepts one value. Use <code>IR=1</code> with the original generated IR evidence to include the existing visualizer. The circuit file identifies the selected component, and the reports describe individual generated graphs. Loopback service only. This stage does not certify model accuracy, distributed serving or multi-user isolation.</p>
+<h3 id="worker-compilation">How a circuit becomes a service</h3>
+<p>A generated speech worker serves one package. An external orchestrator such as LinuxUtilities can choose the machine, launch the release and send requests to the published route. CKE owns the contract for a single worker. The compiler runs on the build host and the compiled service runs independently.</p>
+<pre><code>Generated package metadata ──► worker_profiles.json ──► named asset slots
+                                                         │
+Circuit contract.serving ────► registered adapter ────────┤
+                                                         ▼
+                                               compile_worker_v8.py
+                                                  │             │
+                                          C binding.h       manifest.json
+                                                  │             │
+                                      native worker + HTTP    discovery
+                                                  │
+                                       generated model runtime</code></pre>
+<p>In <code>version/v8/circuits/whisper_audio_frontend.json</code>, the component declares the following service.</p>
+<pre><code>"serving": {
+  "family": "whisper",
+  "schema": "cke.whisper.capabilities.v1",
+  "hint_bytes": 1024,
+  "hint_tokens": 64,
+  "file_tokens": 224,
+  "file_windows": 16,
+  "provider": "audio_pair",
+  "post": "/v1/audio/transcriptions",
+  "media": "audio/wav",
+  "sample_rate": 16000,
+  "max_frames": 448000,
+  "max_bytes": 1048576,
+  "alias": "/audio/transcriptions",
+  "full_file": "/audio/transcriptions/file",
+  "file_bytes": 4194304,
+  "file_frames": 1440000,
+  "window_frames": 480000,
+  "timestamp_frames": 320
+}</code></pre>
+<h3 id="speech-worker-client">Connecting a desktop client to a generated speech worker</h3>
+<p>Verify the relocated release with <code>sha256sum -c SHA256SUMS</code> and <code>./worker --verify</code>. Compare <code>./worker --capabilities</code> with the manifest. After startup read <code>GET /health</code>, check <code>ready</code> and compare <code>manifest_sha256</code> with the trusted manifest digest. Use the returned <code>http</code> paths. The digest identifies a build and <code>service_instance_id</code> identifies a running process. A restart requires rediscovery even if the build stays the same. Each speech worker advertises one active slot and zero queued requests. The orchestrator owns admission and retries.</p>
+<p>For ASR also read <code>GET /audio/discovery</code>. Send a unique <code>X-CKE-Request-ID</code> and the expected <code>X-CKE-Service-Instance-ID</code>. A stale instance returns 409. Verify the echoed request ID and response instance before accepting <code>text</code>. Require <code>complete</code> and <code>stop=eos</code>. A token limit can produce partial text.</p>
+<ul>
+<li>Short dictation uses <code>http.post</code> or <code>http.alias</code> with mono PCM16 WAV at 16 kHz, up to 28 seconds and 1 MiB. Vocabulary hints are optional. Oversized bodies return 413.</li>
+<li>For longer recordings explicitly select <code>http.full_file</code> when <code>capabilities.timestamp_seek</code> is true. Send one WAV up to 90 seconds and 4 MiB without a vocabulary hint. The short endpoint keeps <code>long_audio=false</code>. Above 30 seconds the generated decoder policy uses timestamp tokens to advance encoder windows. A guard limits processing to 16 windows. The service returns a transcript without word alignment. Independently decoding client-side segments can change the transcript.</li>
+<li>Speech synthesis uses <code>http.post</code> for WAV or <code>http.stream</code> for a JSON lines reader. The body limit is 65,536 bytes. The stream accepts up to 8,192 text bytes split at sentence or whitespace boundaries with at most 1,024 bytes per synthesis call. Phoneme limits also apply. Check the started, chunk and complete events, contiguous Unicode character and sample spans, hashes and final bundle identity. A cancelled or failed stream is incomplete. POST to <code>{stream}/{id}/cancel</code> with the same principal. Keep unkeyed workers on trusted single-user loopback.</li>
+</ul>
+<p>The compiler validates the synthesis identity and stages an identity-only <code>runtime/bundle/bundle_manifest.json</code> under the release checksums. Rebuild older releases to obtain these contracts. Test a clean copy away from the build tree with the actual client before switching desktop shortcuts.</p>
+<table class="sv-table">
+<thead><tr><th>Owner</th><th>Decision</th><th>Where to inspect</th></tr></thead>
+<tbody>
+<tr><td>Circuit</td><td>Requested provider, POST path, alias, media and input limits</td><td><code>contract.serving</code></td></tr>
+<tr><td>Package profile</td><td>Match exactly one package, check dimensions or declared identities and bind named files</td><td><code>version/v8/contracts/worker_profiles.json</code></td></tr>
+<tr><td>Compiler</td><td>Check the provider ABI and its limits, emit a direct function reference, route, asset slots, accepted commands and digests</td><td><code>version/v8/scripts/compile_worker_v8.py</code> and release <code>inspection/binding.h</code></td></tr>
+<tr><td>Native adapter</td><td>Open the decoder session and encoder or call the native lexicon and waveform pipeline</td><td><code>ck_worker_audio_pair</code> and <code>ck_worker_lexicon</code></td></tr>
+<tr><td>Shared C host</td><td>Verify runtime assets, enforce the compiled route and limits, manage connections and reuse protocol handlers</td><td><code>ck_worker_v8.c</code> and <code>ck_http_v8.c</code></td></tr>
+</tbody></table>
+<p>The generated binding is compiled into the executable. Changing the manifest cannot redirect execution. Recompile to change a route or limit. The worker omits the generic CLI main and retains reusable C functions from the CLI source. A matching CLI or HTTP result establishes transport agreement. Numerical certification still requires model-specific oracle evidence.</p>
+<h3 id="server-architecture-gate">Checking the server boundary</h3>
+<p>Run the architecture check before building a new worker. The second target also injects invalid declarations, model dispatch and a branch hidden in an included helper. Neither target requires weights.</p>
+<pre><code>make check-server-architecture-v8
+make test-server-architecture-v8</code></pre>
+<p>Declare a generated endpoint under <code>contract.serving</code> and register its package in <code>version/v8/contracts/worker_profiles.json</code>. The compiler checks the family, capability schema and limits against the adapter ABI. The live worker publishes the compiled identity and advertises vocabulary hints only when the loaded decoder supports them. Keep model decisions out of shared HTTP handlers. Physical buffer capacities, transport framing and runtime capability probes remain native safety checks.</p>
+<p>For a change to the default unbound CLI host, regenerate and commit <code>version/v8/src/ck_service_defaults_v8.h</code> with <code>make generate-service-defaults-v8</code>. The gate requires a byte-for-byte match. The default host omits file and streaming routes that require additional verified bindings.</p>
+<p>Top-level <code>serving</code> selects a text template profile. Its default variant and protocol are checked by the existing resolver. That declaration alone does not produce a standalone worker. The source check covers shared HTTP and worker files, local quoted includes and the speech adapters. It detects common patterns and needs review for indirect dispatch. The live fixture changes identity, schema, path and bounds. Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> to exercise actual relocated releases.</p>
+<h3>Adding another model</h3>
+<ol>
+<li>Choose an existing adapter and declare the service in the component circuit. Add package matching and asset bindings only where needed. Keep family names and filenames out of the HTTP request loop.</li>
+<li>For a genuinely new execution interface, register one typed C adapter with supported slots, commands and limits. Keep the mathematical graph in the generated runtime. Add negative tests for mismatched contracts and missing assets.</li>
+<li>Run the live route test and provision the real package. Compare CLI, REPL and HTTP after relocation. Check the generated binding, manifest and IR before advertising capabilities.</li>
+</ol>
+<p>The compiled path currently covers the Whisper audio pair and bounded Kokoro lexicon package. The unbound host retains compatibility defaults. Text, OCR, scheduling, fleet orchestration and multi-user authorization have separate migration and acceptance requirements.</p>
+<p>Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> pointing to those input directories for live relocation and CLI, REPL and HTTP comparisons. Without those assets the native binding and rejection tests still run.</p>
+</section>
+
 <section id="native-server-v2">
 <h2>Server v2 and the native REPL</h2>
 <p><a href="#worker-planes">View the CKE deployment diagram</a> · <a href="#worker-capacity">Check worker capacity</a></p>
@@ -1105,6 +1217,7 @@ sha256sum -c SHA256SUMS
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
 <h3 id="python-serving-freeze">Python serving is frozen for decommissioning</h3>
+<p>The ASR, Whisper and Kokoro launchers print a fixed startup notice before loading dependencies. The freeze verifies its exact text and location, then checks every remaining byte against the original inventory. Moving, duplicating or editing the warning fails the gate. For generated speech packages use <code>./worker --server --port PORT</code>.</p>
 <p>Implement all new request handling, fixes and security hardening in the native C worker and its native dependencies. Keep Python for compilation, control, packaging and verification. Existing compatibility deployments can continue until their native acceptance checks pass.</p>
 <p>Run <code>make server-discover</code> for contributor commands. The repository scan checks Python files even in tests and tools for new server imports and listener calls. Existing fixture and tooling allowances can only shrink.</p>
 <p>Run <code>make test-python-server-freeze</code> before submitting a change. The <code>python_server_freeze</code> nightly suite checks the same inventory. Delete an entry only when retiring the corresponding Python file. Do not regenerate checksums to accept edits.</p>

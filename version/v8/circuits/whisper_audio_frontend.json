@@ -8,6 +8,26 @@
     "feature_layout": "mel_major"
   },
   "contract": {
+    "serving": {
+      "family": "whisper",
+      "schema": "cke.whisper.capabilities.v1",
+      "hint_bytes": 1024,
+      "hint_tokens": 64,
+      "file_tokens": 224,
+      "file_windows": 16,
+      "provider": "audio_pair",
+      "post": "/v1/audio/transcriptions",
+      "media": "audio/wav",
+      "sample_rate": 16000,
+      "max_frames": 448000,
+      "max_bytes": 1048576,
+      "alias": "/audio/transcriptions",
+      "full_file": "/audio/transcriptions/file",
+      "file_bytes": 4194304,
+      "file_frames": 1440000,
+      "window_frames": 480000,
+      "timestamp_frames": 320
+    },
     "audio_frontend": {
       "input_modality": "wav_bytes",
       "container": "riff_wave",

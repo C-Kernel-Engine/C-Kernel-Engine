@@ -534,7 +534,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/relu_kernels_bf16.c \
 	           src/kernels/vision_kernels.c \
 	           src/kernels/vision_kernels_bf16.c \
-	           src/kernels/audio_kernels.c \
+	           src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c \
 	           src/kernels/audio_lstm_scan.c \
 	           src/kernels/audio_adaptive_layer_norm.c \
 	           src/kernels/audio_adain_instance_norm.c \
@@ -1396,8 +1396,8 @@ $(LIB_RELU): $(BUILD_STAMP) src/kernels/relu_kernels.c src/kernels/relu_kernels_
 $(LIB_VISION): $(BUILD_STAMP) src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/vision_kernels.c src/kernels/vision_kernels_bf16.c src/kernels/rope_kernels.c src/kernels/rope_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -lm -lpthread
 
-$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
-	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
+$(LIB_AUDIO): $(LIB) $(BUILD_STAMP) src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_audio.h
+	$(CC) $(CFLAGS) -shared -o $@ src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c src/kernels/audio_lstm_scan.c src/kernels/audio_adaptive_layer_norm.c src/kernels/audio_adain_instance_norm.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,-rpath,'$$ORIGIN' -lm -lpthread
 
 $(LIB_ATTENTION): $(LIB) $(BUILD_STAMP) src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c include/ckernel_engine.h
 	$(CC) $(CFLAGS) -shared -o $@ src/kernels/attention_kernels.c src/kernels/attention_kernels_sliding.c src/kernels/attention_flash_true.c src/kernels/softmax_kernels.c src/kernels/gemm_kernels_bf16.c src/ckernel_strict.c src/ck_threadpool.c -L$(BUILD_DIR) -lckernel_engine -Wl,--no-undefined,-rpath,'$$ORIGIN' -lm -lpthread
@@ -4923,7 +4923,7 @@ else
 	@$(PYTHON) -m unittest -v tests.test_v8_reverse_native
 endif
 
-test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
+test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering test-server-architecture-v8
 	@echo "Running v8 zero-hardcoding DSL policy tests..."
 	@$(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --json-out build/v8/dsl_policy_report.json
 	@if git rev-parse --verify -q origin/main >/dev/null 2>&1; then \
@@ -5646,7 +5646,7 @@ PARITY_SRCS := src/ck_parity_api.c \
                src/kernels/gemm_kernels_q8_0.c \
                src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
                src/kernels/gemm_kernels_bf16.c \
-               src/kernels/audio_kernels.c \
+               src/kernels/audio_kernels.c src/kernels/audio_filterbank.c src/kernels/audio_fbank_kernels.c \
                src/kernels/qk_norm_kernels.c \
                src/kernels/layernorm_kernels.c \
                src/kernels/gemm_kernels.c \
@@ -5820,8 +5820,8 @@ CK_CLI_V6 := src/v6/ck_cli_v6.c
 CK_CLI_V65 := src/v6.5/ck_cli_v6.5.c
 CK_CLI_V66 := version/legacy/v6.6/src/ck_cli_v6.6.c
 CK_CLI_V7 := version/v7/src/ck_cli_v7.c
-CK_CLI_V8 := version/v8/media/codecs.c version/v8/src/ck_cli_v8.c version/v8/src/ck_session_state_v8.c version/v8/src/ck_repl_v8.c
-$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_session_internal_v8.h version/v8/src/ck_repl_v8.h version/v8/src/ck_audio_defaults_v8.h
+CK_CLI_V8 := version/v8/src/ck_cli_v8.c version/v8/src/ck_session_state_v8.c version/v8/src/ck_repl_v8.c
+$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_session_internal_v8.h version/v8/src/ck_repl_v8.h
 .PHONY: test-cli-chat-v8
 test-cli-chat-v8: ck-cli-v8
 	$(PYTHON) -m unittest tests.test_v8_cli_chat_contract
@@ -5945,14 +5945,35 @@ stage-host-release-v8:
 	$(PYTHON) -m server.native.stage_worker --host "$(BUILD_DIR)/ck-host-v8" --bundle "$(CK_HOST_DIR)"
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
+.PHONY: test-checked-composition-v8
+# These same suites are included in the sequence and training nightly lanes.
+test-checked-composition-v8: test-server-architecture-v8 $(LIB)
+	$(PYTHON) -c "import torch"  # Require the independent gradient oracle for certification.
+	$(PYTHON) -m pytest -q tests/test_sequence_tensors.py -k 'multi_stage or containers or resampler'
+	$(PYTHON) -m pytest -q tests/test_v8_circuit_training_lowering.py
+
+.PHONY: check-server-architecture-v8 test-server-architecture-v8 generate-service-defaults-v8
+check-server-architecture-v8:
+	$(PYTHON) -m version.v8.scripts.audit_server_architecture_v8
+
+test-server-architecture-v8:
+	$(PYTHON) -m unittest tests.test_v8_server_architecture
+
+generate-service-defaults-v8:
+	$(PYTHON) -c 'from version.v8.scripts.audit_server_architecture_v8 import write_defaults; write_defaults()'
+
+.PHONY: certify-native-speech-v8
+certify-native-speech-v8: test-server-architecture-v8 ck-host-v8
+	$(PYTHON) -m tests.certify_native_speech
+
 .PHONY: test-native-responses-v8
-test-native-responses-v8: ck-host-v8 test-native-media-v8
+test-native-responses-v8: test-server-architecture-v8 ck-host-v8 test-native-media-v8
 	@test -x build/ck-host-v8
-	$(PYTHON) -m unittest server.tests.test_native_responses
+	$(PYTHON) -m unittest server.tests.test_native_responses tests.test_v8_compiled_worker tests.test_v8_audio_filterbank
 
 .PHONY: test-native-media-v8
 test-native-media-v8: $(BUILD_DIR)/ck-media-http-test
-	$(CC) $(CFLAGS) -UNDEBUG -Iversion/v8/src $(CK_IMAGE_FLAGS) tests/test_v8_native_image_input.c version/v8/media/codecs.c -o $(BUILD_DIR)/ck-image-test $(CK_IMAGE_LIBS) -lm
+	$(CC) $(CFLAGS) -UNDEBUG -Iversion/v8/src $(CK_IMAGE_FLAGS) tests/test_v8_native_image_input.c $(CK_MEDIA_SRC) -o $(BUILD_DIR)/ck-image-test $(CK_IMAGE_LIBS) -lm
 	$(BUILD_DIR)/ck-image-test
 	CK_MEDIA_TEST_HOST="$(abspath $<)" $(PYTHON) -m pytest -q tests/test_v8_native_speech_interfaces.py -k media_contract
 
@@ -5990,6 +6011,14 @@ CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c version/v8/src/ck_text_i
 CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 -DCK_NATIVE_AUTH=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
+
+# Standalone checked audio requests use the same archive integrity library
+# as native service hosts. Paths come from the compiler's working directory.
+.PHONY: link-window-request-v8
+link-window-request-v8:
+	@test -n "$(CK_DECISION_LIBS)" || { echo "Archive verification requires pkg-config libcrypto" >&2; exit 2; }
+	cd "$$CK_WINDOW_BUILD" && $(CC) window.o -Wl,--gc-sections -lm $(CK_DECISION_LIBS) -o audio-request
+
 .PHONY: ck-reader-v8
 ck-reader-v8: $(BUILD_DIR)/reader.so
 
@@ -6003,26 +6032,44 @@ CK_IMAGE_LIBS ?= $(shell pkg-config --libs libpng libjpeg 2>/dev/null)
 ifneq ($(strip $(CK_IMAGE_LIBS)),)
 CK_IMAGE_FLAGS := -DCK_HTTP_CODECS=1 $(CK_IMAGE_CFLAGS)
 endif
-CK_HTTP_SOURCES := include/ck_media_v8.h include/ck_serving_json_v8.h include/ck_serving_json_v8.def version/v8/src/ck_http_document_v8.h version/v8/src/ck_http_stream_v8.h version/v8/src/ck_asr_catalog_v8.h version/v8/src/ck_image_input_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h include/ck_serving_v8.h version/v8/src/serving/validation.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+CK_MEDIA_SRC := version/v8/media/codecs.c
+CK_HTTP_SOURCES := $(CK_MEDIA_SRC) include/ck_media_v8.h version/v8/src/ck_http_document_v8.h version/v8/src/ck_http_stream_v8.h version/v8/src/ck_asr_catalog_v8.h version/v8/src/ck_image_input_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h include/ck_serving_v8.h include/ck_serving_json_v8.h include/ck_serving_json_v8.def version/v8/src/serving/validation.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 $(BUILD_DIR)/ck-media-http-test: CKE_MEDIA_TEST_FLAGS := -DCK_CLI_V8_NO_MAIN -Iversion/v8/src server/tests/fixtures/native_media.c
 $(BUILD_DIR)/ck-media-http-test: server/tests/fixtures/native_media.c
+# Compile the existing host with one immutable, circuit-selected service binding.
+.PHONY: worker-v8 worker-link-v8
+worker-v8: check-server-architecture-v8 ck-host-v8
+	@test -n "$(PACKAGE)" -a -n "$(OUT)" || { echo 'Set PACKAGE and OUT (new directory)' >&2; exit 2; }
+	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize) $(if $(INPUT_ADAPTER),--input-adapter "$(INPUT_ADAPTER)")
+
+worker-link-v8: $(LIB_TOKENIZER)
+	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
+	@test -s "$(WORKER_BUILD)/binding.h"
+	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections -Xlinker --gc-sections -I$(WORKER_BUILD) -Iversion/v8/src version/v8/src/ck_worker_v8.c $(WORKER_INPUT_SOURCES))
+
+define link-native-host
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 $(CK_IMAGE_FLAGS) -o $(1) version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_MEDIA_SRC) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
+		$(2) $(CK_IMAGE_LIBS) $(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
+endef
+
+$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: $(CK_MEDIA_SRC) include/ck_media_v8.h version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h version/v8/src/ck_worker_audio_input_v8.h include/ck_wave_parse.h
+
 $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-media-http-test: $(CK_HTTP_SOURCES)
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 $(CKE_MEDIA_TEST_FLAGS) $(CK_IMAGE_FLAGS) -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
-		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
-		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) $(CK_IMAGE_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
+	$(call link-native-host,$@,$(CKE_MEDIA_TEST_FLAGS))
 
 # v8 Native CLI
 $(BUILD_DIR)/ck-cli-v8: version/v8/src/ck_image_input_v8.h $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_IMAGE_FLAGS) -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
+	$(CC) $(CFLAGS) $(CK_IMAGE_FLAGS) -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) $(CK_MEDIA_SRC) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
 		-Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(CK_IMAGE_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
 $(BUILD_DIR)/libck_session_v8.so: $(CK_CLI_V8) include/ck_features.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -fPIC -shared -DCK_CLI_V8_NO_MAIN=1 -Wl,-soname,libck_session_v8.so \
-		-o $@ $(CK_CLI_V8) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
+		-o $@ $(CK_CLI_V8) $(CK_MEDIA_SRC) $(CK_SAMPLER_V8) -L$(BUILD_DIR) \
 		-Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		-ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
@@ -6033,7 +6080,7 @@ V8_STATIC_DIR := $(BUILD_DIR)/static-session
 # Select v8's loader and the same C tokenizer as the shared-library session.
 V8_STATIC_SRCS := $(filter-out src/ckernel_model_load.c src/ck_tokenizer.c,$(SRCS)) \
 	$(SRCS_TOKENIZER) version/v8/src/ckernel_model_load_v8.c \
-	$(CK_SAMPLER_V8) $(CK_CLI_V8) version/v8/src/ck_static_chat_v8.c
+	$(CK_SAMPLER_V8) $(CK_CLI_V8) $(CK_MEDIA_SRC) version/v8/src/ck_static_chat_v8.c
 V8_STATIC_OBJS := $(V8_STATIC_SRCS:%.c=$(V8_STATIC_DIR)/%.o)
 V8_STATIC_FLAGS := -ffunction-sections -fdata-sections -Iversion/v8/src \
 	-DCK_SESSION_STATIC -DCK_CLI_V8_NO_MAIN=1

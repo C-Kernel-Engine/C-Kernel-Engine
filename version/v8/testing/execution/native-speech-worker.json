@@ -1,0 +1,18 @@
+{
+  "circuit": "kokoro_runtime_waveform_bounded",
+  "related_circuits": ["whisper_audio_frontend"],
+  "model": "Whisper encoder-decoder pair and bounded Kokoro waveform",
+  "capability": "Circuit-declared native speech service compilation",
+  "status": "partial",
+  "stages": [
+    "resolve-package",
+    "validate-circuit-service",
+    "compile-provider-binding",
+    "native-load",
+    "http-input-validation",
+    "generated-inference",
+    "serialize-response",
+    "relocated-interface-parity"
+  ],
+  "remaining": "Direct provider binding and HTTP limits are exercised for two trusted packages. The protocol handlers remain shared handwritten C. Independent model oracle certification and automated release identity checks against the original circuit lineage remain outstanding."
+}

@@ -138,7 +138,11 @@ def test_audio_pair_matches_native_one_shot(tmp_path):
         post(endpoint, b"x" * 1048577, "audio/wav", 413)
         post(endpoint + "?timestamps=true", data, "audio/wav", 400)
         post(url + "/v1/chat/completions", b"{}", status=404)
-        same_transcription(first, json.loads(post(url + "/audio/transcriptions", data, "audio/wav")))
+        second = json.loads(post(url + "/audio/transcriptions", data, "audio/wav"))
+        assert first["id"] != second["id"]
+        assert first["complete"] and first["stop"] == "eos"
+        for key in first.keys() - {"id", "inference_seconds"}:
+            assert second[key] == first[key]
 
 
 def test_lexicon_speech_matches_generated_wav(tmp_path):
@@ -250,7 +254,7 @@ def test_media_contract(mode, tmp_path):
                 assert route == "/audio/speech"
                 records = [json.loads(row) for row in post(stream, b'{"text":"hello. hello"}').splitlines()]
                 assert [r["type"] for r in records] == ["started", "chunk", "chunk", "complete"]
-                assert records[2]["source_start"] == 7 and records[-1]["samples"] == 2
+                assert records[2]["source_start"] == records[1]["source_end"] == 6 and records[-1]["samples"] == 2
                 post(stream, b'{"text":"hello","seed":-1}', status=400)
                 post(stream, b'{"text":"hello","technical_mode":"exact"}', status=400)
                 post(stream + "/missing/cancel", b"", status=404)
