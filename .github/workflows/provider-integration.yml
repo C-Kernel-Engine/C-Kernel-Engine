@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Only revisions of the same PR in this workflow supersede each other.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('provider-integration-pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   provider-verdict:
     name: Integrated provider inventories
@@ -152,8 +157,20 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
           cmake --build build --target ggml-cpu -j2
+      - name: Test provider replay scheduler
+        run: python -m pytest -q tests/test_v8_provider_consumer_gate.py
       - name: Exercise affected generated consumers
+        # Four concurrent Ryzen runners share 16 physical cores.
+        env:
+          CKE_REPLAY_JOBS: ${{ runner.environment == 'self-hosted' && '4' || '2' }}
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
+      - name: Preserve phase-specific generated replay results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-contract-replays
+          path: build/coverage/contract-replays.json
+          if-no-files-found: ignore
 
   provider-integration:
     name: Provider inventory contracts

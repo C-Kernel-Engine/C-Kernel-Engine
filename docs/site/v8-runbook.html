@@ -4860,18 +4860,64 @@ numerical evidence.</p>
     <p style="margin-bottom: 0;">A healthy prompt shell uses the GGUF chat template in <code>auto</code> mode and preserves the vision markers around <code>&lt;image_embeds&gt;</code>.</p>
 </div>
 
+<h2 id="ir-evidence">Reading profiling evidence</h2>
+<p>Open a standalone report with <code>#tab=profile</code>, <code>#tab=kernels</code> or
+<code>#tab=xray</code> to jump directly to the corresponding panel. Check both core files and optional
+observations. A skipped LIKWID probe supplies a reason but no counter measurements. A text decoder
+normally has no multimodal bridge. A successful build need not produce a failure diagnostic.</p>
+<p>Cachegrind derives data misses from the named read and write events in the annotation.
+Simulation may need a separate compatible ISA build. Compare its rates separately from hardware
+performance counters. Check the named X-Ray oracle before interpreting a ranking match.
+Comparing profiled and uninstrumented CKE verifies instrumentation on the sampled tokens only.</p>
+<h2 id="ir-gallery">Keep a portable gallery without checkpoints</h2>
+<pre>make ir-gallery
+make ir-gallery IR_ROOT=/path/to/trusted/runs OPEN=1</pre>
+<p>By default the command searches <code>~/.cache/ck-engine-v8/models</code> for standalone
+<code>ir_report.html</code> files and maintains <code>~/.cache/ck-engine-v8/ir-gallery/index.html</code>.
+Use <code>IR_OUT</code> for another destination. Copy the whole gallery directory to browse offline.
+Identical reports share one copy. Earlier snapshots survive deletion of source runs. The command never
+deletes source files or copies adjacent weights. Only import trusted HTML and review embedded paths,
+prompts and diagnostics before sharing. To remove a snapshot delete its matching HTML and JSON pair
+in the gallery reports folder and rebuild without its source.</p>
+<p>Filter by modality or model. Template links work even on a clean checkout. Templates describe
+possible paths. Snapshots show recorded artifacts. To label a bounded fixture, place an optional
+<code>ir_gallery.json</code> beside the source report, for example
+<code>{"kind":"Decision","model":"CLEF Flash","scope":"Synthetic head"}</code>.</p>
+<h3 id="ir-tokenizer">Inspect the tokenizer and chat template</h3>
+<p>Open Data &amp; Tokenizer. The run's weights manifest supplies the tokenizer type, vocabulary
+capacity, merge count and special IDs. Expand Chat template for the exact UTF-8 source and SHA-256.
+A local <code>chat_template.jinja</code> takes precedence over the default in
+<code>tokenizer_config.json</code>. The viewer displays source without executing Jinja.
+The editable educational demo uses illustrative rules.</p>
+<p>To add four native examples, use a trusted local build with <code>libmodel.so</code>,
+<code>weights.bump</code> and <code>weights_manifest.json</code>. The first command loads
+and initializes that library. The second reads data only.</p>
+<pre>python3 version/v8/scripts/capture_tokenizer_examples_v8.py --trusted-run "$RUN"
+python3 version/v8/tools/open_ir_visualizer_v8.py --run "$RUN" --generate --html-only --strict-run-artifacts</pre>
+<p>Choose Browse all token IDs to search by piece, hexadecimal bytes or exact ID such as
+<code>#151645</code>. Reports embed every stored ID including unused and padding slots when
+the local BUMP offsets and NUL-delimited strings validate. This works without the optional example
+capture. With only captured rows the table labels the preview. Expand How it works to see the
+algorithm identified in generated C and links to a pinned reference implementation.
+These explain the code path without asserting which binary was executed. Visible ␣, ↵ and ⇥ indicate spaces, line breaks and tabs on chips. Check Original and
+Decoded for literal text including BOS. Regenerate <code>tokenizer_examples.json</code> after changing
+the bundle. The manifest digest and the library digest when present guard against stale examples.
+They do not authenticate weights. Review the template and preview before distributing the report.</p>
 <h2 id="ir-operator">Inspect a compiled circuit offline</h2>
 <p>Open the generated <code>ir_report.html</code> and select Kernel Flow. Choose decode or prefill.
 Expand the model, circuit section and layer. Use Explain on a call to follow it through the recorded
 provider selection. Graph View groups calls by declared operation and kernel map, falling back to operation
 and function names. Other means the viewer cannot classify a node. It does not establish a missing kernel.</p>
-<p>Under Components &amp; Coverage, filter by family, block or operation. Select a circuit to inspect
-its local template, including encoder and decoder stages, alternative bodies, branches and referenced components.
-Inherited templates are named separately. Individual blocks expand independently for long speech and decision pipelines.
-These built-in definitions appear even when no corresponding model was loaded. Check the generated component artifact
-and Kernel Flow for the actual execution path. Standalone checked bundles can supply <code>call.json</code>
+<p>On a cluster, mount the source PVC read-only and use a separate writable directory
+for the generated gallery. Run <code>make ir-gallery IR_ROOT=/mnt/cke-runs IR_OUT=/mnt/gallery</code>.
+The gallery scans existing standalone reports recursively. It requires no Kubernetes API or model weights.
+The gallery template viewer is separate from the individual model reports.</p>
+<p>Under Model Composition, inspect the selected phase, recorded calls, manifest data types,
+planned arena and sequence buffers. Open the bridge when a handoff is present. Filter this
+run by file or provider. Directory membership alone does not establish a graph edge.
+Standalone checked bundles can supply <code>call.json</code>
 and <code>layout.json</code> with matching phase, model and memory. Training-only aliases are labeled
-as training plans. Regenerate older reports to include the catalog.</p>
+as training plans. Regenerate older model reports to remove their embedded catalog.</p>
 <p>Sequence state lists the planned regions and their call arguments. On hybrid circuits inspect the
 convolution history and recurrent matrix alongside KV. A shared KV source identifies a dependency on another
 layer. These declarations do not certify checkpoint or server behavior. Execution contracts show available

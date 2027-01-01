@@ -19,10 +19,10 @@ permissions:
   contents: write
   pages: write
 
-# Allow only one concurrent deployment
+# Only revisions of the same PR in this workflow supersede each other.
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-deploy:

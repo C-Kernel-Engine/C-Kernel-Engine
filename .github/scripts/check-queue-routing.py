@@ -27,3 +27,20 @@ for name, jobs in expected.items():
             assert "merge_group.base_sha" in verify["env"]["PR_BASE"]
             assert "vars.CKE_RYZEN_QUEUE" in verify["env"]["PR_HEAD"]
 print("Verified seven queue and PR routing declarations")
+
+# PR cancellation must never displace main, scheduled, or merge-group runs.
+for path in sorted(workflows.glob("*.yml")):
+    workflow = yaml.safe_load(path.read_text())
+    events = workflow.get("on", workflow.get(True))
+    if "pull_request" not in events:
+        continue
+    fallback = "'pages'" if path.stem == "docs" else "format('run-{0}', github.run_id)"
+    expected_group = (
+        "${{ github.event_name == 'pull_request' && format('"
+        + path.stem + "-pr-{0}', github.event.pull_request.number) || " + fallback + " }}"
+    )
+    assert workflow["concurrency"] == {
+        "group": expected_group,
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    }, path
+print("Verified workflow-specific PR cancellation and isolated non-PR runs")

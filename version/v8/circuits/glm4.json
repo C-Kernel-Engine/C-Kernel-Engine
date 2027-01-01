@@ -225,6 +225,17 @@
               "inputs": {
                 "x": "main_stream"
               }
+            },
+            "split_outputs": {
+              "q_proj": {
+                "y": "q_scratch"
+              },
+              "k_proj": {
+                "y": "k_scratch"
+              },
+              "v_proj": {
+                "y": "v_scratch"
+              }
             }
           },
           "rope_qk",
@@ -234,6 +245,9 @@
             "graph_slots": {
               "inputs": {
                 "x": "attn_scratch"
+              },
+              "outputs": {
+                "y": "main_stream"
               }
             }
           },
@@ -245,6 +259,9 @@
             "graph_slots": {
               "inputs": {
                 "x": "main_stream"
+              },
+              "outputs": {
+                "y": "mlp_scratch"
               }
             }
           },
@@ -253,10 +270,10 @@
             "op": "mlp_down",
             "graph_slots": {
               "inputs": {
-                "A": "mlp_scratch"
+                "x": "mlp_scratch"
               },
               "outputs": {
-                "C": "main_stream"
+                "y": "main_stream"
               }
             }
           },
@@ -272,6 +289,9 @@
           "graph_slots": {
             "inputs": {
               "x": "main_stream"
+            },
+            "outputs": {
+              "y": "logits"
             }
           }
         }
