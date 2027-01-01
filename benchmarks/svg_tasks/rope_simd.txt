@@ -1,0 +1,165 @@
+Return one complete standalone SVG and nothing outside the SVG. Create a polished technical infographic that explains the exact C implementation appended below. Show the split-half input layout, eight-pair AVX2 lane mapping, cosine and sine loads, separate multiply then add/subtract dataflow, in-place safety, scalar tail, validation path, and no-allocation workspace contract. Use a viewBox, title, description, readable labels, arrows, restrained contrasting colors, and at least twelve meaningful graphic elements. Do not use scripts or external assets. Do not invent operations that are absent from the supplied source.
+
+C implementation to explain:
+```c
+/*
+ * split-half FP32 RoPE for one token / one attention head.
+ *
+ * Pairing: for i in [0, rotary_dim/2), the pair is (src[i], src[i + rotary_dim/2])
+ * with cos_values[i] and sin_values[i]:
+ *   dst[i]           = src[i] * cos[i] - src[i+h] * sin[i]
+ *   dst[i + rotary/2] = src[i+h] * cos[i] + src[i]   * sin[i]
+ *
+ * Assumptions:
+ *  - Aliasing: dst == src is supported. The AVX2 path loads all four 256-bit
+ *    vectors (a, b, cos, sin) before any store, so in-place operation is safe.
+ *  - Alignment: unaligned 256-bit loads/stores are used; no alignment is
+ *    required, but 32-byte-aligned buffers are recommended for performance.
+ *  - Numerical order: both implementations perform the four multiplies first
+ *    (a*c, b*s, b*c, a*s) and then the add/subtract, with no FMA contraction
+ *    (build with -ffp-contract=off). This identical operation order makes the
+ *    AVX2 and reference results bitwise-identical.
+ */
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <immintrin.h>
+
+int ck_rope_split_f32_reference(float *dst, const float *src,
+                                const float *cos_values, const float *sin_values,
+                                size_t rotary_dim) {
+    if (dst == NULL || src == NULL || cos_values == NULL || sin_values == NULL ||
+        (rotary_dim & 1u) != 0u) {
+        return -1;
+    }
+    const size_t half = rotary_dim / 2u;
+    for (size_t i = 0u; i < half; ++i) {
+        const float a = src[i];
+        const float b = src[i + half];
+        const float c = cos_values[i];
+        const float s = sin_values[i];
+        const float ac = a * c;
+        const float bs = b * s;
+        const float bc = b * c;
+        const float as = a * s;
+        dst[i] = ac - bs;
+        dst[i + half] = bc + as;
+    }
+    return 0;
+}
+
+int ck_rope_split_f32_avx2(float *dst, const float *src,
+                           const float *cos_values, const float *sin_values,
+                           size_t rotary_dim) {
+    if (dst == NULL || src == NULL || cos_values == NULL || sin_values == NULL ||
+        (rotary_dim & 1u) != 0u) {
+        return -1;
+    }
+    const size_t half = rotary_dim / 2u;
+    size_t i = 0u;
+    /* Eight pairs per iteration: one 256-bit lane per half. */
+    for (; i + 8u <= half; i += 8u) {
+        const __m256 a = _mm256_loadu_ps(src + i);
+        const __m256 b = _mm256_loadu_ps(src + i + half);
+        const __m256 c = _mm256_loadu_ps(cos_values + i);
+        const __m256 s = _mm256_loadu_ps(sin_values + i);
+        const __m256 ac = _mm256_mul_ps(a, c);
+        const __m256 bs = _mm256_mul_ps(b, s);
+        const __m256 bc = _mm256_mul_ps(b, c);
+        const __m256 as = _mm256_mul_ps(a, s);
+        _mm256_storeu_ps(dst + i, _mm256_sub_ps(ac, bs));
+        _mm256_storeu_ps(dst + i + half, _mm256_add_ps(bc, as));
+    }
+    /* Scalar tail for the remaining pairs. */
+    for (; i < half; ++i) {
+        const float a = src[i];
+        const float b = src[i + half];
+        const float c = cos_values[i];
+        const float s = sin_values[i];
+        const float ac = a * c;
+        const float bs = b * s;
+        const float bc = b * c;
+        const float as = a * s;
+        dst[i] = ac - bs;
+        dst[i + half] = bc + as;
+    }
+    return 0;
+}
+
+/* Deterministic LCG fill for reproducible test data. */
+static void fill_f32(float *p, size_t n, uint64_t seed) {
+    uint64_t state = seed;
+    for (size_t i = 0u; i < n; ++i) {
+        state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+        const uint32_t bits = (uint32_t)(state >> 32u);
+        /* Map to a small range to keep values well-conditioned. */
+        const float v = (float)(bits % 1000u) / 100.0f - 5.0f;
+        p[i] = v;
+    }
+}
+
+static int check_bitwise(const float *a, const float *b, size_t n, const char *label) {
+    if (memcmp(a, b, n * sizeof(float)) != 0) {
+        fprintf(stderr, "FAIL: %s outputs differ bitwise\n", label);
+        return 1;
+    }
+    return 0;
+}
+
+int main(void) {
+    const size_t dims[2] = { 64u, 20u }; /* 64: pure AVX2; 20: 8-pair body + scalar tail */
+    for (size_t d = 0u; d < 2u; ++d) {
+        const size_t rotary_dim = dims[d];
+        const size_t half = rotary_dim / 2u;
+
+        float src[64];
+        float cos_values[32];
+        float sin_values[32];
+        float ref_out[64];
+        float avx_out[64];
+        float inbuf[64];
+
+        fill_f32(src, rotary_dim, 0x9E3779B97F4A7C15ULL + d);
+        fill_f32(cos_values, half, 0xC2B2AE3D27D4EB4FULL + d);
+        fill_f32(sin_values, half, 0x168E25175FBFC52FULL + d);
+
+        /* Argument validation. */
+        if (ck_rope_split_f32_reference(NULL, src, cos_values, sin_values, rotary_dim) != -1) {
+            fprintf(stderr, "FAIL: reference accepted NULL dst\n");
+            return 1;
+        }
+        if (ck_rope_split_f32_avx2(src, src, cos_values, sin_values, rotary_dim + 1u) != -1) {
+            fprintf(stderr, "FAIL: avx2 accepted odd rotary_dim\n");
+            return 1;
+        }
+
+        /* Out-of-place: reference vs AVX2, bitwise. */
+        if (ck_rope_split_f32_reference(ref_out, src, cos_values, sin_values, rotary_dim) != 0) {
+            fprintf(stderr, "FAIL: reference returned error\n");
+            return 1;
+        }
+        if (ck_rope_split_f32_avx2(avx_out, src, cos_values, sin_values, rotary_dim) != 0) {
+            fprintf(stderr, "FAIL: avx2 returned error\n");
+            return 1;
+        }
+        if (check_bitwise(ref_out, avx_out, rotary_dim, "out-of-place") != 0) {
+            return 1;
+        }
+
+        /* In-place: AVX2 with dst == src, compared against reference output. */
+        memcpy(inbuf, src, rotary_dim * sizeof(float));
+        if (ck_rope_split_f32_avx2(inbuf, inbuf, cos_values, sin_values, rotary_dim) != 0) {
+            fprintf(stderr, "FAIL: avx2 in-place returned error\n");
+            return 1;
+        }
+        if (check_bitwise(ref_out, inbuf, rotary_dim, "in-place") != 0) {
+            return 1;
+        }
+    }
+    printf("PASS: reference and AVX2 outputs are bitwise-identical (in-place and out-of-place)\n");
+    return 0;
+}
+
+```
