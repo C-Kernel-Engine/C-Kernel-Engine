@@ -1,16 +1,8 @@
 #include "checked_float_buffer.h"
 #include "checked_parallel.h"
 #include "bf16_utils.h"
+#include "ck_e4m3fn.h"
 #include <string.h>
-
-/* E4M3FN has a finite exponent-15 range except for mantissa 7. */
-static float ck_e4m3fn(unsigned byte)
-{
-    const unsigned magnitude = byte & 127u, e = magnitude >> 3, m = magnitude & 7;
-    if (magnitude == 127) return NAN;
-    const float value = e ? ldexpf((float)(8 + m), (int)e - 10) : (float)m / 512;
-    return byte & 128 ? -value : value;
-}
 
 /* Finite saturating conversion with ties to even, including subnormals. */
 static float ck_e4m3_activation(float x, float scale)
