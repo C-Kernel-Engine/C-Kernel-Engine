@@ -1029,11 +1029,12 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>dcedb558b475cb58c38871b0a344a3bf7473c34c20165bb903f3559422f226f4</code>; provider maps: 1565.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>c56a4cf272766cb64c3f43268e25a7b9b89239217911ee63927a15f045bf781a</code>; provider maps: 1565.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 destinations and accumulate in FP32 for mixed destinations. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
 <p><strong>FP32 expert training.</strong> ReLU², routed ReLU² and SwiGLU experts and the shared SwiGLU branch use direct gradient rules in fixed batches. Routing coefficients, expert matrices and hidden inputs receive gradients. Integer expert choices stay fixed. The generated test <code>test_generated_expert_training</code> includes repeated expert selections and shared input gradients. Hidden and intermediate widths are capped at 16,384 to bound native stack arrays.</p>
+<p><strong>Frozen eight-bit LoRA bases.</strong> Use <code>quant="int8"</code> for signed bytes with zero point zero or <code>quant="fp8_e4m3fn"</code> for finite E4M3FN bytes. Provide row-major weights and a positive FP32 <code>tensor_scale</code> multiplier. Both paths compute input gradients in FP32 and train FP32 adapters. GGML Q8_0 uses separate block scales. ModelOpt activation rounding and E5M2 are outside this contract.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>727</td><td>644</td><td>36</td><td>83</td><td>0</td><td>727</td></tr>
@@ -2119,6 +2120,8 @@
 <p>Each provider returns FP32 input gradients. Packed codes and scales stay fixed. The generated path accepts up to 1 MiB of block data including any tensor multiplier. MXFP4 uses an E8M0 scale per 32 values. GGML NVFP4 uses four unsigned E4M3 scales per 64 values and requires an explicit FP32 tensor multiplier. These contracts exclude ModelOpt rows, routed experts and derivatives through rounding.</p>
 <table class="table"><thead><tr><th>Frozen weight format</th><th>Input gradient providers</th></tr></thead><tbody>
 <tr><td>BF16</td><td>packed_projection_backward</td></tr>
+<tr><td>FP8_E4M3FN</td><td>packed_projection_backward</td></tr>
+<tr><td>INT8</td><td>packed_projection_backward</td></tr>
 <tr><td>MXFP4</td><td>packed_projection_backward</td></tr>
 <tr><td>NF4</td><td>packed_projection_backward</td></tr>
 <tr><td>NVFP4</td><td>packed_projection_backward</td></tr>
@@ -4726,7 +4729,7 @@
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-16</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-31</p>
             </div>
         </div>
     </footer>
