@@ -8493,12 +8493,16 @@ v7-visualizer-generated-e2e:
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
 
+.PHONY: ir-gallery
+ir-gallery: ## Archive standalone v8 reports and browse all circuit templates
+	@$(PYTHON) version/v8/tools/ir_gallery.py $(if $(IR_ROOT),--root "$(IR_ROOT)") $(if $(IR_OUT),--out "$(IR_OUT)") $(if $(filter 1,$(OPEN)),--open)
+
 .PHONY: test-v8-ir-browser
 test-v8-ir-browser:
 	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
-	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py
+	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py tests/test_v8_ir_gallery.py tests/test_v8_cachegrind_artifacts.py
 	@echo "Running visualizer health checks..."
 	@$(PYTHON) version/v8/scripts/test_visualizer_health_v8.py --source --json-out $(V8_REPORT_DIR)/visualizer_health_latest.json
 	@echo "Running visualizer JS unit tests..."
