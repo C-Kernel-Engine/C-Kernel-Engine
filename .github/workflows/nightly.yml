@@ -28,6 +28,32 @@ permissions:
   pages: write
 
 jobs:
+  generated-session:
+    name: Qwen3 Q8 single-worker session qualification
+    # Only run trusted scheduled code on the dedicated performance host.
+    if: github.event_name == 'schedule' && vars.CK_SESSION_GATE == '1'
+    runs-on: [self-hosted, linux, x64, cke-vnni]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m pytest -q tests/test_q8_block16.py tests/test_generated_session_gate.py tests/test_q8_serial_profile.py
+      - run: bash benchmarks/gate_generated_session.sh
+        env:
+          CK_SESSION_CONTRACT: ordered
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-session-ledger
+          path: |
+            build/session-gate/*.json
+            build/session-gate/*.ids
+            build/session-gate/ordered.h
+            build/session-gate/planner.sqlite3
+
   ir-operator-browser:
     name: Offline IR operator views
     runs-on: ubuntu-22.04
@@ -1211,7 +1237,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libc6-dev-arm64-cross clang
           headers=$(mktemp -d)
-          python -m pip install --no-deps --target "$headers" mkl-include==2026.0.0
+          python -m pip install -c .github/requirements-nightly-constraints.txt --no-deps --target "$headers" mkl-include==2026.0.0
           python -m pytest -q tests/test_kernel_representation.py tests/test_nightly_kernel_coverage.py
           python -I -S scripts/check_kernel_representation.py HEAD^ HEAD --out build/coverage/standards
           C_INCLUDE_PATH="$headers/include" python -E -S scripts/check_kernel_source_abi.py
