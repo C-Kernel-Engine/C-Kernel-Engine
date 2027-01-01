@@ -227,34 +227,34 @@
         "ops_by_kind": {
           "sliding_attention_q_only_k_eq_v": [
             "attn_norm",
-            "q_proj",
+            {"op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}},
             "q_norm",
             "rope_q",
             "attn_sliding_shared_kv",
-            "out_proj",
+            {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
             "post_attention_norm",
             "residual_add",
             "ffn_norm",
-            "mlp_gate_up",
+            {"op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
             "gelu",
-            "mlp_down",
+            {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
             "post_ffn_norm",
             "residual_add",
             "assistant_layer_scale"
           ],
           "full_attention_q_only_k_eq_v": [
             "attn_norm",
-            "q_proj",
+            {"op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}},
             "q_norm",
             "rope_q",
             "attn_shared_kv",
-            "out_proj",
+            {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
             "post_attention_norm",
             "residual_add",
             "ffn_norm",
-            "mlp_gate_up",
+            {"op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
             "gelu",
-            "mlp_down",
+            {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
             "post_ffn_norm",
             "residual_add",
             "assistant_layer_scale"
@@ -265,7 +265,7 @@
         "final_rmsnorm",
         "assistant_post_projection",
         "weight_tying",
-        "logits"
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}
       ]
     }
   }

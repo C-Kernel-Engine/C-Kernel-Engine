@@ -139,7 +139,7 @@ function xrayBackendLabel(report) {
     const schema = String(report.schema || '');
     if (schema === 'cke.whisper_encoder_pytorch_xray') return 'PyTorch';
     if (schema === 'cke.xray.decoder_pytorch') return 'PyTorch';
-    if (schema === 'cke.xray_ranking_report') return 'ggml-oracle';
+    if (schema === 'cke.xray_ranking_report') return String(report.oracle?.backend || report.oracle_backend || 'unknown');
     if (schema === 'cke.xray_execution_trace') return String(report.backend || 'unknown');
     const oracle = report.oracle_backend
         || (report.final_report && report.final_report.oracle_backend)
