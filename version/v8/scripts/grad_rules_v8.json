@@ -32,6 +32,8 @@
     "gelu_rows_erf_checked_f32": 5
   },
   "training_provider_rules": {
+    "indexed_rows_weight_train_f32": "indexed_rows_weight_backward",
+    "indexed_rows_train_f32": "indexed_rows_backward",
     "linear_rows_bf16_train_forward": "projection_bf16_train_backward",
     "linear_rows_bf16_train_bias_forward": "projection_bf16_train_bias_backward",
     "binary_bf16_train_forward": "binary_bf16_train_backward",
