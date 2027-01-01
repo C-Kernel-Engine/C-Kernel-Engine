@@ -113,6 +113,11 @@ int audio_wav_decode_pcm16_mono_f32(
         info->data_offset > byte_count || info->data_bytes > byte_count - info->data_offset) {
         return -2;
     }
+    /* Supplied metadata must describe exactly the declared PCM16 payload. */
+    const size_t frame_bytes = (size_t)info->channels * 2u;
+    if (info->data_bytes % frame_bytes || info->data_bytes / frame_bytes != (size_t)info->frames) {
+        return -2;
+    }
     const uint8_t *pcm = bytes + info->data_offset;
     const float scale = 1.0f / 32768.0f;
     for (int frame = 0; frame < info->frames; ++frame) {
@@ -145,6 +150,7 @@ int audio_wav_decode_memory_pcm16_mono_window_f32(
     int mono_capacity,
     CKAudioWavInfo *info)
 {
+    if (mono == NULL) return -1;
     const int status = audio_wav_parse_memory(bytes, byte_count, info);
     if (status != 0) {
         return status;

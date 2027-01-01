@@ -946,6 +946,8 @@ test-fp32-input-attention test-fp32-input-gemm: $(WIDE_F16_LIB)
 		$(PYTHON) unittest/$(if $(filter test-fp32-input-attention,$@),test_attention_f16_split_kv,test_f16_gemm_llama_contract).py; \
 	done
 
+$(LIB) $(LIB_AUDIO): include/ck_wave_parse.h
+
 $(LIB): $(BUILD_STAMP) $(SRCS) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
