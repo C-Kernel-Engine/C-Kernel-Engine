@@ -69,6 +69,13 @@ def _quantize(values, block):
     "moe_swiglu_shared_forward_q8_0_gated_workspace",
 ])
 def test_expert_leaf(tmp_path, monkeypatch, provider):
+    for phase in (("prefill", "decode") if provider == "farskip_swiglu_shared_combine_bf16" else ("prefill",)):
+        work = tmp_path / phase
+        work.mkdir()
+        _expert_leaf_phase(work, monkeypatch, provider, phase)
+
+
+def _expert_leaf_phase(tmp_path, monkeypatch, provider, phase):
     from tests.test_v8_decision_provider_replay import _provider_call
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
 
@@ -181,10 +188,10 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
         arrays = {"expert_" + k: v for k, v in buffers.items()}
         arrays.update(hidden=hidden, indices=indices, routing_weights=mix,
                       output=inputs["output"][1], workspace=raw_scratch[offset:offset+2**21])
-        replay_vnni(tmp_path, entry, call, args, arrays, reject_short_workspace=True)
+        replay_vnni(tmp_path, entry, call, args, arrays, mode=phase, reject_short_workspace=True)
     else:
         *_, run = compile_checked_provider_replay(
-            tmp_path, entry, [call], mode="prefill", provider_warnings="report",
+            tmp_path, entry, [call], mode=phase, provider_warnings="report",
             target_isa="portable")
         if not bf and not relu:
             assert run(*args[:-1], 1) != 0
