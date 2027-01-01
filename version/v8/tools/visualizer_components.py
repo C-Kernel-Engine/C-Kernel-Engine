@@ -348,6 +348,19 @@ def build_component_inventory(root: Path, circuits: Path | None = None):
     for artifact in artifacts:
         component = str(Path(artifact['path']).parent)
         components.setdefault(component, []).append(artifact)
+    catalog, gaps = build_circuit_catalog(circuits) if circuits is not None else ([], [])
+    issues.extend(gaps)
+    return {'schema': 'cke.visualizer.components.v1', 'read_only': True,
+            'scan_depth': MAX_DEPTH, 'components': [
+                {'id': key, 'artifacts': value} for key, value in sorted(components.items())],
+            'catalog': catalog, 'issues': issues,
+            'connections_status': 'NOT_INFERRED', 'execution_status': 'NOT_VERIFIED',
+            'bytes_read': MAX_TOTAL_BYTES - budget}
+
+
+def build_circuit_catalog(circuits: Path):
+    """Read built-in templates independently of the model artifact scan."""
+    issues = []
     catalog = []
     if circuits is not None:
         # This separate declaration catalog is never counted as a loaded model.
@@ -378,9 +391,4 @@ def build_component_inventory(root: Path, circuits: Path | None = None):
                     issues.append(f'Circuit {entry.name}: {reason}')
         except OSError:
             issues.append('Circuit declaration catalog unavailable.')
-    return {'schema': 'cke.visualizer.components.v1', 'read_only': True,
-            'scan_depth': MAX_DEPTH, 'components': [
-                {'id': key, 'artifacts': value} for key, value in sorted(components.items())],
-            'catalog': catalog, 'issues': issues,
-            'connections_status': 'NOT_INFERRED', 'execution_status': 'NOT_VERIFIED',
-            'bytes_read': MAX_TOTAL_BYTES - budget}
+    return catalog, issues

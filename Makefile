@@ -920,6 +920,18 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 		mv "$$tmp" "$@"; \
 	fi
 
+# Isolated calibration library. A profile build must start from a fresh target.
+Q8_PROFILE_HEADER ?=
+$(BUILD_DIR)/q8-ordered/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels/q8_serial_panel.h Makefile $(Q8_PROFILE_HEADER) FORCE_BUILD_FLAGS
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_EXPERIMENT_Q8_SERIAL_PANEL=1 $(if $(Q8_PROFILE_HEADER),-include "$(Q8_PROFILE_HEADER)") -shared -Wl,-soname,libckernel_engine.so -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
+# Opt-in block reduction for the generated-session qualification job.
+# Keep the default engine and the strict-parity fallback intact.
+$(BUILD_DIR)/q8-block16/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels/q8_block16.h Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_EXPERIMENT_Q8_BLOCK16=1 -shared -Wl,-soname,libckernel_engine.so -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
 # A separate numerical contract for newer GGML. Never overwrite the default library.
 WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
 $(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
@@ -1439,6 +1451,7 @@ test-audio: $(LIB_AUDIO) $(LIB_ATTENTION) $(LIB_GELU)
 	$(MAKE) --no-print-directory test-audio-v8-contracts
 
 test-audio-v8-contracts:
+	$(PYTHON) $(PYTHONFLAGS) -m unittest tests.test_v8_wav_header_gate -v
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_intake.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_conversion.py
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_cohere_asr_v2_frontend.py
@@ -5797,7 +5810,7 @@ CK_CLI_V6 := src/v6/ck_cli_v6.c
 CK_CLI_V65 := src/v6.5/ck_cli_v6.5.c
 CK_CLI_V66 := version/legacy/v6.6/src/ck_cli_v6.6.c
 CK_CLI_V7 := version/v7/src/ck_cli_v7.c
-CK_CLI_V8 := version/v8/src/ck_cli_v8.c version/v8/src/ck_session_state_v8.c version/v8/src/ck_repl_v8.c
+CK_CLI_V8 := version/v8/media/codecs.c version/v8/src/ck_cli_v8.c version/v8/src/ck_session_state_v8.c version/v8/src/ck_repl_v8.c
 $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_session_internal_v8.h version/v8/src/ck_repl_v8.h
 .PHONY: test-cli-chat-v8
 test-cli-chat-v8: ck-cli-v8
@@ -5984,7 +5997,7 @@ define link-native-host
 		$(2) $(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 endef
 
-$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h version/v8/src/ck_worker_audio_input_v8.h include/ck_wave_parse.h
+$(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: include/ck_media_v8.h version/v8/src/ck_worker_v8.h version/v8/src/ck_service_defaults_v8.h version/v8/src/ck_worker_audio_input_v8.h include/ck_wave_parse.h
 
 $(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_stream_v8.h version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
@@ -8507,12 +8520,16 @@ v7-visualizer-generated-e2e:
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
 
+.PHONY: ir-gallery
+ir-gallery: ## Archive standalone v8 reports and browse all circuit templates
+	@$(PYTHON) version/v8/tools/ir_gallery.py $(if $(IR_ROOT),--root "$(IR_ROOT)") $(if $(IR_OUT),--out "$(IR_OUT)") $(if $(filter 1,$(OPEN)),--open)
+
 .PHONY: test-v8-ir-browser
 test-v8-ir-browser:
 	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
-	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py
+	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py tests/test_v8_ir_gallery.py tests/test_v8_cachegrind_artifacts.py
 	@echo "Running visualizer health checks..."
 	@$(PYTHON) version/v8/scripts/test_visualizer_health_v8.py --source --json-out $(V8_REPORT_DIR)/visualizer_health_latest.json
 	@echo "Running visualizer JS unit tests..."

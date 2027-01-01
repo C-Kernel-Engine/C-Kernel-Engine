@@ -229,6 +229,22 @@ def report(source, target):
         shutil.copyfile(run / "ir_report.html", target)
 
 
+def file_generation_policy(profile, generation):
+    """Bind the decoder reduction only into a full-file worker."""
+    from version.v8.scripts.codegen_v8 import _emit_generation_policy_api
+
+    name = profile.get("timestamp_policy")
+    if name != "max_shifted_mass_f32_v1":
+        raise ValueError("unsupported timestamp policy")
+    provider = (V8 / "media/max_shifted_mass_f32_v1.h").read_bytes()
+    policy = _emit_generation_policy_api(generation, file_worker=True)
+    if not policy:
+        raise ValueError("missing generation policy")
+    profile["serving"]["timestamp_policy"] = dict(
+        name=name, sha256=hashlib.sha256(provider).hexdigest())
+    return '#include "ck_model_abi_v8.h"\n' + provider.decode("utf-8") + "\n" + policy
+
+
 def header(profile, manifest, hashes, policy=""):
     service = profile["serving"]
     adapter = ADAPTERS[service["provider"]]
@@ -291,7 +307,6 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             target.chmod(0o444)
         policy = ""
         if "full_file" in profile["serving"]:
-            from version.v8.scripts.codegen_v8 import _emit_generation_policy_api
             config = package / profile["generation_config"]
             generation = json.loads(config.read_text())
             # Only accept the bounded integer vocabulary used by this decoder.
@@ -302,10 +317,7 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             if (type(vocab) is not int or any(type(i) is not int or not 0 <= i < vocab for i in ids)
                     or not ids[0] < ids[2] < vocab - 1):
                 raise ValueError("invalid timestamp generation metadata")
-            policy = _emit_generation_policy_api(generation, file_worker=True)
-            if not policy:
-                raise ValueError("missing generation policy")
-            policy = '#include "ck_model_abi_v8.h"\n#include "ck_timestamp_policy_v8.h"\n' + policy
+            policy = file_generation_policy(profile, generation)
             profile["serving"]["generation_sha256"] = sha(config)
         inspection = stage / "inspection"
         inspection.mkdir()

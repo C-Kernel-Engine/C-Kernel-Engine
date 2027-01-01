@@ -14,17 +14,23 @@ def test_explicit_decoder_inputs(family):
     doc = checklist._load_builtin_template_doc(family)
     # The packed QKV operation still expands to three independently bound outputs.
     gaps = checklist.audit_template_explicit_edges(doc)["missing"]
-    assert all(site.endswith(".qkv_proj.x") for site in gaps)
+    assert gaps == []
     block = doc["block_types"]["decoder"]
     edges = {node["op"]: node["graph_slots"] for node in block["body"]["ops"] + block["footer"]
              if isinstance(node, dict) and "graph_slots" in node}
+    assert edges["qkv_proj"] == {"inputs": {"x": "main_stream"}}
+    packed = next(node for node in block["body"]["ops"]
+                  if isinstance(node, dict) and node["op"] == "qkv_proj")
+    assert packed["split_outputs"] == {
+        f"{axis}_proj": {"y": f"{axis}_scratch"} for axis in "qkv"
+    }
     for op, source, target in (
         ("out_proj", "attn_scratch", "main_stream"),
         ("mlp_gate_up", "main_stream", "mlp_scratch"),
         ("mlp_down", "mlp_scratch", "main_stream"),
         ("logits", "main_stream", "logits"),
     ):
-        assert edges[op] == {"inputs": {"A": source}, "outputs": {"C": target}}
+        assert edges[op] == {"inputs": {"x": source}, "outputs": {"y": target}}
 
 
 def invoke(monkeypatch, tmp_path, *args):
@@ -58,7 +64,11 @@ def test_map_debt_stops_generation(monkeypatch, tmp_path):
 
 def test_missing_input_stops_generation(monkeypatch, tmp_path):
     doc = checklist._load_builtin_template_doc("parakeet_tdt")
-    doc["block_types"]["frontend"]["header"].append({"op": "qkv_proj"})
+    decoder = checklist._load_builtin_template_doc("llama")["block_types"]["decoder"]
+    packed = next(node for node in decoder["body"]["ops"]
+                  if isinstance(node, dict) and node["op"] == "qkv_proj")
+    # Preserve every split output so only the missing input triggers rejection.
+    doc["block_types"]["frontend"]["header"].append(dict(packed, graph_slots={"inputs": {}}))
     monkeypatch.setattr(checklist, "_load_builtin_template_doc", lambda name: doc)
     result, report = invoke(monkeypatch, tmp_path, "verify", "--model", "parakeet_tdt", "--generate")
     assert result == 1
