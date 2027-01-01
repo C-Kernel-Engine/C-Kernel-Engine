@@ -1,4 +1,43 @@
 {
+  "bert_encoder": {
+    "builder": "scripts/bert_encoder_v8.py",
+    "entry": "encoder",
+    "kwargs": {
+      "config": {
+        "model_type": "bert",
+        "hidden_act": "gelu",
+        "hidden_size": 384,
+        "num_attention_heads": 12,
+        "intermediate_size": 1536,
+        "num_hidden_layers": 6,
+        "vocab_size": 30522,
+        "max_position_embeddings": 512,
+        "type_vocab_size": 2,
+        "layer_norm_eps": 1e-12
+      },
+      "tokens": 10,
+      "batch": 4,
+      "pooling": "mean",
+      "projection_dtype": "BF16"
+    },
+    "sha256": "0dcae7fd3d5ee2efeeba35e2abf6aa36585dbe643f1524aa883126b32e7c3681"
+  },
+  "bloom_forward": {
+    "builder": "scripts/bloom_forward_v8.py",
+    "entry": "build_circuit",
+    "kwargs": {
+      "tokens": 4,
+      "config": {
+        "model_type": "bloom",
+        "hidden_size": 24,
+        "n_layer": 2,
+        "n_head": 3,
+        "vocab_size": 101,
+        "layer_norm_epsilon": 1e-05
+      }
+    },
+    "sha256": "95be49d468af84f6a3b4b3b1c15aacbda058f25a0e54f3c770fc11756a40ce0b"
+  },
   "clef_flash_evidence0_bounded": {
     "builder": "decision/build_clef_flash_evidence0_circuit.py",
     "sha256": "620d6d28825aa9031cb272b7927f5f75775c63b443eeb8a81b03f38021cae59b"
@@ -26,6 +65,64 @@
     "entry": "decoder",
     "kwargs": {},
     "sha256": "5610868ac7ed7b8938ee43a4e75bb29a95c09215a375315c3f4c61d9190141a8"
+  },
+  "gpt2_decode": {
+    "builder": "scripts/gpt2_forward_v8.py",
+    "entry": "build_circuit",
+    "kwargs": {
+      "tokens": 4,
+      "config": {
+        "model_type": "gpt2",
+        "activation_function": "gelu_new",
+        "n_embd": 32,
+        "n_head": 2,
+        "n_layer": 2,
+        "vocab_size": 37,
+        "n_positions": 8,
+        "layer_norm_epsilon": 1e-05
+      },
+      "cached": true
+    },
+    "sha256": "b14d07e4d90d16110d1983c26fbb6f19e4ecb46236cc0a158990f04c5b422c93"
+  },
+  "gpt2_forward": {
+    "builder": "scripts/gpt2_forward_v8.py",
+    "entry": "build_circuit",
+    "kwargs": {
+      "tokens": 4,
+      "config": {
+        "model_type": "gpt2",
+        "activation_function": "gelu_new",
+        "n_embd": 32,
+        "n_head": 2,
+        "n_layer": 2,
+        "vocab_size": 37,
+        "n_positions": 8,
+        "layer_norm_epsilon": 1e-05
+      }
+    },
+    "sha256": "0fa67b7bd74ccb016015965c4fc9ead0e44f91d1a4a10eeec8ce102ca085ffd8"
+  },
+  "gpt_neox_decode": {
+    "builder": "scripts/gpt_neox_v8.py",
+    "entry": "decoder",
+    "kwargs": {
+      "capacity": 8,
+      "config": {
+        "hidden_act": "gelu",
+        "hidden_size": 32,
+        "num_attention_heads": 2,
+        "intermediate_size": 64,
+        "num_hidden_layers": 2,
+        "vocab_size": 37,
+        "max_position_embeddings": 8,
+        "layer_norm_eps": 1e-05,
+        "model_type": "gpt_neox",
+        "use_parallel_residual": true,
+        "rotary_pct": 0.25
+      }
+    },
+    "sha256": "e438508f247bbf444b48233efbb04159647a2d86cfddbcd5cce1eecf1d671de7"
   },
   "gpt_oss_120b": {
     "builder": "scripts/gpt_oss_v8.py",
@@ -201,6 +298,31 @@
     },
     "sha256": "f66af53b19d58bf0b346501b3ea82dcb6b63bdb4e26b577c53b72bacf8b8c33c"
   },
+  "mamba2_decode": {
+    "builder": "scripts/mamba2_decoder_v8.py",
+    "entry": "decoder",
+    "kwargs": {
+      "config": {
+        "conv_kernel": 4,
+        "expand": 2,
+        "head_dim": 16,
+        "hidden_act": "silu",
+        "hidden_size": 64,
+        "layer_norm_epsilon": 1e-05,
+        "model_type": "mamba2",
+        "n_groups": 1,
+        "num_heads": 8,
+        "num_hidden_layers": 2,
+        "rms_norm": true,
+        "state_size": 8,
+        "tie_word_embeddings": true,
+        "use_bias": false,
+        "use_conv_bias": true,
+        "vocab_size": 53
+      }
+    },
+    "sha256": "50c1ac966c6a228af601700cb355a500f113059feb39e0203392283508eb28c0"
+  },
   "ming3_aggregator_fp32_bounded": {
     "builder": "tts/build_ming3_aggregator_circuit.py",
     "sha256": "14ec0c56346d0aa193fccd6e62eb2513301c901e7b07d51da564253feebb29c9"
@@ -226,6 +348,25 @@
     "entry": "diagnostic_circuit",
     "kwargs": {},
     "sha256": "d4e6c81e2a749c32fe0a1f56dd836a2ed245ec197642ab37e9ff083e6c30fa41"
+  },
+  "modernbert_encoder": {
+    "builder": "scripts/modernbert_encoder_v8.py",
+    "entry": "encoder",
+    "kwargs": {
+      "tokens": 9,
+      "config": {
+        "model_type": "modernbert",
+        "hidden_activation": "gelu",
+        "hidden_size": 32,
+        "num_attention_heads": 4,
+        "num_hidden_layers": 2,
+        "intermediate_size": 48,
+        "vocab_size": 64,
+        "max_position_embeddings": 16,
+        "local_attention": 4
+      }
+    },
+    "sha256": "ddd51c100a63e9a8ff55489fa640d6621771404908e45ea8ccbbba44749bb7e7"
   },
   "nemochonk_nano_decode": {
     "builder": "scripts/nemochonk_nano_v8.py",
