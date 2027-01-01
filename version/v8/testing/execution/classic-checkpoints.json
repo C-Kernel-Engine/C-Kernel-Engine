@@ -1,0 +1,22 @@
+{
+  "circuit": "gpt2_decode",
+  "related_circuits": [
+    "bloom_forward",
+    "gpt2_forward",
+    "gpt_neox_decode",
+    "mamba2_decode",
+    "modernbert_encoder"
+  ],
+  "model": "GPT-2, GPT-NeoX, BLOOM, Mamba2 and ModernBERT",
+  "capability": "Compare generated FP32 prefill, cached and recurrent token steps, greedy readout and FP32 or mixed BF16 encoder activations with full-sequence publisher references",
+  "stages": [
+    "circuit-declaration",
+    "provider-selection",
+    "generated-c",
+    "prefill",
+    "decode",
+    "activation-comparison"
+  ],
+  "status": "partial",
+  "remaining": "Tests supply token IDs, drive the sequence and reset state. BLOOM has prefill only. Native service packaging, end-to-end tokenization, quantized decoders, padded retrieval and long sequences remain open."
+}
