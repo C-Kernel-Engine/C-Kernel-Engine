@@ -19,6 +19,12 @@ int ck_sample_top_p_v8(
     float top_p,
     float random_value);
 
+/* Resumable greedy diagnostics. Initialize written to zero. The caller
+ * supplies count slots. Consume one vector and return 1 for another vector,
+ * 0 after a stop or budget exhaustion, or -1 on invalid input. */
+int ck_greedy_feed_v8(const float *logits, int vocab_size, int count,
+                      const int *stops, int nstops, int *tokens, int *written);
+
 /* Greedy diagnostic replay. The seed logits and callback output are
  * borrowed until the next synchronous callback. The callback consumes
  * the selected ID and supplies the next logits, or NULL on failure.

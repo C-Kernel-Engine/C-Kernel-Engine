@@ -4,5 +4,5 @@
   "capability": "Single-turn greedy text generation from mixed GGUF matrices",
   "stages": ["tokenization", "embedding", "prefill", "decode", "sampling"],
   "status": "partial",
-  "remaining": "Python drives per-layer CKE kernels and tokenization. The native sampler controls greedy feedback. Generate the complete text circuit and verify it against the reference before claiming generated C completion."
+  "remaining": "Python drives per-layer CKE kernels and tokenization. The native sampler owns token choice, budget and stops. Python supplies diagnostic logits one vector at a time. Generate the complete text circuit and verify it against the reference before claiming generated C completion."
 }
