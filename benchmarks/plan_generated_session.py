@@ -18,12 +18,13 @@ from version.v8.scripts import projection_cost_v8 as model
 PHASES = ('prefill', 'decode4', 'total')
 
 
-def request(lib, n):
+def request(lib, n, *, capture=False):
     lib.ck_model_kv_cache_reset()
     tokens = (ct.c_int32*n)(*(100+i%97 for i in range(n)))
     size = lib.ck_model_get_vocab_size()
     digest = hashlib.sha256()
     timings = []
+    outputs = []
     for step in range(5):
         start = time.perf_counter_ns()
         if step:
@@ -37,8 +38,11 @@ def request(lib, n):
         values = np.ctypeslib.as_array(ptr, shape=(size,))
         if not np.isfinite(values).all():
             raise ValueError('nonfinite logits')
-        digest.update(values)
-    return timings, digest.hexdigest()
+        if capture:
+            outputs.append(values.copy())
+        else:
+            digest.update(values)
+    return timings, np.stack(outputs) if capture else digest.hexdigest()
 
 
 def collect(lib, lengths, ctx, forecast, *, pressure=None):
@@ -82,7 +86,7 @@ def run(args):
     os.environ.update(CK_NUM_THREADS=workers, OMP_NUM_THREADS=workers)
     files = ('libmodel.so', 'libckernel_engine.so', 'libckernel_tokenizer.so',
              'weights.bump', 'weights_manifest.map', 'lowered_prefill_call.json')
-    ctx.update(family=args.family, scheduler=scheduler.POLICY, artifacts={name: ledger.fingerprint(d/name) for name in files},
+    ctx.update(family=args.family, block16=os.environ.get("CK_Q8_BLOCK16"), scheduler=scheduler.POLICY, artifacts={name: ledger.fingerprint(d/name) for name in files},
                runner=ledger.fingerprint(__file__), planner=ledger.fingerprint(model.__file__),
                target=args.prompt, step=args.step, workers=int(workers), alignment=args.alignment)
     # Preserve the generated model's dependency order. Globally preloading the

@@ -134,14 +134,23 @@ static void check(ck_threadpool_t *pool, int n, int k, int active, int parallel)
     assert(input && reference);
     for (size_t i=0; i<input_bytes; ++i) input[i] = (unsigned char)(i * 17u + i / 257u);
     pack_q4_k_to_packed_vnni_x8(input, reference, n, k);
+    for (int repeat = 0; repeat < 2; ++repeat) {
+        void *owned = NULL;
+        void *tmp = ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active, &owned);
+        assert(tmp && tmp == owned && !memcmp(tmp, reference, bytes));
+        free(owned);
+    }
     ck_threadpool_profile_reset(pool);
     if (active == 0) {
         assert(ck_q4k_prepare_vnni_x8_weight(input, n, k));
         assert(ck_q4k_prepare_vnni_x8_weight(input, n, k));
     }
-    void *out = ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active);
+    void *out = ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active, NULL);
     assert(out && !memcmp(out, reference, bytes));
-    assert(ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active) == out);
+    assert(ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active, NULL) == out);
+    void *owned = NULL;
+    assert(ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active, &owned) == out);
+    assert(!owned);
     ck_threadpool_profile_t stats;
     ck_threadpool_profile_snapshot(pool, &stats);
     assert(stats.dispatch_count == (uint64_t)parallel);
