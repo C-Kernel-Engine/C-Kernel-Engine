@@ -309,3 +309,36 @@ def validate_graph_slots(
             },
         },
     }
+
+
+# One decomposition shared by the template audit and provider selection.
+QKV_PROJECTIONS = {"wq": "q_proj", "wk": "k_proj", "wv": "v_proj"}
+
+
+def resolve_split_outputs(item, emitted):
+    """Require exact coverage of the operations selected by lowering."""
+    dense = item.get("op") == "qkv_proj"
+    if "split_outputs" not in item and not dense:
+        return {}
+    outputs = item.get("split_outputs")
+    if (not isinstance(outputs, dict) or not outputs or set(outputs) != set(emitted)
+            or len(outputs) != len(emitted) or "graph_slots_by_phase" in item
+            or "outputs" in item.get("graph_slots", {})
+            or any(not isinstance(row, dict) or not row for row in outputs.values())):
+        raise _fault(
+            "split outputs do not match emitted operations",
+            f"op={item.get('op')}, emitted={emitted}, split_outputs={outputs}",
+            "declare one output mapping per selected operation and shared inputs only.",
+        )
+    if dense:
+        slots = [row.get("y") for row in outputs.values()]
+        if (set(outputs) != set(QKV_PROJECTIONS.values())
+                or any(set(row) != {"y"} for row in outputs.values())
+                or any(not isinstance(slot, str) or not slot.strip() for slot in slots)
+                or len(set(slots)) != len(slots)):
+            raise _fault(
+                "invalid split projection destinations",
+                f"split_outputs={outputs}",
+                "bind each emitted projection to a distinct live output slot.",
+            )
+    return copy.deepcopy(outputs)

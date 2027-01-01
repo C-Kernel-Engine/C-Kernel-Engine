@@ -28,12 +28,14 @@ def test_identity_and_multiplicity():
     report["maps"][0]["interface"] = False
     report["circuits"][0]["missing_edges"] = ["body.x", "body.x"]
     known = list(standards.gaps(report))
-    assert standards.check(report, known) == ["a: interface with ABI port owners required"]
+    errors = standards.check(report, known)
+    assert "a: interface with ABI port owners required" in errors
+    assert any("explicit circuit edges required" in e for e in errors)
     assert standards.check(report, known, strict=True)
     report["maps"][0]["id"] = "b"
     report["circuits"][0]["missing_edges"][1] = "body.y"
     errors = standards.check(report, known)
-    assert len(errors) == 5
+    assert len(errors) == 6
     assert any("map\tb\tinterface" in e for e in errors)
     assert any("body.y" in e for e in errors)
 
