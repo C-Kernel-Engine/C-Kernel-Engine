@@ -9,7 +9,9 @@ import numpy as np
 import pytest
 
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
-from version.v8.scripts.convert_gguf_to_bump_v8 import GGML_TYPE_Q3_K, GGML_TYPE_Q5_1, ggml_row_bytes
+from version.v8.scripts.convert_gguf_to_bump_v8 import (
+    GGML_TYPE_IQ1_M, GGML_TYPE_IQ3_XXS, GGML_TYPE_Q3_K, GGML_TYPE_Q5_1, ggml_row_bytes,
+)
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 FILES = {
@@ -19,9 +21,13 @@ FILES = {
 }
 
 
+PACKED_TYPES = {"q3_k": GGML_TYPE_Q3_K, "q5_1": GGML_TYPE_Q5_1,
+                "iq1_m": GGML_TYPE_IQ1_M, "iq3_xxs": GGML_TYPE_IQ3_XXS}
+
+
 def linear_op(name, rows, width, channels, *, source, weight, dtype="q3_k"):
     op = f"linear_rows_{dtype}_checked"
-    ggml_type = {"q3_k": GGML_TYPE_Q3_K, "q5_1": GGML_TYPE_Q5_1}[dtype]
+    ggml_type = PACKED_TYPES[dtype]
     return {
         "id": name, "op": op, "kernel": op + "_f32", "returns_status": True,
         "weight_refs": {"weight": weight},
@@ -164,7 +170,6 @@ def test_generated_q3_k_projection_rejects_truncated_weight(tmp_path):
 def test_generated_mixed_packed_expert(tmp_path, released, request):
     rng = np.random.default_rng(408)
     rows, width, inner = (3, 4096, 1408) if released else (3, 256, 512)
-    graph, config, _ = graph_for(rows, width, width)
     schema = {f"expert.{role}": ([inner, width], "Q3_K") for role in ("gate", "up")}
     schema["expert.down"] = ([width, inner], "Q5_1")
     packed, dense = {}, {}
@@ -178,12 +183,27 @@ def test_generated_mixed_packed_expert(tmp_path, released, request):
             packed[name], values = q5_1_blocks(rng, shape[0] * (shape[1] // 32))
             dense[name] = values.reshape(shape)
 
+    inputs = rng.normal(0.0, 0.25, (rows, width)).astype(np.float32)
+    check_mixed_expert(tmp_path, inputs, schema, packed, dense)
+
+
+def check_mixed_expert(tmp_path, inputs, schema, packed, dense):
+    """Compare every stage of a single packed SwiGLU expert before routing."""
+    rows, width = inputs.shape
+    inner, k = schema["expert.gate"][0]
+    assert width == k and schema["expert.up"][0] == [inner, width]
+    assert schema["expert.down"][0] == [width, inner]
+    graph, config, _ = graph_for(rows, width, width)
+    graph["name"] = "mixed_packed_expert"
+    graph["native_entry"]["function"] = "ck_mixed_packed_expert"
+    config["intermediate_size"] = inner
     for key in ("gate", "up", "activation"):
         graph["activation_buffers"][key] = {"shape": [rows, inner]}
         graph["activation_bindings"][key] = key
         config["activation_buffer_dtypes"][key] = "fp32"
     graph["block_types"]["block"]["body"]["ops"] = [
-        *(linear_op(role, rows, width, inner, source="external:input", weight=f"expert.{role}")
+        *(linear_op(role, rows, width, inner, source="external:input", weight=f"expert.{role}",
+                    dtype=schema[f"expert.{role}"][1].lower())
           for role in ("gate", "up")),
         {
             "id": "activation", "op": "silu_mul_rows_checked", "kernel": "silu_mul_rows_checked_f32",
@@ -192,10 +212,10 @@ def test_generated_mixed_packed_expert(tmp_path, released, request):
             "params": {"N": rows * inner, "call_constants": dict.fromkeys(
                 ("gate_elements", "up_elements", "output_elements", "elements"), rows * inner)},
         },
-        linear_op("output", rows, inner, width, source="activation", weight="expert.down", dtype="q5_1"),
+        linear_op("output", rows, inner, width, source="activation", weight="expert.down",
+                  dtype=schema["expert.down"][1].lower()),
     ]
     run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, packed, schema, source_config=config)
-    inputs = rng.normal(0.0, 0.25, (rows, width)).astype(np.float32)
     view("input")[:] = inputs
     assert run(arena, len(arena)) == 0
     gate, up = [(inputs.astype(np.float64) @ dense["expert." + role].astype(np.float64).T).astype(np.float32)
@@ -209,4 +229,6 @@ def test_generated_mixed_packed_expert(tmp_path, released, request):
     np.testing.assert_array_equal(view("output"), (actual_activated @ down).astype(np.float32))
     expected = (activation.astype(np.float64) @ down).astype(np.float32)
     np.testing.assert_allclose(view("output"), expected, rtol=3e-6, atol=5e-6)
-    print(f"released={released}, mixed expert max absolute error={np.max(np.abs(view('output') - expected)):.9g}")
+    print(f"mixed expert activation max abs={np.max(np.abs(view('activation') - activation)):.9g}, "
+          f"connected output max abs={np.max(np.abs(view('output') - expected)):.9g}, "
+          f"arena bytes={len(arena)}")
