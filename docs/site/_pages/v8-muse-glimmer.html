@@ -142,6 +142,20 @@ taskset -c 16-31 &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &g
 CK_NUM_THREADS=16 taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --reference &quot;$out/reference.txt&quot;
 </code></pre>
+<h3 id="timed-decoder">Native timing for generated text models</h3>
+<p>For an existing v8 text bundle with last-token logits, link its model library directly.
+Set <code>bundle</code> to the absolute bundle directory. Supply whitespace-separated
+decimal prompt IDs, including any chat template and beginning-of-sequence tokens.</p>
+<pre class="muse-command"><code>cc -std=c11 -O2 -Iinclude benchmarks/timed_decoder_v8.c version/v8/src/ck_sampler_v8.c \
+  "$bundle/libmodel.so" -Wl,-rpath,"$bundle" -lm -o timed-decoder
+./timed-decoder "$bundle/weights.bump" 256 9 response.txt &lt; prompt.ids
+sh tests/test_timed_decoder_v8.sh</code></pre>
+<p>This C-only diagnostic uses 256-token chunks and a nine-token limit in the example.
+Use a chunk size supported by the model. It reports each model call in seconds and
+each greedy token ID as tab-separated fields. The first token comes from prefill.
+Stops and the final token require no extra decode call. Optional text output requires
+a new path. The clock excludes sampling and output. This requires a generated
+text bundle. Direct Muse GGUF loading still uses the Python benchmark.</p>
 <h3 id="long-q4">Chunked Q4_K replay</h3>
 <p>Experimental <code>--match-q4</code> accepts Q4_K matrices and up to 11,008
 positions including decode. Keep 256-token prompt chunks and one final tail.

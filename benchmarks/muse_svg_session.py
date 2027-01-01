@@ -16,6 +16,52 @@ from benchmarks import run_muse_glimmer_gguf_v8 as muse, runtime_ledger as ledge
 from benchmarks.svg_workload import CATALOG, prompt
 
 
+class _Clock(ct.Structure):
+    _fields_ = [('remaining', ct.c_int), ('active', ct.c_int),
+                ('start', ct.c_double), ('seconds', ct.c_double)]
+
+
+class TimedDecoder:
+    """Observe native feedback without choosing tokens or driving the loop."""
+
+    def __init__(self, decoder, prompt_length, tokenizer, output, *, save_probe=False):
+        self.save_probe = save_probe
+        self.probe = []
+        self.decoder = decoder
+        self.clock = _Clock(prompt_length)
+        self.runtime = ct.CDLL(str(muse.ROOT / 'build/libck_session_v8.so'))
+        self.runtime.ck_timed_begin_v8.argtypes = [ct.POINTER(_Clock), ct.c_int]
+        self.runtime.ck_timed_end_v8.argtypes = [ct.POINTER(_Clock)]
+        self.tokenizer = tokenizer
+        self.output = output
+        self.chunks, self.steps, self.observed = [], [], []
+
+    def save(self, ids):
+        text = self.tokenizer.decode(ids, skip_special_tokens=False)
+        (self.output / 'response.txt').write_text(text)
+        return text
+
+    def step(self, tokens, *, logits=True):
+        if self.runtime.ck_timed_begin_v8(ct.byref(self.clock), len(tokens)):
+            raise ValueError('invalid timed model step')
+        result = self.decoder.step(tokens, logits=logits)
+        phase = self.runtime.ck_timed_end_v8(ct.byref(self.clock))
+        if phase < 0:
+            raise RuntimeError('could not time model step')
+        if phase:
+            self.steps.append(self.clock.seconds)
+            self.observed.extend(tokens)
+            if len(self.observed) % 128 == 0:
+                self.save(self.observed)
+        else:
+            self.chunks.append(self.clock.seconds)
+        if logits and not np.isfinite(result).all():
+            raise ValueError('nonfinite logits')
+        if logits and self.save_probe and len(self.probe) < 9:
+            self.probe.append(result.copy())
+        return result
+
+
 def review_prompt(stage):
     """Keep the first pass blind. The second receives only observed CLI behavior."""
     source = Path(__file__).with_name('svg_tasks') / 'cli_review.txt'
@@ -109,7 +155,8 @@ def main():
         raise ValueError('expected Muse Glimmer 1.5 tokenizer')
     decoder = muse.Decoder(r, muse.bind_engine(a.engine.resolve()), len(ids)+a.limit-1, match_q4=a.match_q4)
     ctx["match_q4"] = a.match_q4
-    generated, steps, chunks = [], [], []
+    timed = TimedDecoder(decoder, len(ids), tok, a.out, save_probe=a.save_probe)
+    steps, chunks, probe = timed.steps, timed.chunks, timed.probe
     batches = [min(256, len(ids)-i) for i in range(0, len(ids), 256)]
     counter = getattr(decoder.lib, 'ck_q4k_transient_tail_releases', None)
     if counter is not None:
@@ -172,9 +219,7 @@ def main():
     for size in batches:
         pos = decoder.pos
         chunk = ids[pos:pos+size]
-        start = time.perf_counter()
-        logits = decoder.step(chunk, logits=pos+len(chunk) == len(ids))
-        chunks.append(time.perf_counter()-start)
+        logits = timed.step(chunk, logits=pos+len(chunk) == len(ids))
         print('prefill', decoder.pos, sum(chunks), flush=True)
     if a.source_review:
         observed = resident_anon()
@@ -196,36 +241,13 @@ def main():
                                       a.decode_budget_mib << 20, a.reserve_mib << 20)
         samples['handoff'] = [time.perf_counter()-start]
         print('decode residency', ctx['handoff'], flush=True)
-    probe = []
-    def observe(scores):
-        if not np.isfinite(scores).all():
-            raise ValueError('nonfinite logits')
-        if a.save_probe and len(probe) < 9:
-            probe.append(scores.copy())
-        return scores
-
-    def save(tokens):
-        text = tok.decode(tokens, skip_special_tokens=False)
-        (a.out/'response.txt').write_text(text)
-        print('decode', len(tokens), sum(steps), flush=True)
-        return text
-
-    def decode(token):
-        generated.append(token)
-        if len(generated) % 128 == 0:
-            save(generated)
-        start = time.perf_counter()
-        scores = decoder.step([token])
-        steps.append(time.perf_counter()-start)
-        return observe(scores)
-
-    sampler = ct.CDLL(str(muse.ROOT / "build/libck_session_v8.so"))
-    trace = muse.GreedyTrace(sampler, a.limit, {eos, eot})
-    scores = observe(logits)
+    trace = muse.GreedyTrace(timed.runtime, a.limit, {eos, eot})
+    scores = logits
     while (token := trace.advance(scores)) is not None:
-        scores = decode(token)
+        scores = timed.step([token])
     generated = trace.result()
-    text = save(generated)
+    text = timed.save(generated)
+    print('decode', len(generated), sum(steps), flush=True)
     evidence = dict(prompt_ids=ids, generated_ids=generated, stopped=generated[-1] in (eos, eot),
                     peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                     output=ledger.fingerprint(a.out/'response.txt'))
