@@ -38,6 +38,10 @@ def encoder(config, tokens, *, projection_dtype="BF16", batch=1, pooling=None):
     """Bind BertModel tensor names. BF16 stores projection matrices only."""
     if not ENCODER_CONFIG.is_valid(config):
         raise ValueError("expected bidirectional BERT with absolute positions and GELU")
+    return _postnorm(config, tokens, projection_dtype, batch, pooling)
+
+
+def _postnorm(config, tokens, projection_dtype, batch, pooling, *, relative=False):
     if projection_dtype not in ("BF16", "F32"):
         raise ValueError("unsupported projection storage")
     c, h, i, layers, v, p, y = (config[k] for k in (
@@ -55,7 +59,8 @@ def encoder(config, tokens, *, projection_dtype="BF16", batch=1, pooling=None):
     if batch > 1:
         p = t  # Import the valid position prefix once per sequence.
 
-    g = EncoderGraph("bert_encoder", t, c, h, i)
+    name = "relative_encoder" if relative else "bert_encoder"
+    g = EncoderGraph(name, t, c, h, i)
     g.buffers.clear()
     ids = ("word_ids", "type_ids")
     for key in ids:
@@ -85,6 +90,10 @@ def encoder(config, tokens, *, projection_dtype="BF16", batch=1, pooling=None):
                    beta=g.weight("embeddings.LayerNorm.bias", c)),
          T=t, C=c, V=v, P=p, Y=y, epsilon=eps)
 
+    if relative:
+        # Fixed sequence geometry lets the importer expand learned bucket weights once.
+        g.op("position_bias", "tensor_constant", "tensor_constant_f32_checked", {}, t*h, {},
+             refs={"data": g.weight("position_bias", t, t, h)}, data_n=t*t*h, output_n=t*t*h)
     project = g.project if projection_dtype == "F32" else g.project_bf16_weight
     x = "embeddings"
     for layer in range(layers):
@@ -92,7 +101,13 @@ def encoder(config, tokens, *, projection_dtype="BF16", batch=1, pooling=None):
         qkv = {role: stem + role for role in ("query", "key", "value")}
         for role, name in qkv.items():
             project(name, x, c, c, prefix + "attention.self." + role)
-        if pooling:
+        if relative:
+            g.op(stem + "context", "attention_additive_bias_f32_checked",
+                 "attention_additive_bias_f32_checked", dict(qkv, bias="position_bias"), c,
+                 dict(query_elements=t*c, key_elements=t*c, value_elements=t*c,
+                      output_elements=t*c, bias_elements=t*t*h, r=t, h=h, d=c//h),
+                 R=t, H=h, D=c//h)
+        elif pooling:
             g.op(stem + "context", "attention_ranges_checked", "attention_ranges_checked_f32",
                  dict(qkv, ranges="ranges"), c,
                  dict(query_elements=t*c, key_elements=t*c, value_elements=t*c,
@@ -132,6 +147,10 @@ def encoder(config, tokens, *, projection_dtype="BF16", batch=1, pooling=None):
         g.op("mean", "mean_rows_f32_checked", "mean_rows_f32_checked", {"input": x}, c,
              dict(input_elements=t*c, output_elements=c, r=t, c=c), R=t, C=c)
         g.buffers["mean"]["shape"] = [c]
+        if relative:
+            g.op("vectors", "l2_normalize_rows_f32", "l2_normalize_rows_f32", {"input": "mean"}, c,
+                 dict(rows=1, channels=c, input_elements=c, output_elements=c), R=1, C=c)
+            g.buffers["vectors"]["shape"] = [1, c]
     source = dict(model=g.circuit["name"], arch=g.circuit["name"], num_layers=1,
                   embed_dim=c, num_heads=h, num_kv_heads=h, head_dim=c//h, intermediate_size=i,
                   context_length=t, max_seq_len=t, vocab_size=v, epsilon=eps,
