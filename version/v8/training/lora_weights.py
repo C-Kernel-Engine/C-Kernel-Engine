@@ -58,7 +58,7 @@ def resolve_lora_parameters(ir):
             names["b"]: ([spec["outputs"], spec["rank"]], True),
             names["scale"]: ([1], False),
         }
-        if "frozen_ggml" in spec or "frozen_nf4" in spec:
+        if {"frozen_ggml", "frozen_nf4", "frozen_scaled_bytes"}.intersection(spec):
             from .packed_projection import validate_packed_base
             validate_packed_base(ir, spec)
             if spec["target"] in schema:
