@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-30",
+  "execution_record": "version/v8/testing/execution/tinyasr.json",
+  "scope": "Independent English windows and continuous fixed-language greedy streams in generated C.",
+  "checkpoint_metadata": {
+    "repository": "TelegramMessenger/TinyASR",
+    "revision": "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+    "directory": "checkpoints/float32/en-es-it-pt",
+    "config_sha256": "d0d5c517426747d0e65b07fa8e838db1e6bd28ee0e4556b03d8847e805887d1e",
+    "model_safetensors_header_bytes": [
+      8,
+      106007
+    ],
+    "header_sha256": "70943082e33fa603bd98a8960c7c5cfcaedd5cde607cec9457de23548ed63453",
+    "fp32_tensors": 790,
+    "fp32_elements": 65929462,
+    "architecture": "zipformer",
+    "layers_per_stack": [
+      2,
+      2,
+      3,
+      3,
+      3,
+      2
+    ],
+    "widths": [
+      192,
+      256,
+      384,
+      512,
+      384,
+      256
+    ],
+    "downsampling": [
+      1,
+      2,
+      4,
+      8,
+      4,
+      2
+    ],
+    "vocabulary": 4128,
+    "blank": 0,
+    "decoder_context": 2,
+    "float32_payload_loaded": false
+  },
+  "filterbank": {
+    "circuit": "kaldi_fbank_16k_1s",
+    "fixture": "version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav",
+    "input": "First 16000 signed PCM16 samples divided by 32768",
+    "oracle": "https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/src/fbank.rs",
+    "oracle_call": "Fbank::new().frames(&pcm, 0, 100) with serial chunk scheduling",
+    "compared_elements": 8000,
+    "max_absolute_error": 6.484985e-05,
+    "mean_absolute_error": 3.8683507e-07,
+    "generated_arena_bytes": 837696,
+    "kernel_workspace_bytes": 9792,
+    "timing": {
+      "cpu": "Intel Core i7-14700T",
+      "scope": "Single-thread generated entry including call overhead, excluding compilation and input loading",
+      "warmup": 5,
+      "runs": 100,
+      "median_ms": 0.528,
+      "p95_ms": 0.533
+    }
+  },
+  "archive": {
+    "path": "models/en-es-it-pt.tzf.gz",
+    "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+    "format": "TZF3",
+    "tensors": 797,
+    "int4_group64": 366,
+    "weights_loaded": true
+  },
+  "request": {
+    "circuit": "zipformer_1s",
+    "operations": 1583,
+    "arena_bytes": 84174976,
+    "activation": "fp32",
+    "offsets_samples": [
+      0,
+      16000,
+      32000,
+      48000,
+      64000,
+      80000
+    ],
+    "reference": "dkaraush/tinyasr c2e03f26442ab2e4b9e14c3919a85eede2f86d84, encode_full and search with language 0, beam 1",
+    "matching_windows_default_and_float_activation_modes": 6,
+    "nonblank_ids": 30,
+    "reference_float_activation_max_absolute_errors": {
+      "embedding": 4.837662e-05,
+      "stack0": 7.2956085e-05,
+      "stack1": 6.763637e-05,
+      "stack2": 7.414818e-05,
+      "stack3": 5.8352947e-05,
+      "stack4": 4.157424e-05,
+      "stack5": 6.9886446e-05,
+      "enc": 6.9871545e-05
+    },
+    "standalone_frontend": {
+      "cpu": "AMD Ryzen 9 9950X3D",
+      "threads": 1,
+      "warmup_processes": 1,
+      "measured_processes": 12,
+      "median_ms": 349.672,
+      "scope": "Process launch through exit including digest, checkpoint loading, WAV decoding, inference, text rendering and output dump. Warm filesystem cache.",
+      "comparison": "All 54 arrays matched the in-memory replay byte for byte across six windows."
+    },
+    "timing": {
+      "cpu": "AMD Ryzen 9 9950X3D",
+      "threads": 1,
+      "warmup_calls": 1,
+      "measured_calls": 12,
+      "scope": "Generated C entry only, alternating the six independent one-second windows. Excludes compilation, loading and detokenization.",
+      "baseline_median_ms": 551.913,
+      "group4_tiled_median_ms": 400.765,
+      "final_median_ms": 295.805,
+      "final_p95_ms": 296.38,
+      "comparison": "Identical saved embedding, stacks, encoder and token arrays on the six windows."
+    }
+  },
+  "streaming": {
+    "fixtures": "version/v8/test_assets/tzf3_stream/reference.json",
+    "input": "16 kHz mono signed PCM16 LE or WAV",
+    "first_samples": 7320,
+    "hop_samples": 5120,
+    "chunks": 106,
+    "matched_nonblank_id_and_frame": {
+      "int8": 134,
+      "fp32": 134
+    },
+    "bit_exact_encoder_elements_int8_x86": 434176,
+    "limits": "One recorded English clip and three synthetic clips. No WER, language identification or midstream switching claim.",
+    "timing": {
+      "cpu": "AMD Ryzen 9 9950X3D",
+      "threads": 1,
+      "scope": "INT8 activations. Per clip, one warmup then three process launches including archive and WAV loading and text rendering. Warm filesystem cache. No diagnostic dump.",
+      "median_seconds": {
+        "en": 1.3232,
+        "es": 1.6736,
+        "it": 0.8187,
+        "pt": 1.7823
+      }
+    }
+  }
+}

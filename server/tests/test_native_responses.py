@@ -17,9 +17,20 @@ ROOT = Path(__file__).resolve().parents[2]
 HOST = ROOT / "build/ck-host-v8"
 
 
+def stage_code_variant(folder, template, protocol="qwen_code_xml_raw_v2"):
+    variant = (ROOT / "server/tests/fixtures/qwen_code_xml_compat.jinja").read_bytes()
+    (folder / "chat_template.jinja").write_text(template)
+    extra = folder / "additional_chat_templates"
+    extra.mkdir()
+    (extra / "tool_use.jinja").write_bytes(variant)
+    (folder / "tool_protocol.json").write_text(json.dumps(dict(
+        schema="cke.v8.tool_protocol.v1", protocol=protocol,
+        template_sha256=hashlib.sha256(variant).hexdigest())))
+
+
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, launcher=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -39,6 +50,16 @@ class NativeHTTP(unittest.TestCase):
                 chat = resolve_declared_chat_contract(circuit["contract"], template)
                 chat["thinking_mode_default"] = "suppressed"
                 contract = {"chat_contract": chat}
+            if isinstance(generated, tuple) and (variant := options.pop("code_variant", None)):
+                from scripts.chat_contract import resolve_tool_variant
+                stage_code_variant(folder, template, variant)
+                chat["tool_protocol"], _ = resolve_tool_variant(folder, chat)
+            if generated == "gemma-tools":
+                circuit = json.loads((ROOT / "version/v8/circuits/gemma4.json").read_text())
+                bindings = circuit["contract"]
+                digest = "241c50d86bdfe5e43307da87f559cd2416aacd67a8de46c15acc0105ef2200b7"
+                contract = {"chat_contract": dict(bindings["chat_contract"],
+                    **bindings["chat_contract_by_template_sha256"][digest], thinking_mode_default="suppressed")}
             if generated == "publisher":
                 from scripts.chat_contract import resolve_declared_chat_contract
                 circuit = json.loads((ROOT / "version/v8/circuits/qwen3.json").read_text())
@@ -46,6 +67,8 @@ class NativeHTTP(unittest.TestCase):
                 chat = resolve_declared_chat_contract(circuit["contract"], template)
                 chat["thinking_mode_default"] = "suppressed"
                 contract = {"chat_contract": chat}
+            if isinstance(generated, dict):
+                contract["chat_contract"].update(generated)
             if generated == "tools":
                 contract["chat_contract"]["tool_protocol"] = "chatml_json_v1"
             if generated == "preamble":
@@ -54,9 +77,16 @@ class NativeHTTP(unittest.TestCase):
             source = folder / "chat.c"
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
-            formatter = ["-DGENERATED_CHAT", source]
-            if isinstance(generated, tuple):
+            formatter = ["-DGENERATED_CHAT", "-D_GNU_SOURCE", "-DCK_BUILD_SERVING_V1",
+                         "-I", ROOT / "version/v8/src", "-I", ROOT / "version/v8/dsl_compiler", source]
+            if options.pop("legacy_protocol_only", False):
+                formatter.remove("-DCK_BUILD_SERVING_V1")
+            if options.pop("mismatch", False):
+                source.write_text(source.read_text().replace('return "chatml_json_v1";', 'return "other";'))
+            if isinstance(generated, (dict, tuple)) or generated == "gemma-tools":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER", "-DFILE_CALL"])
+                if options.get("CK_NATIVE_BATCH2") == "replay":
+                    formatter.append("-DSCRIPTED_BATCH")
             if generated == "publisher":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER"])
             if generated == "tools":
@@ -69,6 +99,8 @@ class NativeHTTP(unittest.TestCase):
             formatter.extend(["-Wl,--no-as-needed", "-Wl,-rpath,$ORIGIN", "-L" + str(folder),
                               "-lckernel_engine", "-lckernel_tokenizer"])
             (folder / "tokenizer.json").write_text("{}")
+        if options.pop("checkpoint", False):
+            formatter.append("-DTEST_CHECKPOINT")
         if rewind:
             formatter.append("-DAPPEND_ONLY_KV")
         subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
@@ -80,10 +112,12 @@ class NativeHTTP(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
+        command = [HOST, "--server"] if launcher is None else [launcher, "serve"]
+        proc = subprocess.Popen([*command, folder, "--port", str(port)], cwd=folder,
                                 stderr=subprocess.PIPE if startup_error else None,
-                                env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
+                                env={"PATH": "/no-python", **options, "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
+        self.worker_pid = proc.pid
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
         if startup_error:
@@ -99,7 +133,9 @@ class NativeHTTP(unittest.TestCase):
                 if health_key:
                     req.add_header("Authorization", "Bearer " + health_key)
                 with urlopen(req, timeout=1) as f:
-                    self.assertEqual(json.load(f)["status"], "ok")
+                    health = json.load(f)
+                    self.assertEqual(health["status"], "ok")
+                    self.assertIs(health["ready"], True)
                 return folder
             except URLError:
                 time.sleep(.03)
@@ -272,6 +308,47 @@ class NativeHTTP(unittest.TestCase):
         self.post("/v1/chat/completions", messages=[{"role":"user","content":"hi"}], max_tokens=2)
         self.assertEqual(ask("editedxxx more", "two")["performance"]["prefix_cache"]["reused_tokens"], 0)
 
+    def test_complete_checkpoint_branch(self):
+        self.start(True, checkpoint=True, CK_NATIVE_RESIDENT_SLOTS="1", CK_NATIVE_ROLLBACK_BYTES="64")
+        def ask(text, user="A"):
+            return self.post(input=text, max_output_tokens=3, user=user)["performance"]["prefix_cache"]
+        root = ask("root")
+        self.assertEqual(root["committed_tokens"], 6)
+        self.assertEqual(root["checkpoint_bytes"], 64)
+        child = ask("rootxx-left")
+        self.assertEqual(child["reused_tokens"], 6)
+        self.assertFalse(child["checkpoint_restored"])
+        for suffix in ("-right", "-other"):
+            branch = ask("rootxx" + suffix)
+            self.assertTrue(branch["checkpoint_restored"])
+            self.assertEqual(branch["reused_tokens"], 6)
+            self.assertEqual(branch["suffix_tokens"], len(suffix))
+            self.assertEqual(branch["previous_request_id"], root["request_id"])
+        self.assertEqual(ask("rootxy-new")["reused_tokens"], 0)
+        self.assertEqual(ask("rootxx-new", "B")["reused_tokens"], 0)
+        self.assertEqual(ask("rootxx-new")["reused_tokens"], 0)
+
+    def test_checkpoint_rejects_configuration(self):
+        for options in [dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="63"),
+                        dict(CK_NATIVE_ROLLBACK_BYTES="64"),
+                        dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="0"),
+                        dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="64", CK_NATIVE_BATCH2="replay")]:
+            with self.subTest(options=options):
+                self.start(True, CK_NATIVE_RESIDENT_SLOTS="1", startup_error=b"Invalid or unsupported", **options)
+
+    def test_checkpoint_restore_failure_replays_all_ids(self):
+        for flag in ("FAIL_RESTORE", "BAD_POSITION"):
+            with self.subTest(flag=flag):
+                self.start(True, checkpoint=True, CK_NATIVE_RESIDENT_SLOTS="1",
+                           CK_NATIVE_ROLLBACK_BYTES="64", **{flag: "1"})
+                for text in ("root", "root-left", "root-right"):
+                    result = self.post(input=text, max_output_tokens=1)
+                cache = result["performance"]["prefix_cache"]
+                self.assertEqual(cache["reused_tokens"], 0)
+                self.assertIsNone(cache["previous_request_id"])
+                self.assertEqual(cache["committed_tokens"], len("root-right"))
+                self.assertFalse(cache["checkpoint_restored"])
+
     def test_default_chat(self):
         self.start(False)
         data = self.post(input="Hi", instructions="answer", max_output_tokens=2)
@@ -311,9 +388,92 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(tail["id"], json.loads(parts[0])["id"])
         self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
 
+    def test_generated_unknown_grammar(self):
+        digest = hashlib.sha256(HOST.read_bytes()).digest()
+        spec = dict(before="BEGIN FUNCTIONS", after="END FUNCTIONS", call_open="[[action]]",
+                    call_close="[[/action]]", result_open="[[answer]]", result_close="[[/answer]]")
+        folder = self.start(False, generated=dict(name="future", tool_protocol="tagged_json_v1",
+                            tool_grammar=spec), CK_NATIVE_REQUIRE_TOOLS="1")
+        tools = [dict(type="function", name="lookup", parameters=dict(type="object"))]
+        output = folder / "output"
+        output.write_text('[[action]]{"name":"lookup","arguments":{"n":1}}[[/action]]')
+        response = self.post(input="ask", tools=tools, store=True, max_output_tokens=128)
+        call, = response["output"]
+        self.assertEqual(call["name"], "lookup")
+        self.assertIn("BEGIN FUNCTIONS", (folder / "rendered").read_text())
+        output.write_text("done")
+        followup = dict(type="function_call_output", call_id=call["call_id"], output="answer")
+        final = self.post(input=[followup], previous_response_id=response["id"], tools=tools)
+        self.assertEqual(final["output_text"], "done")
+        replay = (folder / "rendered").read_text()
+        self.assertIn("[[answer]]\nanswer\n[[/answer]]", replay)
+        self.assertIn("[[action]]", replay)
+        self.assertNotIn("<tool_call>", replay)
+        output.write_text('<tool_call>{"name":"lookup","arguments":{}}</tool_call>')
+        self.assertEqual(self.post(input="ask", tools=tools)["output"][0]["type"], "message")
+        self.assertEqual(digest, hashlib.sha256(HOST.read_bytes()).digest())
+
+    def test_reject_unbound_adapter(self):
+        for option in ("legacy_protocol_only", "mismatch"):
+            self.start(False, generated="tools", CK_NATIVE_REQUIRE_TOOLS="1",
+                       startup_error=b"Missing generated tool protocol", **{option: True})
+
+    def test_chat_completion_budget_parity(self):
+        from server.tests.test_chat_completions import make_client
+        reference, _ = make_client(("x", "x"))
+        self.start(False, generated=True)
+        path = "/v1/chat/completions"
+        messages = [dict(role="user", content=[dict(type="text", text=t) for t in ("a", "b")])]
+        for opts in (dict(max_completion_tokens=2), dict(max_completion_tokens=2, max_tokens=2, n=1),
+                     dict(max_tokens=2, max_completion_tokens=None, response_format=None)):
+            expected = reference.post(path, json=dict(model="qwen38-local", messages=messages, **opts))
+            self.assertEqual(expected.status_code, 200)
+            self.assertEqual(self.post(path, messages=messages, **opts)["usage"]["completion_tokens"],
+                             expected.json()["usage"]["completion_tokens"])
+        for opts in (dict(max_tokens=1, max_completion_tokens=2), dict(n=2), dict(stop="end"),
+                     dict(max_completion_tokens=-1), dict(response_format={"type":"json_object"})):
+            with self.assertRaises(HTTPError) as exc:
+                self.post(path, messages=messages, **opts)
+            expected = reference.post(path, json=dict(model="qwen38-local", messages=messages, **opts))
+            self.assertEqual(exc.exception.code, expected.status_code)
+            exc.exception.close()
+
+    def test_tool_choice_matches_python(self):
+        from server.live import _enforce_tool_choice
+        self.start(False, generated="tools")
+        tool = dict(name="lookup", parameters=dict(type="object"))
+        other = dict(tool, name="other")
+        tools = [dict(type="function", function=fn) for fn in (tool, other)]
+        route = "/v1/chat/completions"
+        named = dict(type="function", function=dict(name="lookup"))
+        wrong = dict(type="function", function=dict(name="other"))
+        for choice in ["auto", "none", "required", named, wrong]:
+            error, drop = _enforce_tool_choice([{"name":"lookup"}], tool_choice=choice)
+            body = dict(messages=[dict(role="user", content="Hi")], tool_choice=choice,
+                        tools=tools, max_completion_tokens=128)
+            if error:
+                with self.assertRaises(HTTPError) as exc:
+                    self.post(route, **body)
+                self.assertEqual(exc.exception.code, 500)
+                exc.exception.close()
+                with self.stream(route, **body) as stream:
+                    chunks = b"".join(stream)
+                self.assertIn(b"server_error", chunks)
+                self.assertNotIn(b"tool_calls", chunks)
+                self.assertTrue(chunks.strip().endswith(b"[DONE]"))
+            else:
+                message = self.post(route, **body)["choices"][0]["message"]
+                self.assertEqual("tool_calls" in message, not drop)
+        body = dict(input="hi", tools=[dict(type="function", **fn) for fn in (tool, other)],
+                    tool_choice=dict(type="function", name="other"), max_output_tokens=128)
+        self.assertEqual(self.post(**body)["status"], "failed")
+        with self.stream(**body) as stream:
+            events = [json.loads(line[6:])["type"] for line in stream if line.startswith(b"data: {")]
+        self.assertEqual(events, ["response.created", "response.in_progress", "response.failed"])
+
     def test_tool_contract_generation(self):
         from server.native.protocol_codegen import generate
-        self.assertEqual((ROOT / "version/v8/src/ck_http_tool_templates_v8.h").read_text(), generate())
+        self.assertEqual((ROOT / "version/v8/dsl_compiler/serving_spans.json").read_text(), generate())
 
     def test_native_tool_template_drift_and_mode(self):
         from server.native.protocol_codegen import CASES, contract
@@ -332,6 +492,151 @@ class NativeHTTP(unittest.TestCase):
             if selected.get("tool_thinking_modes"):
                 selected["thinking_mode_default"] = "visible"
                 self.assertNotIn(protocol, _generate_chat_contract_c_api(selected))
+
+    def test_batch_protocol_stop_leaves_last_marker_token_unevaluated(self):
+        folder = self.start(False, generated="gemma-tools", CK_NATIVE_REQUIRE_TOOLS="1",
+                            CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                            CK_NATIVE_STATE_BYTES="4096")
+        raw = "<|tool_call>call:test{}<tool_call|><|tool_response>"
+        (folder / "output").write_text(raw + "not generated")
+        tools = [dict(type="function", name="test", description="Run", parameters=dict(type="object"))]
+        result = self.post(input="hello", user="one", tools=tools, max_output_tokens=100)
+        self.assertEqual(result["output"][0]["type"], "function_call")
+        self.assertEqual(result["usage"]["output_tokens"], len(raw))
+        self.assertEqual(result["performance"]["prefix_cache"]["committed_tokens"],
+                         result["usage"]["input_tokens"] + len(raw) - 1)
+
+    def test_gemma_tool_continuation(self):
+        from server.gemma_tool_protocol import parse_gemma_tool_calls
+        folder = self.start(False, generated="gemma-tools", CK_NATIVE_REQUIRE_TOOLS="1")
+        script = folder / "output"
+        props = dict(z=dict(type="integer"), text=dict(type="string", description="Edit"))
+        tools = [dict(type="function", name="edit", description="Save",
+                      parameters=dict(type="object", properties=props, required=["text"])),
+                 dict(type="function", name="test", description="Run", parameters=dict(type="object"))]
+        # Publisher render with suppressed thinking and tokenizer-owned BOS.
+        expected = ('<|turn>system\nUse tools<|tool>declaration:edit{description:<|"|>Save<|"|>,'
+                    'parameters:{properties:{text:{description:<|"|>Edit<|"|>,type:<|"|>STRING<|"|>},'
+                    'z:{type:<|"|>INTEGER<|"|>}},required:[<|"|>text<|"|>],type:<|"|>OBJECT<|"|>}}'
+                    '<tool|><|tool>declaration:test{description:<|"|>Run<|"|>,parameters:{type:<|"|>OBJECT<|"|>}}'
+                    '<tool|><turn|>\n<|turn>user\nhello<turn|>\n<|turn>model\n')
+        raw = '<|tool_call>call:edit{text:<|"|>a & b<|"|>,z:3}<tool_call|><|tool_response>'
+        script.write_text(raw + "call:test{}<tool_call|><|tool_response>")
+        with self.stream(input="hello", instructions="Use tools", tools=tools, store=True,
+                         max_output_tokens=256) as stream:
+            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
+        response = events[-1]["response"]
+        item, = response["output"]
+        self.assertEqual(json.loads(item["arguments"]), parse_gemma_tool_calls(raw)[0]["arguments"])
+        self.assertEqual((folder / "rendered").read_text(), expected)
+        result = dict(type="function_call_output", call_id=item["call_id"], output="OK")
+        script.write_text("Done")
+        reply = self.post(input=[result], previous_response_id=response["id"], instructions="Use tools",
+                          tools=tools, max_output_tokens=256)
+        self.assertEqual(reply["output_text"], "Done")
+        self.assertEqual((folder / "rendered").read_text(),
+                         expected + raw + 'response:edit{value:<|"|>OK<|"|>}<tool_response|>')
+        for bad in ("Example: " + raw, raw.replace("<|tool_response>", " trailing"), raw.replace(",z:3", ",z:3,z:4"),
+                    raw.replace("z:3", "z:1e999"), raw.replace("edit", "unknown"), raw[:-20]):
+            script.write_text(bad)
+            self.assertEqual(self.post(input="hello", tools=tools, max_output_tokens=256)["output"][0]["type"],
+                             "message")
+
+    def test_legacy_code_wire(self):
+        from server.native.protocol_codegen import CASES
+        from server.live import _extract_tool_calls_from_text
+        case = next(c for c in CASES if c[0] == "qwen38")
+        folder = self.start(False, generated=case, code_variant="qwen_code_xml", CK_NATIVE_REQUIRE_TOOLS="1")
+        params = dict(type="object", properties={"text": {"type": "string"}}, required=["text"])
+        tools = [dict(type="function", name="edit", parameters=params)]
+        script = folder / "output"
+        for value in ("&lt;p&gt; a&amp;b &quot;&apos;", "a&b", "&unknown;", "<tag/>", "<!DOCTYPE x>"):
+            raw = '<function_calls><invoke name="edit"><parameter name="text">' + value + '</parameter></invoke></function_calls>'
+            script.write_text(raw)
+            item, = self.post(input="edit", tools=tools, max_output_tokens=256)["output"]
+            parsed, error, _ = _extract_tool_calls_from_text(raw, {"edit"}, tool_syntax="qwen_code_xml",
+                                                            tool_parameters={"edit": params})
+            if error:
+                self.assertEqual(item["type"], "message")
+            else:
+                self.assertEqual(json.loads(item["arguments"]), json.loads(parsed[0]["arguments"]))
+
+    def test_operator_code_wire(self):
+        from server.native.protocol_codegen import CASES
+        from server.chat_render import render_selected_template
+        from server.live import _extract_tool_calls_from_text
+        case = next(c for c in CASES if c[0] == "qwen38")
+        folder = self.start(False, generated=case, code_variant="qwen_code_xml_raw_v2", CK_NATIVE_REQUIRE_TOOLS="1")
+        template = (folder / "additional_chat_templates/tool_use.jinja").read_text()
+        route = "/v1/chat/completions"
+        messages = [dict(role="system", content="Use tools"), dict(role="user", content="Edit")]
+        params = dict(type="object", properties={"text": {"type": "string"}}, required=["text"])
+        tools = [dict(type="function", function=dict(name="edit", parameters=params))]
+        value = "\n<p> a&amp;b </p>\n"
+        raw = ('<function_calls><invoke name="edit"><parameter name="text">' + value +
+               '</parameter></invoke></function_calls>')
+        parsed, error, _ = _extract_tool_calls_from_text(raw, {"edit"}, tool_syntax="qwen_code_xml_raw_v2",
+                                                        tool_parameters={"edit": params})
+        self.assertIsNone(error)
+        script = folder / "output"
+        script.write_text(raw)
+        def check_prompt():
+            expected = render_selected_template(template, messages, tools=tools)
+            self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+        choice = self.post(route, messages=messages, tools=tools, max_tokens=256)["choices"][0]
+        check_prompt()
+        call, = choice["message"]["tool_calls"]
+        self.assertEqual(json.loads(call["function"]["arguments"]), json.loads(parsed[0]["arguments"]))
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"text": value})
+        with self.stream(route, messages=messages, tools=tools, max_tokens=256) as stream:
+            self.assertIn(b"tool_calls", b"".join(stream))
+        script.write_text("Editing now.\n\n" + raw)
+        reply = self.post(route, messages=messages, tools=tools, max_tokens=256)["choices"][0]
+        self.assertEqual(reply["finish_reason"], "tool_calls")
+        for bad in ("Example: " + raw, "```\n\n" + raw, raw + raw, raw + " PASS", raw.replace("</parameter>", ""),
+                    raw.replace(value, '<parameter name="other">'), raw.replace("edit", "unknown")):
+            script.write_text(bad)
+            reply = self.post(route, messages=messages, tools=tools, max_tokens=256)["choices"][0]
+            self.assertNotIn("tool_calls", reply["message"])
+        messages.extend([dict(role="assistant", content="", tool_calls=[call]),
+                         dict(role="tool", content="done", tool_call_id=call["id"])])
+        script.write_text("ok")
+        self.post(route, messages=messages, tools=tools, max_tokens=256)
+        call["function"]["arguments"] = {"text": value}
+        check_prompt()
+
+    def test_namespace_wire_roundtrip(self):
+        from server.tests.muse_protocol_fixture import NAMESPACE_TOOL, NAMESPACE_CALL, FINAL, TEMPLATE, TOKENS
+        from server.native.protocol_codegen import CASES
+        from server.chat_render import render_selected_template
+        case = next(case for case in CASES if case[0] == "muse_glimmer_text")
+        folder = self.start(False, generated=case, CK_NATIVE_REQUIRE_TOOLS="1")
+        script = folder / "output"
+        script.write_text(NAMESPACE_CALL)
+        ns = dict(NAMESPACE_TOOL, description='Local "files"')
+        tool = ns["tools"][0]
+        request = dict(input="read", tools=[ns], store=True, max_output_tokens=256)
+        expected = render_selected_template(TEMPLATE, [dict(role="user", content="read")],
+            tools=[dict(tool, name="muse.read_file")], namespace_descriptions={"muse": ns["description"]},
+            renderer_tokens=TOKENS)
+        with self.stream(**request) as stream:
+            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
+        self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+        response = events[-1]["response"]
+        call, = response["output"]
+        self.assertEqual((call["namespace"], call["name"]), ("muse", "read_file"))
+        self.assertEqual(json.loads(call["arguments"]), {"path": "/tmp/a"})
+        self.assertEqual(self.post(**request)["output"][0]["namespace"], "muse")
+        result = dict(type="function_call_output", call_id=call["call_id"], output="cobalt")
+        script.write_text(FINAL)
+        for tools in [[dict(tool, name="muse.read_file")], [ns, ns], [dict(ns, tools=[])],
+                      [dict(ns, tools=[tool, tool])], [dict(ns, tools=[dict(tool, defer_loading=True)])]]:
+            with self.assertRaises(HTTPError) as err:
+                self.post(input=[result], previous_response_id=response["id"], tools=tools)
+            self.assertEqual(err.exception.code, 400)
+        answer = self.post(input=[result], previous_response_id=response["id"], tools=[ns], max_output_tokens=256)
+        self.assertIn("cobalt", answer["output_text"])
+        self.assertIn('name="muse.read_file"', (folder / "rendered").read_text())
 
     def test_pinned_native_tool_wires(self):
         from server.chat_render import render_selected_template
@@ -360,6 +665,19 @@ class NativeHTTP(unittest.TestCase):
                         renderer_tokens={"bos_token": "<|begin_of_text|>"})
                     self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
                 raw = samples[protocol]
+                if protocol == "nemotron_toolcall_v1":
+                    msgs[0]["content"] += " /no_think"
+                    question = [dict(role="user", content="lookup")]
+                    for output in [raw, "private " + raw, "private</think>done"]:
+                        (folder / "output").write_text(output)
+                        reply = self.post(route, messages=question, tools=tools, max_tokens=256)["choices"][0]
+                        self.assertNotIn("tool_calls", reply["message"])
+                        self.assertEqual(reply["message"]["content"], "done" if "think>" in output else "")
+                    (folder / "output").write_text("private</think>\n" + raw)
+                    with self.stream(route, messages=question, tools=tools, max_tokens=256) as stream:
+                        payload = b"".join(stream)
+                    self.assertNotIn(b"private", payload)
+                    self.assertIn(b"tool_calls", payload)
                 if protocol == "muse_atem_v1":
                     raw = " to=self<|message|>Read first.<|eom|><|start|>assistant" + raw
                 script = folder / "output"
@@ -381,7 +699,7 @@ class NativeHTTP(unittest.TestCase):
                 self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
                 streamed, = [c for chunk in chunks for c in chunk["delta"].get("tool_calls", [])]
                 self.assertEqual(streamed["function"], call["function"])
-                with self.stream(input="lookup", tools=[dict(type="function", **fn)],
+                with self.stream(input="lookup /no_think" if protocol == "nemotron_toolcall_v1" else "lookup", tools=[dict(type="function", **fn)],
                                  store=True, max_output_tokens=256) as f:
                     events = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")]
                 response = events[-1]["response"]

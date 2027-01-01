@@ -23,6 +23,11 @@ typedef struct CKAudioWavInfo {
     size_t data_bytes;
 } CKAudioWavInfo;
 
+/* Normalized mono PCM, 80 bands, (pcm_elements + 80) / 160 frames. Work >= 2448 floats. */
+int audio_kaldi_fbank_16k_f32_checked(
+    const float *pcm, size_t pcm_elements, float *output, size_t output_elements,
+    float *work, size_t work_elements, size_t frames, size_t channels);
+
 int audio_wav_parse_memory(
     const uint8_t *bytes,
     size_t byte_count,

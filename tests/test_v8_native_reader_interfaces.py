@@ -155,3 +155,69 @@ def test_native_ocr_ordered_pages(tmp_path):
                 actual = json.load(res)
             print(f"HTTP page {index + 1} took {perf_counter() - start:.3f}s")
             assert actual == expected
+
+
+def test_native_reader_codecs(tmp_path):
+    """Compare file and HTTP decoders with the identical pixels delivered as PPM."""
+    import io
+    from PIL import Image
+
+    root = package("CK_NATIVE_OCR_DIR")
+    files, results = [], []
+    with resident("--reader", root) as url:
+        with urlopen(url + "/v1/models/local") as res:
+            media = json.load(res)["cke_media"]
+        assert {"image/png", "image/jpeg"} <= set(media["input_types"])
+        endpoint = url + media["endpoint"]
+        answers = []
+        for number, fmt in (("0142", "png"), ("8927", "jpeg")):
+            with Image.open(ROOT / "tests/fixtures/v8" / f"invoice-{number}.png") as source:
+                encoded = io.BytesIO()
+                source.convert("RGB").save(encoded, fmt, quality=95)
+            with Image.open(io.BytesIO(encoded.getvalue())) as decoded:
+                ppm = io.BytesIO()
+                decoded.convert("RGB").save(ppm, "PPM")
+            expected = json.loads(post(endpoint, ppm.getvalue(), media["content_type"]))
+            post(endpoint, encoded.getvalue()[:16], "image/" + fmt, 400)
+            actual = json.loads(post(endpoint, encoded.getvalue(), "image/" + fmt))
+            assert actual == expected
+            answers.append(actual["text"])
+            path = tmp_path / f"{number}.bin"
+            path.write_bytes(encoded.getvalue())
+            files.append(path)
+            results.append(expected)
+        check_invoice_order(answers)
+
+    # Close the HTTP reader before loading the CLI on small-memory hosts.
+    args = [CLI, "--reader", root]
+    for image, expected in zip(files, results):
+        out = subprocess.run([*args, "--image", image], env=ENV, capture_output=True,
+                             check=True, timeout=900)
+        assert json.loads(out.stdout) == expected
+    truncated = tmp_path / "broken.png"
+    truncated.write_bytes(files[0].read_bytes()[:16])
+    repl = subprocess.run(args, input=f"{files[0]}\n{truncated}\n{files[1]}\n/exit\n",
+                          text=True, env=ENV, capture_output=True, check=True, timeout=1800)
+    assert "Image request failed (400)" in repl.stderr
+    assert [json.loads(row) for row in repl.stdout.splitlines()] == results
+
+
+def test_native_document_chat():
+    """The invoice number is present only in the uploaded document."""
+    import base64
+    image = ROOT / "tests/fixtures/v8/invoice-0142.png"
+    with resident("--reader", package("CK_NATIVE_OCR_DIR"),
+                  chat_bundle=package("CK_DOCUMENT_CHAT_MODEL")) as url:
+        endpoint = url + "/v1/chat/completions"
+        def payload(uri):
+            parts = [{"type": "text", "text": "Copy the four-digit invoice identifier verbatim, preserving leading zeros. Return only those four digits."},
+                     {"type": "image_url", "image_url": {"url": uri}}]
+            return json.dumps(dict(model="local", temperature=0, max_tokens=128,
+                                   messages=[dict(role="user", content=parts)])).encode()
+
+        for invalid in ("file:///tmp/local", "https://example.invalid/image.png",
+                        "data:image/png;base64,====", "data:image/jpeg;base64,YWJj"):
+            post(endpoint, payload(invalid), status=400)
+        uri = "data:image/png;base64," + base64.b64encode(image.read_bytes()).decode()
+        body = json.loads(post(endpoint, payload(uri)))
+        assert "0142" in body["choices"][0]["message"]["content"]

@@ -7,6 +7,7 @@ Other operation groups retain explicit bounded translation rules.
 """
 
 from copy import deepcopy
+from itertools import chain
 import math
 import json
 from pathlib import Path
@@ -196,14 +197,23 @@ def lower_circuit_training(
             saved=dict(ids=ids),
         )
 
-    for section in graph["sequence"]:
-        block = graph["block_types"][section]
-        for item in (
-            block.get("header", [])
-            + block.get("body", {}).get("ops", [])
-            + block.get("footer", [])
-        ):
+    from version.v8.dsl_compiler.checked_blocks import ordered_blocks
+
+    available = set(bindings)
+    for section, stages in ordered_blocks(graph):
+        for item in chain.from_iterable(stages):
             name = item["id"]
+            slots = item["graph_slots"]
+            for source in slots["inputs"].values():
+                key = source.removeprefix("external:")
+                # As in act(), external: may cross a component boundary.
+                # A prior producer or a declared runtime binding must exist.
+                if key not in available:
+                    raise ValueError(f"{section}.{name}: read before production {source}")
+            for target in slots["outputs"].values():
+                if target in available:
+                    raise ValueError(f"{section}.{name}: multiple producers for {target}")
+                available.add(target)
             kernel = item["kernel"]
             p = deepcopy(item["params"])
             c = p.pop("call_constants", {})
