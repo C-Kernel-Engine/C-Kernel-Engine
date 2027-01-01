@@ -46,6 +46,9 @@ class CliChatTests(unittest.TestCase):
             root = Path(tmp)
             src = root / "version/v8/src"
             src.mkdir(parents=True)
+            (src.parent / "kernel_maps").mkdir()
+            (src.parent / "kernel_maps/KERNEL_REGISTRY.json").write_text(
+                '{"kernels":[{"impl":{"function":"custom_projection","sources":["impl.c"]}}]}')
             (src.parent / "circuits").mkdir()
             (src.parent / "circuits/qwen3.json").touch()
             (src / "ck_cli_v8.c").write_text('#include "helper.h"')
@@ -61,6 +64,12 @@ class CliChatTests(unittest.TestCase):
                             'opt->eos_ids[0] = 123;', 'detect_chat_template(path)'):
                 helper.write_text(example)
                 with self.subTest(example=example), self.assertRaisesRegex(ValueError, "helper.h"):
+                    check(root)
+            for code in ("void *f = &custom_projection;", "return custom_projection(x);",
+                         "float y = cosf /* moved */ (x);", "png_image_begin_read_from_memory(&p,b,n);",
+                         "for (int i=0;i<n;i++) samples[i] = input[i] / 32768.0f;"):
+                helper.write_text(code)
+                with self.subTest(code=code), self.assertRaisesRegex(ValueError, "helper.h"):
                     check(root)
             helper.unlink()
             (root / "include").mkdir()
