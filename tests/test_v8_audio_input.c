@@ -7,6 +7,39 @@ static int unexpected(const float *in, int n, int rate, float *out, int length, 
     abort();
 }
 
+static void check_companded_chunks(void) {
+    /* One sample plus room for padding and a trailing ancillary chunk. */
+    uint8_t wav[56] = "RIFF....WAVEfmt ";
+    audio_le32(wav+16, 16);
+    audio_le16(wav+22, 1);
+    audio_le32(wav+24, 8000);
+    audio_le32(wav+28, 8000);
+    audio_le16(wav+32, 1);
+    audio_le16(wav+34, 8);
+    memcpy(wav+36, "data", 4);
+    audio_le32(wav+40, 1);
+    memcpy(wav+46, "JUNK", 4);
+    for (int tag = 6; tag <= 7; ++tag) {
+        CKAudioWavInfo info;
+        audio_le16(wav+20, tag);
+        for (size_t size = 45; size <= 54; ++size) {
+            audio_le32(wav+4, size-8);
+            int rc = ck_wave_parse(wav, size, &info, 1);
+            if (size == 45 || size == 46 || size == 54) {
+                assert(rc == 0 && info.frames == 1 && info.data_offset == 44);
+            } else {
+                assert(rc < 0);
+            }
+        }
+        /* Declared length, not backing capacity, bounds the final chunk. */
+        audio_le32(wav+50, 2);
+        assert(ck_wave_parse(wav, sizeof wav, &info, 1) < 0);
+        audio_le32(wav+4, sizeof wav-8);
+        assert(!ck_wave_parse(wav, sizeof wav, &info, 1));
+        audio_le32(wav+50, 0);
+    }
+}
+
 int main(void) {
     const float levels[] = {-2, 2, 0.5f / 32768, -0.5f / 32768, NAN};
     uint8_t packed[10];
@@ -46,5 +79,6 @@ int main(void) {
         assert(fwrite(wav+44, 1, 512, stdout) == 512);
         free(wav);
     }
+    check_companded_chunks();
     return 0;
 }
