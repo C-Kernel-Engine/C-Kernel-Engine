@@ -13,9 +13,12 @@ jobs:
     name: Compiler graph and request ownership
     # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
-      ${{ github.event_name == 'pull_request' &&
-          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
-          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
+      ${{ ((github.event_name == 'pull_request' &&
+            contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number)) ||
+           (github.event_name == 'merge_group' &&
+            github.event.merge_group.base_ref == 'refs/heads/main' &&
+            fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
+          format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:

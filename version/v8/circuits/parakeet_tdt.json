@@ -1,5 +1,95 @@
 {
   "required_numerical_contracts": {
+    "audio_preemphasis": {
+      "op": "audio_preemphasis",
+      "template_ops": [
+        "audio_preemphasis"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_preemphasis_previous_sample_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_preemphasis_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "parakeet_tdt.audio_preemphasis.output",
+        "producer": "audio_preemphasis",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_preemphasis.fp32.previous_sample.v1"
+    },
+    "audio_hann_window": {
+      "op": "audio_hann_window",
+      "template_ops": [
+        "audio_hann_window"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_hann_window_fp64_cosine_fp32_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_hann_window_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "parakeet_tdt.audio_hann_window.output",
+        "producer": "audio_hann_window",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_hann_window.fp64_cosine.fp32_storage.v1"
+    },
+    "audio_stft_tables": {
+      "op": "audio_stft_tables",
+      "template_ops": [
+        "audio_stft_tables"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_periodic_hann_tables_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_precompute_tables_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "parakeet_tdt.audio_stft_tables.output",
+        "producer": "audio_stft_tables",
+        "logical_layout": "frequency_sample",
+        "axis_names": [
+          "frequency",
+          "sample"
+        ]
+      },
+      "operation_interface": "audio_stft_tables.audio_stft_precompute_tables_f32.v1"
+    },
+    "audio_mel_filters": {
+      "op": "audio_mel_filters",
+      "template_ops": [
+        "audio_mel_filters"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_whisper_mel_filters_slaney_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_whisper_mel_filters_slaney_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "parakeet_tdt.audio_mel_filters.output",
+        "producer": "audio_mel_filters",
+        "logical_layout": "mel_frequency",
+        "axis_names": [
+          "mel",
+          "frequency"
+        ]
+      },
+      "operation_interface": "audio_mel_filters.audio_whisper_mel_filters_slaney_f32.v1"
+    },
     "audio.frontend.decode": {
       "op": "audio_wav_decode",
       "template_ops": [

@@ -10,7 +10,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 
 def utc_now_iso() -> str:
@@ -51,82 +51,53 @@ def parse_int_metric(text: str) -> Optional[int]:
         return None
 
 
-def parse_annotate_totals(text: str) -> Dict[str, int]:
-    totals: Dict[str, int] = {}
-    if not text:
-        return totals
+_METRICS = ("Ir", "Dr", "Dw", "D1mr", "D1mw", "LLmr", "LLmw")
 
-    keys = ("Ir", "Dr", "Dw", "D1mr", "D1mw", "LLmr", "LLmw")
+
+def _columns(text: str) -> List[str]:
+    # cg_annotate may filter or reorder recorded events via --show.
+    header = re.search(r"(?mi)^\s*Events shown:[ \t]*([^\n]*)", text)
+    if not header:
+        return []  # Older exports without a header must use exactly seven columns.
+    aliases = {"DLmr": "LLmr", "DLmw": "LLmw"}
+    return [aliases.get(key, key) for key in header.group(1).split()]
+
+
+def _metrics(tokens: List[str], columns: List[str]) -> Dict[str, int]:
+    keys = columns or list(_METRICS)
+    if len(tokens) != len(keys) or not set(_METRICS).issubset(keys):
+        return {}
+    values = {}
+    for key, token in zip(keys, tokens):
+        value = parse_int_metric(token)
+        if value is None:
+            return {}
+        if key in _METRICS:
+            values[key] = value
+    return values
+
+
+def parse_annotate_totals(text: str) -> Dict[str, int]:
     for line in text.splitlines():
-        if "PROGRAM TOTALS" not in line:
-            continue
-        cleaned = re.sub(r"\([^)]*\)", "", line)
-        nums = re.findall(r"[0-9][0-9,]*", cleaned)
-        if len(nums) < 7:
-            continue
-        for key, raw in zip(keys, nums[:7]):
-            val = parse_int_metric(raw)
-            if val is not None:
-                totals[key] = val
-        if totals:
-            break
-    return totals
+        if "PROGRAM TOTALS" in line:
+            cleaned = re.sub(r"\([^)]*\)", "", line.split("PROGRAM TOTALS")[0])
+            return _metrics(cleaned.split(), _columns(text))
+    return {}
 
 
 def parse_top_functions(text: str, top_k: int = 20) -> List[Dict[str, object]]:
-    if not text:
-        return []
-
-    rows: List[Tuple[int, Dict[str, object]]] = []
-    in_file_function_section = False
-    for line in text.splitlines():
-        if "-- File:function summary" in line:
-            in_file_function_section = True
+    columns = _columns(text)
+    width = len(columns or _METRICS)
+    rows = []
+    section = text.partition("-- File:function summary")[2].partition("-- Function:file summary")[0]
+    for line in section.splitlines():
+        tokens = re.sub(r"\(\s*[\d.]+%\)", "", line).split(maxsplit=width)
+        if len(tokens) != width + 1 or tokens[-1].lower().startswith(("annotated:", "unannotated:")):
             continue
-        if "-- Function:file summary" in line:
-            break
-        if not in_file_function_section:
-            continue
-        stripped = line.lstrip()
-        if "PROGRAM TOTALS" in line or stripped.startswith(("#", "-", "I", "Events")):
-            continue
-        cleaned = re.sub(r"\([^)]*\)", "", line)
-        cleaned = cleaned.replace("<", " ").replace(">", " ")
-        tokens = cleaned.strip().split()
-        if len(tokens) < 8:
-            continue
-        nums: List[int] = []
-        num_end = -1
-        for idx, tok in enumerate(tokens):
-            if re.fullmatch(r"[0-9][0-9,]*", tok):
-                val = parse_int_metric(tok)
-                if val is not None:
-                    nums.append(val)
-                    if len(nums) == 7:
-                        num_end = idx
-                        break
-        if len(nums) < 7 or num_end < 0:
-            continue
-        name = " ".join(tokens[num_end + 1 :]).strip()
-        if not name:
-            continue
-        lower_name = name.lower()
-        if lower_name.startswith("annotated:") or lower_name.startswith("unannotated:"):
-            continue
-        row = {
-            "function": name,
-            "Ir": int(nums[0]),
-            "Dr": int(nums[1]),
-            "Dw": int(nums[2]),
-            "D1mr": int(nums[3]),
-            "D1mw": int(nums[4]),
-            "LLmr": int(nums[5]),
-            "LLmw": int(nums[6]),
-        }
-        rows.append((int(nums[0]), row))
-
-    rows.sort(key=lambda kv: kv[0], reverse=True)
-    return [row for _, row in rows[:top_k]]
+        metrics = _metrics(tokens[:width], columns)
+        if metrics and not re.match(r"[\d,]+\s", tokens[-1]):
+            rows.append({"function": tokens[-1], **metrics})
+    return sorted(rows, key=lambda row: row["Ir"], reverse=True)[:top_k]
 
 
 def derive_metrics(totals: Dict[str, int]) -> Dict[str, float]:
