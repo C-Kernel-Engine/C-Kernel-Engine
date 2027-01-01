@@ -132,3 +132,25 @@ def test_private_replay_mode_cannot_grant_public_execution():
     for changes in ({"modes": {"inference": True}}, {"impl": {}}, {"execution_mode": None}):
         with pytest.raises(ValueError):
             standards.map_row(dict(doc, **changes), None, "outside inventory", None)
+
+
+def test_replay_must_match_revision_case_phase_and_provider(tmp_path):
+    from scripts.contract_replays import verify
+    required = {("reduction", "a"): dict(provider="a", phase="backward", test="case")}
+    build = dict(build="digest", phase="backward", providers={"a": {"calls": 1}})
+    row = dict(test="case", revision="head", builds=[build])
+    path = tmp_path / "results.json"
+    assert verify(required, {"case"}, [row], "head", path)[0]["passed"]
+    for invalid in ([], [dict(row, test="other")], [dict(row, revision="base")],
+                    [dict(row, builds=[dict(build, phase="prefill")])],
+                    [dict(row, builds=[dict(build, providers={"b": {"calls": 1}})])],
+                    [dict(row, builds=[dict(build, providers={"a": {"calls": 0}})])]):
+        with pytest.raises(ValueError, match="missing passing generated"):
+            verify(required, {"case"}, invalid, "head", path)
+        assert not json.loads(path.read_text())["results"][0]["passed"]
+
+
+def test_logical_replay_does_not_certify_order():
+    report = sample()
+    report["maps"][0].update(reduction="logical_only:gemm/dot:k", reduction_replay="case")
+    assert standards.check(report, [], strict=True)

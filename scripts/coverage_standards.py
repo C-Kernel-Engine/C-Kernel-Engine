@@ -17,6 +17,7 @@ BASELINE = V8 / "contracts/declaration_gaps.tsv"
 sys.path[:0] = [str(ROOT), str(V8), str(V8 / "scripts")]
 
 from scripts import audit_kernel_oracles as oracles
+from scripts import contract_replays
 from version.v8.scripts import audit_kernel_map_interfaces_v8 as interfaces
 from version.v8.scripts.audit_template_circuit_v8 import audit_template_explicit_edges
 from version.v8.scripts.ck_run_v8 import build_kernel_registry
@@ -88,6 +89,12 @@ def scan(errors):
     for row in maps:
         row["replay"] = row["source"] in registered
     bindings = snapshot(coverage(), "v8_numerical_coverage.tsv", errors)
+    required = contract_replays.requirements(ROOT)
+    contract_replays.check_inventory(required, providers, consumers, reductions, bindings)
+    for row in maps:
+        spec = required.get(("reduction", row["id"]))
+        row["reduction_replay"] = spec["test"] if spec else ""
+        row["reduction_replay_phase"] = spec["phase"] if spec else ""
     circuits = []
     for path in sorted((V8 / "circuits").glob("*.json")):
         name = path.stem
@@ -141,7 +148,8 @@ def check(report, baseline, strict=False):
             errors.append(f"{row['id']}: indexed generated replay required")
         if not row["owned_abi"]:
             errors.append(f"{row['id']}: map-owned call ABI required even on the baseline")
-    if strict and (found or any(m["reduction"] == "undeclared" for m in report["maps"])
+    if strict and (found or any(m["reduction"] == "undeclared" or
+                               m["reduction"].startswith("logical_only:") for m in report["maps"])
                    or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
         errors.append("Strict mode requires closing all tracked gaps")
     return errors
@@ -169,6 +177,9 @@ def markdown(report, errors):
         n = sum(bool(r[key]) and r[key] != "undeclared" for r in rows)
         lines.append(f"| {label} | {n} | {len(rows)-n} | {len(rows)} |")
     logical = sum(r["reduction"].startswith("logical_only:") for r in governed)
+    tracked = [r for r in governed if r["reduction"].startswith("logical_only:")]
+    bound = sum(bool(r.get("reduction_replay")) for r in tracked)
+    lines.append(f"| Phase-specific replay registered for logical reductions | {bound} | {logical-bound} | {logical} |")
     lines.extend(["", f"{logical} declarations describe logical sites only. "
                   "These grant no numerical execution capability.", "", "Selections count operation and phase pairs. Composite (*) provider counts include "
                   "components and bridges. Selection counts are local to each circuit. "

@@ -154,6 +154,13 @@ jobs:
           cmake --build build --target ggml-cpu -j2
       - name: Exercise affected generated consumers
         run: python scripts/check_provider_consumers.py --changed-since HEAD^1
+      - name: Preserve phase-specific generated replay results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-contract-replays
+          path: build/coverage/contract-replays.json
+          if-no-files-found: ignore
 
   provider-integration:
     name: Provider inventory contracts
