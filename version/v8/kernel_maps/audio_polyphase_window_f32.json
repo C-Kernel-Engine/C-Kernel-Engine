@@ -1,0 +1,193 @@
+{
+  "id": "audio_polyphase_window_f32",
+  "op": "audio_polyphase_window",
+  "operation_interface": "audio.polyphase.window.v1",
+  "variant": "audio_polyphase_window_serial_v1",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "audio_polyphase_window_serial_v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "history",
+      "dtype": "fp32",
+      "shape": [
+        "history_count"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "window",
+      "dtype": "i32",
+      "shape": [
+        "window_count"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "channels"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "history_count",
+    "window_count",
+    "channels"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "32 channels, 16 ordered taps from a 1024-sample delay line and 512 signed window coefficients. All pointer spans must be disjoint."
+  },
+  "impl": {
+    "function": "audio_polyphase_window_f32",
+    "c_declaration": "int audio_polyphase_window_f32(const float *history, const int32_t *window, float *output, size_t history_count, size_t window_count, size_t channels);",
+    "sources": [
+      "src/kernels/audio_codec.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_polyphase_window_serial_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_polyphase_window_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "history",
+        "source": "activation:history",
+        "ports": [
+          "input:history"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "window",
+        "source": "activation:window",
+        "ports": [
+          "input:window"
+        ],
+        "cast": "const int32_t*"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ],
+        "cast": "float*"
+      },
+      {
+        "name": "history_count",
+        "source": "runtime:audio_polyphase_window_history_count",
+        "value_type": "size_t"
+      },
+      {
+        "name": "window_count",
+        "source": "runtime:audio_polyphase_window_window_count",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:audio_polyphase_window_channels",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_codec.py"
+    ],
+    "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "history_count": "audio_polyphase_window_history_count",
+      "window_count": "audio_polyphase_window_window_count",
+      "channels": "audio_polyphase_window_channels"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "history",
+        "elements": "audio_polyphase_window_history_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_polyphase_window_history_count"
+      },
+      {
+        "pointer": "window",
+        "elements": "audio_polyphase_window_window_count",
+        "element_bytes": 4,
+        "storage_dtype": "i32",
+        "rows": 1,
+        "width": "audio_polyphase_window_window_count"
+      },
+      {
+        "pointer": "output",
+        "elements": "audio_polyphase_window_channels",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_polyphase_window_channels"
+      }
+    ]
+  }
+}

@@ -9,8 +9,44 @@
 #include <string.h>
 #include <time.h>
 
-typedef int (*ck_init_fn)(const char *, const char *);
-typedef void (*ck_free_fn)(void);
+#include "ck_audio_component_v8.h"
+
+void *ck_symbol(void *library, const char *name) {
+    void *symbol = dlsym(library, name);
+    if (!symbol) fprintf(stderr, "missing generated symbol %s: %s\n", name, dlerror());
+    return symbol;
+}
+
+int ck_open_component(CKComponent *component, const char *library_path,
+                      const char *weights_path, const char *manifest_path) {
+    component->handle = dlopen(library_path, RTLD_NOW | RTLD_LOCAL);
+    if (!component->handle) {
+        fprintf(stderr, "cannot load generated component %s: %s\n", library_path, dlerror());
+        return -1;
+    }
+    *(void **)(&component->init) = ck_symbol(component->handle, "ck_model_init_with_manifest");
+    *(void **)(&component->free_model) = ck_symbol(component->handle, "ck_model_free");
+    if (!component->init || !component->free_model) {
+        dlclose(component->handle);
+        memset(component, 0, sizeof(*component));
+        return -2;
+    }
+    if (component->init(weights_path, manifest_path) != 0) {
+        fprintf(stderr, "generated component initialization failed: %s\n", library_path);
+        dlclose(component->handle);
+        memset(component, 0, sizeof(*component));
+        return -3;
+    }
+    return 0;
+}
+
+void ck_close_component(CKComponent *component) {
+    if (component->free_model) component->free_model();
+    if (component->handle) dlclose(component->handle);
+    memset(component, 0, sizeof(*component));
+}
+
+#ifndef CK_BOUND_WORKER
 typedef int (*ck_int_query_fn)(void);
 typedef int (*ck_frontend_fn)(const uint8_t *, size_t, float *, int, int *, void *);
 typedef size_t (*ck_encoder_workspace_fn)(int, int);
@@ -38,12 +74,6 @@ typedef struct {
     uint64_t completion_wait_ns;
 } CKThreadpoolProfile;
 typedef void (*ck_threadpool_profile_snapshot_fn)(const void *, CKThreadpoolProfile *);
-
-typedef struct {
-    void *handle;
-    ck_init_fn init;
-    ck_free_fn free_model;
-} CKComponent;
 
 typedef struct {
     uint8_t *bytes;
@@ -222,35 +252,6 @@ static int ck_append_text(char **output, size_t *length, size_t *capacity,
     memcpy(*output + *length, piece, amount + 1u);
     *length += amount;
     return 0;
-}
-
-static void *ck_symbol(void *library, const char *name) {
-    void *symbol = dlsym(library, name);
-    if (!symbol) fprintf(stderr, "missing generated symbol %s: %s\n", name, dlerror());
-    return symbol;
-}
-
-static int ck_open_component(CKComponent *component, const char *library_path,
-                             const char *weights_path, const char *manifest_path) {
-    component->handle = dlopen(library_path, RTLD_NOW | RTLD_LOCAL);
-    if (!component->handle) {
-        fprintf(stderr, "cannot load generated component %s: %s\n", library_path, dlerror());
-        return -1;
-    }
-    *(void **)(&component->init) = ck_symbol(component->handle, "ck_model_init_with_manifest");
-    *(void **)(&component->free_model) = ck_symbol(component->handle, "ck_model_free");
-    if (!component->init || !component->free_model) return -2;
-    if (component->init(weights_path, manifest_path) != 0) {
-        fprintf(stderr, "generated component initialization failed: %s\n", library_path);
-        return -3;
-    }
-    return 0;
-}
-
-static void ck_close_component(CKComponent *component) {
-    if (component->free_model) component->free_model();
-    if (component->handle) dlclose(component->handle);
-    memset(component, 0, sizeof(*component));
 }
 
 static double ck_now(void) {
@@ -594,3 +595,5 @@ done:
     if (segments != &single_segment) free(segments);
     return exit_code;
 }
+
+#endif /* standalone transcription CLI */

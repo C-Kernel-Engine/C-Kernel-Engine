@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1590,
+      "total": 1600,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -64,6 +64,8 @@
         "attn_gate_softplus_mul": 1,
         "audio_adain_instance_norm": 1,
         "audio_adaptive_layer_norm": 1,
+        "audio_alaw_decode": 1,
+        "audio_alias_butterfly": 1,
         "audio_apply_frame_mask": 1,
         "audio_argmax": 1,
         "audio_batch_norm": 1,
@@ -86,9 +88,11 @@
         "audio_feature_normalize": 1,
         "audio_feature_window": 1,
         "audio_filterbank_project": 1,
+        "audio_frequency_invert": 1,
         "audio_glu": 1,
         "audio_hann_window": 1,
         "audio_harmonic_source_checked": 2,
+        "audio_hybrid_basis": 1,
         "audio_istft_complex_window_checked": 2,
         "audio_istft_mag_phase": 1,
         "audio_kaldi_fbank_checked": 1,
@@ -96,10 +100,15 @@
         "audio_lstm": 3,
         "audio_masked_group_norm": 1,
         "audio_mel_filters": 2,
+        "audio_mid_side": 1,
+        "audio_mulaw_decode": 1,
         "audio_noise_counter_gaussian": 1,
         "audio_overlap_add": 1,
         "audio_pad_or_truncate": 1,
+        "audio_pcm16le_encode": 1,
         "audio_pcm_decode": 1,
+        "audio_polyphase_window": 1,
+        "audio_power_four_thirds": 1,
         "audio_preemphasis": 2,
         "audio_raw_log_mel_checked": 1,
         "audio_reflect_pad1d_left_checked": 1,
@@ -114,6 +123,7 @@
         "audio_snake_strided_checked": 1,
         "audio_spectral_head_mag_phase": 1,
         "audio_spectrum_cartesian_checked": 1,
+        "audio_stereo_mean": 1,
         "audio_stft": 4,
         "audio_stft_mag_phase_checked": 1,
         "audio_stft_tables": 2,
@@ -40375,6 +40385,314 @@
       "_source_file": "audio_adaptive_layer_norm_f32.json"
     },
     {
+      "id": "audio_alaw_decode_f32",
+      "op": "audio_alaw_decode",
+      "operation_interface": "audio.alaw.decode.v1",
+      "variant": "audio_alaw_decode_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_alaw_decode_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "codes",
+          "dtype": "u8",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "G.711 alaw byte expansion to normalized FP32. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_alaw_decode_f32",
+        "c_declaration": "int audio_alaw_decode_f32(const uint8_t *codes, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_alaw_decode_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_alaw_decode_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "codes",
+            "source": "activation:codes",
+            "ports": [
+              "input:codes"
+            ],
+            "cast": "const uint8_t*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_alaw_decode_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_alaw_decode_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "codes",
+            "elements": "audio_alaw_decode_count",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "rows": 1,
+            "width": "audio_alaw_decode_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_alaw_decode_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_alaw_decode_count"
+          }
+        ]
+      },
+      "name": "audio_alaw_decode_f32",
+      "_source_file": "audio_alaw_decode_f32.json"
+    },
+    {
+      "id": "audio_alias_butterfly_f32",
+      "op": "audio_alias_butterfly",
+      "operation_interface": "audio.alias.butterfly.v1",
+      "variant": "audio_alias_butterfly_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_alias_butterfly_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Layer III alias reduction on complete 18-bin bands, up to 32 bands. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_alias_butterfly_f32",
+        "c_declaration": "int audio_alias_butterfly_f32(const float *samples, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_alias_butterfly_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_alias_butterfly_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "source": "activation:samples",
+            "ports": [
+              "input:samples"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_alias_butterfly_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_alias_butterfly_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "samples",
+            "elements": "audio_alias_butterfly_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_alias_butterfly_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_alias_butterfly_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_alias_butterfly_count"
+          }
+        ]
+      },
+      "name": "audio_alias_butterfly_f32",
+      "_source_file": "audio_alias_butterfly_f32.json"
+    },
+    {
       "id": "audio_apply_frame_mask_channel_major_f32",
       "op": "audio_apply_frame_mask",
       "operation_interface": "audio.frame_mask.channel_major.fp32.v1",
@@ -52366,6 +52684,160 @@
       "_source_file": "audio_filterbank_project_f32.json"
     },
     {
+      "id": "audio_frequency_invert_f32",
+      "op": "audio_frequency_invert",
+      "operation_interface": "audio.frequency.invert.v1",
+      "variant": "audio_frequency_invert_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_frequency_invert_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Transpose 32 by 18, negating odd bands at odd instants. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_frequency_invert_f32",
+        "c_declaration": "int audio_frequency_invert_f32(const float *samples, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_frequency_invert_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_frequency_invert_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "source": "activation:samples",
+            "ports": [
+              "input:samples"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_frequency_invert_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_frequency_invert_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "samples",
+            "elements": "audio_frequency_invert_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_frequency_invert_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_frequency_invert_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_frequency_invert_count"
+          }
+        ]
+      },
+      "name": "audio_frequency_invert_f32",
+      "_source_file": "audio_frequency_invert_f32.json"
+    },
+    {
       "id": "audio_glu_split_channel_major_f32",
       "op": "audio_glu",
       "operation_interface": "audio_glu.split_channel_major.fp32.v1",
@@ -53128,6 +53600,201 @@
       "notes": "Frame-phase FP64 prefix cumsum is shared with the original provider. This variant evaluates sample interpolation as fmaf(a, 1-w, b*w), matching the pinned PyTorch 2.8 CPU upsample order on the certified fixture. It uses explicit Gaussian input, no native RNG, and remains inference-only. Different PyTorch backends/versions require separate evidence; do not silently substitute this for the direct difference-interpolation provider.",
       "name": "audio_harmonic_source_weighted_fma_checked_f32",
       "_source_file": "audio_harmonic_source_weighted_fma_checked_f32.json"
+    },
+    {
+      "id": "audio_hybrid_basis_f32",
+      "op": "audio_hybrid_basis",
+      "operation_interface": "audio.hybrid.basis.v1",
+      "variant": "audio_hybrid_basis_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_hybrid_basis_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "i32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "types",
+          "dtype": "i32",
+          "shape": [
+            "blocks"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "basis",
+          "dtype": "fp32",
+          "shape": [
+            "coefficients"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "synth",
+          "dtype": "fp32",
+          "shape": [
+            "weights"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "blocks",
+        "coefficients",
+        "weights"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Four Layer III windows each padded to 648 elements and a 64 by 32 synthesis matrix. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_hybrid_basis_f32",
+        "c_declaration": "int audio_hybrid_basis_f32(const int32_t *types, float *basis, float *synth, size_t blocks, size_t coefficients, size_t weights);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_hybrid_basis_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_hybrid_basis_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "types",
+            "source": "activation:types",
+            "ports": [
+              "input:types"
+            ],
+            "cast": "const int32_t*"
+          },
+          {
+            "name": "basis",
+            "source": "output:basis",
+            "ports": [
+              "output:basis"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "synth",
+            "source": "output:synth",
+            "ports": [
+              "output:synth"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "blocks",
+            "source": "runtime:audio_hybrid_basis_blocks",
+            "value_type": "size_t"
+          },
+          {
+            "name": "coefficients",
+            "source": "runtime:audio_hybrid_basis_coefficients",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weights",
+            "source": "runtime:audio_hybrid_basis_weights",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "blocks": "audio_hybrid_basis_blocks",
+          "coefficients": "audio_hybrid_basis_coefficients",
+          "weights": "audio_hybrid_basis_weights"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "types",
+            "elements": "audio_hybrid_basis_blocks",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "rows": 1,
+            "width": "audio_hybrid_basis_blocks"
+          },
+          {
+            "pointer": "basis",
+            "elements": "audio_hybrid_basis_coefficients",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_hybrid_basis_coefficients"
+          },
+          {
+            "pointer": "synth",
+            "elements": "audio_hybrid_basis_weights",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_hybrid_basis_weights"
+          }
+        ]
+      },
+      "name": "audio_hybrid_basis_f32",
+      "_source_file": "audio_hybrid_basis_f32.json"
     },
     {
       "id": "audio_istft_complex_window_bf16_envelope_f32_checked",
@@ -56082,6 +56749,368 @@
       "_source_file": "audio_mel_filters_slaney_round_triangle_f32.json"
     },
     {
+      "id": "audio_mid_side_f32",
+      "op": "audio_mid_side",
+      "operation_interface": "audio.mid.side.v1",
+      "variant": "audio_mid_side_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_mid_side_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "mid",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "side",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "left",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "right",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Orthonormal mid-side to planar stereo. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_mid_side_f32",
+        "c_declaration": "int audio_mid_side_f32(const float *mid, const float *side, float *left, float *right, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_mid_side_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_mid_side_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "mid",
+            "source": "activation:mid",
+            "ports": [
+              "input:mid"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "side",
+            "source": "activation:side",
+            "ports": [
+              "input:side"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "left",
+            "source": "output:left",
+            "ports": [
+              "output:left"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "right",
+            "source": "output:right",
+            "ports": [
+              "output:right"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_mid_side_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_mid_side_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "mid",
+            "elements": "audio_mid_side_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_mid_side_count"
+          },
+          {
+            "pointer": "side",
+            "elements": "audio_mid_side_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_mid_side_count"
+          },
+          {
+            "pointer": "left",
+            "elements": "audio_mid_side_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_mid_side_count"
+          },
+          {
+            "pointer": "right",
+            "elements": "audio_mid_side_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_mid_side_count"
+          }
+        ]
+      },
+      "name": "audio_mid_side_f32",
+      "_source_file": "audio_mid_side_f32.json"
+    },
+    {
+      "id": "audio_mulaw_decode_f32",
+      "op": "audio_mulaw_decode",
+      "operation_interface": "audio.mulaw.decode.v1",
+      "variant": "audio_mulaw_decode_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_mulaw_decode_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "codes",
+          "dtype": "u8",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "G.711 mulaw byte expansion to normalized FP32. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_mulaw_decode_f32",
+        "c_declaration": "int audio_mulaw_decode_f32(const uint8_t *codes, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_mulaw_decode_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_mulaw_decode_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "codes",
+            "source": "activation:codes",
+            "ports": [
+              "input:codes"
+            ],
+            "cast": "const uint8_t*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_mulaw_decode_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_mulaw_decode_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "codes",
+            "elements": "audio_mulaw_decode_count",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "rows": 1,
+            "width": "audio_mulaw_decode_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_mulaw_decode_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_mulaw_decode_count"
+          }
+        ]
+      },
+      "name": "audio_mulaw_decode_f32",
+      "_source_file": "audio_mulaw_decode_f32.json"
+    },
+    {
       "id": "audio_noise_counter_gaussian_f32",
       "op": "audio_noise_counter_gaussian",
       "operation_interface": "audio.noise.counter_gaussian.fp32.v1",
@@ -56529,6 +57558,167 @@
       "_source_file": "audio_pad_or_truncate_f32.json"
     },
     {
+      "id": "audio_pcm16le_encode_f32",
+      "op": "audio_pcm16le_encode",
+      "operation_interface": "audio.pcm16le.encode.v1",
+      "variant": "audio_pcm16le_encode_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_pcm16le_encode_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "u8"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "pcm",
+          "dtype": "u8",
+          "shape": [
+            "bytes"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count",
+        "bytes"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Finite FP32 to saturated little endian signed PCM16, two bytes per sample, ties away from zero. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_pcm16le_encode_f32",
+        "c_declaration": "int audio_pcm16le_encode_f32(const float *samples, uint8_t *pcm, size_t count, size_t bytes);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_pcm16le_encode_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_pcm16le_encode_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "source": "activation:samples",
+            "ports": [
+              "input:samples"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "pcm",
+            "source": "output:pcm",
+            "ports": [
+              "output:pcm"
+            ],
+            "cast": "uint8_t*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_pcm16le_encode_count",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bytes",
+            "source": "runtime:audio_pcm16le_encode_bytes",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_pcm16le_encode_count",
+          "bytes": "audio_pcm16le_encode_bytes"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "samples",
+            "elements": "audio_pcm16le_encode_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_pcm16le_encode_count"
+          },
+          {
+            "pointer": "pcm",
+            "elements": "audio_pcm16le_encode_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "u8",
+            "rows": 1,
+            "width": "audio_pcm16le_encode_bytes"
+          }
+        ]
+      },
+      "name": "audio_pcm16le_encode_f32",
+      "_source_file": "audio_pcm16le_encode_f32.json"
+    },
+    {
       "id": "audio_pcm_s16_to_mono_f32",
       "op": "audio_pcm_decode",
       "variant": "signed_16_interleaved_channel_mean_fp32",
@@ -56651,6 +57841,382 @@
       "operation_interface": "audio_pcm_decode.audio_pcm_s16_to_mono_f32.v1",
       "name": "audio_pcm_s16_to_mono_f32",
       "_source_file": "audio_pcm_s16_to_mono_f32.json"
+    },
+    {
+      "id": "audio_polyphase_window_f32",
+      "op": "audio_polyphase_window",
+      "operation_interface": "audio.polyphase.window.v1",
+      "variant": "audio_polyphase_window_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_polyphase_window_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "history",
+          "dtype": "fp32",
+          "shape": [
+            "history_count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "window",
+          "dtype": "i32",
+          "shape": [
+            "window_count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "history_count",
+        "window_count",
+        "channels"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "32 channels, 16 ordered taps from a 1024-sample delay line and 512 signed window coefficients. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_polyphase_window_f32",
+        "c_declaration": "int audio_polyphase_window_f32(const float *history, const int32_t *window, float *output, size_t history_count, size_t window_count, size_t channels);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_polyphase_window_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_polyphase_window_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "history",
+            "source": "activation:history",
+            "ports": [
+              "input:history"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "window",
+            "source": "activation:window",
+            "ports": [
+              "input:window"
+            ],
+            "cast": "const int32_t*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "history_count",
+            "source": "runtime:audio_polyphase_window_history_count",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window_count",
+            "source": "runtime:audio_polyphase_window_window_count",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:audio_polyphase_window_channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "history_count": "audio_polyphase_window_history_count",
+          "window_count": "audio_polyphase_window_window_count",
+          "channels": "audio_polyphase_window_channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "history",
+            "elements": "audio_polyphase_window_history_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_polyphase_window_history_count"
+          },
+          {
+            "pointer": "window",
+            "elements": "audio_polyphase_window_window_count",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "rows": 1,
+            "width": "audio_polyphase_window_window_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_polyphase_window_channels",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_polyphase_window_channels"
+          }
+        ]
+      },
+      "name": "audio_polyphase_window_f32",
+      "_source_file": "audio_polyphase_window_f32.json"
+    },
+    {
+      "id": "audio_power_four_thirds_f32",
+      "op": "audio_power_four_thirds",
+      "operation_interface": "audio.power.four.thirds.v1",
+      "variant": "audio_power_four_thirds_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_power_four_thirds_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "i32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "values",
+          "dtype": "i32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "shifts",
+          "dtype": "i32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Signed spectral requantization v times cbrt(abs(v)) times exp2(shift/4), finite output. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_power_four_thirds_f32",
+        "c_declaration": "int audio_power_four_thirds_f32(const int32_t *values, const int32_t *shifts, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_power_four_thirds_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_power_four_thirds_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "values",
+            "source": "activation:values",
+            "ports": [
+              "input:values"
+            ],
+            "cast": "const int32_t*"
+          },
+          {
+            "name": "shifts",
+            "source": "activation:shifts",
+            "ports": [
+              "input:shifts"
+            ],
+            "cast": "const int32_t*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_power_four_thirds_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_power_four_thirds_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "values",
+            "elements": "audio_power_four_thirds_count",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "rows": 1,
+            "width": "audio_power_four_thirds_count"
+          },
+          {
+            "pointer": "shifts",
+            "elements": "audio_power_four_thirds_count",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "rows": 1,
+            "width": "audio_power_four_thirds_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_power_four_thirds_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_power_four_thirds_count"
+          }
+        ]
+      },
+      "name": "audio_power_four_thirds_f32",
+      "_source_file": "audio_power_four_thirds_f32.json"
     },
     {
       "id": "audio_preemphasis_f32",
@@ -59606,6 +61172,187 @@
       "_source_file": "audio_spectrum_cartesian_f32_checked.json"
     },
     {
+      "id": "audio_stereo_mean_f32",
+      "op": "audio_stereo_mean",
+      "operation_interface": "audio.stereo.mean.v1",
+      "variant": "audio_stereo_mean_serial_v1",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "audio_stereo_mean_serial_v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "left",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "right",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "constraints": {
+        "notes": "Mean of two planar audio channels. All pointer spans must be disjoint."
+      },
+      "impl": {
+        "function": "audio_stereo_mean_f32",
+        "c_declaration": "int audio_stereo_mean_f32(const float *left, const float *right, float *output, size_t count);",
+        "sources": [
+          "src/kernels/audio_codec.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "audio_stereo_mean_serial_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "audio_stereo_mean_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "left",
+            "source": "activation:left",
+            "ports": [
+              "input:left"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "right",
+            "source": "activation:right",
+            "ports": [
+              "input:right"
+            ],
+            "cast": "const float*"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float*"
+          },
+          {
+            "name": "count",
+            "source": "runtime:audio_stereo_mean_count",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_codec.py"
+        ],
+        "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_stereo_mean_count"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "left",
+            "elements": "audio_stereo_mean_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_stereo_mean_count"
+          },
+          {
+            "pointer": "right",
+            "elements": "audio_stereo_mean_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_stereo_mean_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_stereo_mean_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_stereo_mean_count"
+          }
+        ]
+      },
+      "name": "audio_stereo_mean_f32",
+      "_source_file": "audio_stereo_mean_f32.json"
+    },
+    {
       "id": "audio_stft_mag_phase_checked_f32",
       "op": "audio_stft_mag_phase_checked",
       "operation_interface": "audio.stft.magnitude_phase.centered_reflect_hann.fp32.v1",
@@ -62135,7 +63882,7 @@
         ]
       },
       "constraints": {
-        "notes": "Requires AVX2 and FMA. frames must be at least 16. Reproduces the pinned PyTorch contiguous FP32 CPU normal_fill path, including the recomputed final 16 values. Fixed 624-word MT19937 state is call-local stack state; no heap or shared mutable state."
+        "notes": "Uses AVX2 and FMA where enabled, otherwise single-lane evaluation of the same polynomial with explicit fused operations. frames must be at least 16. Reproduces the pinned PyTorch contiguous FP32 CPU normal_fill path, including the recomputed final 16 values. Fixed 624-word MT19937 state is call-local stack state; no heap or shared mutable state."
       },
       "tests": {
         "unit": [
@@ -125496,6 +127243,26 @@
       },
       "impl": {
         "function": "gemm_nt_bf16_parallel_dispatch",
+        "variants": [
+          {
+            "name": "scalar_bf16_storage_fp32",
+            "requires": []
+          },
+          {
+            "name": "avx2_bf16_storage_fp32",
+            "requires": [
+              "avx2",
+              "fma",
+              "f16c"
+            ]
+          },
+          {
+            "name": "arm64_bf16_storage_fp32",
+            "requires": [
+              "aarch64"
+            ]
+          }
+        ],
         "c_declaration": "void gemm_nt_bf16_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
           "src/kernels/gemm_kernels_bf16.c",

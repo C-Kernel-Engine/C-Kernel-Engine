@@ -2574,7 +2574,7 @@ def _build_config(
             "decoder_rope_theta": float(decoder["rope_parameters"]["rope_theta"]),
             "has_qk_norm": True,
             "uses_cross_attention": True,
-            "numerical_contract_mode": "pytorch_bf16_storage",
+            "numerical_contract_mode": "production",
             "production_kernel_heap_allocation": False,
         })
         if str(cfg.get("artifact_scope") or "") in {

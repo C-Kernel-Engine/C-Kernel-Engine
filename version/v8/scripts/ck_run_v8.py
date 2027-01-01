@@ -1352,6 +1352,7 @@ def step_build_ir(
     thinking_mode: str = "auto",
     prefill_manifest_path: Path | None = None,
     refresh_circuit: bool = True,
+    prefill_only: bool = False,
 ) -> dict[str, Path]:
     log_step(3, "Building v8 IR")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1373,6 +1374,10 @@ def step_build_ir(
         "manifest_map": output_dir / "weights_manifest.map",
     }
 
+    if prefill_only:
+        outputs = {k: v for k, v in outputs.items() if not k.startswith("decode_")}
+        if (output_dir / "lowered_decode_call.json").exists():
+            raise ValueError("prefill-only artifacts require a directory without stale decode calls")
     decode_ready = all(path.exists() for path in outputs.values())
     stamp_path = output_dir / IR_STAMP_NAME
     template_path = manifest_path.parent / "chat_template.jinja"
@@ -1380,6 +1385,7 @@ def step_build_ir(
         "schema": "ck-v8-ir-bundle-v1",
         "chat_template": _file_identity(template_path) if template_path.is_file() else None,
         "thinking_mode": thinking_mode,
+        "prefill_only": prefill_only,
         "manifest": _file_identity(manifest_path),
         "prefill_manifest": _file_identity(prefill_manifest_path) if prefill_manifest_path else None,
         "context_len": int(context_len) if context_len is not None else None,
@@ -1435,7 +1441,7 @@ def step_build_ir(
             "--call-output",
             str(outputs[f"{mode}_call"]),
         ]
-        if mode == "decode":
+        if mode == "decode" or prefill_only:
             cmd.extend(["--manifest-map-output", str(outputs["manifest_map"])])
             cmd.extend(["--init-output", str(outputs["init_ir"])])
             if thinking_mode != "auto":
@@ -1450,7 +1456,8 @@ def step_build_ir(
         run_cmd(cmd, cwd=PROJECT_ROOT)
 
     _build_mode("prefill")
-    _build_mode("decode")
+    if not prefill_only:
+        _build_mode("decode")
     _write_bundle_stamp(
         stamp_path,
         {
@@ -1512,7 +1519,8 @@ def step_resolve_serving(args, work_dir: Path, manifest_path: Path) -> None:
         raise ValueError("selected circuit has no serving profile declaration")
 
 
-def step_codegen(output_dir: Path, ir_paths: dict[str, Path], *, force: bool = False, profile: bool = False) -> Path:
+def step_codegen(output_dir: Path, ir_paths: dict[str, Path], *, force: bool = False, profile: bool = False,
+                 strict_contracts: bool = False) -> Path:
     log_step(4, "Generating C code")
     model_c_path = output_dir / "model_v8.c"
     stamp_path = output_dir / CODEGEN_STAMP_NAME
@@ -1523,6 +1531,7 @@ def step_codegen(output_dir: Path, ir_paths: dict[str, Path], *, force: bool = F
     codegen_inputs = {
         "schema": "ck-v8-codegen-bundle-v1",
         "profile": bool(profile),
+        "strict_contracts": strict_contracts,
         "artifacts": {
             name: _file_identity(path)
             for name, path in sorted(codegen_artifacts.items())
@@ -1552,20 +1561,18 @@ def step_codegen(output_dir: Path, ir_paths: dict[str, Path], *, force: bool = F
     if model_c_path.exists() and not force:
         log("  Cached C code provenance is stale; regenerating", C_DIM)
 
+    phase = "decode" if "decode_call" in ir_paths else "prefill"
     cmd = [
-        sys.executable,
-        str(SCRIPTS_DIR / "codegen_v8.py"),
-        "--ir",
-        str(ir_paths["decode_call"]),
-        "--prefill",
-        str(ir_paths["prefill_call"]),
-        "--prefill-layout",
-        str(ir_paths["prefill_layout"]),
-        "--layout",
-        str(ir_paths["decode_layout"]),
-        "--output",
-        str(model_c_path),
+        sys.executable, str(SCRIPTS_DIR / "codegen_v8.py"),
+        "--ir", str(ir_paths[phase + "_call"]),
+        "--layout", str(ir_paths[phase + "_layout"]),
+        "--output", str(model_c_path),
     ]
+    if phase == "decode":
+        cmd.extend(["--prefill", str(ir_paths["prefill_call"]),
+                    "--prefill-layout", str(ir_paths["prefill_layout"])])
+    if strict_contracts:
+        cmd.append("--strict-contracts")
     if profile:
         cmd.append("--profile")
     if generation_config_path.is_file():
@@ -1755,6 +1762,7 @@ def step_compile(
     *,
     force: bool = False,
     profile: bool = False,
+    bf16_target: str | None = None,
 ) -> Path:
     log_step(5, "Compiling shared library")
     lib_path = output_dir / "libmodel.so"
@@ -1778,10 +1786,22 @@ def step_compile(
         sys.exit(1)
     extra_cflags = (os.environ.get("CK_V8_EXTRA_CFLAGS", "") or os.environ.get("CK_V7_EXTRA_CFLAGS", "")).strip()
     extra_ldflags = (os.environ.get("CK_V8_EXTRA_LDFLAGS", "") or os.environ.get("CK_V7_EXTRA_LDFLAGS", "")).strip()
-    kernel_build_args = _selected_kernel_build_args(output_dir)
-    if "CK_F16_FP32_INPUT=1" in kernel_build_args:
-        kernel_lib = BUILD_DIR / "fp32-input" / kernel_lib.name
-    arm_engine_args = _arm_engine_make_args(machine, compiler)
+    model_flags = ["-march=native"]
+    if bf16_target:
+        from version.v8.scripts.bf16_targets_v8 import target_flags
+        model_flags, kernel_build_args = target_flags(bf16_target, machine)
+        if extra_cflags or extra_ldflags:
+            raise ValueError("targeted BF16 bundles require fixed compiler flags")
+        target_dir = BUILD_DIR / ("asr-" + bf16_target)
+        kernel_build_args.append("BUILD_DIR=" + _path_to_make_target(target_dir))
+        kernel_lib = target_dir / "portable-bf16" / kernel_lib.name
+        tokenizer_lib = target_dir / tokenizer_lib.name
+        arm_engine_args = []
+    else:
+        kernel_build_args = _selected_kernel_build_args(output_dir)
+        if "CK_F16_FP32_INPUT=1" in kernel_build_args:
+            kernel_lib = BUILD_DIR / "fp32-input" / kernel_lib.name
+        arm_engine_args = _arm_engine_make_args(machine, compiler)
     # Tool adapters receive JSON operations from the native host at runtime.
     init_path = output_dir / "init_call.json"
     init = json.loads(init_path.read_text()) if init_path.is_file() else {}
@@ -1801,6 +1821,7 @@ def step_compile(
         "extra_cflags": extra_cflags,
         "extra_ldflags": extra_ldflags,
         "kernel_build_args": kernel_build_args,
+        **({"bf16_target": bf16_target} if bf16_target else {}),
         "arm_engine_args": arm_engine_args,
         "engine_sources": _tree_identity(
             [
@@ -1875,7 +1896,7 @@ def step_compile(
             "-shared",
             "-fPIC",
             "-O3",
-            "-march=native",
+            *model_flags,
             "-std=c11",
             "-fvisibility=default",
             *_arch_defines(machine),

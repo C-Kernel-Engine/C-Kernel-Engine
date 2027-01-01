@@ -18,13 +18,68 @@ two-slot batch decode does and does not do, and what true continuous batching st
 <section id="compiled-speech-worker">
 <h2>Compile a native speech worker</h2>
 <p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>
+<h3 id="asr-targets">Choose a speech circuit and a CPU target</h3>
+<p><a href="audio-kernels-deep-dive.html#recording-to-text">Follow the signal from MP3 coefficients to text</a>.
+The build host converts weights, validates kernel maps, lowers the circuit and compiles C. The released worker
+uses a shared HTTP transport, CLI and REPL. Its manifest records the selected input adapter and model bindings.</p>
+<table>
+<thead><tr><th>Circuit</th><th>Package</th><th>Execution</th></tr></thead>
+<tbody>
+<tr><td>whisper_audio_frontend</td><td>encoder/ and decoder/</td><td>Whisper with timestamp policy</td></tr>
+<tr><td>zipformer_1s</td><td>window/ with pinned stream archive</td><td>TinyASR window state and explicit language</td></tr>
+<tr><td>parakeet_tdt</td><td>model/</td><td>Token and duration prediction</td></tr>
+<tr><td>cohere_transcribe</td><td>encoder/ and decoder/</td><td>Split GGUF encoder and cross-attention decoder</td></tr>
+<tr><td>cohere_asr_v2</td><td>model/</td><td>Nano or Full, cached decoding with verbatim prompt</td></tr>
+</tbody></table>
+<p>For the last three profiles, prepare each component with <code>config.json</code>,
+<code>weights_manifest.json</code> and <code>weights.bump</code>. Keep processor and tokenizer assets for cached decoding.
+Use the safetensors converter for the single-component models. For split GGUF, use
+<code>convert_cohere_transcribe_gguf_to_bump_v8.py</code> with the audio_encoder and audio_decoder scopes.
+Use separate package roots for each checkpoint and target.</p>
+<p>For Cohere 2 choose one of these numerical builds. The portable paths store BF16 values, use an FP32 dot product
+and apply scalar softmax. The default backend retains its own arithmetic and dependencies.</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Option</th><th>Scalar x86-64</th><th>AVX2</th><th>AVX-512 BF16</th><th>ARM64</th></tr></thead>
+<tbody><tr><th>WORKER_BACKEND</th><td><code>scalar_bf16_storage_fp32</code></td><td><code>avx2_bf16_storage_fp32</code></td><td>Omit</td><td><code>arm64_bf16_storage_fp32</code></td></tr>
+<tr><th>Requirements</th><td>Engine vectorization disabled</td><td>FMA and F16C</td><td>oneDNN 3.12, MKL, SLEEF</td><td>Armv8-A Linux</td></tr></tbody>
+</table></div>
+<p>Scalar describes the numerical build. System libraries can still use SIMD. ARM64 indicates native execution on that architecture.
+Individual operations may use scalar arithmetic.</p>
+<pre><code>make worker-v8 PACKAGE="$package" OUT="$release" BUILD_COMPONENTS=1 IR=1 \
+    INPUT_ADAPTER=mp3_pcm16 WORKER_BACKEND=avx2_bf16_storage_fp32
+env -i PATH=/nonexistent "$release"/worker --verify
+env -i PATH=/nonexistent "$release"/worker --capabilities
+env -i PATH=/nonexistent CK_NUM_THREADS=4 "$release"/worker --server --port 8080</code></pre>
+<p>Use a fresh release directory. For an already compiled matching package, omit <code>BUILD_COMPONENTS</code>.
+The portable packager checks target identity and hashes of the engine, model and tokenizer.
+Inspect <code>model/model_v8.c</code> in the original package and <code>inspection/binding.h</code>,
+<code>inspection/model.html</code> and <code>manifest.json</code> in the cached release.
+Keep the complete directory together on a trusted compatible host. Asset hashes assume a trusted executable.</p>
+<p>For the default cached build, set <code>CK_ONEDNN_LIBRARY</code> and <code>CK_ONEDNN_INCLUDE</code>.
+Provision <code>patchelf</code> and point <code>CK_WORKER_MATH_DIR</code> at the trusted libraries listed in
+<code>stage_math_runtime</code>. Check the direct dependencies and relative search path with
+<code>readelf -dW runtime/model/libckernel_engine.so</code>. The cached worker rejects numerical library overrides.</p>
+<p>Parakeet and both Cohere profiles accept one raw clip of up to 448,000 frames and 1 MiB.
+Use 16 kHz mono PCM16 WAV by default. The MP3 adapter also accepts supported G.711 WAV.
+Long-file stitching, multipart uploads, streaming and custom language prompts are outside these three profiles.
+Check discovery before using any optional endpoint.</p>
+<pre><code>curl --fail -H 'Content-Type: audio/mpeg' -H 'X-CKE-Request-ID: smoke' \
+    --data-binary @recording.mp3 http://127.0.0.1:8080/v1/audio/transcriptions</code></pre>
+<p>For regression testing run <code>make v8-kernel-map-contracts</code>. On a provisioned reference host run
+<code>python -m tests.certify_native_speech</code>. For a portable cached target, set
+<code>CK_WORKER_CACHED</code> to its package and <code>CK_TEST_CACHED_BACKEND</code> to its build option.
+Supply <code>CK_WORKER_ASR_MP3</code> and <code>CK_WORKER_ASR_G711</code>, enable <code>CK_TRACE_SPEECH=1</code>
+and run <code>python -m pytest -v tests/test_v8_compiled_worker.py -k cached</code>.
+On slow offline builds, <code>CK_TEST_ASR_SECONDS_PER_CLIP</code> can extend the test client startup and response deadlines to at most 600 seconds per clip.
+Record the override with the result. This setting leaves the server and default CI deadlines unchanged.
+Require three executed cases per checkpoint. Compare the request ID, completion and transcript with CLI and repeated REPL runs.</p>
 <h4 id="native-mp3">MP3 speech in a generated ASR worker</h4>
 <pre><code>make worker-v8 INPUT_ADAPTER=mp3_pcm16 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-mp3
 /tmp/asr-mp3/worker --capabilities
 /tmp/asr-mp3/worker --audio recording.mp3
 /tmp/asr-mp3/worker --repl
 /tmp/asr-mp3/worker --server --port 8100</code></pre>
-<p>For HTTP, send the complete file as <code>audio/mpeg</code> to the advertised transcription route. Use <code>http.full_file</code> for longer recordings. CLI and REPL use the short limits. Upload bytes and decoded duration are bounded separately. Each request owns the bit reservoir, transform overlap and synthesis delay line. A request never continues a previous file. WAV support includes PCM16 and G.711.</p>
+<p>For HTTP, send the complete file as <code>audio/mpeg</code> to the advertised transcription route. Use <code>http.full_file</code> for longer recordings only when advertised. CLI and REPL use the short limits. Upload bytes and decoded duration are bounded separately. Each request owns the bit reservoir, transform overlap and synthesis delay line. A request never continues a previous file. WAV support includes PCM16 and G.711.</p>
 <p>Supported inputs include MPEG-1 and MPEG-2 Layer III at 16, 22.05, 24, 32, 44.1 and 48 kHz, variable or constant bitrate, mono, independent stereo and mid/side. Input must start at a frame boundary after optional ID3v2 metadata. The decoder handles Xing/Info counts and LAME/Lavc gapless metadata. Without padding metadata it retains coded samples. MPEG-2.5, free-format, CRC-protected frames, intensity stereo, emphasis, raw network fragments and changing channel count or rate are unsupported. A missing frame at an exact boundary cannot always be detected on streams without a frame count.</p>
 <p>The compiler resolves the projection and overlap contracts in <code>contracts/mp3_pcm16.json</code> in production mode. The generated release records the provider symbols, numerical contract IDs and map digests under <code>http.frontend.compressed.kernels</code>. The same projection kernel applies a windowed IMDCT basis and the synthesis cosine basis. The frontend averages stereo channels and uses the encoder's resampling kernel before producing PCM16. No codec library or subprocess is required.</p>
 <p>Run <code>python -m unittest tests.test_v8_audio_filterbank</code> with FFmpeg on the test machine for speech comparisons. The reference uses an explicit arithmetic mean. Limits are 2e-6 peak absolute error and 1e-7 RMS on normalized samples before resampling, both below a PCM16 step. These comparisons cover the repository speech fixture. They do not establish conformance for every encoder. Set <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_ASR_MP3</code> to test a relocated worker with a short speech file via <code>make test-native-responses-v8</code>.</p>

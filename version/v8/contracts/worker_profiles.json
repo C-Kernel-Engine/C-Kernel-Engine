@@ -148,5 +148,116 @@
       "stream",
       "int8"
     ]
+  },
+  {
+    "circuit": "parakeet_tdt",
+    "provider": "audio_transducer",
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "match": {
+      "model/config.json": {
+        "model_type": "parakeet_tdt",
+        "artifact_scope": "audio_transducer",
+        "audio_sample_rate": 16000
+      }
+    },
+    "equal": [],
+    "probe": [
+      "--repl"
+    ],
+    "reports": [
+      "model"
+    ],
+    "assets": [
+      "model/libmodel.so",
+      "model/weights.bump",
+      "model/weights_manifest.map",
+      "model/libckernel_engine.so"
+    ],
+    "files": {
+      "encoder_lib": "model/libmodel.so",
+      "encoder_weights": "model/weights.bump",
+      "encoder_manifest": "model/weights_manifest.map"
+    }
+  },
+  {
+    "circuit": "cohere_transcribe",
+    "provider": "audio_cross",
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "match": {
+      "encoder/config.json": {
+        "model_type": "cohere_transcribe",
+        "artifact_scope": "audio_encoder",
+        "audio_sample_rate": 16000
+      },
+      "decoder/config.json": {
+        "model_type": "cohere_transcribe",
+        "artifact_scope": "audio_decoder"
+      }
+    },
+    "equal": [],
+    "probe": [
+      "--repl"
+    ],
+    "reports": [
+      "encoder",
+      "decoder"
+    ],
+    "assets": [
+      "encoder/libmodel.so",
+      "encoder/weights.bump",
+      "encoder/weights_manifest.map",
+      "decoder/libmodel.so",
+      "decoder/weights.bump",
+      "decoder/weights_manifest.map",
+      "encoder/libckernel_engine.so",
+      "decoder/libckernel_engine.so"
+    ],
+    "files": {
+      "encoder_lib": "encoder/libmodel.so",
+      "encoder_weights": "encoder/weights.bump",
+      "encoder_manifest": "encoder/weights_manifest.map",
+      "decoder_lib": "decoder/libmodel.so",
+      "decoder_weights": "decoder/weights.bump",
+      "decoder_manifest": "decoder/weights_manifest.map"
+    }
+  },
+  {
+    "circuit": "cohere_asr_v2",
+    "provider": "audio_cached",
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "match": {
+      "model/config.json": {
+        "model_type": "cohere_asr_v2",
+        "artifact_scope": "audio_transcription",
+        "audio_sample_rate": 16000
+      }
+    },
+    "equal": [],
+    "probe": [
+      "--repl"
+    ],
+    "reports": [
+      "model"
+    ],
+    "assets": [
+      "model/libmodel.so",
+      "model/weights.bump",
+      "model/weights_manifest.map",
+      "model/libckernel_engine.so"
+    ],
+    "files": {
+      "encoder_lib": "model/libmodel.so",
+      "encoder_weights": "model/weights.bump",
+      "encoder_manifest": "model/weights_manifest.map"
+    }
   }
 ]

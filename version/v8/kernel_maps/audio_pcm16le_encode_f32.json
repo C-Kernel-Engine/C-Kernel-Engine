@@ -1,0 +1,159 @@
+{
+  "id": "audio_pcm16le_encode_f32",
+  "op": "audio_pcm16le_encode",
+  "operation_interface": "audio.pcm16le.encode.v1",
+  "variant": "audio_pcm16le_encode_serial_v1",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "audio_pcm16le_encode_serial_v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "u8"
+  },
+  "inputs": [
+    {
+      "name": "samples",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "pcm",
+      "dtype": "u8",
+      "shape": [
+        "bytes"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "count",
+    "bytes"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "Finite FP32 to saturated little endian signed PCM16, two bytes per sample, ties away from zero. All pointer spans must be disjoint."
+  },
+  "impl": {
+    "function": "audio_pcm16le_encode_f32",
+    "c_declaration": "int audio_pcm16le_encode_f32(const float *samples, uint8_t *pcm, size_t count, size_t bytes);",
+    "sources": [
+      "src/kernels/audio_codec.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_pcm16le_encode_serial_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_pcm16le_encode_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "samples",
+        "source": "activation:samples",
+        "ports": [
+          "input:samples"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "pcm",
+        "source": "output:pcm",
+        "ports": [
+          "output:pcm"
+        ],
+        "cast": "uint8_t*"
+      },
+      {
+        "name": "count",
+        "source": "runtime:audio_pcm16le_encode_count",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bytes",
+        "source": "runtime:audio_pcm16le_encode_bytes",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_codec.py"
+    ],
+    "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "count": "audio_pcm16le_encode_count",
+      "bytes": "audio_pcm16le_encode_bytes"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "samples",
+        "elements": "audio_pcm16le_encode_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_pcm16le_encode_count"
+      },
+      {
+        "pointer": "pcm",
+        "elements": "audio_pcm16le_encode_bytes",
+        "element_bytes": 1,
+        "storage_dtype": "u8",
+        "rows": 1,
+        "width": "audio_pcm16le_encode_bytes"
+      }
+    ]
+  }
+}

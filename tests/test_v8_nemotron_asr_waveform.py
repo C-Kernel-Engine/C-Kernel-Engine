@@ -109,7 +109,7 @@ def test_released_recording_after_eviction(tmp_path):
 
 
 def test_centered_stft_and_log_mel_boundaries(tmp_path):
-    """Read the unmasked last frame from the generated graph before host trimming."""
+    """Read the unmasked last frame from the generated graph before applying the optional tail mask."""
     import json
     from version.v8.scripts.build_nemotron_asr_waveform_frontend import build_frontend
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
@@ -138,3 +138,18 @@ def test_centered_stft_and_log_mel_boundaries(tmp_path):
         # test_native_pcm_frontend independently reconstructs the Slaney bank.
         mel = view("power").astype(np.float64) @ view("mel_filters").T
         np.testing.assert_allclose(view("output"), np.log(mel + 2 ** -24), atol=1e-5, rtol=1e-5)
+
+
+@pytest.mark.parametrize("samples", [160, 1003])
+def test_generated_centered_tail(tmp_path, samples):
+    from version.v8.scripts.build_nemotron_asr_waveform_frontend import build_frontend
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+    graph, config = build_frontend(samples, mask_final=True)
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, {}, {}, source_config=config)
+    view("pcm")[:] = 0
+    view("output")[:] = np.nan
+    assert run(arena, len(arena)) == 0
+    output = view("output")
+    np.testing.assert_allclose(output[:-1], np.log(2.0 ** -24), atol=2e-6)
+    assert not output[-1].view(np.uint32).any()

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from audio_prompt_v8 import build_prompt_ids as compile_prompt
 from cohere_asr_v2_alignment_v8 import AlignmentTokenizer, align_words
 from xray_cohere_asr_v2_decoder_v8 import CachedDecoderSession
 from xray_cohere_asr_v2_encoder_v8 import (
@@ -141,37 +142,8 @@ def processor_mel_filters(audio: ctypes.CDLL, model_dir: Path) -> np.ndarray:
     return filters
 
 
-def build_prompt_ids(
-    model_dir: Path, language: str | None, transcript_mode: str
-) -> np.ndarray:
-    processor = json.loads(
-        (model_dir / "processor_config.json").read_text(encoding="utf-8")
-    )
-    tokenizer = json.loads(
-        (model_dir / "tokenizer.json").read_text(encoding="utf-8")
-    )
-    slots = processor.get("prompt_slots", {})
-    language_slot = slots.get("language", {})
-    mode_slot = slots.get("transcript_mode", {})
-    selected_language = language if language is not None else language_slot.get("auto")
-    if language is not None and language not in language_slot.get("values", []):
-        raise ValueError(f"unsupported Cohere ASR v2 language: {language}")
-    if transcript_mode not in mode_slot.get("values", []):
-        raise ValueError(f"unsupported Cohere ASR v2 transcript mode: {transcript_mode}")
-    substitutions = {
-        "language": selected_language,
-        "transcript_mode": transcript_mode,
-    }
-    pieces = [str(piece).format(**substitutions) for piece in processor["prompt_template"]]
-    vocab = dict(tokenizer.get("model", {}).get("vocab", {}))
-    vocab.update({
-        str(item["content"]): int(item["id"])
-        for item in tokenizer.get("added_tokens", [])
-    })
-    missing = [piece for piece in pieces if piece not in vocab]
-    if missing:
-        raise ValueError(f"prompt tokens absent from tokenizer: {missing}")
-    return np.asarray([int(vocab[piece]) for piece in pieces], dtype=np.int64)
+def build_prompt_ids(model_dir: Path, language: str | None, transcript_mode: str) -> np.ndarray:
+    return np.asarray(compile_prompt(model_dir, language, transcript_mode), dtype=np.int64)
 
 
 def normalize_language_argument(value: str) -> str | None:
