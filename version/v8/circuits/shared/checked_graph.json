@@ -1729,5 +1729,55 @@
         "full_softmax_topk_router"
       ]
     }
+  },
+  "prefix_mask_ranges_i32": {
+    "prefix_mask_ranges_i32": {
+      "op": "prefix_mask_ranges_i32",
+      "operation_interface": "tensor.prefix_mask_ranges_i32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "prefix_mask_right_padded_i32_v1",
+          "validation": "validated",
+          "evidence": "tests/test_v8_embedding_batch.py"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.prefix_mask_ranges_i32",
+        "producer": "prefix_mask_ranges_i32",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "range_endpoint"
+        ]
+      },
+      "template_ops": [
+        "prefix_mask_ranges_i32"
+      ]
+    }
+  },
+  "l2_normalize_rows_f32": {
+    "l2_normalize_rows_f32": {
+      "op": "l2_normalize_rows_f32",
+      "operation_interface": "tensor.l2_normalize_rows_f32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "l2_rows_fp64_norm_epsilon_1e_minus_12_f32_v1",
+          "validation": "validated",
+          "evidence": "tests/test_v8_embedding_batch.py"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.l2_normalize_rows_f32",
+        "producer": "l2_normalize_rows_f32",
+        "logical_layout": "row_major",
+        "axis_names": [
+          "row",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "l2_normalize_rows_f32"
+      ]
+    }
   }
 }

@@ -6988,6 +6988,15 @@
     "oracle": "numpy",
     "python": "v8_cache_leaf_replay"
   },
+  "l2_normalize_rows_f32": {
+    "cases": [
+      "tests/test_v8_embedding_batch.py::test_batch[cls]",
+      "tests/test_v8_embedding_batch.py::test_batch[mean]",
+      "tests/test_v8_embedding_batch.py::test_normalization_extremes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_embedding_batch"
+  },
   "last_valid_row_checked_f32": {
     "cases": [
       "tests.test_v8_clef_flash_complete_head.CompleteHeadTest.test_synthetic_full_head_and_recovery"
@@ -8635,6 +8644,14 @@
     ],
     "oracle": "pytorch",
     "python": "training_prefix_loss_composition"
+  },
+  "prefix_mask_ranges_i32": {
+    "cases": [
+      "tests/test_v8_embedding_batch.py::test_batch[cls]",
+      "tests/test_v8_embedding_batch.py::test_batch[mean]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_embedding_batch"
   },
   "prefix_pad_channel_rows_f32_checked": {
     "cases": [
