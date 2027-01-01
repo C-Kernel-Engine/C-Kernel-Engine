@@ -1,5 +1,6 @@
 """Enforce one shared inference listener and family-neutral host source."""
 from pathlib import Path
+import json
 import re
 import subprocess
 import sys
@@ -39,9 +40,42 @@ def sources(root):
     return {p for p in entries if p.suffix.lower() in SUFFIXES and not p.is_symlink() and p.is_file()}
 
 
+def provider_symbols(root):
+    path = root / "version/v8/kernel_maps/KERNEL_REGISTRY.json"
+    registry = json.loads(path.read_bytes())
+    return {m["impl"]["function"] for m in registry["kernels"]
+            if m.get("impl", {}).get("sources")}
+
+
+# Catch local transforms even when an author bypasses the kernel registry.
+# This is a source guard, not a proof that arbitrary C is transport-only.
+TRANSFORM = re.compile(
+    r"\b(?:expf|powf|sqrtf|sinf|cosf|logf|log10f|roundf|tanhf|fmaf|lrintf|"
+    r"png_image_\w+|jpeg_(?:read|start|finish|create)_\w+)\s*\("
+    r"|\b\w+\s*\[[^;{}\]]+\]\s*(?:[*/]=|=\s*[^;{}]*?[*/]\s*[-+]?\d+\.\d+f?\b)"
+)
+
+
+def check_math(path, source, providers):
+    # Discard comments and literals, retain address-taking and macro references.
+    code = TOKENS.sub(" ", source)
+    direct = sorted(providers.intersection(re.findall(r"\b[A-Za-z_]\w*\b", code)))
+    if direct:
+        raise ValueError(f"{path}: direct kernel binding {direct}. Resolve the map in the circuit.")
+    # Existing sampler softmax has two reviewed operations. Do not exempt the file.
+    if path == "version/v8/src/ck_sampler_v8.c":
+        for line in ("logits[i] = expf((logits[i] - max_logit) / temperature);", "logits[i] /= sum;"):
+            code = code.replace(line, "", 1)
+    match = TRANSFORM.search(code)
+    if match:
+        raise ValueError(f"{path}: possible inline transform {match[0]!r}. "
+                         "Use a circuit operation and a declared numerical provider.")
+
+
 def check(root=ROOT):
     root = root.resolve()
     paths = sources(root)
+    providers = provider_symbols(root)
     stems = {re.split("[0-9_]", p.stem)[0] for p in (root / "version/v8/circuits").glob("*.json")}
     names = "|".join(sorted(stems - {"audio", "text", "vision", "decision"}))
     family = re.compile(r"(?<![a-z])(?:" + (names or "(?!)") + r")(?![a-z])", re.I)
@@ -90,6 +124,9 @@ def check(root=ROOT):
                     if dep not in (defaults, templates, audio):
                         shared.add(dep)
                     break
+        relative = p.relative_to(root).as_posix()
+        if HOST.match(relative):
+            check_math(relative, source, providers)
         source = re.sub(r'"\s*"', '', source)
         # Public kernel headers declare named providers. Keep their declarations
         # legal while checking literals and dispatch in inline implementations.
