@@ -90,6 +90,22 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
         self.assertEqual(build_ir_v8.V8_ROOT.name, "v8")
         self.assertTrue((build_ir_v8.V8_ROOT / "circuits" / "qwen3.json").exists())
 
+    def _check_projection_edges(self, ops, edges):
+        remaining = dict(edges)
+        for index, node in enumerate(ops):
+            if not isinstance(node, dict) or node.get("op") not in edges:
+                continue
+            op = node["op"]
+            self.assertIn(op, remaining)
+            source, target = remaining.pop(op)
+            self.assertEqual(node.pop("graph_slots"), {
+                "inputs": {"x": source}, "outputs": {"y": target},
+            })
+            # Keep conditional execution rules for the v7 comparison.
+            if set(node) == {"op"}:
+                ops[index] = op
+        self.assertFalse(remaining)
+
     def test_v8_templates_match_current_v7_seed_after_runtime_policy_extraction(self) -> None:
         for name in ("gemma3", "llama", "qwen2", "qwen3", "qwen35"):
             with self.subTest(template=name):
@@ -117,25 +133,40 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     v8_doc.get("projection_inputs"),
                     {op: {"x": "main_stream_q8"} for op in projections},
                 )
-                if name in ("llama", "qwen2", "qwen3"):
-                    block = v8_doc["block_types"]["decoder"]
-                    edges = {
-                        "out_proj": ("attn_scratch", "main_stream"),
-                        "mlp_gate_up": ("main_stream", "mlp_scratch"),
-                        "mlp_down": ("mlp_scratch", "main_stream"),
-                        "logits": ("main_stream", "logits"),
+                # Check v8 edges before comparing the inherited operation sequence.
+                block = v8_doc["block_types"]["decoder"]
+                mlp = {
+                    "mlp_gate_up": ("main_stream", "mlp_scratch"),
+                    "mlp_down": ("mlp_scratch", "main_stream"),
+                }
+                attention = {"out_proj": ("attn_scratch", "main_stream"), **mlp}
+                self._check_projection_edges(block["footer"], {"logits": ("main_stream", "logits")})
+                if name == "qwen35":
+                    kinds = block["body"]["ops_by_kind"]
+                    self._check_projection_edges(kinds["full_attention"], {
+                        **attention,
+                        "q_gate_proj": ("main_stream", "attn_q_gate_packed"),
+                        "k_proj": ("main_stream", "k_scratch"),
+                        "v_proj": ("main_stream", "v_scratch"),
+                    })
+                    self._check_projection_edges(kinds["recurrent"], {
+                        **mlp,
+                        "recurrent_qkv_proj": ("main_stream", "recurrent_qkv_packed"),
+                        "recurrent_gate_proj": ("main_stream", "recurrent_z"),
+                        "recurrent_alpha_proj": ("main_stream", "recurrent_alpha"),
+                        "recurrent_beta_proj": ("main_stream", "recurrent_beta"),
+                        "recurrent_out_proj": ("recurrent_normed", "main_stream"),
+                    })
+                else:
+                    ops = block["body"]["ops"]
+                    qkv = {
+                        "op": "qkv_proj",
+                        "graph_slots": {"inputs": {"x": "main_stream"}},
+                        "split_outputs": {f"{k}_proj": {"y": f"{k}_scratch"} for k in "qkv"},
                     }
-                    # Verify every new edge before comparing the inherited op sequence.
-                    for ops in (block["body"]["ops"], block["footer"]):
-                        for index, node in enumerate(ops):
-                            if isinstance(node, dict) and node.get("op") in edges:
-                                op = node["op"]
-                                source, target = edges.pop(op)
-                                self.assertEqual(node, {"op": op, "graph_slots": {
-                                    "inputs": {"A": source}, "outputs": {"C": target},
-                                }})
-                                ops[index] = op
-                    self.assertFalse(edges)
+                    self.assertEqual(ops.count(qkv), 1)
+                    ops[ops.index(qkv)] = "qkv_proj"
+                    self._check_projection_edges(ops, attention)
                 if name == "llama":
                     # These v8-only bindings are absent from the v7 seed. Pin the
                     # complete digest-to-renderer table including whitespace and stops.
