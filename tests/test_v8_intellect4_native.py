@@ -64,6 +64,8 @@ def test_production_layout(tmp_path):
     with tempfile.TemporaryFile() as f:
         f.truncate(4096)
         build(tmp_path, graph, config, entries, [(f.fileno(), 0, 4096)], [V], 9)
+        # The native request must run from the checked object without a library lookup.
+        (tmp_path / "generated.so").unlink()
         result = subprocess.run([tmp_path / "run"], pass_fds=[f.fileno()], capture_output=True)
         assert result.returncode == 3 and b"step 0 failed" in result.stderr
         assert not result.stdout
@@ -104,3 +106,105 @@ def test_late_nan_in_staged_row(tmp_path):
         view("output").fill(43)
         assert run(arena, len(arena)) != 0
         assert np.all(view("output") == 43)
+
+
+def test_generated_request_owns_feedback_and_cache():
+    graph, config, _ = decoder(129)
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    assert graph["state_transitions"] == {f"l{i}_cache": f"l{i}_candidate" for i in range(43)}
+    assert ops[-1]["kernel"] == "audio_argmax_last_row_checked_f32"
+    assert ops[-1]["graph_slots"]["inputs"] == {"values": "logits"}
+    assert graph["request"]["prediction"] == ops[-1]["graph_slots"]["outputs"]["index"]
+    assert config["activation_buffer_dtypes"][graph["request"]["prediction"]] == "i32"
+
+
+def test_generated_request_transaction(tmp_path):
+    """A failed second step must leave the previous cache and output intact."""
+    from version.v8.scripts.codegen_mapped_request_v8 import resident_source
+    import pytest
+
+    bindings = dict(token="tok", position="pos", logits="rows", prediction="selected", iota=["ids"])
+    graph = dict(
+        native_entry=dict(function="fixture_step"),
+        request=bindings,
+        state_transitions={"prior": "candidate"},
+    )
+    names = ["tok", "pos", "selected", "ids", "rows", "prior", "candidate"]
+    specs = [(1, "i32"), (1, "i32"), (1, "i32"), (2, "i32"), (3, "fp32"), (1, "fp32"), (1, "fp32")]
+    slots = {
+        k: dict(abs_offset=16 * i, size=4 * n, dtype=d)
+        for i, (k, (n, d)) in enumerate(zip(names, specs))
+    }
+    graph["activation_buffers"] = {k: dict(shape=[n]) for k, (n, _) in zip(names, specs)}
+    graph["block_types"] = {
+        "block": {
+            "body": {
+                "ops": [
+                    dict(
+                        graph_slots=dict(
+                            inputs={k: "external:" + k for k in ("tok", "pos", "ids", "prior")},
+                            outputs={k: k for k in ("rows", "candidate")},
+                        )
+                    ),
+                    dict(
+                        graph_slots=dict(inputs={"values": "rows"}, outputs={"index": "selected"})
+                    ),
+                ]
+            }
+        }
+    }
+
+    def source():
+        return resident_source(graph, slots, 112, 0, [1], 3, 3)
+
+    generated = source()
+    (tmp_path / "probe.c").write_text(
+        generated
+        + r"""
+#include <assert.h>
+static int fault;
+int fixture_step(uint8_t *a, size_t size) {
+    int32_t t, token, id;
+    memcpy(&t,a+16,4);memcpy(&token,a,4);memcpy(&id,a+52,4);
+    assert(size==112 && id==1 && token==(t?2:1));
+    float prior; memcpy(&prior,a+80,4); assert(prior==t);
+    float next=prior+1;memcpy(a+96,&next,4);
+    int32_t selected=(fault==2 && t==1)?3:2;
+    memcpy(a+32,&selected,4);
+    return fault==1 && t==1;
+}
+int main(void){
+    for(fault=0;fault<=2;fault++){
+        uint8_t arena[112]={0};
+        int rc=ck_generated_request(arena,sizeof arena);
+        float state;memcpy(&state,arena+80,4);
+        assert(fault?(rc!=0 && state==1):(rc==0 && state==3));
+    }
+}
+"""
+    )
+    subprocess.run(
+        ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "probe.c", "-o", "probe"],
+        cwd=tmp_path,
+        check=True,
+    )
+    run = subprocess.run([tmp_path / "probe"], capture_output=True, check=True)
+    assert len(run.stdout) == (3 + 1 + 1) * 3 * 4
+    for key, attr, value in [
+        ("rows", "size", 11),
+        ("selected", "dtype", "fp32"),
+        ("prior", "abs_offset", 96),
+    ]:
+        old = slots[key][attr]
+        slots[key][attr] = value
+        with pytest.raises(ValueError):
+            source()
+        slots[key][attr] = old
+    selector = graph["block_types"]["block"]["body"]["ops"][-1]
+    selector["graph_slots"]["inputs"]["values"] = "candidate"
+    with pytest.raises(ValueError, match="declared logits"):
+        source()
+    selector["graph_slots"]["inputs"]["values"] = "rows"
+    graph["state_transitions"].clear()
+    with pytest.raises(ValueError):
+        source()
