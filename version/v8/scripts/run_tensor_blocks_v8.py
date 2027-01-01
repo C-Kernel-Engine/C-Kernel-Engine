@@ -129,6 +129,9 @@ def compile_audio(folder, doc):
         or provider["variant"] != "riff_wave_pcm16_window_parse_channel_mean_fp32"
     ):
         raise ValueError("expected a registered PCM16 window decoder")
+    parser = next((m for m in registry["kernels"] if m["id"] == front.get("wav_parser")), None)
+    if not parser or parser["op"] != "wav_parse" or parser["variant"] != "audio_wav_parse_memory":
+        raise ValueError("expected a registered WAV memory parser")
     slots = {}
     graph, names, declarations = expand(
         doc, state_slots=slots if "stream" in doc else None
@@ -175,6 +178,7 @@ def compile_audio(folder, doc):
     lines = [
         f"extern int {entry}(uint8_t *, size_t);",
         f"#define CK_ENTRY {entry}",
+        "#define CK_PARSE_WAV " + parser["impl"]["function"],
         "#define CK_DECODE " + provider["impl"]["function"],
         *(f"#define {key} {value}u" for key, value in constants.items()),
         "static const uint8_t expected_sha256[] = {"
@@ -201,7 +205,7 @@ def compile_audio(folder, doc):
         b = buffers[key]
         lines.append("    {%d, %d}," % (b["abs_offset"], b["size"]))
     lines.append("};")
-    sources = set(provider["impl"]["sources"])
+    sources = set(provider["impl"]["sources"]) | set(parser["impl"]["sources"])
     if "stream" in doc:
         extra, impl = stream_bindings(doc, buffers, slots, registry)
         lines.extend(extra)
