@@ -43,6 +43,8 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
         ledger = self.ledger.inventory()
         formats = ledger["frozen_backward_formats"]
         self.assertEqual(set(ledger["quantized_backward_formats"]), set(FORMATS) - {"bf16"})
+        for fmt in ("int8", "fp8_e4m3fn"):
+            self.assertIn("packed_projection_backward", ledger["quantized_backward_formats"][fmt])
         self.assertIn("nf4", ledger["quantized_backward_formats"])
         self.assertEqual(set(formats), set(FORMATS))
         self.assertEqual(set(ledger["integer_activation_backward"]), {"int4", "int8"})
