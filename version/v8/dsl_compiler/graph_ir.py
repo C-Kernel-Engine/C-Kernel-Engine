@@ -5,10 +5,13 @@ import json
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 from jsonschema import Draft202012Validator
-from validate_circuit_interfaces_v8 import CircuitInterfaceError, validate_graph_slots
+from validate_circuit_interfaces_v8 import (
+    CircuitInterfaceError, QKV_PROJECTIONS, resolve_split_outputs, validate_graph_slots,
+)
 from runtime_extent_contract_v8 import normalize_runtime_extents
 from template_operation_normalization_v8 import _extract_template_ops, _normalize_template_op_items, _template_item_is_active
 
+from .dataflow import OP_DATAFLOW
 from .configuration import (
     BuildDiagnosticError,
     V8_ROOT,
@@ -737,7 +740,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     "vision_position_ids": None,
     "position_ids_2d": None,
         "qkv_packed_proj": ["attn_qkv"],
-        "qkv_proj": ["wq", "wk", "wv"],  # Split into 3 matmuls if no fused kernel
+        "qkv_proj": list(QKV_PROJECTIONS),
         "q_proj": ["wq"],
         "cross_q_proj": ["cross_wq"],
         "assistant_pre_projection": ["assistant_pre_projection"],
@@ -1026,18 +1029,8 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             return [_resolve_position_embeddings_kernel(config, template_kernels)]
 
 
-        if op in ("attn_shared_kv", "attn_sliding_shared_kv"):
-            if op == "attn_sliding_shared_kv":
-                mode_key = f"attn_sliding_shared_kv_{mode}"
-                attn_kernel = template_kernels.get(mode_key) or template_kernels.get("attn_sliding_shared_kv")
-            else:
-                mode_key = f"attn_shared_kv_{mode}"
-                attn_kernel = template_kernels.get(mode_key) or template_kernels.get("attn_shared_kv")
-            if attn_kernel:
-                return [attn_kernel]
-            raise RuntimeError(
-                f"HARD KERNEL RESOLUTION FAULT: {op}.{mode} requires an exact circuit kernel mapping."
-            )
+        if op in ("attn_shared_kv", "attn_sliding_shared_kv", "mla_attention"):
+            return [_require_phase_kernel_mapping(template_kernels, op, mode)]
 
         if op in ("attn", "attn_sliding"):
             mode_key = f"{op}_{mode}"
@@ -1096,8 +1089,6 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         # a q8_0 weight requirement and fail to bind kernels such as Gemma4 V RMSNorm.
         if op == "residual_save":
             return ["memcpy"]
-        if op == "mla_attention":
-            return [_require_phase_kernel_mapping(template_kernels, op, mode)]
         if op in {
             "v_norm",
             "unweighted_rmsnorm",
@@ -1227,7 +1218,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             kernels = []
             # Map weight key to split op name
             weight_to_split_op = {
-                "wq": "q_proj", "wk": "k_proj", "wv": "v_proj",
+                **QKV_PROJECTIONS,
                 "w1": "mlp_gate", "w3": "mlp_up", "w2": "mlp_down",
                 "attn_qkv": "recurrent_qkv_proj",
                 "attn_gate": "recurrent_gate_proj",
@@ -1712,7 +1703,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                             if projection_input:
                                                 quant_arranged["graph_slots"] = {
                                                     "inputs": {"input": projection_input},
-                                                    "outputs": {"output": "main_stream_q8"},
+                                                    "outputs": {"output": OP_DATAFLOW[quant_op_name]["outputs"]["output"]["slot"]},
                                                 }
                                             arranged_kernels.append(quant_arranged)
                                             # Projection-input quantizers share the
@@ -1723,6 +1714,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                             print(f"      [{quant_op_info['op_id']:3d}] {quant_op_name:20s} → {quantize_kernel}  (inst: 0) [AUTO-INSERTED]")
                                         break
 
+                        split_outputs = resolve_split_outputs(
+                            op_item, [k[1] if isinstance(k, tuple) else op for k in kernels]
+                        )
                         for k in kernels:
                             # Handle both plain kernel ID and (kernel_id, split_op) tuples
                             if isinstance(k, tuple):
@@ -1800,16 +1794,8 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                 ),
                             }
                             graph_slots = _template_graph_slots(op_item, mode)
-                            # Legacy input-only overrides retain the declared dataflow output.
-                            # Phase-specific contracts still require every edge explicitly.
-                            if (split_op == "mlp_down" and set(graph_slots) == {"inputs"}
-                                    and "graph_slots_by_phase" not in op_item
-                                    and "outputs" not in op_item.get("graph_slots", {})):
-                                from .dataflow import OP_DATAFLOW
-                                graph_slots["outputs"] = {
-                                    port: spec["slot"]
-                                    for port, spec in OP_DATAFLOW[split_op]["outputs"].items()
-                                }
+                            if split_outputs:
+                                graph_slots = {**graph_slots, "outputs": split_outputs[split_op]}
                             if graph_slots:
                                 arranged["graph_slots"] = graph_slots
                             _copy_template_runtime_annotations(op_item, arranged)
@@ -1898,12 +1884,12 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                                     if isinstance(normalized_slot, str) and normalized_slot:
                                                         quant_arranged["graph_slots"] = {
                                                             "inputs": {"input": normalized_slot},
-                                                            "outputs": {"output": "main_stream_q8"},
+                                                            "outputs": {"output": OP_DATAFLOW[quant_op_name]["outputs"]["output"]["slot"]},
                                                         }
                                                 elif op == "block_rmsnorm":
                                                     quant_arranged["graph_slots"] = {
                                                         "inputs": {"input": "layer_input"},
-                                                        "outputs": {"output": "main_stream_q8"},
+                                                        "outputs": {"output": OP_DATAFLOW[quant_op_name]["outputs"]["output"]["slot"]},
                                                     }
                                                 arranged_kernels.append(quant_arranged)
                                                 active_pre_norm_quant_contract = quant_contract

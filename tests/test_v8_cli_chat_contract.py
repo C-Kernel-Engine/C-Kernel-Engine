@@ -87,6 +87,17 @@ class CliChatTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unregistered"):
                 check(root)
 
+    def test_memory_rejects_prompt_file_before_model_load(self):
+        cli = ROOT / "build/ck-cli-v8"
+        if not cli.is_file():
+            subprocess.run(["make", "ck-cli-v8"], cwd=ROOT, check=True)
+        for flags in (["--memory", "--prompt-file", "prompt.txt"],
+                      ["--prompt-file", "prompt.txt", "--memory"]):
+            result = subprocess.run([cli, "--lib", "missing.so", "--weights", "unused", *flags],
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("--memory requires an interactive text chat template", result.stderr)
+
     def test_missing_descriptor_fails_before_initialization(self):
         if not (ROOT / "build/ck-cli-v8").is_file():
             subprocess.run(["make", "ck-cli-v8"], cwd=ROOT, check=True)

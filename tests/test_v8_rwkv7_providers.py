@@ -121,13 +121,20 @@ def test_channelmix(engine, dtype):
     "rwkv7_vgate_vmix_f32",
     "rwkv7_wkv_decode_f32",
 ])
-def test_generated_decode(tmp_path, provider):
+def test_generated_decode(tmp_path, provider, monkeypatch):
+    """Exercise the same map in token-serial prefill and incremental decode."""
+    for phase in ("prefill", "decode"):
+        work = tmp_path / phase
+        work.mkdir()
+        _generated_decode_phase(work, provider, phase, monkeypatch)
+
+
+def _generated_decode_phase(tmp_path, provider, phase, monkeypatch):
     """Run the same Torch oracles through the map's generated C entry point."""
     import json
     from pathlib import Path
     from types import SimpleNamespace
 
-    import numpy as np
     from scripts.check_kernel_source_abi import signature
     from tests.test_v8_decision_provider_replay import _provider_call
     from tests.test_v8_rwkv7_decode_oracle import FIXTURE, Rwkv7DecodeOracleTest
@@ -142,17 +149,28 @@ def test_generated_decode(tmp_path, provider):
     call, _ = _provider_call("step", provider, bindings, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_replay_step", "params": params}, [call],
-        mode="decode", provider_warnings="report")
+        mode=phase, provider_warnings="report")
     runtime = SimpleNamespace(**{symbol: run})
+    for width in (1, 17, 64, 65):
+        monkeypatch.setitem(globals(), "WIDTH", width)
+        _compare_generated(runtime, provider, FIXTURE, Rwkv7DecodeOracleTest)
+        if provider in ("rwkv7_norm_kk_f32", "rwkv7_wkv_decode_f32"):
+            break  # These fixtures supply their own per-head geometry.
+
+
+def _compare_generated(runtime, provider, fixture, oracle_type):
+    import json
+    import numpy as np
+
     if "channelmix" in provider:
         test_channelmix(runtime, provider.split("_")[-1])
     elif "norm_kk" in provider:
-        oracle = Rwkv7DecodeOracleTest()
+        oracle = oracle_type()
         oracle.fn = runtime
         oracle.test_norm_kk_independent_heads()
     elif "wkv_decode" in provider:
-        for case in json.loads(FIXTURE.read_text())["cases"]:
-            state, output = Rwkv7DecodeOracleTest().run_wkv(runtime, case)
+        for case in json.loads(fixture.read_text())["cases"]:
+            state, output = oracle_type().run_wkv(runtime, case)
             np.testing.assert_allclose(state, case["state_out"], atol=5e-5, rtol=0)
             np.testing.assert_allclose(output, case["y"], atol=5e-5, rtol=0)
     else:
