@@ -3354,6 +3354,10 @@ TEST_SUITES = {
         "Indra Tiny checked tensor providers and optional six-network page parity",
         "inference", ROOT / "tests" / "test_v8_indra_tiny.py", timeout_sec=600, pytest=True,
     ),
+    "v8_masked_rgba": TestSuite(
+        "Checked Masked RGBA Replacement", "inference",
+        ROOT / "tests" / "test_v8_masked_rgba.py", pytest=True,
+    ),
     "v8_image_plane_ops_checked": TestSuite(
         "Checked Image Plane Providers",
         "inference", ROOT / "tests" / "test_v8_ocria_generated_detector.py",

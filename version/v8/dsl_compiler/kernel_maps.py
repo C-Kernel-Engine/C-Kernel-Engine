@@ -220,6 +220,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "speculative_prefix_bf16_checked": "speculative_prefix_bf16_checked",
     "speculative_acceptance_window": "speculative_acceptance_window",
     "window_qkv_split_bf16_checked": "window_qkv_split_bf16_checked",
+    "image_masked_replace_rgba8_checked": "image_masked_replace_rgba8_checked",
     "image_patchify_rgb8_bf16_checked": "image_patchify_rgb8_bf16_checked",
     "frame_token_grid_bf16_checked": "frame_token_grid_bf16_checked",
     "spatial_im2rows_bf16_checked": "spatial_im2rows_bf16_checked",
