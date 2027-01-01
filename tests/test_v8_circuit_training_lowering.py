@@ -389,6 +389,10 @@ class CircuitTrainingTests(unittest.TestCase):
                 slots = [[1, 1], [0, 2], [1, 0], [2, 1]]
                 ir = lower_circuit_training(graph, weights, **args)
                 lowered = backend.lower(ir)
+                # The continuous coefficients learn even when expert IDs repeat.
+                self.assertIn("grad.weight.route", lowered["tensors"])
+                self.assertNotIn("grad.input.slots", lowered["tensors"])
+                self.assertNotIn("grad.weight.features", lowered["tensors"])
                 # A transpose has identical capacity but the wrong expert layout.
                 bad = deepcopy(lowered)
                 bad["tensors"]["weight.expert_up"]["shape"] = [3, 4, 5]

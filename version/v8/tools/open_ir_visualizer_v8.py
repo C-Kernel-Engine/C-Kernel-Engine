@@ -5284,6 +5284,68 @@ def load_model_data(
     return data
 
 
+def worker_capacity_html(profile):
+    """Render only explicit, same-run calibration. Never search other bundle caches."""
+    from statistics import median
+
+    def esc(v):
+        return html_mod.escape(str(v))
+
+    def span(values):
+        low, high = min(values), max(values)
+        return f"{low:,}" if low == high else f"{low:,}–{high:,}"
+
+    def mib(n):
+        return f"{n/1048576:,.1f} MiB"
+
+    def card(label, value):
+        return (f'<div class="brief-card"><div class="brief-label">{esc(label)}</div>'
+                f'<div class="brief-value">{esc(value)}</div></div>')
+
+    runs = profile["runs"]
+    streams = [s for run in runs for s in run["streams"]]
+    inp = span([s["usage"]["input_tokens"] for s in streams])
+    out = span([s["usage"]["output_tokens"] for s in streams])
+    cards = [card("Compiled context", f'{profile["context"]:,} tokens'),
+             card("Input / output tokens", f"{inp} / {out}"),
+             card("Decode layout", mib(profile["decode_arena"])),
+             card("Batch budget", mib(profile["state_budget"])),
+             card("Peak process RSS", mib(profile["peak_rss"]))]
+    cards.extend(card(f"Sequence buffer · {k}", mib(v)) for k, v in profile["sequence_buffers"].items())
+    rows = []
+    for count in sorted({len(r["users"]) for r in runs}):
+        group = [r for r in runs if len(r["users"]) == count]
+        users = [u for r in group for u in r["users"]]
+        cells = [f"{count} ({len(group)} runs)"]
+        for data, fields in ((users, ("ttft_ms", "prefill_tps", "decode_tps")),
+                             (group, ("prompt_delivery_tps", "streaming_tps", "end_to_end_tps"))):
+            for field in fields:
+                values = [x[field] for x in data]
+                cells.append(f'{median(values):.1f}<div class="brief-subtitle">'
+                             f'{min(values):.1f}–{max(values):.1f}</div>')
+        rows.append("<tr>" + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>")
+    return f"""<section class="operator-brief" id="worker-capacity">
+    <div class="brief-head"><div><h2>Serving capacity · {esc(profile['model'])}</h2>
+    <div class="brief-subtitle">{esc(profile['cpu'])} · {esc(profile['isa'])} ·
+    {profile['threads']} threads on CPUs {esc(', '.join(map(str, profile['affinity'])))} ·
+    {esc(profile['schedule'])} batching</div></div>
+    <span class="status-chip">Measured on target</span></div>
+    <div class="brief-grid">{''.join(cards)}</div>
+    <div style="overflow-x:auto"><table style="width:100%;min-width:850px">
+    <thead><tr><th>Active streams</th><th>TTFT (ms)</th><th>Prefill / user</th><th>Decode / user</th>
+    <th>Prompt delivery</th><th>Streaming</th><th>End to end</th></tr></thead>
+    <tbody>{''.join(rows)}</tbody></table></div>
+    <p class="brief-subtitle">Medians with observed ranges beneath. TTFT is time to first token in ms. Rates are tokens/s.
+    Per-user rates use native phase times. Aggregate rates use a common client clock from first submission
+    to last first token, first to last output excluding initial deltas, and submission to final response respectively.
+    Zero cached tokens. One warm-up pair excluded.</p>
+    <p class="brief-subtitle">Sequence buffers are part of the decode layout. Budget limits extra state and workspace.
+    Peak RSS spans the entire process run. These figures overlap. Recalibrate for different prompts, hosts or schedules.</p>
+    <div class="brief-subtitle">Weight map types · {esc(', '.join(profile['dtypes']))} ·
+    Model library SHA-256 prefix {esc(profile['sha256']['libmodel.so'][:16])} · {esc(profile['measured_at'])}</div>
+    </section>"""
+
+
 def generate_html_report(
     ck_build_path: Path,
     output_path: Path = None,
@@ -5292,6 +5354,7 @@ def generate_html_report(
     xray_dir: Path | None = None,
     allow_xray_fallback: bool = False,
     report_mode: str | None = None,
+    worker_profile: dict | None = None,
 ):
     """Generate standalone HTML report."""
     from datetime import datetime
@@ -5321,6 +5384,13 @@ def generate_html_report(
 
     with open(VISUALIZER, "r") as f:
         html = f.read()
+
+    if worker_profile is not None:
+        marker = "<!-- CKE_WORKER_PROFILE -->"
+        if html.count(marker) != 1:
+            raise ValueError("Missing unique Memory Layout panel")
+        html = html.replace(marker, worker_capacity_html(worker_profile))
+        data["meta"]["worker_profile"] = worker_profile
 
     # Keep both the raw template and the standalone report usable offline.
     for library in ("d3.min.js", "d3-sankey.min.js"):

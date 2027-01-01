@@ -3,6 +3,42 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "rgba8_masked_replace_premultiplied_int32": {
+      "operator_family": "image_masked_replace_rgba8_checked",
+      "status": "validated",
+      "storage": {
+        "input": "uint8",
+        "weight": "none",
+        "output": "uint8"
+      },
+      "compute": {
+        "input": "uint8",
+        "weight": "none",
+        "accumulator": "int32",
+        "contraction": "disabled",
+        "evaluation_order": "coverage_times_alpha_then_weighted_color_sum_then_half_up_division"
+      },
+      "rounding": {
+        "mode": "nearest_ties_up",
+        "points": [
+          "output_divide"
+        ]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Straight RGBA8 with byte coverage. Copy at endpoints, preserve original if both alphas vanish. Otherwise interpolate alpha and divide weighted stored RGB by the unrounded alpha sum. All intermediate integers fit in 25 bits."
+    },
     "rmsnorm_llama_cpu_serial_fp32_output": {
       "operator_family": "rmsnorm",
       "status": "validated",

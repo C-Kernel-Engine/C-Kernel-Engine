@@ -37,6 +37,225 @@ def require(value, size, dtype):
     return value[0]
 
 
+def _feedback(pred, target, error):
+    return f"""memcpy(&{target},{pred},4);
+    if({target}<0||{target}>=V){{{error}}}"""
+
+
+def _commit(dst, src, size):
+    return f"memcpy({dst},{src},{size});"
+
+
+def _token(previous):
+    return f"int32_t position=t,token=t<prompt_n?prompt[t]:{previous};"
+
+
+def resident_source(graph, slots, arena_size, writable, tokens, steps, capacity):
+    """Lower a resident checked stage with declared recurrent ports to one request."""
+    from math import prod
+
+    request = graph["request"]
+    entry = graph["native_entry"]["function"]
+    if not re.fullmatch(r"[A-Za-z_]\w*", entry, re.ASCII):
+        raise ValueError("invalid entry")
+    if (
+        not tokens
+        or not len(tokens) <= positive(steps) <= positive(capacity)
+        or any(type(v) is not int or not -(2**31) <= v < 2**31 for v in tokens)
+    ):
+        raise ValueError("invalid request length or prompt")
+    if type(arena_size) is not int or not 0 <= writable < arena_size < 2**63:
+        raise ValueError("invalid arena")
+    ops = graph["block_types"]["block"]["body"]["ops"]
+    external = set()
+    producers = {}
+    for i, op in enumerate(ops):
+        ports = op["graph_slots"]
+        external.update(
+            v[9:] for v in ports["inputs"].values() if v.startswith("external:")
+        )
+        for name in ports["outputs"].values():
+            if name in producers:
+                raise ValueError("duplicate producer")
+            producers[name] = i
+    states = graph["state_transitions"]
+    inputs = [request["token"], request["position"], *request["iota"], *states]
+    outputs = [request["prediction"], request["logits"], *states.values()]
+    if (
+        external != set(inputs)
+        or not set(outputs) <= producers.keys()
+        or external.intersection(producers)
+    ):
+        raise ValueError("incomplete request bindings")
+    if len(set(inputs + outputs)) != len(inputs + outputs):
+        raise ValueError("duplicate request binding")
+    spans = []
+    for k in inputs + outputs:
+        item = slots[k]
+        start, n = item["abs_offset"], item["size"]
+        shape = graph["activation_buffers"][k]["shape"]
+        if (
+            type(start) is not int
+            or type(n) is not int
+            or not writable <= start <= arena_size - n
+            or start % 4
+            or n <= 0
+            or item["dtype"] not in ("fp32", "i32")
+            or not all(type(d) is int and d > 0 for d in shape)
+            or n != 4 * prod(shape)
+        ):
+            raise ValueError("invalid arena slot " + k)
+        spans.append((start, start + n))
+    spans.sort()
+    if any(x[1] > y[0] for x, y in zip(spans, spans[1:])):
+        raise ValueError("overlapping request ports")
+
+    def ptr(name):
+        return f"arena+{slots[name]['abs_offset']}"
+
+    def scalar(role):
+        k = request[role]
+        return require((ptr(k), slots[k]["size"], slots[k]["dtype"]), 4, "i32")
+
+    init = []
+    for k in request["iota"]:
+        count = positive(slots[k]["size"] // 4)
+        if slots[k]["dtype"] != "i32":
+            raise ValueError("invalid index buffer")
+        init.append(f"for(int32_t j=0;j<{count};j++)memcpy({ptr(k)}+4*(size_t)j,&j,4);")
+    commits = []
+    for old, new in states.items():
+        writer = ops[producers[new]]["graph_slots"]
+        if (
+            "external:" + old not in writer["inputs"].values()
+            or graph["activation_buffers"][old]["shape"]
+            != graph["activation_buffers"][new]["shape"]
+            or slots[old]["dtype"] != slots[new]["dtype"]
+        ):
+            raise ValueError("incompatible state transition")
+        commits.append(_commit(ptr(old), ptr(new), slots[old]["size"]))
+    logits = request["logits"]
+    if slots[logits]["dtype"] != "fp32":
+        raise ValueError("invalid logits")
+    prediction_op = ops[producers[request["prediction"]]]
+    if logits not in prediction_op["graph_slots"]["inputs"].values():
+        raise ValueError("prediction must consume the declared logits")
+    vocab = positive(slots[logits]["size"] // 4)
+    return f"""#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <time.h>
+extern int {entry}(uint8_t *,size_t);
+static double seconds(clockid_t clock) {{
+    struct timespec ts;
+    clock_gettime(clock,&ts);
+    return ts.tv_sec+ts.tv_nsec*1e-9;
+}}
+int ck_generated_request(uint8_t *arena,size_t size) {{
+    if(!arena||size!={arena_size})return 1;
+    enum {{V={vocab}}};
+    const int32_t prompt[]={{{",".join(map(str, tokens))}}};
+    const size_t prompt_n=sizeof prompt/sizeof prompt[0];
+    int32_t next=0;
+    {chr(10).join(init)}
+    for(size_t t=0;t<{steps};t++){{
+        struct rusage before,after;
+        getrusage(RUSAGE_SELF,&before);
+        double wall=seconds(CLOCK_MONOTONIC),cpu=seconds(CLOCK_PROCESS_CPUTIME_ID);
+        {_token("next")}
+        memcpy({scalar("token")},&token,4);
+        memcpy({scalar("position")},&position,4);
+        int status={entry}(arena,size);
+        if(status){{fprintf(stderr,"step %zu failed (%d)\\n",t,status);return 3;}}
+        {_feedback(scalar("prediction"), "next", "return 3;")}
+        {chr(10).join(commits)}
+        wall=seconds(CLOCK_MONOTONIC)-wall;
+        cpu=seconds(CLOCK_PROCESS_CPUTIME_ID)-cpu;
+        getrusage(RUSAGE_SELF,&after);
+        if(fwrite({ptr(logits)},sizeof(float),V,stdout)!=V)return 4;
+        fprintf(stderr,"step %zu %d %d %.9f %.9f %ld %ld\\n",t,token,next,wall,cpu,
+            after.ru_inblock-before.ru_inblock,after.ru_maxrss);
+    }}
+    return fflush(stdout)!=0;
+}}
+"""
+
+
+def compile_resident_request(folder, graph, config, entries, files, tokens, steps):
+    """Bind a checked graph to read-only file ranges and a fresh activation arena."""
+    import json
+    import mmap
+    import subprocess
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
+
+    circuit = folder / "circuit.json"
+    circuit.write_text(json.dumps(graph))
+    source = dict(config=config, entries=entries, template=graph, quant_summary={})
+    layout, *_ = compile_native_graph(folder, source, circuit, emit_object=True)
+    mem = layout["memory"]
+    actual = {
+        e["name"]: (e["abs_offset"], e["size"]) for e in mem["weights"]["entries"]
+    }
+    if actual != {e["name"]: (e["file_offset"], e["size"]) for e in entries}:
+        raise ValueError("compiler layout disagrees with checkpoint")
+    base = mem["arena"]["activations_base"]
+    size = mem["arena"]["total_size"]
+    end = 0
+    mappings = []
+    for fd, start, n in files:
+        if (
+            not all(type(x) is int and x >= 0 for x in (fd, start, n))
+            or not n
+            or start % mmap.PAGESIZE
+            or start < end
+            or start + n > base
+        ):
+            raise ValueError("invalid file extent")
+        end = start + n
+        mappings.append(
+            f"if(mmap(arena+{start},{n},PROT_READ,MAP_PRIVATE|MAP_FIXED,{fd},0)==MAP_FAILED)return 2;"
+        )
+    slots = {v["name"]: v for v in mem["activations"]["buffers"]}
+    code = resident_source(
+        graph, slots, size, base, tokens, steps, config["max_seq_len"]
+    )
+    writable = base // mmap.PAGESIZE * mmap.PAGESIZE
+    code += f"""
+int main(void){{
+    uint8_t *arena=mmap(NULL,{size},PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    if(arena==MAP_FAILED)return 1;
+    {chr(10).join(mappings)}
+    if(mprotect(arena+{writable},{size - writable},PROT_READ|PROT_WRITE))return 2;
+    return ck_generated_request(arena,{size});
+}}
+"""
+    (folder / "request.c").write_text(code)
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "request.c",
+            "generated.o",
+            "-Wl,--gc-sections",
+            "-lm",
+            "-lpthread",
+            "-ldl",
+            "-o",
+            "run",
+        ],
+        cwd=folder,
+        check=True,
+    )
+
+
 def lower(spec, cfg, loaded, policy, fmt, steps, budget):
     graph = spec["request"]
     dims = {k: positive(cfg[v]) for k, v in graph["dimensions"].items()}
@@ -191,7 +410,7 @@ def lower(spec, cfg, loaded, policy, fmt, steps, budget):
                     dst += f"+t*{n}"
                     src += f"+t*{n}"
                 inputs[k] = None
-                commits.append(f"memcpy({dst},{src},{n});")
+                commits.append(_commit(dst, src, n))
             if red:
                 if (
                     i in groups
@@ -243,8 +462,7 @@ def lower(spec, cfg, loaded, policy, fmt, steps, budget):
     out = call(s, p, idx, {head["input"]: hidden})
     pred = require(out[head["prediction"]], 4, "i32")
     scores = require(out[head["logits"]], vocab * 4, "fp32")
-    emit(f"""memcpy(&r->next,{pred},4);
-    if(r->next<0||r->next>=V)goto done;
+    emit(f"""{_feedback(pred, "r->next", "goto done;")}
     memcpy(logits+t*V,{scores},(size_t)V*4);
     if(t+1<steps){{{chr(10).join(commits)}}}""")
     composition = dict(
@@ -283,7 +501,7 @@ int rc=-3;
 for(size_t t=0;t<steps;t++){{
 Stats *r=rows+t;*r=(Stats){{0}};
 struct rusage start,end;getrusage(RUSAGE_SELF,&start);
-double begin=now();int32_t position=t,token=t<prompt_n?prompt[t]:rows[t-1].next;
+double begin=now();{_token("rows[t-1].next")}
 rc=-3;if(token<0||token>=V)goto done;r->token=token;
 {chr(10).join(code)}
 r->elapsed=now()-begin;getrusage(RUSAGE_SELF,&end);
