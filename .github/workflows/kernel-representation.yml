@@ -12,9 +12,12 @@ jobs:
     name: Kernel sources, maps and circuit declarations
     # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
-      ${{ github.event_name == 'pull_request' &&
-          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
-          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-24.04' }}
+      ${{ ((github.event_name == 'pull_request' &&
+            contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number)) ||
+           (github.event_name == 'merge_group' &&
+            github.event.merge_group.base_ref == 'refs/heads/main' &&
+            fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
+          format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,8 +27,8 @@ jobs:
         if: runner.environment == 'self-hosted'
         env:
           CKE_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref] }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: bash .github/scripts/verify-ryzen-tools.sh
       - uses: actions/setup-python@v5
         if: runner.environment == 'github-hosted'
