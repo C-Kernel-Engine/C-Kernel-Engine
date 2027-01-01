@@ -269,6 +269,15 @@
     "runtime_extent_affine_i32.json",
     "runtime_extent_sum_i32.json"
   ],
+  "tests/test_v8_bert_encoder.py::test_generated_encoder[BF16]": [
+    "add_rows_checked_f32.json",
+    "attention_full_token_major_f32_checked.json",
+    "embedding_three_table_layer_norm_f32.json",
+    "gelu_rows_erf_checked_f32.json",
+    "layernorm_rows_checked_param_epsilon_f32.json",
+    "linear_rows_bf16_weight_checked_f32.json",
+    "mean_rows_f32_checked.json"
+  ],
   "tests/test_v8_bf16_packed_bias.py::test_packed_bias_before_final_rounding": [
     "linear_rows_bias_bf16_packed_checked.json"
   ],
@@ -1453,6 +1462,28 @@
     "rope_interleaved_partial_bf16_checked.json",
     "sigmoid_mul_bf16_checked.json",
     "swiglu_bf16_checked.json"
+  ],
+  "tests/test_v8_embedding_batch.py::test_batch[cls]": [
+    "add_rows_checked_f32.json",
+    "attention_ranges_checked_f32.json",
+    "embedding_three_table_layer_norm_f32.json",
+    "gelu_rows_erf_checked_f32.json",
+    "l2_normalize_rows_f32.json",
+    "layernorm_rows_checked_param_epsilon_f32.json",
+    "linear_rows_checked_f32.json",
+    "prefix_mask_ranges_i32.json",
+    "token_span_mean_checked_f32.json"
+  ],
+  "tests/test_v8_embedding_batch.py::test_batch[mean]": [
+    "add_rows_checked_f32.json",
+    "attention_ranges_checked_f32.json",
+    "embedding_three_table_layer_norm_f32.json",
+    "gelu_rows_erf_checked_f32.json",
+    "l2_normalize_rows_f32.json",
+    "layernorm_rows_checked_param_epsilon_f32.json",
+    "linear_rows_checked_f32.json",
+    "prefix_mask_ranges_i32.json",
+    "token_span_mean_checked_f32.json"
   ],
   "tests/test_v8_expert_leaf_replay.py::test_expert_leaf[farskip_swiglu_shared_combine_bf16]": [
     "farskip_swiglu_shared_combine_bf16.json"

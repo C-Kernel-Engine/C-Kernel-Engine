@@ -951,6 +951,63 @@ batch-N ABI, memory pool and paged KV do not exist yet.</p>
 </div>
 
 <section id="speech-performance-regression">
+<h2>Compiling a bounded ASR worker</h2>
+<p>The control plane converts weights, lowers the circuit, resolves kernel maps and builds a native release. The worker runs the shared C HTTP transport, CLI and REPL. Its model assets, input bindings, prompt and optional backend are fixed at packaging time.</p>
+<table>
+<thead>
+<tr>
+<th>Circuit</th>
+<th>Converted package</th>
+<th>Execution</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>whisper_audio_frontend</td>
+<td>encoder/ and decoder/</td>
+<td>audio_pair</td>
+<td>Whisper with timestamp policy</td>
+</tr>
+<tr>
+<td>zipformer_1s</td>
+<td>stream archive</td>
+<td>audio_window</td>
+<td>TinyASR with explicit language</td>
+</tr>
+<tr>
+<td>parakeet_tdt</td>
+<td>model/</td>
+<td>audio_transducer</td>
+<td>Token and duration prediction</td>
+</tr>
+<tr>
+<td>cohere_transcribe</td>
+<td>encoder/ and decoder/</td>
+<td>audio_cross</td>
+<td>Separate prompt and cross-attention decoder</td>
+</tr>
+<tr>
+<td>cohere_asr_v2</td>
+<td>model/</td>
+<td>audio_cached</td>
+<td>Nano and full models with automatic language and verbatim prompt</td>
+</tr>
+</tbody>
+</table>
+<p>For the last three profiles, start from converted component directories containing config.json, weights_manifest.json and weights.bump. Keep the processor and tokenizer JSON files for cached decoding. Use separate package roots for each checkpoint. Use the existing safetensors converter for single components. For the split GGUF package use convert_cohere_transcribe_gguf_to_bump_v8.py with the audio_encoder and audio_decoder artifact scopes.</p>
+<pre><code class="language-sh">make worker-v8 PACKAGE=&quot;$package&quot; OUT=&quot;$release&quot; BUILD_COMPONENTS=1 INPUT_ADAPTER=mp3_pcm16 IR=1
+&quot;$release&quot;/worker --verify
+&quot;$release&quot;/worker --capabilities
+&quot;$release&quot;/worker --audio sample.wav
+&quot;$release&quot;/worker --server --port 8080
+curl --fail -H 'Content-Type: audio/wav' --data-binary @sample.wav http://127.0.0.1:8080/v1/audio/transcriptions
+</code></pre>
+<p>Omit BUILD_COMPONENTS for an already compiled package. The default sequence input is mono PCM16 WAV at 16 kHz. The optional MP3 adapter also accepts supported G.711 WAV. The new sequence profiles accept one bounded clip per request, at most 448000 frames and 1048576 input bytes. They support raw HTTP uploads. Long-file stitching, streaming, arbitrary language prompts, multipart requests and batching are outside these profiles.</p>
+<p>The cached profile requires an AVX-512 BF16 CPU, oneDNN 3.12, MKL and SLEEF. Set CK_ONEDNN_LIBRARY and CK_ONEDNN_INCLUDE for compilation. Set CK_WORKER_MATH_DIR to a trusted directory containing the shared libraries listed in stage_math_runtime. Install patchelf on the build host. The packager copies the existing numerical providers and binds MKL and SLEEF as direct ELF dependencies of the generated engine alongside oneDNN. Verify these entries and the relative search path with <code>readelf -dW runtime/model/libckernel_engine.so</code>. The cached provider rejects CK_*_LIBRARY overrides. The standalone audio CLI and generated workers use the same component loader with separate encoder and decoder symbol scopes. Keep the package private unless the weights and all dependencies are cleared for distribution. Hashes detect changes to assets under a trusted worker executable. Run on a compatible Linux target with a read-only release. Keep model files, build dependencies and recordings out of Git.</p>
+<h3>Validation</h3>
+<p>Run make v8-kernel-map-contracts and the audio codec and filterbank tests. Provision the existing speech fixtures plus CK_WORKER_TRANSDUCER, CK_WORKER_CROSS and CK_WORKER_CACHED with the package roots above. Run python -m tests.certify_native_speech on a compatible host with strace. Repeat the cached cases with CK_WORKER_CACHED pointing to the other model size. The tests compare HTTP, CLI and repeated REPL output after relocation with an empty executable search path. The WAV test also requires a known phrase. This checks serving parity on the fixtures. Corpus accuracy, full-model numerical certification and arbitrary checkpoints require separate evidence.</p>
+
 <h2>Local speech performance regression</h2>
 <p>Whisper latency depends on the loaded generated bundle, not only server source.
 On P3 (Intel i7-14700T), switching the resident HTTP service from the older

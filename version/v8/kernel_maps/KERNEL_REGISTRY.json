@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1598,
+      "total": 1600,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -332,6 +332,7 @@
         "kv_cache_store_batch_f32": 1,
         "kv_decompress": 2,
         "kv_lora_decompress": 2,
+        "l2_normalize_rows_f32": 1,
         "last_valid_row_checked": 1,
         "latent_mxfp4_checked": 1,
         "layer_decode": 2,
@@ -419,6 +420,7 @@
         "ple_ngram_embed": 2,
         "position_embeddings": 8,
         "position_ids": 1,
+        "prefix_mask_ranges_i32": 1,
         "prefix_softmax_rows_checked": 1,
         "prepare_weight": 2,
         "prepend_weight_row_bf16_checked": 1,
@@ -184137,6 +184139,185 @@
       "_source_file": "kv_cache_write_head_major.json"
     },
     {
+      "id": "l2_normalize_rows_f32",
+      "op": "l2_normalize_rows_f32",
+      "operation_interface": "tensor.l2_normalize_rows_f32.v1",
+      "variant": "contiguous_fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "C"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_l2_normalize_rows_f32",
+        "c_declaration": "int ck_l2_normalize_rows_f32(const float* input, size_t input_elements, float* output, size_t output_elements, size_t rows, size_t channels);",
+        "sources": [
+          "src/kernels/sequence_rows_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "C": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": 1,
+            "width": "input_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "exact_elements_product": [
+              "rows",
+              "channels"
+            ]
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "exact_elements_product": [
+              "rows",
+              "channels"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_embedding_batch.py"
+        ]
+      },
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "tensor.l2_normalize_rows_f32.v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "l2_rows_fp64_norm_epsilon_1e_minus_12_f32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_l2_normalize_rows_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "notes": "FP64 sum of squares in channel order. Divide by max(norm, 1e-12), then round to FP32.",
+      "name": "l2_normalize_rows_f32",
+      "_source_file": "l2_normalize_rows_f32.json"
+    },
+    {
       "id": "last_valid_row_checked_f32",
       "op": "last_valid_row_checked",
       "operation_interface": "tensor.last_valid_row.checked.fp32.v1",
@@ -239286,6 +239467,229 @@
       "notes": "Mean cross entropy over the active prefix of each fixed-width row. Targets are local option columns. Suffix logits are ignored and suffix gradients are exactly zero. FP64 ordered reductions, FP32 outputs, scratch of groups * columns + 1 floats.",
       "name": "prefix_cross_entropy_checked_f32",
       "_source_file": "prefix_cross_entropy_checked_f32.json"
+    },
+    {
+      "id": "prefix_mask_ranges_i32",
+      "op": "prefix_mask_ranges_i32",
+      "operation_interface": "tensor.prefix_mask_ranges_i32.v1",
+      "variant": "contiguous_i32",
+      "quant": {
+        "weight": "none",
+        "activation": "i32",
+        "output": "i32"
+      },
+      "inputs": [
+        {
+          "name": "mask",
+          "dtype": "i32",
+          "shape": [
+            "B",
+            "T"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "ranges",
+          "dtype": "i32",
+          "shape": [
+            "B*T",
+            4
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "spans",
+          "dtype": "i32",
+          "shape": [
+            "B",
+            2
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "B",
+        "T"
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_prefix_mask_ranges_i32",
+        "c_declaration": "int ck_prefix_mask_ranges_i32(const int32_t* mask, size_t mask_elements, int32_t* ranges, size_t range_elements, int32_t* spans, size_t span_elements, size_t batch, size_t capacity, size_t pool_first);",
+        "sources": [
+          "src/kernels/sequence_rows_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "mask",
+            "source": "activation:mask",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:mask"
+            ]
+          },
+          {
+            "name": "mask_elements",
+            "source": "runtime:mask_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "ranges",
+            "source": "output:ranges",
+            "cast": "int32_t*",
+            "ports": [
+              "output:ranges"
+            ]
+          },
+          {
+            "name": "range_elements",
+            "source": "runtime:range_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "spans",
+            "source": "output:spans",
+            "cast": "int32_t*",
+            "ports": [
+              "output:spans"
+            ]
+          },
+          {
+            "name": "span_elements",
+            "source": "runtime:span_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "batch",
+            "source": "runtime:batch",
+            "value_type": "size_t"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity",
+            "value_type": "size_t"
+          },
+          {
+            "name": "pool_first",
+            "source": "runtime:pool_first",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "B": "batch",
+          "T": "capacity"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "mask",
+            "elements": "mask_elements",
+            "rows": 1,
+            "width": "mask_elements",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "exact_elements_product": [
+              "batch",
+              "capacity"
+            ]
+          },
+          {
+            "pointer": "ranges",
+            "elements": "range_elements",
+            "rows": 1,
+            "width": "range_elements",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "exact_elements_product": [
+              "batch",
+              "capacity",
+              4
+            ]
+          },
+          {
+            "pointer": "spans",
+            "elements": "span_elements",
+            "rows": 1,
+            "width": "span_elements",
+            "element_bytes": 4,
+            "storage_dtype": "i32",
+            "exact_elements_product": [
+              "batch",
+              2
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_embedding_batch.py"
+        ]
+      },
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "tensor.prefix_mask_ranges_i32.v1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "prefix_mask_right_padded_i32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_prefix_mask_ranges_i32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "notes": "Right-padded binary prefix per sequence. Reject empty rows. Half-open key ranges and mean or first-token spans.",
+      "name": "prefix_mask_ranges_i32",
+      "_source_file": "prefix_mask_ranges_i32.json"
     },
     {
       "id": "prefix_pad_channel_rows_f32_checked",

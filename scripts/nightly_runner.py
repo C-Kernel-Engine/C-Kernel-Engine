@@ -1066,6 +1066,10 @@ TEST_SUITES = {
         "Grid Encoder Generated Parity", "parity",
         ROOT / "tests" / "test_v8_grid_encoder.py", timeout_sec=420, pytest=True,
     ),
+    "v8_embedding_batch": TestSuite(
+        "Generated BERT Batch Isolation and Normalized Readouts", "parity",
+        ROOT / "tests" / "test_v8_embedding_batch.py", timeout_sec=420, pytest=True,
+    ),
     "v8_clip_grid": TestSuite(
         "CLIP Grid Generated Parity", "parity",
         ROOT / "tests" / "test_v8_clip_grid.py", timeout_sec=420, pytest=True,
