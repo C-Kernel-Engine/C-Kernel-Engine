@@ -268,6 +268,17 @@ def test_muse_norm(engine, mode):
         exact(y, torch.nn.functional.rms_norm(x, (width,), weight, 1e-6))
 
 
+def test_unweighted_rmsnorm_fp32(engine):
+    for rows, width in ((1, 257), (5, 6656)):
+        x = values(rows, width)
+        x[0, :4] = torch.tensor([0.0, -1e-6, 1e-5, 2.75])
+        y = torch.full_like(x, torch.nan)
+        invoke(engine, "rmsnorm_forward_no_weight_llama_production",
+               x, y, None, rows, width, width, 1e-5)
+        expected = torch.nn.functional.rms_norm(x.double(), (width,), eps=1e-5)
+        torch.testing.assert_close(y, expected.float(), rtol=2e-6, atol=1e-7)
+
+
 @pytest.mark.parametrize("mode", ["strided_f32", "fp64_sum", "kv_lora"])
 def test_rms(engine, mode, *, compact=False):
     stride = mode == "strided_f32"

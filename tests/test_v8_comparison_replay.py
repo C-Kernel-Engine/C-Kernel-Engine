@@ -208,6 +208,7 @@ CASES = {
     "rmsnorm_forward_fp64_sum": (reference.test_rms, ["fp64_sum"]),
     "rmsnorm_forward_qwen3next_pytorch_bf16_storage": (reference.test_qwen_rms, []),
     "rmsnorm_forward_strided_f32": (reference.test_rms, ["strided_f32"]),
+    "rmsnorm_unweighted_llama_f32": (reference.test_unweighted_rmsnorm_fp32, []),
     "rmsnorm_muse_centered_pytorch_bf16_storage": (reference.test_muse_norm, ["centered"]),
     "rmsnorm_muse_unweighted_pytorch_bf16_storage": (reference.test_muse_norm, ["unweighted"]),
     "rmsnorm_muse_weighted_pytorch_bf16_storage": (reference.test_muse_norm, ["weighted"]),

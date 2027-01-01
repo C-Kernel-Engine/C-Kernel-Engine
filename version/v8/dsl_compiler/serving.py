@@ -82,7 +82,8 @@ static const char ck_result_close[] = {_literal(tagged['result_close'])};
 CK_EXPORT const CKServingV1 *ck_model_serving_v1(void) {{
     static const CKServingV1 adapter = {{
         1, sizeof(CKServingV1), {_literal(protocol)}, CK_SELECTED_CODEC == MUSE_ATEM,
-        {stop}, ck_render_tools, ck_finish_tools, ck_bind_json
+        {stop}, ck_render_tools, ck_finish_tools, ck_bind_json,
+        CK_SELECTED_CODEC == MUSE_ATEM ? muse_visible_text : NULL
     }};
     return &adapter;
 }}

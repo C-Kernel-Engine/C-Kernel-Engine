@@ -19,5 +19,7 @@ typedef struct {
     struct json_object *(*finish)(struct json_object *definitions, char *text, size_t *length,
                                   int private_prefix, int complete, int multiple);
     int (*bind_json)(const struct CKServingJsonV1 *host, size_t size);
+    /* Optional tail for plain chat. Buffer streams until recipient selection. */
+    void (*visible_text)(char *text, size_t *length);
 } CKServingV1;
 #endif

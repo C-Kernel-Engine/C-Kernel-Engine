@@ -638,6 +638,26 @@ class NativeHTTP(unittest.TestCase):
         self.assertIn("cobalt", answer["output_text"])
         self.assertIn('name="muse.read_file"', (folder / "rendered").read_text())
 
+    def test_plain_recipient_channels(self):
+        from server.native.protocol_codegen import CASES
+        case = next(case for case in CASES if case[0] == "muse_glimmer_text")
+        folder = self.start(False, generated=case, CK_NATIVE_REQUIRE_TOOLS="1")
+        route = "/v1/chat/completions"
+        msgs = [dict(role="user", content="hello")]
+        hidden = " to=self<|message|>private"
+        final = "<|eom|><|start|>assistant to=user<|message|>done<|eot|>"
+        for wire, visible in ((hidden + final, "done"), (hidden, ""), ("plain", "plain")):
+            (folder / "output").write_text(wire)
+            reply = self.post(route, messages=msgs, max_tokens=256)
+            self.assertEqual(reply["choices"][0]["message"]["content"], visible)
+            with self.stream(route, messages=msgs, max_tokens=256) as stream:
+                payload = stream.read()
+            self.assertNotIn(b"private", payload)
+            self.assertNotIn(b"to=self", payload)
+            chunks = [json.loads(line[6:])["choices"][0] for line in payload.splitlines()
+                      if line.startswith(b"data: {")]
+            self.assertEqual("".join(c["delta"].get("content") or "" for c in chunks), visible)
+
     def test_pinned_native_tool_wires(self):
         from server.chat_render import render_selected_template
         from server.native.protocol_codegen import CASES, contract
