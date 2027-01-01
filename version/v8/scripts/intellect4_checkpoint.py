@@ -14,10 +14,11 @@ import sys
 from version.v8.scripts.intellect4_history import record
 from array import array
 from version.v8.scripts.intellect4_native import decoder, gguf as gg, V, RATIOS
-from version.v8.scripts.intellect4_precision import packed_layouts, ROLES
+from version.v8.scripts.intellect4_preflight import packed_layouts
+from version.v8.scripts.intellect4_precision import ROLES
 from version.v8.scripts.intellect4_decode import rotary_frequencies
 from version.v8.scripts.true_bpe_v8 import intellect4_tokenizer
-from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
+from version.v8.scripts.codegen_mapped_request_v8 import compile_resident_request as build
 
 
 def inventory(stack, folder, tokenizer):
@@ -183,66 +184,6 @@ def bind(schema, tensors, start, params):
     return entries
 
 
-def build(folder, graph, config, entries, files, tokens, steps):
-    circuit = folder / "circuit.json"
-    circuit.write_text(json.dumps(graph))
-    source = dict(config=config, entries=entries, template=graph, quant_summary={})
-    # This is a bounded one-row graph. Position and cache state are explicit inputs.
-    layout, *_ = compile_native_graph(folder, source, circuit)
-    memory = layout["memory"]
-    expected = {e["name"]: (e["file_offset"], e["size"]) for e in entries}
-    actual = {e["name"]: (e["abs_offset"], e["size"]) for e in memory["weights"]["entries"]}
-    if actual != expected or memory["arena"]["activations_base"] < max(b + s for _, b, s in files):
-        raise ValueError("compiler layout disagrees with checkpoint")
-    buffers = {b["name"]: b for b in memory["activations"]["buffers"]}
-
-    def offset(k):
-        return buffers[k]["abs_offset"]
-
-    def rows(items):
-        return ",".join("{" + ",".join(str(int(x)) for x in row) + "}" for row in items)
-
-    caches = []
-    for i in range(len(RATIOS)):
-        state = f"l{i}_cache"
-        candidate = f"l{i}_candidate"
-        caches.append((offset(state), offset(candidate), buffers[state]["size"]))
-    header = folder / "request.h"
-    header.write_text(
-        f"""
-static const size_t arena_size={memory["arena"]["total_size"]};
-static const size_t writable={memory["arena"]["activations_base"] // mmap.PAGESIZE * mmap.PAGESIZE};
-static const int steps={steps}, vocab={V};
-static const int32_t prompt[]={rows([tokens])};
-static const struct {{int fd; size_t start,bytes;}} files[]={{ {rows(files)} }};
-static const struct {{size_t state,candidate,bytes;}} cache[]={{ {rows(caches)} }};
-"""
-        + "".join(
-            f"static const size_t {k}_offset={offset(k)};\n"
-            for k in ("tokens", "position", "lookup", "logits")
-        )
-    )
-    host = Path(__file__).resolve().parents[3] / "benchmarks/intellect4_native.c"
-    subprocess.run(
-        [
-            "cc",
-            "-O2",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-I.",
-            str(host),
-            "-L.",
-            "-l:generated.so",
-            "-Wl,-rpath,$ORIGIN",
-            "-o",
-            "run",
-        ],
-        cwd=folder,
-        check=True,
-    )
-
-
 def execute(folder, files, tokens, steps, args):
     reference = None
     if args.verify:
@@ -273,6 +214,8 @@ def execute(folder, files, tokens, steps, args):
         affinity=sorted(os.sched_getaffinity(0)),
         prompt_sha256=hashlib.sha256(array("i", tokens)).hexdigest(),
         binary=json.loads((folder / "build-identity.json").read_text())["library_sha256"],
+        circuit_sha256=hashlib.sha256((folder / "circuit.json").read_bytes()).hexdigest(),
+        request_c_sha256=hashlib.sha256((folder / "request.c").read_bytes()).hexdigest(),
         host=hashlib.sha256((folder / "run").read_bytes()).hexdigest(),
         prompt_length=len(tokens),
     )

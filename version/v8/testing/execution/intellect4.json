@@ -3,6 +3,6 @@
   "model": "PrimeIntellect/INTELLECT-4",
   "capability": "Packed GGUF token-to-logit inference",
   "status": "partial",
-  "stages": ["embedding", "hyper-connections", "attention", "routing", "selected-expert", "shared-expert", "logits"],
-  "remaining": "The native IQ2_XS benchmark binds all 43 layers and checks greedy replay against CKE. Independent logits differ even when prompt predictions agree. Longer contexts, other checkpoints and serving remain unverified."
+  "stages": ["embedding", "hyper-connections", "attention", "routing", "selected-expert", "shared-expert", "logits", "greedy-decoding"],
+  "remaining": "The shared compiler emits the IQ2_XS request with all 43 cache transitions and a checked greedy output. Replay checks against CKE cover one short prompt. Independent logits differ even when prompt predictions agree. Longer contexts, other checkpoints and serving remain unverified."
 }
