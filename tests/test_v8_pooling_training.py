@@ -136,7 +136,7 @@ class PoolingNative(unittest.TestCase):
         def forward(p):
             return pooling(p, SPANS, COUNTS)
         metadata=np.concatenate([np.array(SPANS,'i4').ravel(),np.array(COUNTS,'i4')])
-        certify_training(self,lower(fixture()),REGISTRY,values,{'up','score'},forward,integer_inputs=metadata)
+        certify_training(self,lower(fixture()),REGISTRY,values,{'up','score'},forward, checked_runtime=True,integer_inputs=metadata)
         wrong=fixture()
         wrong['ops'][4]['save_for_backward']=dict(wrong['ops'][4]['save_for_backward'])
         wrong['ops'][4]['save_for_backward']['fields']=wrong['ops'][4]['dataflow']['outputs']['output']

@@ -277,6 +277,6 @@ class ScoringNative(unittest.TestCase):
                 perturbed=dict(double);perturbed[n]=double[n]+delta
                 return criterion(forward(perturbed)).item()
             self.assertAlmostEqual(float(params[n].grad[0]),(evaluate(1e-5)-evaluate(-1e-5))/2e-5,delta=2e-7)
-        certify_training(self,lower(fixture()),REGISTRY,values,set(values)-{'features','score_bias'},forward,integer_inputs=metadata,loss_function=criterion)
+        certify_training(self,lower(fixture()),REGISTRY,values,set(values)-{'features','score_bias'},forward, checked_runtime=True,integer_inputs=metadata,loss_function=criterion)
 
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -90,7 +90,10 @@ jobs:
           if grep -q '^tests/test_v8_ggml_leaf_replay.py::' /tmp/provider-consumers; then
             echo "ggml=true" >> "$GITHUB_OUTPUT"
           fi
-          if grep -Eq '^tests/test_v8_(hyper_training|comparison_replay|numerical_leaf_replay)\.py::' /tmp/provider-consumers; then
+          cut -f4 version/v8/regression/gradient_replays.tsv > /tmp/gradient-tests
+          cut -d' ' -f1 /tmp/provider-consumers > /tmp/consumer-tests
+          if grep -Fxf /tmp/gradient-tests /tmp/consumer-tests >/dev/null ||
+             grep -Eq '^tests/test_v8_(comparison_replay|numerical_leaf_replay)\.py::' /tmp/provider-consumers; then
             echo "training=true" >> "$GITHUB_OUTPUT"
           fi
           if grep -Eq '^tests/[^ ]+::' /tmp/provider-consumers; then
