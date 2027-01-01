@@ -1,3 +1,4 @@
+# DECOMMISSIONING: Frozen compatibility server. All serving changes belong in native C.
 """Chat Completions compatibility adapter over CKE's Responses endpoint."""
 
 from __future__ import annotations

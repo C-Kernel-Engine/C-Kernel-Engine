@@ -250,7 +250,26 @@ def check(body, base, head):
     lines = re.findall(r"^Execution:[ \t]*(.*)$", visible, re.MULTILINE)
     if not lines and not records and all(p.startswith("docs/") or p.endswith(".md") for p in paths):
         return "Documentation only"
-    require(len(lines) == 1, "declare one Execution line as described in CONTRIBUTING.md")
+    if len(lines) > 1:
+        # A stack can introduce independent partial streams in one comparison.
+        # No updates, removals, infrastructure claims or completion evidence here.
+        claims = [re.fullmatch(rf"partial ({SLUG})", line.strip()) for line in lines]
+        require(all(claims), "multiple execution records must all be partial")
+        streams = [match[1] for match in claims]
+        declared = {DIRECTORY + stream + ".json" for stream in streams}
+        require(len(declared) == len(lines) and declared == records,
+                "declare each changed partial record exactly once")
+        require(not any(git("ls-tree", base, "--", path) for path in declared),
+                "multiple execution declarations require new records")
+        capabilities = set()
+        results = []
+        for stream in streams:
+            result, capability = check_stream(base, head, "partial", stream, records)
+            require(capability not in capabilities, "duplicate partial capability")
+            capabilities.add(capability)
+            results.append(result)
+        return "\n".join(results)
+    require(lines, "declare an Execution line as described in CONTRIBUTING.md")
     line = lines[0].strip()
     if re.fullmatch(r"infrastructure .{12,}", line):
         # Permit a one-way migration of pre-ownership partial records. Never
@@ -290,6 +309,11 @@ def check(body, base, head):
     status, stream = match.groups()
     path = DIRECTORY + stream + ".json"
     require(records <= {path}, "cannot delete, rename or switch a different execution record")
+    return check_stream(base, head, status, stream, records)[0]
+
+
+def check_stream(base, head, status, stream, records):
+    path = DIRECTORY + stream + ".json"
     require(status == "partial" or path in records, "completion needs fresh evidence")
     require(
         git("ls-tree", head, "--", path).startswith(b"100644 blob "),
@@ -317,7 +341,7 @@ def check(body, base, head):
             all(not p or p == path or p.startswith("docs/") or p.endswith(".md") for p in changed),
             "code changed after execution evidence was collected",
         )
-    return f"{stream} / {record['model']} / {status}"
+    return f"{stream} / {record['model']} / {status}", record["capability"].strip().casefold()
 
 
 if __name__ == "__main__":
