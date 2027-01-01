@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 import importlib.util
 import json
 import re
@@ -15,10 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MAPS = ROOT / "version" / "v8" / "kernel_maps"
 SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
-EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
+EXCLUDED = {"KERNEL_REGISTRY.json", "KERNEL_SOURCES.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 448
-EXPECTED_MAP_OWNED_ABI_COUNT = 1594
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -241,31 +240,20 @@ class V8KernelCallABITests(unittest.TestCase):
 
     def test_all_contract_governed_maps_own_valid_call_abi(self) -> None:
         validator = Draft202012Validator(load_json(SCHEMA))
-        governed = 0
         for path in sorted(MAPS.glob("*.json")):
             if path.name in EXCLUDED:
                 continue
             doc = load_json(path)
-            is_governed = bool(
-                doc.get("numerical_capabilities")
-                or doc.get("supported_reductions")
-                or ("numerical_contract" in doc and "production" in doc)
-            )
-            if not is_governed:
-                continue
-            governed += 1
             with self.subTest(kernel=doc.get("id")):
                 errors = sorted(
                     validator.iter_errors(doc.get("call_abi")),
                     key=lambda error: tuple(str(part) for part in error.absolute_path),
                 )
                 self.assertEqual(errors, [])
-        self.assertEqual(governed, EXPECTED_GOVERNED_MAP_COUNT)
 
     def test_map_owned_abis_do_not_exist_in_legacy_registries(self) -> None:
         call_abis = build_ir_v8.load_kernel_call_abis()
         legacy = build_ir_v8.load_kernel_bindings()
-        self.assertEqual(len(call_abis), EXPECTED_MAP_OWNED_ABI_COUNT)
         self.assertIn("l2_normalize_rows_f32", call_abis)
         self.assertIn("prefix_mask_ranges_i32", call_abis)
         self.assertIn("clamped_swiglu_rows_checked_f32", call_abis)
@@ -388,15 +376,62 @@ class V8KernelCallABITests(unittest.TestCase):
                 self.assertNotIn(kernel_id, legacy)
                 self.assertNotIn(entry["function"], legacy)
 
+    def _check_inventory(self, maps, registry, abis):
+        rows = registry["kernels"]
+        owners = {doc["id"]: name for name, doc in maps.items()}
+        self.assertTrue(owners, "no kernel maps found")
+        self.assertEqual(len(owners), len(maps), "duplicate kernel map ID")
+        self.assertCountEqual((row["id"] for row in rows), owners.keys())
+        self.assertEqual(set(abis), set(owners))
+        counts = registry["_meta"]["counts"]
+        self.assertEqual(counts["total"], len(owners))
+        self.assertEqual(counts["by_op"], dict(Counter(doc["op"] for doc in maps.values())))
+        for row in rows:
+            kernel_id = row["id"]
+            source = owners[kernel_id]
+            self.assertEqual(row["_source_file"], source, kernel_id)
+            for key, value in maps[source].items():
+                self.assertIn(key, row, source)
+                self.assertEqual(row[key], value, f"{source}: stale {key}")
+            self.assertEqual(row["call_abi"], abis[kernel_id]["call_abi"], kernel_id)
+
     def test_generated_registry_retains_exact_map_owned_abis(self) -> None:
-        registry = {
-            kernel["id"]: kernel
-            for kernel in load_json(REGISTRY)["kernels"]
-        }
-        for kernel_id, entry in build_ir_v8.load_kernel_call_abis().items():
-            with self.subTest(kernel=kernel_id):
-                self.assertIn(kernel_id, registry)
-                self.assertEqual(registry[kernel_id].get("call_abi"), entry["call_abi"])
+        maps = {p.name: load_json(p) for p in MAPS.glob("*.json") if p.name not in EXCLUDED}
+        self._check_inventory(maps, load_json(REGISTRY), build_ir_v8.load_kernel_call_abis())
+
+    def test_inventory_rejects_drift_even_at_equal_counts(self) -> None:
+        maps = {f"{k}.json": {"id": k, "op": "scale", "call_abi": {"version": 1}}
+                for k in ("a", "b")}
+        rows = [dict(doc, _source_file=name) for name, doc in maps.items()]
+        counts = {"total": len(rows), "by_op": {"scale": len(rows)}}
+        registry = {"kernels": rows, "_meta": {"counts": counts}}
+        abis = {doc["id"]: doc for doc in maps.values()}
+        self._check_inventory(maps, registry, abis)
+        for bad in (dict(rows[1], id="a"), dict(rows[1], id="stale"),
+                    dict(rows[1], _source_file="a.json"), dict(rows[1], call_abi={})):
+            with self.subTest(row=bad), self.assertRaises(AssertionError):
+                self._check_inventory(maps, dict(registry, kernels=[rows[0], bad]), abis)
+        with self.assertRaises(AssertionError):
+            self._check_inventory(maps, registry, {"a": abis["a"], "stale": abis["b"]})
+
+    def test_kernel_sources_and_registered_implementations_match(self) -> None:
+        # Inspect the actual checkout, including new files before a commit exists.
+        from scripts.check_kernel_representation import SOURCE, compare, functions, implementation
+
+        rows = load_json(REGISTRY)["kernels"]
+        sources = {path for row in rows for path in implementation(row).get("sources", [])}
+        sources.update(p.relative_to(ROOT).as_posix() for p in (ROOT / "src/kernels").rglob("*")
+                       if p.is_file() and p.suffix in SOURCE)
+        public, private = set(), set()
+        for path in sorted(sources):
+            source = ROOT / path
+            self.assertTrue(source.is_file() and not source.is_symlink(), path)
+            for name, internal, _, _ in functions(source.read_text(encoding="utf-8")):
+                (private if internal else public).add((path, name))
+        gaps, total, covered, _ = compare(public, rows, sources, [], private - public)
+        self.assertFalse(gaps, sorted(gaps))
+        self.assertGreater(total, 0)
+        self.assertEqual(covered, total)
 
     def test_mla_prefill_history_scope_is_map_owned_and_validated(self) -> None:
         kernel_id = "deepseek_mla_attention_f32"

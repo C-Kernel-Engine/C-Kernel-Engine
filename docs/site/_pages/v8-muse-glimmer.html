@@ -54,6 +54,11 @@ RoPE layers and one global layer without RoPE. The circuit composes mapped gate
 projections, Q/K normalization, attention, residual normalization, SwiGLU and logits.
 The short single-turn test leaves sliding-window rollover, other quants, tool use
 and long-context performance open.</p>
+<p>Run <code>python -m unittest tests.test_v8_kernel_call_abi tests.test_kernel_representation</code>
+to audit registration after adding a provider. Every public function under
+<code>src/kernels</code> needs a direct map. Multiple maps can share one function.
+The check compares map IDs, implementation sources, generated entries, operation
+counts and compiler-loaded call interfaces. It derives totals from the checkout.</p>
 <h3>Direct GGUF diagnostic</h3>
 <p>The experimental CPU runner maps the <a href="https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF">Unsloth UD-Q4_K_XL GGUF</a>
 directly and uses the <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B">Meta tokenizer</a>.
