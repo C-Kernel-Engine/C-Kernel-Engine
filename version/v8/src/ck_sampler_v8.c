@@ -43,6 +43,21 @@ int ck_greedy_replay_v8(const float *seed, int vocab_size, int count,
     return count;
 }
 
+int ck_greedy_feed_v8(const float *logits, int vocab_size, int count,
+                      const int *stops, int nstops, int *tokens, int *written) {
+    if (!logits || vocab_size < 1 || !tokens || !written || *written < 0 ||
+        *written >= count || nstops < 0 || (nstops && !stops)) return -1;
+    for (int j = 0; j < nstops; ++j)
+        if (*written && tokens[*written - 1] == stops[j]) return -1;
+    int token;
+    if (ck_greedy_replay_v8(logits, vocab_size, 1, NULL, NULL,
+                            NULL, 0, &token) != 1) return -1;
+    tokens[(*written)++] = token;
+    for (int j = 0; j < nstops; ++j)
+        if (token == stops[j]) return 0;
+    return *written < count;
+}
+
 static int compare_candidates_descending(const void *left, const void *right) {
     const CKSampleCandidateV8 *a = (const CKSampleCandidateV8 *)left;
     const CKSampleCandidateV8 *b = (const CKSampleCandidateV8 *)right;

@@ -220,7 +220,11 @@ def main():
         return observe(scores)
 
     sampler = ct.CDLL(str(muse.ROOT / "build/libck_session_v8.so"))
-    generated = muse.greedy_replay(sampler, observe(logits), a.limit, decode, {eos, eot})
+    trace = muse.GreedyTrace(sampler, a.limit, {eos, eot})
+    scores = observe(logits)
+    while (token := trace.advance(scores)) is not None:
+        scores = decode(token)
+    generated = trace.result()
     text = save(generated)
     evidence = dict(prompt_ids=ids, generated_ids=generated, stopped=generated[-1] in (eos, eot),
                     peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,

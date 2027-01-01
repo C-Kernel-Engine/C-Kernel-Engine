@@ -13,9 +13,9 @@ from pathlib import Path
 import numpy as np
 
 if __package__:
-    from .native_feedback import greedy_replay
+    from .native_feedback import GreedyTrace
 else:
-    from native_feedback import greedy_replay
+    from native_feedback import GreedyTrace
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -435,7 +435,11 @@ def generate(decoder, ids, count, stops):
         decoder.step(ids[start : start + 256], logits=False)
     ids = ids[last_chunk:]
     sampler = ct.CDLL(str(ROOT / "build/libck_session_v8.so"))
-    return greedy_replay(sampler, decoder.step(ids), count, lambda t: decoder.step([t]), stops)
+    trace = GreedyTrace(sampler, count, stops)
+    logits = decoder.step(ids)
+    while (token := trace.advance(logits)) is not None:
+        logits = decoder.step([token])
+    return trace.result()
 
 
 def main():

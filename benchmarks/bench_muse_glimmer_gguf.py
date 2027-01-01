@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks"))
-from native_feedback import greedy_replay
+from native_feedback import GreedyTrace
 from run_muse_glimmer_gguf_v8 import Decoder, bind_engine
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 from performance_planner_v8 import gqa_ring_plan
@@ -162,7 +162,11 @@ def main():
             outputs.append(decoder.step([history[step] if history else token]))
             return outputs[-1]
 
-        ids = greedy_replay(sampler, outputs[0], 9, decode)
+        trace = GreedyTrace(sampler, 9)
+        scores = outputs[0]
+        while (token := trace.advance(scores)) is not None:
+            scores = decode(token)
+        ids = trace.result()
         end = time.perf_counter()
         after = scheduler_counts() if args.pair_default else None
         scores = np.stack(outputs)
