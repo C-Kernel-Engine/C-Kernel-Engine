@@ -118,7 +118,9 @@ class TemplateCircuitAuditTests(unittest.TestCase):
                     "body": {
                         "ops": [
                             "rmsnorm",
-                            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}},
+                            {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}},
+                             "split_outputs": {"q_proj": {"y": "q"}, "k_proj": {"y": "k"},
+                                               "v_proj": {"y": "v"}}},
                             "mlp_gate_up",
                         ]
                     }
@@ -128,6 +130,12 @@ class TemplateCircuitAuditTests(unittest.TestCase):
         report = audit.audit_template_explicit_edges(template)
         self.assertEqual(report["explicit"], ["decoder.body[1].qkv_proj.x=main_stream"])
         self.assertEqual(report["missing"], ["decoder.body[2].mlp_gate_up.x"])
+
+        projection = template["block_types"]["decoder"]["body"]["ops"][1]
+        projection["split_outputs"]["q_proj"]["y"] = "k"
+        self.assertIn("invalid split projection", audit.audit_template_explicit_edges(template)["missing"][0])
+        del projection["split_outputs"]
+        self.assertIn("split outputs", audit.audit_template_explicit_edges(template)["missing"][0])
 
     def test_template_edge_audit_reports_canonical_linear_a_port(self) -> None:
         audit = _load_module()
@@ -157,7 +165,7 @@ class TemplateCircuitAuditTests(unittest.TestCase):
         self.assertIn("decoder.body[1].qkv_proj.x=main_stream", report["explicit"])
         self.assertIn("decoder.body[4].out_proj.x=attn_scratch", report["explicit"])
         self.assertIn("decoder.body[8].mlp_gate_up.x=main_stream", report["explicit"])
-        self.assertIn("decoder.body[10].mlp_down.A=mlp_scratch", report["explicit"])
+        self.assertIn("decoder.body[10].mlp_down.x=mlp_scratch", report["explicit"])
         self.assertIn("decoder.footer[2].logits.x=main_stream", report["explicit"])
         self.assertEqual(report["missing"], [])
 
