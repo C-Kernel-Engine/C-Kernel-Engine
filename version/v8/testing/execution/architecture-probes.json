@@ -1,0 +1,34 @@
+{
+  "circuit": "llama",
+  "related_circuits": [
+    "gpt2_forward",
+    "gpt_neox_decode",
+    "llama32_1b_instruct",
+    "llama32_3b_instruct",
+    "ministral3_3b_instruct",
+    "mistral_7b_instruct_v03",
+    "nanbeige41_3b",
+    "phi3",
+    "phi3_mini_4k_instruct",
+    "relative_encoder",
+    "smollm2_135m_instruct",
+    "smollm2_1_7b_instruct",
+    "smollm2_360m_instruct",
+    "smollm3",
+    "tinyllama_1_1b_chat",
+    "yi_1_5_6b_chat"
+  ],
+  "model": "Llama-compatible mixed GGUF, GPT-2, GPT-NeoX and MPNet",
+  "capability": "Check mixed prefill and decode bindings, circuit-owned publisher Jinja, native C HTTP and discovery, FP32 prefill, cached token steps and relative attention embeddings",
+  "stages": [
+    "circuit-declaration",
+    "provider-selection",
+    "generated-c",
+    "format",
+    "prefill",
+    "decode",
+    "activation-comparison"
+  ],
+  "status": "partial",
+  "remaining": "Reconcile SmolLM2 sequential logit drift. Complete cached GPT-2 decode, padded MPNet batches, native service validation and quantized qualification for the new FP32 graphs. Extend SmolLM3 beyond short prompts and investigate Phi-3 ranking drift."
+}
