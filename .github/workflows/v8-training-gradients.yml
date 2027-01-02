@@ -1,17 +1,8 @@
 name: v8 training gradients
 
+# Change Metadata owns selection for all PR bases and merge groups.
 on:
   workflow_call:
-  pull_request:
-    branches-ignore: [main]
-    paths:
-      - '.github/workflows/v8-training-gradients.yml'
-      - 'Makefile'
-      - 'include/**'
-      - 'src/**'
-      - 'version/v8/**'
-      - 'tests/**'
-  merge_group:
 
 permissions:
   contents: read

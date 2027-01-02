@@ -125,6 +125,15 @@ class PrePushMetadataHookTests(unittest.TestCase):
 
 
 class PullRequestChecksTest(unittest.TestCase):
+    def test_gradients_have_one_caller_for_pr_and_queue(self):
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        gradient = (workflows / "v8-training-gradients.yml").read_text()
+        self.assertEqual(gradient.split("on:\n", 1)[1].split("permissions:", 1)[0].strip(),
+                         "workflow_call:")
+        callers = [p.name for p in workflows.glob("*.yml")
+                   if "uses: ./.github/workflows/v8-training-gradients.yml" in p.read_text()]
+        self.assertEqual(callers, ["change-metadata.yml"])
+
     def test_selection_includes_rename_source_and_all_overlapping_scopes(self):
         selector = Path(__file__).resolve().parents[1] / "scripts/select_pr_checks.sh"
         with tempfile.TemporaryDirectory() as folder:
@@ -152,9 +161,30 @@ class PullRequestChecksTest(unittest.TestCase):
             commit()
             self.assertEqual(selected(), dict(documentation="skipped", node="skipped",
                                               gradients="skipped", platform="skipped"))
+            for path in ("src/tokenizer/example.c", "include/ck_serving_v8.h",
+                         "version/v8/src/ck_http_v8.c", "tests/test_v8_platform_oracles.py",
+                         "version/v8/scripts/decoder_first_token_parity_v8.py",
+                         "docs/training.html"):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("inference")
+            commit()
+            self.assertEqual(selected()["gradients"], "skipped")
+            self.assertEqual(selected()["platform"], "success")
+            for path in ("version/v8/training/kernel_bindings.json",
+                         "version/v8/scripts/grad_rules_v8.json", "src/kernels/add.c",
+                         "include/ckernel_engine.h", "tests/test_v8_deltanet_mail.py",
+                         "tests/test_v8_gradient_gate.py", "tests/test_v8_lora_training.py",
+                         "version/v8/scripts/lower_ir2_backward_v8.py", "Makefile"):
+                with self.subTest(path=path):
+                    item = root / path
+                    item.parent.mkdir(parents=True, exist_ok=True)
+                    item.write_text("training")
+                    commit()
+                    self.assertEqual(selected()["gradients"], "success")
             page.rename(root / "guide.md")
+            (root / "Makefile").rename(root / "removed-build-file")
             for path in ("tests/test_v8_platform_oracles.py", "server/control/node.c"):
-                (root / path).parent.mkdir(parents=True)
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text("fixture")
             commit()
             self.assertEqual(selected(), dict(documentation="success", node="success",

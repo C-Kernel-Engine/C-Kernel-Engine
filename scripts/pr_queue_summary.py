@@ -57,14 +57,14 @@ def render(report):
     parents = {row["headRefName"]: int(row["number"]) for row in rows}
     lines = [
         f"## {len(rows)} open pull requests at {report['at']}",
-        "Checks belong to each PR's current head. Stacked PRs need a main nightly "
-        "after retargeting. This snapshot does not authorize a merge.",
+        "Checks belong to each PR's current head. Full nightly runs on schedule "
+        "or manual dispatch. This snapshot does not authorize a merge.",
         "",
         "Forecast uses the lowest numbered eligible PR first, starting from "
         f"main `{report.get('forecast_base', 'unknown')[:8]}`. It skips conflicting heads "
         "and their dependents. See the JSON for conflicting paths. This checks Git merges only.",
         "",
-        "| PR | Head | Base | Merge | Forecast | Required nightly verdict | Other flags |",
+        "| PR | Head | Base | Merge | Forecast | Full nightly | Other flags |",
         "|---|---|---|---|---|---|---|",
     ]
     for row in sorted(rows, key=lambda r: r["number"]):
@@ -74,9 +74,7 @@ def render(report):
         nightly = Counter(check_state(c) for c in row.get("statusCheckRollup") or []
                           if c.get("workflowName") == "Nightly Tests"
                           and c.get("name") == "Required nightly verdict")
-        verdict = ", ".join(f"{k} ×{v}" for k, v in sorted(nightly.items())) or "missing"
-        if not main:
-            verdict = "needs main run"
+        verdict = ", ".join(f"{k} ×{v}" for k, v in sorted(nightly.items())) or "off PR path"
         # Keep user-supplied refs and titles out of Markdown.
         number = int(row["number"])
         flags = ", ".join(row["flags"]) or "—"
