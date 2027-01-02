@@ -59,6 +59,7 @@ struct text_cursor {
     FILE *output;
     void (*event)(void *, int, size_t);
     int (*cancelled)(void *);
+    int (*checkpoint)(void *, uint8_t *, size_t);
     void *context;
     size_t position;
     int started;
@@ -191,6 +192,14 @@ static int stream(uint8_t *arena, const struct ck_tzf_piece *pieces, const char 
             ++*steps;
         used = SAMPLES - HOP;
         memmove(pcm, pcm + HOP, used * sizeof(float));
+        if (cursor->checkpoint) {
+            int resumed = cursor->checkpoint(cursor->context, arena, used);
+            if (resumed < 0) goto done;
+            if (resumed) {
+                memcpy(arena + LANGUAGE_OFFSET, &languages[i].index, sizeof(float));
+                memcpy(arena + IDS_OFFSET, languages[i].ids, sizeof(languages[i].ids));
+            }
+        }
     }
     status = 0;
 done:

@@ -1,6 +1,7 @@
 /* Bound window adapter. The compiler supplies the entry, immutable archive
  * digest, language inventory, carried state slots and frame geometry. */
 #include "ck_http_v8.h"
+#include "ck_http_batch_v8.h"
 #include "ck_worker_audio_input_v8.h"
 #include <json-c/json.h>
 
@@ -31,6 +32,8 @@ static int window_language(const char *lang) {
     return 0;
 }
 
+static int window_checkpoint(void *, uint8_t *, size_t);
+
 static int window_run(WindowWorker *w, CKASRTrace *trace, const uint8_t *data,
                       size_t bytes, int encoded, char **text, size_t *length) {
     const CKWorkerRouteV8 *r = w->route;
@@ -57,7 +60,7 @@ static int window_run(WindowWorker *w, CKASRTrace *trace, const uint8_t *data,
     FILE *out = open_memstream(text, length);
     if (out) {
         struct text_cursor cursor = {.output = out, .event = token_event, .context = trace,
-                                     .cancelled = window_cancelled};
+                                     .cancelled = window_cancelled, .checkpoint = window_checkpoint};
         /* Reset only declared temporal inputs. The packed weights stay bound. */
         for (size_t j = 0; j < sizeof updates / sizeof updates[0]; ++j)
             memset(w->arena + updates[j].dst, 0, updates[j].bytes);
@@ -109,22 +112,47 @@ static void transfer_window(WindowSession *s, uint8_t *arena, int save) {
     }
 }
 
+static WindowSession *allocate_window(CKASRTrace *trace) {
+    WindowSession *s;
+    size_t size = sizeof *s;
+    for (size_t j = 0; j < sizeof updates / sizeof updates[0]; ++j) {
+        if (updates[j].bytes > SIZE_MAX - size) return NULL;
+        size += updates[j].bytes;
+    }
+    s = calloc(1, size);
+    if (!s) return NULL;
+    trace->state = s;
+    trace->release = release_window;
+    return s;
+}
+
+/* Called after state updates and PCM overlap have been committed. A lone
+ * complete upload never allocates a snapshot or copies the state tensors. */
+static int window_checkpoint(void *ctx, uint8_t *arena, size_t used) {
+    CKASRTrace *trace = ctx;
+    ++trace->windows;
+    if (window_cancelled(ctx)) return -1;
+    if (!trace->batch || !ck_window_batch_has_peer(trace->batch)) return 0;
+    WindowSession *s = trace->state ? trace->state : allocate_window(trace);
+    if (!s) return -1;
+    s->progress.used = used;
+    transfer_window(s, arena, 1);
+    ++trace->handoffs;
+    ck_window_batch_advance(trace->batch, 1);
+    if (window_cancelled(ctx)) return -1;
+    transfer_window(s, arena, 0);
+    return 1;
+}
+
 static int window_chunk(WindowWorker *w, CKASRTrace *trace, const uint8_t *data, size_t bytes,
                         ck_session_token_callback_v8 callback, void *user) {
     WindowSession *s = trace->state;
     if (!s) {
-        size_t size = sizeof *s;
-        for (size_t j = 0; j < sizeof updates / sizeof updates[0]; ++j) {
-            if (updates[j].bytes > SIZE_MAX - size) return CK_SESSION_V8_ERROR_RUNTIME;
-            size += updates[j].bytes;
-        }
-        s = calloc(1, size);
+        s = allocate_window(trace);
         if (!s) return CK_SESSION_V8_ERROR_RUNTIME;
-        trace->state = s;
-        trace->release = release_window;
         s->cursor = (struct text_cursor){.output = open_memstream(&s->text, &s->length),
             .event = token_event, .context = trace, .cancelled = window_cancelled,
-            .progress = &s->progress};
+            .checkpoint = window_checkpoint, .progress = &s->progress};
         if (!s->cursor.output) return CK_SESSION_V8_ERROR_RUNTIME;
     }
     uint8_t *joined = NULL;

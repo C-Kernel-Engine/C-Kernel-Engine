@@ -11,6 +11,8 @@ typedef struct { const char *name; void *pair; int hints; } CKASREntry;
 typedef struct {
     const char *language;
     atomic_int cancel;
+    struct CKWindowBatchV8 *batch;
+    unsigned windows, handoffs;
     int more;
     void *state;
     void (*release)(void *);
