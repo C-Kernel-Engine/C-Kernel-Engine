@@ -1,15 +1,34 @@
 name: Node control contract
 on:
+  workflow_call:
   pull_request:
+    branches-ignore: [main]
     paths:
       - 'server/control/**'
       - '.github/workflows/node-control.yml'
   workflow_dispatch:
+# Only revisions of the same PR in this workflow supersede each other.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('node-control-pr-{0}', github.event.pull_request.number) || format('node-control-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   real-socket:
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y libzmq3-dev libjson-c-dev libcurl4-openssl-dev python3-zmq
+        if: runner.environment == 'github-hosted'
       - run: make -C server/control
+        if: runner.environment == 'github-hosted'
+      - name: Link the node adapter against the preinstalled sysroot
+        if: runner.environment == 'self-hosted'
+        run: |
+          echo "PYTHONPATH=$CKE_NODE_SYSROOT/py" >> "$GITHUB_ENV"
+          make -C server/control -B CPPFLAGS="-DCKE_REVISION='\"$(git rev-parse HEAD)\"' -I$CKE_NODE_SYSROOT/usr/include -I$CKE_NODE_SYSROOT/usr/include/x86_64-linux-gnu" LDLIBS="-L$CKE_NODE_SYSROOT/usr/lib/x86_64-linux-gnu -lzmq -l:libjson-c.so.5 -l:libcurl.so.4"
       - run: CKE_NODE_ADAPTER="$PWD/server/control/node-adapter" /usr/bin/python3 -m unittest discover -s server/control -p 'test_*.py' -v

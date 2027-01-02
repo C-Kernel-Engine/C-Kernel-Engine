@@ -1,0 +1,67 @@
+name: Build CKE documentation
+description: Build and verify the documentation and publish a PR preview artifact.
+runs:
+  using: composite
+  steps:
+    - name: Setup Python
+      if: runner.environment == 'github-hosted'
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Verify preinstalled Doxygen
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: doxygen --version
+
+    - name: Install Doxygen
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y doxygen
+
+    - name: Build C library (for test running)
+      shell: bash
+      run: |
+        make clean || true
+        make
+
+    - name: Build Documentation
+      shell: bash
+      run: |
+        cd docs/site
+        chmod +x build.sh
+        ./build.sh
+
+    - name: Copy Doxygen HTML to site
+      shell: bash
+      run: |
+        # Remove symlink and copy actual files for deployment
+        rm -f docs/site/doxygen
+        cp -r docs/doxygen_output/html docs/site/doxygen
+
+    - name: Summarize docs preview
+      shell: bash
+      run: |
+        grep -n "Featured Deep Dive: Gated DeltaNet" docs/site/index.html
+        grep -n "deltanet-deep-dive.html" docs/site/index.html
+        {
+          echo "### Documentation preview"
+          echo ""
+          echo "Compiled docs are available as the \`docs-site\` artifact on this workflow run."
+          echo ""
+          echo "Homepage DeltaNet checks:"
+          echo ""
+          echo '```text'
+          grep -n "Featured Deep Dive: Gated DeltaNet" docs/site/index.html
+          grep -n "deltanet-deep-dive.html" docs/site/index.html
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload compiled docs artifact
+      if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v4
+      with:
+        name: docs-site
+        path: docs/site
+        if-no-files-found: error
+        retention-days: 7

@@ -10,8 +10,13 @@ permissions:
   contents: read
   pull-requests: read
 
+# Only revisions of the same PR in this workflow supersede each other.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('change-metadata-pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  validate:
+  metadata:
     # Placement only. The operator separately verifies both parents before registering the runner.
     runs-on: >-
       ${{ ((github.event_name == 'pull_request' &&
@@ -20,6 +25,11 @@ jobs:
             github.event.merge_group.base_ref == 'refs/heads/main' &&
             fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
           format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-latest' }}
+    outputs:
+      documentation: ${{ steps.scope.outputs.documentation }}
+      node: ${{ steps.scope.outputs.node }}
+      gradients: ${{ steps.scope.outputs.gradients }}
+      platform: ${{ steps.scope.outputs.platform }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +67,10 @@ jobs:
         run: |
           python3 -m unittest tests.test_execution_boundary
           python3 scripts/check_execution_boundary.py "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/pr-body.md"
+
+      - name: Select checks for the full pull request
+        id: scope
+        run: bash scripts/select_pr_checks.sh "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Test metadata validator
         run: python3 -m unittest tests.test_change_metadata tests.test_merge_queue
@@ -142,3 +156,64 @@ jobs:
           python3 scripts/report_bringup_footprint.py "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
           python3 version/v8/scripts/audit_dsl_policy_v8.py
           python3 -m unittest tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality
+
+  documentation:
+    needs: metadata
+    if: needs.metadata.outputs.documentation == 'success'
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ github.event_name == 'pull_request' &&
+          contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number) &&
+          format('cke-ryzen-{0}', github.run_id) || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-docs
+
+  node:
+    needs: metadata
+    if: needs.metadata.outputs.node == 'success'
+    uses: ./.github/workflows/node-control.yml
+
+  gradients:
+    needs: metadata
+    if: needs.metadata.outputs.gradients == 'success'
+    uses: ./.github/workflows/v8-training-gradients.yml
+
+  platform:
+    needs: metadata
+    if: needs.metadata.outputs.platform == 'success'
+    uses: ./.github/workflows/platform-oracles.yml
+
+  # Keep the required GitHub check name stable. A selected job must actually pass.
+  validate:
+    needs: [metadata, documentation, node, gradients, platform]
+    if: always()
+    # Placement only. The operator separately verifies both parents before registering the runner.
+    runs-on: >-
+      ${{ ((github.event_name == 'pull_request' &&
+            contains(fromJSON(vars.CKE_RYZEN_PRS || '[]'), github.event.number)) ||
+           (github.event_name == 'merge_group' &&
+            github.event.merge_group.base_ref == 'refs/heads/main' &&
+            fromJSON(vars.CKE_RYZEN_QUEUE || '{}')[github.event.merge_group.head_ref])) &&
+          format('cke-ryzen-{0}{1}', github.run_id, github.event_name == 'merge_group' && '-queue' || '') || 'ubuntu-latest' }}
+    steps:
+      - name: Require metadata and all applicable PR checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python
+        run: |
+          import json, os
+          jobs = json.loads(os.environ["RESULTS"])
+          metadata = jobs.pop("metadata")
+          if metadata["result"] != "success":
+              raise SystemExit("Metadata or check selection failed")
+          expected = metadata["outputs"]
+          if set(expected) != set(jobs):
+              raise SystemExit("Check selection is incomplete")
+          for name, job in jobs.items():
+              result = job["result"]
+              print(f"{name} expected {expected[name]}, received {result}")
+              if expected[name] not in ("success", "skipped") or result != expected[name]:
+                  raise SystemExit(f"Unmet PR requirement for {name}")

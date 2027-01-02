@@ -5,7 +5,7 @@ on:
   schedule:
     - cron: '0 2 * * *'
 
-  # Also run on push to main and PRs
+  # Run bounded contract jobs on main pushes and PRs.
   push:
     branches: [main]
   pull_request:
@@ -26,6 +26,11 @@ on:
 permissions:
   contents: write
   pages: write
+
+# Only revisions of the same PR in this workflow supersede each other.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('nightly-pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   generated-session:
@@ -292,7 +297,10 @@ jobs:
 
   build-and-test:
     needs: [arm-portability, reverse-native]
-    if: always() && !cancelled()
+    # Collect failed prerequisites for the full report, even if they failed early.
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     name: Required nightly verdict
     env:
       CK_LOWERED_CONSUMER_DIR: ${{ github.workspace }}/build/lowered-consumers

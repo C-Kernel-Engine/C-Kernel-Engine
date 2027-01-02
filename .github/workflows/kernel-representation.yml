@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Only revisions of the same PR in this workflow supersede each other.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('kernel-representation-pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   kernel-coverage:
     name: Kernel sources, maps and circuit declarations
