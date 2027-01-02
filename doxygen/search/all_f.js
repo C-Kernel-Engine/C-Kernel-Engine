@@ -134,7 +134,7 @@ var searchData=
   ['logits_131',['logits',['../structCKModelBatchDecodeRowV8.html#a92611fee2012380bf4db35222b583bb2',1,'CKModelBatchDecodeRowV8::logits'],['../structCKTokenDecoderV8.html#ac4a1d03d7e1a382288641868216da2cc',1,'CKTokenDecoderV8::logits'],['../structCKSection.html#ade03ada595b6909fbb58a548d29a2b65',1,'CKSection::logits'],['../structCKFooterOffsets.html#a638f017bdaec7d988d89bf2692a48d6b',1,'CKFooterOffsets::logits'],['../structQWEN2__0__5B__DECODEFooterOffsets.html#aa7f30858b9156e6490e32a352acc1e94',1,'QWEN2_0_5B_DECODEFooterOffsets::logits']]],
   ['logits_5fcopy_5fto_5fposition_132',['logits_copy_to_position',['../kv__cache__kernels_8c.html#aea95247a7e5d56f78b56f3d48bac580a',1,'kv_cache_kernels.c']]],
   ['logits_5foffset_133',['logits_offset',['../structTransformerModel.html#adc7918eda6b620de8efa5722b57111f8',1,'TransformerModel']]],
-  ['lookup_134',['lookup',['../checked__mtp__external_8c.html#af79b1b84091bf82916b5d3a7d4184f71',1,'checked_mtp_external.c']]],
+  ['lookup_134',['lookup',['../checked__mtp__external_8c.html#af79b1b84091bf82916b5d3a7d4184f71',1,'lookup(void *context, size_t pos, int32_t token, const float *previous, int32_t *next, const float **feedback):&#160;checked_mtp_external.c'],['../wordpiece_8c.html#a24567c4e520d0b550148dc64235d7178',1,'lookup(const CKWordPiece *t, const char *key):&#160;wordpiece.c']]],
   ['lookup_5ftoken_5fexact_135',['lookup_token_exact',['../true__bpe_8c.html#ae277dc9b5acb2244cae7f956ac418f5f',1,'true_bpe.c']]],
   ['loss_5fkernels_2ec_136',['loss_kernels.c',['../loss__kernels_8c.html',1,'']]],
   ['loss_5fkernels_5fbf16_2ec_137',['loss_kernels_bf16.c',['../loss__kernels__bf16_8c.html',1,'']]],

@@ -129,6 +129,10 @@ $(function(){initNavTree('ck__sampler__v8_8h.html','',''); });
 
 <p><a href="ck__sampler__v8_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:CKTimedDecoderV8" id="r_CKTimedDecoderV8"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structCKTimedDecoderV8.html">CKTimedDecoderV8</a></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
 <tr class="memitem:a8665fbe34fc09327f881cd362e2705db" id="r_a8665fbe34fc09327f881cd362e2705db"><td class="memItemLeft" align="right" valign="top">typedef const float *(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8665fbe34fc09327f881cd362e2705db">ck_next_logits_v8</a>) (int <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, void *user)</td></tr>
@@ -138,6 +142,8 @@ Functions</h2></td></tr>
 <tr class="memitem:a17dd0dd909246b918d111ba13b65c87a" id="r_a17dd0dd909246b918d111ba13b65c87a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a17dd0dd909246b918d111ba13b65c87a">ck_greedy_feed_v8</a> (const float *logits, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, const int *stops, int nstops, int *tokens, int *written)</td></tr>
 <tr class="memitem:a4ac665e8f104758498ff27ba2de848c4" id="r_a4ac665e8f104758498ff27ba2de848c4"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4ac665e8f104758498ff27ba2de848c4">ck_greedy_replay_v8</a> (const float *seed, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, <a class="el" href="#a8665fbe34fc09327f881cd362e2705db">ck_next_logits_v8</a> next, void *user, const int *stops, int nstops, int *tokens)</td></tr>
 <tr class="memitem:a3f15d500622ecb57560af4c88efe06c6" id="r_a3f15d500622ecb57560af4c88efe06c6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3f15d500622ecb57560af4c88efe06c6">ck_sample_top_p_v8</a> (float *logits, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float temperature, float top_p, float random_value)</td></tr>
+<tr class="memitem:a648cfbf0756960a2bea347ca62e107e1" id="r_a648cfbf0756960a2bea347ca62e107e1"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a648cfbf0756960a2bea347ca62e107e1">ck_timed_begin_v8</a> (<a class="el" href="structCKTimedDecoderV8.html">CKTimedDecoderV8</a> *timer, int rows)</td></tr>
+<tr class="memitem:a7d48b433a6503ca5d015a7b264e679ae" id="r_a7d48b433a6503ca5d015a7b264e679ae"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7d48b433a6503ca5d015a7b264e679ae">ck_timed_end_v8</a> (<a class="el" href="structCKTimedDecoderV8.html">CKTimedDecoderV8</a> *timer)</td></tr>
 </table>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="a8665fbe34fc09327f881cd362e2705db" name="a8665fbe34fc09327f881cd362e2705db"></a>
@@ -152,7 +158,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__sampler__v8_8h_source.html#l00033">33</a> of file <a class="el" href="ck__sampler__v8_8h_source.html">ck_sampler_v8.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__sampler__v8_8h_source.html#l00047">47</a> of file <a class="el" href="ck__sampler__v8_8h_source.html">ck_sampler_v8.h</a>.</p>
 
 </div>
 </div>
@@ -293,6 +299,44 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00209">vocab_size</a>.</p>
+
+</div>
+</div>
+<a id="a648cfbf0756960a2bea347ca62e107e1" name="a648cfbf0756960a2bea347ca62e107e1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a648cfbf0756960a2bea347ca62e107e1">&#9670;&#160;</a></span>ck_timed_begin_v8()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_timed_begin_v8 </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structCKTimedDecoderV8.html">CKTimedDecoderV8</a> *</td>          <td class="paramname"><span class="paramname"><em>timer</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a7d48b433a6503ca5d015a7b264e679ae" name="a7d48b433a6503ca5d015a7b264e679ae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7d48b433a6503ca5d015a7b264e679ae">&#9670;&#160;</a></span>ck_timed_end_v8()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_timed_end_v8 </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structCKTimedDecoderV8.html">CKTimedDecoderV8</a> *</td>          <td class="paramname"><span class="paramname"><em>timer</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
 
 </div>
 </div>

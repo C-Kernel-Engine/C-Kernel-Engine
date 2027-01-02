@@ -1055,6 +1055,39 @@
 
   <section class="muse-section" id="gguf-15">
 <h2>Muse Glimmer 1.5 30B on CKE v8</h2>
+<h3 id="generated-gguf">Run the generated 1.5 Q4_K_XL model in C</h3>
+<p>Set <code>MODEL_DIR</code> to a directory containing the GGUF below. Build once
+on a compatible CPU with the v8 Python compiler, a C toolchain and development
+headers for json-c and libmicrohttpd. Allow another 15 GiB for the converted weights.</p>
+<pre class="muse-command"><code>bundle="$MODEL_DIR/generated"
+python version/v8/scripts/ck_run_v8.py run "$MODEL_DIR/muse.gguf" --run "$bundle" \
+  --context-len 512 --prefill-chunk-len 256 --logits-layout last --generate-only
+make ck-host-v8
+CK_NUM_THREADS=12 sh tests/test_muse_native_v8.sh "$bundle"</code></pre>
+<p>The test uses curl and jq. It checks nine greedy decisions for a 32-token input
+and requires exactly <code>Paris</code> from ordinary chat. Both child programs
+run with Python off PATH. The timing program accepts IDs. For text, the C server
+uses the bundle's chat formatter, tokenizer, sampler and recipient filter.</p>
+<pre class="muse-command"><code>export CK_NUM_THREADS=12 CK_NATIVE_REQUIRE_TOOLS=1
+export CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE=1 CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE=1
+export CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL=1
+build/ck-host-v8 --server "$bundle" --port 19479</code></pre>
+<p>Send model <code>local</code> to <code>/v1/chat/completions</code>.
+The server requires the generated serving adapter here to filter recipient channels.
+Streams are buffered until the visible answer is known. The x8 settings reuse packed
+weights on the Intel test host. Default packing exhausted available memory on a
+shared 61 GiB system. Check memory headroom before loading the model.</p>
+<p>The GGUF map selects <code>gated_gqa_gguf</code>. Each group contains three sliding
+RoPE layers and one global layer without RoPE. The circuit composes mapped gate
+projections, Q/K normalization, attention, residual normalization, SwiGLU and logits.
+The short single-turn test leaves sliding-window rollover, other quants, tool use
+and long-context performance open.</p>
+<p>Run <code>python -m unittest tests.test_v8_kernel_call_abi tests.test_kernel_representation</code>
+to audit registration after adding a provider. Every public function under
+<code>src/kernels</code> needs a direct map. Multiple maps can share one function.
+The check compares map IDs, implementation sources, generated entries, operation
+counts and compiler-loaded call interfaces. It derives totals from the checkout.</p>
+<h3>Direct GGUF diagnostic</h3>
 <p>The experimental CPU runner maps the <a href="https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF">Unsloth UD-Q4_K_XL GGUF</a>
 directly and uses the <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B">Meta tokenizer</a>.
 It supports single-turn text chat and raw completion with greedy decoding.
@@ -1170,6 +1203,20 @@ taskset -c 16-31 &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &g
 CK_NUM_THREADS=16 taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --reference &quot;$out/reference.txt&quot;
 </code></pre>
+<h3 id="timed-decoder">Native timing for generated text models</h3>
+<p>For an existing v8 text bundle with last-token logits, link its model library directly.
+Set <code>bundle</code> to the absolute bundle directory. Supply whitespace-separated
+decimal prompt IDs, including any chat template and beginning-of-sequence tokens.</p>
+<pre class="muse-command"><code>cc -std=c11 -O2 -Iinclude benchmarks/timed_decoder_v8.c version/v8/src/ck_sampler_v8.c \
+  "$bundle/libmodel.so" -Wl,-rpath,"$bundle" -lm -o timed-decoder
+./timed-decoder "$bundle/weights.bump" 256 9 response.txt &lt; prompt.ids
+sh tests/test_timed_decoder_v8.sh</code></pre>
+<p>This C-only diagnostic uses 256-token chunks and a nine-token limit in the example.
+Use a chunk size supported by the model. It reports each model call in seconds and
+each greedy token ID as tab-separated fields. The first token comes from prefill.
+Stops and the final token require no extra decode call. Optional text output requires
+a new path. The clock excludes sampling and output. This requires a generated
+text bundle. Direct Muse GGUF loading still uses the Python benchmark.</p>
 <h3 id="long-q4">Chunked Q4_K replay</h3>
 <p>Experimental <code>--match-q4</code> accepts Q4_K matrices and up to 11,008
 positions including decode. Keep 256-token prompt chunks and one final tail.
@@ -1400,8 +1447,11 @@ See <code>docs/notes/artifacts/muse15_iq_ryzen_2026-12-27.json</code> for all
 post-change runs, the baseline, file hashes and individual timings.</p>
 <p>The performance planner accounts for weight blocks, Q8_K or FP32 activation storage,
 and FP32 output. This benchmark includes activation packing in each timed call.
-It checks 40 low-bit panels across Muse, Gemma3, Qwen3 and Llama3 against independent
-one-row calls. The 32 by 4 tile is a candidate on AVX-512 VNNI machines.
+It checks 100 synthetic panels against single-row calls at Muse, Gemma3, Qwen3,
+Llama3 and Nemotron Nano 9B attention output projection widths. IQ2 and IQ3 include
+31, 32 and 33 rows to exercise tile boundaries. This checks batching consistency.
+Full-model reference accuracy requires separate replay. Regenerate both reports
+with the same panel suite before comparing latency. The 32 by 4 tile is a candidate on AVX-512 VNNI machines.
 Capture the first report before rebuilding. The comparison fails if the outputs
 change or a panel's median latency increases by more than 15%.</p>
 <pre class="muse-command"><code>CK_NUM_THREADS=1 taskset -c 20 make performance-plan-lowbit PLAN_ARGS="--iters 15 --out build/before.json"

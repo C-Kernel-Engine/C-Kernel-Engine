@@ -1,5 +1,13 @@
 var NAVTREEINDEX31 =
 {
+"structck__diffusion__cache__plane.html#aa2b6e82f9c639ecbe9a8458ff90dd950":[1,0,31,1],
+"structck__diffusion__clean__entry.html":[1,0,32],
+"structck__diffusion__clean__entry.html#ad8c3ba45ab5513629425d497b38a9cbf":[1,0,32,1],
+"structck__diffusion__clean__entry.html#adcb7e03ac32c866ad38d84915f26238d":[1,0,32,0],
+"structck__diffusion__clean__entry.html#add80cdf2bd525f4ba1e85eed6e16e948":[1,0,32,3],
+"structck__diffusion__clean__entry.html#aeb2ea1051ad0deb7cfcf66a8d1371ffd":[1,0,32,2],
+"structck__diffusion__schedule__request.html":[1,0,33],
+"structck__diffusion__schedule__request.html#a026d656c6f4921b4260425cb0354d785":[1,0,33,7],
 "structck__diffusion__schedule__request.html#a2b4cba15a071ed0fb78e1810a87bd8cd":[1,0,33,11],
 "structck__diffusion__schedule__request.html#a485036d0dc12cbe4de5bfe9dabf2036c":[1,0,33,14],
 "structck__diffusion__schedule__request.html#a5a360e3e9bd99f122cbe50c8d0693b00":[1,0,33,1],
@@ -155,10 +163,10 @@ var NAVTREEINDEX31 =
 "structck__threadpool__profile__t.html#a4176b2cc910fa5598fb925c423f2c3b1":[1,0,45,0],
 "structck__threadpool__profile__t.html#abe00d835b6f0d89c4d809d32921c4f7b":[1,0,45,2],
 "structck__threadpool__profile__t.html#ad41c003f93d8a0942620e09d199b185b":[1,0,45,3],
-"structggml__init__params.html":[1,0,112],
-"structggml__init__params.html#a5b4bf877ba8af2df9bb60e82d7c1cf01":[1,0,112,2],
-"structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,112,1],
-"structggml__init__params.html#abe8bc32cccaebad17a238bd3055eac68":[1,0,112,0],
+"structggml__init__params.html":[1,0,113],
+"structggml__init__params.html#a5b4bf877ba8af2df9bb60e82d7c1cf01":[1,0,113,2],
+"structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b":[1,0,113,1],
+"structggml__init__params.html#abe8bc32cccaebad17a238bd3055eac68":[1,0,113,0],
 "swiglu__kernels_8c.html":[2,0,1,1,242],
 "swiglu__kernels_8c.html#a0bb7e831dcfc9a3c707104b1de07a9b1":[2,0,1,1,242,3],
 "swiglu__kernels_8c.html#a0bf1546bf3001e047de6a2e40461fdc2":[2,0,1,1,242,1],
@@ -241,13 +249,5 @@ var NAVTREEINDEX31 =
 "system__topology_8h.html#abc3893de9bbd40dc5a7191b3dedcf446a86e1aa77256345474354d36dade4c2cc":[2,0,0,94,23,0],
 "system__topology_8h.html#abc3893de9bbd40dc5a7191b3dedcf446aa27b104e8216e409c0e049077a3259ba":[2,0,0,94,23,2],
 "system__topology_8h.html#abc3893de9bbd40dc5a7191b3dedcf446ab4c62d868d6055729709c1e2b51bf688":[2,0,0,94,23,4],
-"system__topology_8h.html#ac739fbe17c86f1c7e9da9c6ad2a8b176":[2,0,0,94,35],
-"system__topology_8h.html#adaa69e0d4a8c8c3b9e50adcd45db083b":[2,0,0,94,44],
-"system__topology_8h.html#ae2a6ad58442a4e6de7cdfa4aeea1ec02":[2,0,0,94,45],
-"system__topology_8h.html#ae541edad293faa847014c35c8e6411a5":[2,0,0,94,33],
-"system__topology_8h.html#aeb96e2b430111e055cfe76293dbf2258":[2,0,0,94,20],
-"system__topology_8h.html#af347a49445c57e42f3d5edba2039591e":[2,0,0,94,26],
-"system__topology_8h.html#afbc559e029cc2c0fddd0a1dac9b1be20":[2,0,0,94,37],
-"system__topology_8h.html#afd3ae767003bf9070768199caa3f7ee1":[2,0,0,94,31],
-"system__topology_8h_source.html":[2,0,0,94]
+"system__topology_8h.html#ac739fbe17c86f1c7e9da9c6ad2a8b176":[2,0,0,94,35]
 };

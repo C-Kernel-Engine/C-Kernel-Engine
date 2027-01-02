@@ -1,5 +1,7 @@
 var NAVTREEINDEX27 =
 {
+"structCKLayerForwardParams.html#add2c7b423bea0a7261e1fbdc2820d3d6":[1,0,68,3],
+"structCKLayerForwardParams.html#ae1e3ff68d1bc957125df225fec96dcc2":[1,0,68,8],
 "structCKLayerForwardParams.html#af592e985b232ee6a07522504bff59ff8":[1,0,68,4],
 "structCKLayerForwardParamsQ4K.html":[1,0,69],
 "structCKLayerForwardParamsQ4K.html#a002187e74b3fa26e39bd17a965c72f8b":[1,0,69,12],
@@ -247,7 +249,5 @@ var NAVTREEINDEX27 =
 "structCKMetricsContext.html#ac8c5ff0262220f241dfe28523e72cd42":[1,0,80,12],
 "structCKMetricsContext.html#ad73dc6efeb6c25c0bf023f8eadd1a5b2":[1,0,80,7],
 "structCKMetricsContext.html#ad9d4b9a8a8efb65df155cae72eb479d1":[1,0,80,10],
-"structCKMetricsContext.html#af12a798c2203700eae491e439a50315a":[1,0,80,2],
-"structCKModel.html":[1,0,81],
-"structCKModel.html#a04a3c244c47624526756feab33715e83":[1,0,81,18]
+"structCKMetricsContext.html#af12a798c2203700eae491e439a50315a":[1,0,80,2]
 };

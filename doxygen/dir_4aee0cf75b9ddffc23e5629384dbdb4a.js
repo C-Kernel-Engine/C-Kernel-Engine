@@ -11,5 +11,6 @@ var dir_4aee0cf75b9ddffc23e5629384dbdb4a =
     [ "tokenizer.c", "tokenizer_8c.html", "tokenizer_8c" ],
     [ "tokenizer_spm.c", "tokenizer__spm_8c.html", "tokenizer__spm_8c" ],
     [ "true_bpe.c", "true__bpe_8c.html", "true__bpe_8c" ],
-    [ "utf8.c", "utf8_8c.html", "utf8_8c" ]
+    [ "utf8.c", "utf8_8c.html", "utf8_8c" ],
+    [ "wordpiece.c", "wordpiece_8c.html", "wordpiece_8c" ]
 ];

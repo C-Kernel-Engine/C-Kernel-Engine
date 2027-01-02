@@ -158,15 +158,18 @@ $(function(){initNavTree('audio__upsample__linear__checked_8c_source.html','',''
 <div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span>            <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a> = <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> + 1 &lt; frames ? <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> + 1 : <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>;</div>
 <div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span>            <span class="keywordtype">float</span> weight = (float)(position - (<span class="keywordtype">double</span>)<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>);</div>
 <div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c) {</div>
-<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>                <span class="keywordtype">float</span> value = (1.0f - weight) * input[<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> * channels + c]</div>
-<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>                    + weight * input[<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a> * channels + c];</div>
-<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>                <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>                <span class="keywordflow">if</span> (pass) output[row * channels + c] = value;</div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>            }</div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>        }</div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>    }</div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>}</div>
+<div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>                <span class="comment">/* Both products must round before the sum, including when the</span></div>
+<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span><span class="comment">                 * enclosing library allows floating-point contraction. */</span></div>
+<div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>                <span class="keyword">volatile</span> <span class="keywordtype">float</span> a = (1.0f - weight) * input[<a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> * channels + c];</div>
+<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span>                <span class="keyword">volatile</span> <span class="keywordtype">float</span> b = weight * input[<a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a> * channels + c];</div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>                <span class="keywordtype">float</span> value = a + b;</div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>                <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>                <span class="keywordflow">if</span> (pass) output[row * channels + c] = value;</div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>            }</div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>        }</div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>    }</div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>}</div>
 </div>
 <div class="ttc" id="aaudio__upsample__linear__checked_8c_html_a07901bf79b07081542541af55c75a923"><div class="ttname"><a href="audio__upsample__linear__checked_8c.html#a07901bf79b07081542541af55c75a923">audio_upsample_linear_frames_f32_checked</a></div><div class="ttdeci">int audio_upsample_linear_frames_f32_checked(const float *input, size_t input_elements, float *output, size_t output_elements, size_t frames, size_t channels, size_t factor)</div><div class="ttdef"><b>Definition</b> <a href="#l00006">audio_upsample_linear_checked.c:6</a></div></div>
 <div class="ttc" id="achecked__float__buffer_8h_html"><div class="ttname"><a href="checked__float__buffer_8h.html">checked_float_buffer.h</a></div></div>

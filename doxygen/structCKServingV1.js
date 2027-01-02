@@ -7,5 +7,6 @@ var structCKServingV1 =
     [ "render", "structCKServingV1.html#af53d53089cd302cd5ca5cfcc973ee97a", null ],
     [ "size", "structCKServingV1.html#a9379f6c84edaa883d713c363f6170325", null ],
     [ "stop_after", "structCKServingV1.html#a4db410a073b01dc4c214062f36108cc6", null ],
-    [ "version", "structCKServingV1.html#a24b0e85f28d9d50ce622faec26b69314", null ]
+    [ "version", "structCKServingV1.html#a24b0e85f28d9d50ce622faec26b69314", null ],
+    [ "visible_text", "structCKServingV1.html#ad3be0772bb52f36fc2d0f8b94f1c684a", null ]
 ];
