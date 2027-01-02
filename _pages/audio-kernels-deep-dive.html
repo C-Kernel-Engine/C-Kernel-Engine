@@ -1,7 +1,7 @@
 <!-- TITLE: Audio Kernels Deep Dive -->
 <!-- NAV: kernels -->
 
-<h1>Audio Kernels Deep Dive: From WAV to Encoder Tokens, Kernel by Kernel</h1>
+<h1>Audio kernels from compressed speech to text</h1>
 
 <div class="alert alert-info">
     <div class="alert-icon">
@@ -10,7 +10,7 @@
     <div>
         <strong>Kernel Source</strong><br>
         <code>src/kernels/audio_kernels.c</code> and <code>include/ckernel_audio.h</code> &mdash; numerically explicit
-        FP32 reference kernels. Every stage below is a named C function with a PyTorch oracle, not hidden preprocessing.
+        FP32 reference kernels. The codec operations in <code>src/kernels/audio_codec.c</code> have separate numerical references.
         Pipeline overview: <a href="concepts.html#audio-frontend">Concepts &mdash; Audio Frontend</a>;
         operator commands: <a href="v8-runbook.html">v8 Runbook</a>; evidence: <a href="v8-whisper-tiny.html">Whisper Tiny End-to-End</a>.
     </div>
@@ -27,6 +27,7 @@ the math, the way the C actually computes it, the memory layout, and the evidenc
 </div>
 
 <h2>Table of Contents</h2>
+<p><a href="#recording-to-text">Recording to text</a> &middot; <a href="#granule">MP3 synthesis</a> &middot; <a href="#codec-kernels">Ten codec kernels</a> &middot; <a href="#asr-evidence">Worker evidence</a></p>
 <ul>
     <li><a href="#k1-wav">1. WAV Decode &mdash; <code>audio_wav_decode_memory_pcm16_mono_f32</code></a></li>
     <li><a href="#k2-resample">2. Resample &mdash; <code>audio_resample_linear_f32</code> / <code>audio_resample_windowed_sinc_f32</code></a></li>
@@ -51,6 +52,91 @@ the math, the way the C actually computes it, the memory layout, and the evidenc
      KERNEL 1: WAV DECODE
      =================================================================== -->
 
+<section id="recording-to-text">
+<h2>From a recording to a transcript</h2>
+<p>Start with the word <em>portrait</em> in the test recording. An MP3 file stores coded spectral coefficients.
+A WAV file might carry signed samples or compact telephone codes. All three can describe the same speech.
+Once the worker has a mono waveform at the requested rate, the model frontend can treat them alike.
+The codec recovers samples. The acoustic encoder turns windows of samples into vectors. The decoder
+uses those vectors and its previous state to select vocabulary IDs. Only the last step gives us words.</p>
+
+<div class="img-container svg-viewer" data-title="From recorded speech to a transcript">
+<img style="width:100%;height:auto" src="assets/asr-signal-path-v8.svg" alt="MP3 synthesis, G.711 expansion and PCM reading converge on mono samples. A windowed spectrum feeds mel filters, an encoder and a text decoder.">
+</div>
+<p>The plots use <code>version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav</code>.
+Each vertical stroke in the waveform is the largest absolute sample in a short interval.
+The spectrum shows the peak power in each of 32 frequency bands for the highest-energy 25 ms frame.
+Its 512-point FFT illustrates one frontend geometry. <a href="#k4-stft">Whisper uses a different size</a>.</p>
+
+<h3 id="codec-composition">What the compiler can reuse</h3>
+<p>A kernel map gives a mathematical operation a callable interface. For instance,
+<code>audio_mid_side_f32</code> reads two equally sized arrays and writes two arrays.
+The function has no knowledge of MP3 frames, microphones, language or HTTP.
+A circuit can use the same orthogonal transform wherever the layout, scaling and numerical contract agree.
+The kernel map declares the function, ports, dimensions and available arithmetic.
+The input adapter selects the operations it needs. At build time the compiler resolves the providers,
+writes C bindings and records the selected functions and map digests in the manifest.</p>
+<p>The shared C reader in <code>version/v8/src/ck_mp3_v8.c</code> still understands byte framing, side information,
+the bit reservoir, Huffman codes and block order. It invokes the selected numerical operations.
+A map does not prove that the reader called them in the right order. The generated graph test
+and the independent recording comparison check different parts of that claim.</p>
+
+<h3 id="granule">Follow one Layer III granule</h3>
+<p>One granule carries 576 frequency lines per channel. The count survives several layout changes.
+Consider a long block. Each subband contributes 18 values. An inverse transform produces 36 windowed
+values. Add the first 18 to the previous tail and save the second 18 for the next granule.
+This overlap explains why starting a decoder at an arbitrary byte position can change the sound.</p>
+<div class="img-container svg-viewer" data-title="Layer III hybrid synthesis and sample counts">
+<img style="width:100%;height:auto" src="assets/asr-granule-v8.svg" alt="32 subbands of 18 lines become 18 time slots of 32 bands. Each time slot yields 32 samples through the synthesis filterbank.">
+</div>
+<p>Short blocks use three six-line projections and overlap their twelve-value segments.
+After the hybrid step the synthesis stage visits 18 time slots. Each slot supplies 32 bands,
+which project into 64 new history values. Windowing the history produces 32 PCM samples per slot.
+At 48 kHz the resulting 576 samples cover 12 ms. The same duration at 16 kHz spans 192 samples.
+A resampler needs neighboring samples across these boundaries to preserve continuity.</p>
+
+<h3 id="codec-kernels">Ten new C kernels and two existing operations</h3>
+<p>The names below match <code>src/kernels/audio_codec.c</code> and the JSON files in
+<code>version/v8/kernel_maps/</code>. The MP3 contract reuses the existing
+<code>audio_filterbank_project</code> and <code>audio_overlap_add</code> operations.
+Two contracts together cover the ten new kernels. Each input takes the relevant subset.</p>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Kernel</th><th>Calculation</th><th>What to check at the boundary</th></tr></thead>
+<tbody>
+<tr><td><code>audio_power_four_thirds_f32</code></td><td>Recover a signed coefficient as <em>q</em> × ∛|<em>q</em>| × 2<sup>shift/4</sup>. For <em>q</em> = −8 and shift = 4, the result is −32.</td><td>One shift per coefficient. Zero stays zero. Reject nonfinite or out-of-range output.</td></tr>
+<tr><td><code>audio_mid_side_f32</code></td><td>Recover left and right as (M + S)/√2 and (M − S)/√2.</td><td>Use only when the frame declares mid/side coding. The normalization preserves total energy.</td></tr>
+<tr><td><code>audio_alias_butterfly_f32</code></td><td>Rotate eight pairs of coefficients across each adjacent long-band boundary.</td><td>Operate on complete 18-line bands. The block type determines which boundaries participate.</td></tr>
+<tr><td><code>audio_hybrid_basis_f32</code></td><td>Construct windowed cosine bases for the four block types and a 64 × 32 synthesis matrix.</td><td>Prepare the tables once per decoder initialization. A long block has 36 × 18 basis values.</td></tr>
+<tr><td><code>audio_frequency_invert_f32</code></td><td>Transpose band-major data into time slots and reverse the sign where both indices are odd.</td><td>The destination has 18 rows of 32 values. A correct count alone cannot detect wrong strides.</td></tr>
+<tr><td><code>audio_polyphase_window_f32</code></td><td>Accumulate 16 weighted history values per output in double precision, then divide by 65,536.</td><td>Supply 1,024 history values and 512 integer coefficients for 32 outputs. Each channel owns its history.</td></tr>
+<tr><td><code>audio_alaw_decode_f32</code></td><td>Undo the alternating bit pattern and expand the sign, segment and mantissa of a G.711 A-law byte.</td><td>One normalized float per byte. Code 0xd5 represents +8/32,768.</td></tr>
+<tr><td><code>audio_mulaw_decode_f32</code></td><td>Complement the μ-law byte, expand its segment and subtract the bias of 132.</td><td>Code 0xff represents zero. The WAV encoding tag chooses the expansion law.</td></tr>
+<tr><td><code>audio_stereo_mean_f32</code></td><td>Compute (L + R)/2 after channel reconstruction.</td><td>Equal channels preserve amplitude. Opposite channels cancel. This differs from decoding mid/side coefficients.</td></tr>
+<tr><td><code>audio_pcm16le_encode_f32</code></td><td>Scale by 32,768, round to the nearest integer with halfway cases away from zero, saturate and write little-endian bytes.</td><td>Reserve two bytes per sample. −1 maps to −32,768 and +1 to 32,767. Reject NaN and infinity.</td></tr>
+</tbody></table></div>
+
+<h3 id="asr-interfaces">Where the models diverge</h3>
+<p>After converting the sample rate, a frontend applies its own framing, padding, spectral and normalization rules.
+A 10 ms hop at 16 kHz advances 160 samples. A 25 ms window covers 400 samples, so consecutive windows share 240 samples.
+Changing the last-frame policy can move a token even when the entire waveform is identical.
+The <a href="#k14-logmel-contracts">log-mel comparison</a> shows why the circuit owns those details.</p>
+<ul>
+<li><strong>Whisper</strong> runs an encoder and a decoder with a timestamp policy. A row in its encoder matrix is an acoustic embedding. A text token is a later decoder decision.</li>
+<li><strong>TinyASR Zipformer</strong> keeps state across windows. On ARM64, a single-precision angle moved one emission from frame 90 to 91. Computing the arctangent in double precision and rounding back to FP32 restored the published frame trace and INT8 encoder hashes. See <a href="tinyasr-replay.html">stream replay</a>.</li>
+<li><strong>Parakeet TDT</strong> predicts both a symbol and how far to advance in acoustic time. <strong>Cohere Transcribe 1</strong> uses separate encoder and cross-attention decoder components. <strong>Cohere Transcribe 2</strong> binds a prompt and cached decoder at build time.</li>
+<li><strong>Nemotron Streaming 0.6B</strong> uses a generated schedule for bounded recordings. Preemphasis runs before padding so a nonzero last sample cannot inject an impulse. The worker masks the final centered row, carries convolution and attention history between chunks and resets state for each request. The joint circuit calls <code>audio_argmax_last_row_checked_f32</code> to select a token. The shared C loop uses that decision to advance time on a blank or update the predictor on a symbol. Python remains available for diagnostic comparisons. See the <a href="v8-nemotron-streaming-asr.html">generated component evidence</a>.</li>
+</ul>
+
+<h3 id="asr-evidence">What a passing test establishes</h3>
+<ol>
+<li><code>tests/test_v8_audio_codec.py</code> builds a checked graph from <code>g711_pcm16.json</code> and <code>mp3_pcm16.json</code>, compiles the call sequence and compares intermediate arrays to independent formulas. It exercises the individual transformations on synthetic buffers.</li>
+<li><code>tests/test_v8_audio_filterbank.py</code> compares decoded speech with FFmpeg on a provisioned test host. Inspect the waveform before attributing a transcription difference to the model.</li>
+<li><code>tests/test_v8_portable_asr.py</code> uses padded queries that choose opposite keys. Reading padding as a second query gives the wrong answer. The test also rejects a workspace one byte too small.</li>
+<li><code>tests/test_v8_compiled_worker.py</code> checks relocated HTTP, CLI and REPL execution. On the Cohere 2 Nano and Full fixtures, WAV, G.711 and MP3 passed on P3 scalar and AVX2, Ryzen AVX-512 BF16 and DGX ARM64. These are interface checks with speech samples. Corpus word error rate and intermediate tensor parity need their own reference data.</li>
+</ol>
+<p><a href="serving.html#asr-targets">Build and inspect a native ASR worker</a> or continue with the individual Whisper kernels below.</p>
+</section>
 <h2 id="k1-wav">1. WAV Decode: Bytes With a Contract, Not a Library Call</h2>
 
 <p>Most pipelines hand WAV parsing to a media library. CK walks the RIFF container by hand because the frontend's

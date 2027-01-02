@@ -85,7 +85,6 @@ var annotated_dup =
     [ "CKModelBatchDecodeRowV8", "structCKModelBatchDecodeRowV8.html", "structCKModelBatchDecodeRowV8" ],
     [ "CKModelConfig", "structCKModelConfig.html", "structCKModelConfig" ],
     [ "CKModelRuntimeDescriptorV8", "structCKModelRuntimeDescriptorV8.html", "structCKModelRuntimeDescriptorV8" ],
-    [ "CKMp3OpsV8", "structCKMp3OpsV8.html", "structCKMp3OpsV8" ],
     [ "CKPlanBinding", "structCKPlanBinding.html", "structCKPlanBinding" ],
     [ "CKPlanStep", "structCKPlanStep.html", "structCKPlanStep" ],
     [ "CKPlanStepV2", "structCKPlanStepV2.html", "structCKPlanStepV2" ],

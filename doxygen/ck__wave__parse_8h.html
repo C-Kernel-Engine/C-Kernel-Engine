@@ -134,13 +134,13 @@ $(function(){initNavTree('ck__wave__parse_8h.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a094d9521020891ecdf2a06901603dfc1" id="r_a094d9521020891ecdf2a06901603dfc1"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a094d9521020891ecdf2a06901603dfc1">ck_wave_parse</a> (const uint8_t *bytes, size_t byte_count, <a class="el" href="structCKAudioWavInfo.html">CKAudioWavInfo</a> *info, int allow_g711)</td></tr>
+<tr class="memitem:afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2" id="r_afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2">ck_wave_parse</a> (const uint8_t *bytes, size_t byte_count, <a class="el" href="structCKAudioWavInfo.html">CKAudioWavInfo</a> *result, int allow_g711)</td></tr>
 <tr class="memitem:ae3773d3874a65816d7fbdf80ce66ca0d" id="r_ae3773d3874a65816d7fbdf80ce66ca0d"><td class="memItemLeft" align="right" valign="top">static uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a> (const uint8_t *p)</td></tr>
 <tr class="memitem:a6d1ab0220340ee967e0dec599cd3d24d" id="r_a6d1ab0220340ee967e0dec599cd3d24d"><td class="memItemLeft" align="right" valign="top">static uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a> (const uint8_t *p)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="a094d9521020891ecdf2a06901603dfc1" name="a094d9521020891ecdf2a06901603dfc1"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a094d9521020891ecdf2a06901603dfc1">&#9670;&#160;</a></span>ck_wave_parse()</h2>
+<a id="afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2" name="afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2">&#9670;&#160;</a></span>ck_wave_parse()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -161,7 +161,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="structCKAudioWavInfo.html">CKAudioWavInfo</a> *</td>          <td class="paramname"><span class="paramname"><em>info</em></span>, </td>
+          <td class="paramtype"><a class="el" href="structCKAudioWavInfo.html">CKAudioWavInfo</a> *</td>          <td class="paramname"><span class="paramname"><em>result</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -178,64 +178,78 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ck__wave__parse_8h_source.html#l00019">19</a> of file <a class="el" href="ck__wave__parse_8h_source.html">ck_wave_parse.h</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   23</span>{</div>
-<div class="line"><span class="lineno">   24</span>    <span class="keywordflow">if</span> (bytes == NULL || info == NULL) {</div>
+<div class="line"><span class="lineno">   24</span>    <span class="keywordflow">if</span> (bytes == NULL || result == NULL) {</div>
 <div class="line"><span class="lineno">   25</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   26</span>    }</div>
 <div class="line"><span class="lineno">   27</span>    <span class="keywordflow">if</span> (byte_count &lt; 12 || memcmp(bytes, <span class="stringliteral">&quot;RIFF&quot;</span>, 4) != 0 ||</div>
 <div class="line"><span class="lineno">   28</span>        memcmp(bytes + 8, <span class="stringliteral">&quot;WAVE&quot;</span>, 4) != 0) {</div>
 <div class="line"><span class="lineno">   29</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   30</span>    }</div>
-<div class="line"><span class="lineno">   31</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> riff_end = (size_t)<a class="code hl_function" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a>(bytes + 4) + 8u;</div>
-<div class="line"><span class="lineno">   32</span>    <span class="keywordflow">if</span> (riff_end &lt; 12 || riff_end &gt; byte_count) {</div>
+<div class="line"><span class="lineno">   31</span>    <span class="keyword">const</span> uint32_t riff_bytes = <a class="code hl_function" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a>(bytes + 4);</div>
+<div class="line"><span class="lineno">   32</span>    <span class="keywordflow">if</span> (riff_bytes &lt; 4 || riff_bytes &gt; byte_count - 8u) {</div>
 <div class="line"><span class="lineno">   33</span>        <span class="keywordflow">return</span> -3;</div>
 <div class="line"><span class="lineno">   34</span>    }</div>
-<div class="line"><span class="lineno">   35</span>    memset(info, 0, <span class="keyword">sizeof</span>(*info));</div>
-<div class="line"><span class="lineno">   36</span>    <span class="keywordtype">int</span> found_format = 0;</div>
-<div class="line"><span class="lineno">   37</span>    <span class="keywordtype">int</span> found_data = 0;</div>
-<div class="line"><span class="lineno">   38</span>    <span class="keywordtype">size_t</span> offset = 12;</div>
-<div class="line"><span class="lineno">   39</span>    <span class="keywordflow">while</span> (offset + 8 &lt;= riff_end) {</div>
-<div class="line"><span class="lineno">   40</span>        <span class="keyword">const</span> uint8_t *chunk = bytes + offset;</div>
-<div class="line"><span class="lineno">   41</span>        <span class="keyword">const</span> uint32_t chunk_bytes = <a class="code hl_function" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a>(chunk + 4);</div>
-<div class="line"><span class="lineno">   42</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> payload = offset + 8;</div>
-<div class="line"><span class="lineno">   43</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)chunk_bytes &gt; riff_end - payload) {</div>
-<div class="line"><span class="lineno">   44</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   45</span>        }</div>
-<div class="line"><span class="lineno">   46</span>        <span class="keywordflow">if</span> (!found_format &amp;&amp; memcmp(chunk, <span class="stringliteral">&quot;fmt &quot;</span>, 4) == 0) {</div>
-<div class="line"><span class="lineno">   47</span>            <span class="keywordflow">if</span> (chunk_bytes &lt; 16) {</div>
-<div class="line"><span class="lineno">   48</span>                <span class="keywordflow">return</span> -4;</div>
-<div class="line"><span class="lineno">   49</span>            }</div>
-<div class="line"><span class="lineno">   50</span>            info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> = (int)<a class="code hl_function" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a>(bytes + payload);</div>
-<div class="line"><span class="lineno">   51</span>            info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">channels</a> = (int)<a class="code hl_function" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a>(bytes + payload + 2);</div>
-<div class="line"><span class="lineno">   52</span>            info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd">sample_rate</a> = (int)<a class="code hl_function" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a>(bytes + payload + 4);</div>
-<div class="line"><span class="lineno">   53</span>            info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9">bits_per_sample</a> = (int)<a class="code hl_function" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a>(bytes + payload + 14);</div>
-<div class="line"><span class="lineno">   54</span>            found_format = 1;</div>
-<div class="line"><span class="lineno">   55</span>        } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (!found_data &amp;&amp; memcmp(chunk, <span class="stringliteral">&quot;data&quot;</span>, 4) == 0) {</div>
-<div class="line"><span class="lineno">   56</span>            info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a7f03c9c155c83eadf60a4bf620d62ebd">data_offset</a> = payload;</div>
-<div class="line"><span class="lineno">   57</span>            info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> = chunk_bytes;</div>
-<div class="line"><span class="lineno">   58</span>            found_data = 1;</div>
-<div class="line"><span class="lineno">   59</span>        }</div>
-<div class="line"><span class="lineno">   60</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> padded = (size_t)chunk_bytes + ((<span class="keywordtype">size_t</span>)chunk_bytes &amp; 1u);</div>
-<div class="line"><span class="lineno">   61</span>        <span class="keywordflow">if</span> (padded &gt; SIZE_MAX - payload) {</div>
-<div class="line"><span class="lineno">   62</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">   63</span>        }</div>
-<div class="line"><span class="lineno">   64</span>        offset = payload + padded;</div>
-<div class="line"><span class="lineno">   65</span>    }</div>
-<div class="line"><span class="lineno">   66</span>    <span class="keywordtype">int</span> g711 = allow_g711 &amp;&amp; (info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> == 6 || info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> == 7);</div>
-<div class="line"><span class="lineno">   67</span>    <span class="keywordflow">if</span> (!found_format || !found_data || (!g711 &amp;&amp; info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> != 1) ||</div>
-<div class="line"><span class="lineno">   68</span>        info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">channels</a> &lt;= 0 || info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd">sample_rate</a> &lt;= 0 ||</div>
-<div class="line"><span class="lineno">   69</span>        info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9">bits_per_sample</a> != (g711 ? 8 : 16)) {</div>
-<div class="line"><span class="lineno">   70</span>        <span class="keywordflow">return</span> -5;</div>
-<div class="line"><span class="lineno">   71</span>    }</div>
-<div class="line"><span class="lineno">   72</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes_per_frame = (size_t)info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">channels</a> * (g711 ? 1u : 2u);</div>
-<div class="line"><span class="lineno">   73</span>    <span class="keywordflow">if</span> (bytes_per_frame == 0 || info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> % bytes_per_frame != 0 ||</div>
-<div class="line"><span class="lineno">   74</span>        info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> / bytes_per_frame &gt; (<span class="keywordtype">size_t</span>)INT_MAX) {</div>
-<div class="line"><span class="lineno">   75</span>        <span class="keywordflow">return</span> -6;</div>
-<div class="line"><span class="lineno">   76</span>    }</div>
-<div class="line"><span class="lineno">   77</span>    info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90">frames</a> = (int)(info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> / bytes_per_frame);</div>
-<div class="line"><span class="lineno">   78</span>    <span class="keywordflow">return</span> info-&gt;<a class="code hl_variable" href="structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90">frames</a> &gt; 0 ? 0 : -6;</div>
-<div class="line"><span class="lineno">   79</span>}</div>
+<div class="line"><span class="lineno">   35</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> riff_end = (size_t)riff_bytes + 8u;</div>
+<div class="line"><span class="lineno">   36</span>    <span class="comment">/* Publish metadata only after validating the entire declared RIFF body. */</span></div>
+<div class="line"><span class="lineno">   37</span>    <a class="code hl_struct" href="structCKAudioWavInfo.html">CKAudioWavInfo</a> parsed = {0};</div>
+<div class="line"><span class="lineno">   38</span>    <span class="keywordtype">int</span> found_format = 0;</div>
+<div class="line"><span class="lineno">   39</span>    <span class="keywordtype">int</span> found_data = 0;</div>
+<div class="line"><span class="lineno">   40</span>    <span class="keywordtype">size_t</span> offset = 12;</div>
+<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">while</span> (offset &lt; riff_end) {</div>
+<div class="line"><span class="lineno">   42</span>        <span class="keywordflow">if</span> (riff_end - offset &lt; 8) {</div>
+<div class="line"><span class="lineno">   43</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">   44</span>        }</div>
+<div class="line"><span class="lineno">   45</span>        <span class="keyword">const</span> uint8_t *chunk = bytes + offset;</div>
+<div class="line"><span class="lineno">   46</span>        <span class="keyword">const</span> uint32_t chunk_bytes = <a class="code hl_function" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a>(chunk + 4);</div>
+<div class="line"><span class="lineno">   47</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> payload = offset + 8;</div>
+<div class="line"><span class="lineno">   48</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)chunk_bytes &gt; riff_end - payload) {</div>
+<div class="line"><span class="lineno">   49</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">   50</span>        }</div>
+<div class="line"><span class="lineno">   51</span>        <span class="keywordflow">if</span> (memcmp(chunk, <span class="stringliteral">&quot;fmt &quot;</span>, 4) == 0) {</div>
+<div class="line"><span class="lineno">   52</span>            <span class="keywordflow">if</span> (found_format || chunk_bytes &lt; 16) {</div>
+<div class="line"><span class="lineno">   53</span>                <span class="keywordflow">return</span> -4;</div>
+<div class="line"><span class="lineno">   54</span>            }</div>
+<div class="line"><span class="lineno">   55</span>            parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> = (int)<a class="code hl_function" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a>(bytes + payload);</div>
+<div class="line"><span class="lineno">   56</span>            parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">channels</a> = (int)<a class="code hl_function" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a>(bytes + payload + 2);</div>
+<div class="line"><span class="lineno">   57</span>            <span class="keyword">const</span> uint32_t sample_rate = <a class="code hl_function" href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a>(bytes + payload + 4);</div>
+<div class="line"><span class="lineno">   58</span>            <span class="keywordflow">if</span> (sample_rate &gt; INT_MAX) {</div>
+<div class="line"><span class="lineno">   59</span>                <span class="keywordflow">return</span> -5;</div>
+<div class="line"><span class="lineno">   60</span>            }</div>
+<div class="line"><span class="lineno">   61</span>            parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd">sample_rate</a> = (int)sample_rate;</div>
+<div class="line"><span class="lineno">   62</span>            parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9">bits_per_sample</a> = (int)<a class="code hl_function" href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a>(bytes + payload + 14);</div>
+<div class="line"><span class="lineno">   63</span>            found_format = 1;</div>
+<div class="line"><span class="lineno">   64</span>        } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (memcmp(chunk, <span class="stringliteral">&quot;data&quot;</span>, 4) == 0) {</div>
+<div class="line"><span class="lineno">   65</span>            <span class="keywordflow">if</span> (found_data) {</div>
+<div class="line"><span class="lineno">   66</span>                <span class="keywordflow">return</span> -5;</div>
+<div class="line"><span class="lineno">   67</span>            }</div>
+<div class="line"><span class="lineno">   68</span>            parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a7f03c9c155c83eadf60a4bf620d62ebd">data_offset</a> = payload;</div>
+<div class="line"><span class="lineno">   69</span>            parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> = chunk_bytes;</div>
+<div class="line"><span class="lineno">   70</span>            found_data = 1;</div>
+<div class="line"><span class="lineno">   71</span>        }</div>
+<div class="line"><span class="lineno">   72</span>        offset = payload + chunk_bytes;</div>
+<div class="line"><span class="lineno">   73</span>        <span class="comment">/* Pad between chunks. Some writers omit the final odd sample&#39;s pad. */</span></div>
+<div class="line"><span class="lineno">   74</span>        <span class="keywordflow">if</span> ((chunk_bytes &amp; 1u) &amp;&amp; offset &lt; riff_end) {</div>
+<div class="line"><span class="lineno">   75</span>            ++offset;</div>
+<div class="line"><span class="lineno">   76</span>        }</div>
+<div class="line"><span class="lineno">   77</span>    }</div>
+<div class="line"><span class="lineno">   78</span>    <span class="keywordtype">int</span> g711 = allow_g711 &amp;&amp; (parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> == 6 || parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> == 7);</div>
+<div class="line"><span class="lineno">   79</span>    <span class="keywordflow">if</span> (!found_format || !found_data || (!g711 &amp;&amp; parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#abb73452bfec57f0df42413bf289b49e7">format_tag</a> != 1) ||</div>
+<div class="line"><span class="lineno">   80</span>        parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">channels</a> &lt;= 0 || parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd">sample_rate</a> &lt;= 0 ||</div>
+<div class="line"><span class="lineno">   81</span>        parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad270c19780c360f69c9276cb9e89cff9">bits_per_sample</a> != (g711 ? 8 : 16)) {</div>
+<div class="line"><span class="lineno">   82</span>        <span class="keywordflow">return</span> -5;</div>
+<div class="line"><span class="lineno">   83</span>    }</div>
+<div class="line"><span class="lineno">   84</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes_per_frame = (size_t)parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">channels</a> * (g711 ? 1u : 2u);</div>
+<div class="line"><span class="lineno">   85</span>    <span class="keywordflow">if</span> (!parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> || parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> % bytes_per_frame != 0 ||</div>
+<div class="line"><span class="lineno">   86</span>        parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> / bytes_per_frame &gt; (<span class="keywordtype">size_t</span>)INT_MAX) {</div>
+<div class="line"><span class="lineno">   87</span>        <span class="keywordflow">return</span> -6;</div>
+<div class="line"><span class="lineno">   88</span>    }</div>
+<div class="line"><span class="lineno">   89</span>    parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90">frames</a> = (int)(parsed.<a class="code hl_variable" href="structCKAudioWavInfo.html#ad5701d8a252c6d90e2658d18638b8eb0">data_bytes</a> / bytes_per_frame);</div>
+<div class="line"><span class="lineno">   90</span>    *result = parsed;</div>
+<div class="line"><span class="lineno">   91</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   92</span>}</div>
 <div class="ttc" id="ack__wave__parse_8h_html_a6d1ab0220340ee967e0dec599cd3d24d"><div class="ttname"><a href="#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_u32</a></div><div class="ttdeci">static uint32_t ck_wave_u32(const uint8_t *p)</div><div class="ttdef"><b>Definition</b> <a href="ck__wave__parse_8h_source.html#l00013">ck_wave_parse.h:13</a></div></div>
 <div class="ttc" id="ack__wave__parse_8h_html_ae3773d3874a65816d7fbdf80ce66ca0d"><div class="ttname"><a href="#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_u16</a></div><div class="ttdeci">static uint16_t ck_wave_u16(const uint8_t *p)</div><div class="ttdef"><b>Definition</b> <a href="ck__wave__parse_8h_source.html#l00008">ck_wave_parse.h:8</a></div></div>
+<div class="ttc" id="astructCKAudioWavInfo_html"><div class="ttname"><a href="structCKAudioWavInfo.html">CKAudioWavInfo</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__audio_8h_source.html#l00016">ckernel_audio.h:16</a></div></div>
 <div class="ttc" id="astructCKAudioWavInfo_html_a028e31e0ebfd2ddaa941c841b5a4df90"><div class="ttname"><a href="structCKAudioWavInfo.html#a028e31e0ebfd2ddaa941c841b5a4df90">CKAudioWavInfo::frames</a></div><div class="ttdeci">int frames</div><div class="ttdef"><b>Definition</b> <a href="ckernel__audio_8h_source.html#l00021">ckernel_audio.h:21</a></div></div>
 <div class="ttc" id="astructCKAudioWavInfo_html_a056e487f230f8cd625dec984e79711dd"><div class="ttname"><a href="structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd">CKAudioWavInfo::sample_rate</a></div><div class="ttdeci">int sample_rate</div><div class="ttdef"><b>Definition</b> <a href="ckernel__audio_8h_source.html#l00019">ckernel_audio.h:19</a></div></div>
 <div class="ttc" id="astructCKAudioWavInfo_html_a5977de925aa541e28ce598ac6005dc19"><div class="ttname"><a href="structCKAudioWavInfo.html#a5977de925aa541e28ce598ac6005dc19">CKAudioWavInfo::channels</a></div><div class="ttdeci">int channels</div><div class="ttdef"><b>Definition</b> <a href="ckernel__audio_8h_source.html#l00018">ckernel_audio.h:18</a></div></div>
@@ -278,7 +292,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   10</span>    <span class="keywordflow">return</span> (uint16_t)p[0] | ((uint16_t)p[1] &lt;&lt; 8);</div>
 <div class="line"><span class="lineno">   11</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l00140">audio_wav_decode_memory_pcm16_mono_window_f32()</a>, <a class="el" href="audio__kernels_8c_source.html#l00101">audio_wav_decode_pcm16_mono_f32()</a>, and <a class="el" href="ck__wave__parse_8h_source.html#l00019">ck_wave_parse()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l00145">audio_wav_decode_memory_pcm16_mono_window_f32()</a>, <a class="el" href="audio__kernels_8c_source.html#l00101">audio_wav_decode_pcm16_mono_f32()</a>, and <a class="el" href="ck__wave__parse_8h_source.html#l00019">ck_wave_parse()</a>.</p>
 
 </div>
 </div>

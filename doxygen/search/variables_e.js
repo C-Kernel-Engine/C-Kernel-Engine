@@ -24,6 +24,5 @@ var searchData=
   ['output_5fids_21',['output_ids',['../structck__diffusion__schedule__request.html#a5e01f8b671f7bb48d61e2ecea2c2d735',1,'ck_diffusion_schedule_request::output_ids'],['../structck__diffusion__block__request.html#abf3026c361c034205d4afcb530a2b353',1,'ck_diffusion_block_request::output_ids'],['../structck__diffusion__seeded__request.html#a35161052147fff391f08a8ef50fd2a0b',1,'ck_diffusion_seeded_request::output_ids']]],
   ['output_5fsamples_22',['output_samples',['../structck__checked__frame__codec.html#a34b1a6a865cc4d36c75144c94f84235b',1,'ck_checked_frame_codec']]],
   ['output_5fsamples_5fupper_5fbound_23',['output_samples_upper_bound',['../structCKKokoroShapeV8.html#a3dd5f3215bcf6411a5a191d29bf574f3',1,'CKKokoroShapeV8']]],
-  ['outputs_24',['outputs',['../structCKIRV2Node.html#ab853f000478eff6cb0e5f76d2b50efa1',1,'CKIRV2Node']]],
-  ['overlap_25',['overlap',['../structCKMp3OpsV8.html#acd2e7b69bcd5b62693346331066be39b',1,'CKMp3OpsV8']]]
+  ['outputs_24',['outputs',['../structCKIRV2Node.html#ab853f000478eff6cb0e5f76d2b50efa1',1,'CKIRV2Node']]]
 ];

@@ -6,7 +6,6 @@ var hyper__connection__kernels_8c =
     [ "gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch", "hyper__connection__kernels_8c.html#acce1e0ceb5eeb4134d5c71ee97d76a66", null ],
     [ "gemm_nt_q5_0_q8_0_parallel_dispatch", "hyper__connection__kernels_8c.html#afac10cd3b8fd76b0abe4d3dc71fe7982", null ],
     [ "gemm_nt_q6_k_q8_k_parallel_dispatch", "hyper__connection__kernels_8c.html#a6972ea09e82d3da8da8f45154a790ceb", null ],
-    [ "gemv_q4_k_q8_k_avx2", "hyper__connection__kernels_8c.html#a030c98b26ad610ccea6dabf993b60cdf", null ],
     [ "hyper_connection_mix_backward_f32", "hyper__connection__kernels_8c.html#a5336687b7dd583a616184b6219bb0b68", null ],
     [ "hyper_connection_mix_bf16", "hyper__connection__kernels_8c.html#a03ebf0213367790001c5592f91e0b7ec", null ],
     [ "hyper_connection_mix_f32", "hyper__connection__kernels_8c.html#a55ed5463589c9e1cfac7808211622346", null ],

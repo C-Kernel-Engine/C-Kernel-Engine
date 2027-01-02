@@ -405,6 +405,7 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>ck_bf16_matvec_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#a2b45a9a1253f9d014bbe7044029dbdaf">wide_decoder_kernels.c</a></li>
 <li>ck_bf16_project()&#160;:&#160;<a class="el" href="checked__bf16__dot_8h.html#aa8677432901cb47915120bc9972ca2c5">checked_bf16_dot.h</a></li>
 <li>ck_bf16_project_range()&#160;:&#160;<a class="el" href="checked__bf16__dot_8h.html#aaada94fc9dc46df240631d10c353a482">checked_bf16_dot.h</a></li>
+<li>ck_bf16_projection&#160;:&#160;<a class="el" href="ck__bf16__projection_8h.html#a15d87a6a45edff08f9c6049879d83a99">ck_bf16_projection.h</a></li>
 <li>ck_bf16_round()&#160;:&#160;<a class="el" href="hyper__connection__kernels_8c.html#aa1831a4dc6f249f45ea4a2591971b697">hyper_connection_kernels.c</a></li>
 <li>ck_bf16_swiglu_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#aa3fa93df59b23f922156b205355b8fee">wide_decoder_kernels.c</a></li>
 <li>ck_bf16_to_f32()&#160;:&#160;<a class="el" href="gemma4__per__layer__embed_8c.html#a86d5ed3bc2576b6c5b7c824aa1d6ef8e">gemma4_per_layer_embed.c</a></li>
@@ -1039,8 +1040,6 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>CK_MAX_TOKEN_LEN&#160;:&#160;<a class="el" href="ck__tokenizer_8h.html#abb08eb27f9bc2409d72e7062f332feeb">ck_tokenizer.h</a></li>
 <li>CK_MAX_VOCAB_SIZE&#160;:&#160;<a class="el" href="ck__tokenizer_8h.html#a28501527109241976fb03e6118259a32">ck_tokenizer.h</a></li>
 <li>ck_mean_rows_f32_checked()&#160;:&#160;<a class="el" href="video__rows__checked_8c.html#a37bc995afa01fd096d3faebceff0cc8f">video_rows_checked.c</a></li>
-<li>ck_media_g711_mono()&#160;:&#160;<a class="el" href="ck__media__v8_8h.html#a24a43cf72b3faa2568b809d9464c252f">ck_media_v8.h</a></li>
-<li>ck_media_pack_s16le()&#160;:&#160;<a class="el" href="ck__media__v8_8h.html#a92cae7f772cf6576ad450ecddc192433">ck_media_v8.h</a></li>
 <li>CK_MEM_ARENA_ACTIVATIONS&#160;:&#160;<a class="el" href="ckernel__mem__plan_8h.html#a7593aeefed160055e5352bda2cb27873ab440f0630c9e4a2b22f79b82e76699f0">ckernel_mem_plan.h</a></li>
 <li>CK_MEM_ARENA_COUNT&#160;:&#160;<a class="el" href="ckernel__mem__plan_8h.html#a7593aeefed160055e5352bda2cb27873a8f8f213ffa426f0656a6de5c1fae8fbb">ckernel_mem_plan.h</a></li>
 <li>CK_MEM_ARENA_GRADS&#160;:&#160;<a class="el" href="ckernel__mem__plan_8h.html#a7593aeefed160055e5352bda2cb27873a32ad00dbbce0c0eb6486d21de6a43492">ckernel_mem_plan.h</a></li>
@@ -1218,7 +1217,6 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>ck_moe_swiglu_expert_forward_q4k_q5k_bucketed_impl()&#160;:&#160;<a class="el" href="axpy__kernels_8c.html#a81fa546b446745bbdbebc1085899ed8b">axpy_kernels.c</a></li>
 <li>ck_moe_swiglu_nvfp4_projection()&#160;:&#160;<a class="el" href="gemm__kernels__nvfp4_8c.html#a140d69ab2cd20aa4b83f6c300605dccc">gemm_kernels_nvfp4.c</a></li>
 <li>ck_moe_up_idx()&#160;:&#160;<a class="el" href="axpy__kernels_8c.html#a1dbe012150b76ea78303e526a35f93fc">axpy_kernels.c</a></li>
-<li>ck_mp3_ops&#160;:&#160;<a class="el" href="ck__mp3__ops__v8_8h.html#a9c7a78215794c652cb23bb0dc7fcd7b1">ck_mp3_ops_v8.h</a></li>
 <li>ck_mrope_round_storage()&#160;:&#160;<a class="el" href="rope__kernels_8c.html#a2ea9b3ec0ca316b45e793d085ce0e64e">rope_kernels.c</a></li>
 <li>ck_mtp_advance_v1()&#160;:&#160;<a class="el" href="ck__mtp__session_8h.html#a72065837fcfdcb6a2f4d28e6e776f5b5">ck_mtp_session.h</a>, <a class="el" href="checked__mtp__session_8c.html#a72065837fcfdcb6a2f4d28e6e776f5b5">checked_mtp_session.c</a></li>
 <li>ck_mtp_cancel_v1()&#160;:&#160;<a class="el" href="ck__mtp__session_8h.html#aa99a6f62a4c2af13784d0b013d12863e">ck_mtp_session.h</a>, <a class="el" href="checked__mtp__session_8c.html#aa99a6f62a4c2af13784d0b013d12863e">checked_mtp_session.c</a></li>
@@ -1328,6 +1326,45 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>ck_projection_bf16_train_bias_backward()&#160;:&#160;<a class="el" href="projection__bf16__train_8c.html#a6464119f51cbe0c5ceedf31991e6f607">projection_bf16_train.c</a></li>
 <li>ck_projection_bf16_train_bias_forward()&#160;:&#160;<a class="el" href="projection__bf16__train_8c.html#ae69e0cb6031aa4cfadbf441e204189d4">projection_bf16_train.c</a></li>
 <li>ck_projection_bf16_train_forward()&#160;:&#160;<a class="el" href="projection__bf16__train_8c.html#a7aaf45da9306879a68fedaa6633daf36">projection_bf16_train.c</a></li>
+<li>CK_PT_ALIGN32&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#aca602dd89500def2dc967468f5edabc9">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_normal_log()&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a0dc914ea4ab7b223b581e36627cd25c5">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_normal_sincos()&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ad50af95f3c6ec0c7a38bba0e9ef4cc6a">pytorch_avx_mathfun_f32.h</a></li>
+<li>CK_PT_PI256_CONST&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#af88ddb1f78eb9ba79c1384338a9f9b0e">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_i0&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ad90f6f064764bd3adb185793b3ca1e25">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_i1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a1efeb3adc8e43fb35e6fabdb3356f7b3">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_i127&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a9a2321101b9d411313f4d9bede07cb4b">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_i2&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#adceb9a659d3ba18380b256c96190aa07">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_i4&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a3e9517c10acdf8da9cbb0c21abee7004">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_inv1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a4f14f3214dd521648beaf8e62c6cb663">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_inv_mant_mask&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a1ebaa9510f94cbd3069eef8b7690930c">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_inv_sign_mask&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#af331e84ea4886de663daec0d9bd4c85c">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_min_norm_pos&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ae1af83fbe393159ea1251c93e0a908fb">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_pi256_sign_mask&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a73f044f275bc91c4cda7bab26dc27c7f">pytorch_avx_mathfun_f32.h</a></li>
+<li>CK_PT_PS256_CONST&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#af0312ede56193b4a2e3bceccb0d04129">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_cos_p0&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a589a3ecd3d2e4db3683607412b07e7f6">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_cos_p1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ab565b63c69d199317b47627009bbd786">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_cos_p2&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#aa155f4eef1452a882947447c860d7788">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_four_over_pi&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ae076a6ee2b21056d6670e54a7d6f882d">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_half&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a851515ea0fa3cf1ef4895695c7dc2ac6">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p0&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a4c241bbeeee824f238365c1bcf3add43">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a0ba3162364d413185744c77f6d0ac19a">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p2&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a0e08feb14b6961fc25a66c1517e73ecb">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p3&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a40c12e06ad9301bd55dfd26b46dbdb45">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p4&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a7c0624da8d3c1ce60ffd43249407c274">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p5&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ab147298c94f8b17e423b81fb82cf02d6">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p6&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a1c1a9dd0f9e3169611d90f0b07dc820e">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p7&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a0b7bd45e33652b49cbb841f64daa64e0">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_p8&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a71fc82c4ec1fbe65f5e839314e8b5983">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_q1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a1d4d0e4df1265414595960019ca35498">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_log_q2&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#ac5f883c1e41bc76243f7285b98ca14f4">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_minus_dp1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a1bd460dc2f33fae3508fb44f02c8475c">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_minus_dp2&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#aba3be1dcffd33421de75db763c48c9bc">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_minus_dp3&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a3b2b36c38784058c213b914538ea95e4">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_one&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a248c7d4f2c15dfa6d7575a28d62869a6">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_sin_p0&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a7dc4515b9c22c86ecb938223913103d2">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_sin_p1&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#adab2a6917d34410d30a57d6eeeb8a0d4">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_sin_p2&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#aafa832eba9008c3151c0bb11714d496e">pytorch_avx_mathfun_f32.h</a></li>
+<li>ck_pt_ps256_sqrt_half&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a5efcc7fe15e175f9872918b3c84e3901">pytorch_avx_mathfun_f32.h</a></li>
 <li>CK_PTR&#160;:&#160;<a class="el" href="ckernel__memory__layout_8h.html#aed689667a597546f4ca76393d018eb06">ckernel_memory_layout.h</a>, <a class="el" href="ckernel__section__layout_8h.html#aed689667a597546f4ca76393d018eb06">ckernel_section_layout.h</a></li>
 <li>CK_PTR_BF16&#160;:&#160;<a class="el" href="ckernel__section__layout_8h.html#a8c3c24884f3f89455a6578875d6ebe40">ckernel_section_layout.h</a></li>
 <li>ck_pytorch_brgemm_fault()&#160;:&#160;<a class="el" href="gemm__kernels__bf16_8c.html#ad2eafe8f023f9ee58c8c9f2b4e89f943">gemm_kernels_bf16.c</a></li>
@@ -1861,6 +1898,15 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>CK_TOPOLOGY_HETEROGENEOUS_RATIO_X100&#160;:&#160;<a class="el" href="ck__topology_8c.html#a164ddb40f34d43e340fa3b690ab6cbbe">ck_topology.c</a></li>
 <li>CK_TOPOLOGY_MAX_CPUS&#160;:&#160;<a class="el" href="ck__topology_8c.html#ad40904275d0d34403ac2f33dc215f0f0">ck_topology.c</a></li>
 <li>CK_TOPOLOGY_TOP_TIER_PCT&#160;:&#160;<a class="el" href="ck__topology_8c.html#abe66f2287e5f510092c28f4330844ed3">ck_topology.c</a></li>
+<li>CK_TORCH_MT_MATRIX_A&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a286ad0f115105de305285370981eabe2">audio_kernels.c</a></li>
+<li>ck_torch_mt_next_state()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a1943766f11509f36566117c7aec1190a">audio_kernels.c</a></li>
+<li>ck_torch_mt_random()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a95e26c65721bd147e2908d080215afcb">audio_kernels.c</a></li>
+<li>ck_torch_mt_seed()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a00fc5ba6e8c345135a63626d4b304618">audio_kernels.c</a></li>
+<li>CK_TORCH_MT_STATE_M&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a44102db48dc569758194018176b32f90">audio_kernels.c</a></li>
+<li>CK_TORCH_MT_STATE_N&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a18b17351f373d0357f5a26e187ae4344">audio_kernels.c</a></li>
+<li>ck_torch_mt_twist()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a030ace71b9104428a6d65842b0f20bbc">audio_kernels.c</a></li>
+<li>ck_torch_normal_fill_16_f32()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#ab2f72e1d0c83ca967671db42f6c11049">audio_kernels.c</a></li>
+<li>ck_torch_uniform_f32()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a309e52a32f7ca236272c4e49bcc13882">audio_kernels.c</a></li>
 <li>ck_train_bias_reduce_compute_range()&#160;:&#160;<a class="el" href="ck__parallel__train_8c.html#a074f3ba4e2e5e250a1d3da3ec881a25c">ck_parallel_train.c</a></li>
 <li>ck_train_gemm_backward_serial()&#160;:&#160;<a class="el" href="ck__parallel__train_8c.html#a2c28131807e759d4933c69143c37c0ba">ck_parallel_train.c</a></li>
 <li>ck_train_gemm_backward_work()&#160;:&#160;<a class="el" href="ck__parallel__train_8c.html#ac3fecc2babce4b360bf97501453fd028">ck_parallel_train.c</a></li>
@@ -1952,7 +1998,7 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>ck_video_spatial_conv2d_bf16_checked()&#160;:&#160;<a class="el" href="video__conv__bf16__checked_8c.html#a98e54c5bce9e16bc8ca559f9e761bc74">video_conv_bf16_checked.c</a></li>
 <li>ck_video_temporal_stride_bf16_checked()&#160;:&#160;<a class="el" href="video__conv__bf16__checked_8c.html#aaa6f88b6dc607f8a27a7686195ba372f">video_conv_bf16_checked.c</a></li>
 <li>CK_VISION_NOINLINE&#160;:&#160;<a class="el" href="vision__kernels_8c.html#aed5697928aadb8733b7bca52acfcef6e">vision_kernels.c</a></li>
-<li>ck_wave_parse()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#a094d9521020891ecdf2a06901603dfc1">ck_wave_parse.h</a></li>
+<li>ck_wave_parse()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#afe1e9cd4dd1dfcd4f1b3ce83dd80e5c2">ck_wave_parse.h</a></li>
 <li>ck_wave_u16()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_parse.h</a></li>
 <li>ck_wave_u32()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_parse.h</a></li>
 <li>ck_weight_dtype_expr()&#160;:&#160;<a class="el" href="ckernel__codegen_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen.c</a>, <a class="el" href="ckernel__codegen__v6_85_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen_v6.5.c</a>, <a class="el" href="ckernel__codegen__v6_86_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen_v6.6.c</a>, <a class="el" href="ckernel__codegen__v6_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen_v6.c</a></li>
@@ -2007,6 +2053,7 @@ $(function(){initNavTree('globals_c.html','',''); });
 <li>clamped_swiglu_rows_checked_f32()&#160;:&#160;<a class="el" href="routed__packed__clamped__checked_8c.html#a16097d0864a27d3ecbb2e1a9df458928">routed_packed_clamped_checked.c</a>, <a class="el" href="transformer__rows__checked_8c.html#a6b613dabf5169a2d3b7fdec7d5531870">transformer_rows_checked.c</a></li>
 <li>clip_strided_f32_checked()&#160;:&#160;<a class="el" href="ckernel__strided__unary__checked_8h.html#a0dca33edefa363369011b04ce77e0793">ckernel_strided_unary_checked.h</a>, <a class="el" href="strided__unary__checked_8c.html#a0dca33edefa363369011b04ce77e0793">strided_unary_checked.c</a></li>
 <li>codec&#160;:&#160;<a class="el" href="session__bpe_8c.html#ae52d48e72215d07feea17bc99ffa7706">session_bpe.c</a></li>
+<li>COEFF&#160;:&#160;<a class="el" href="pytorch__avx__mathfun__f32_8h.html#a526d3e3a2c4f4a5b0f52cd759d66207d">pytorch_avx_mathfun_f32.h</a></li>
 <li>collect_expert_pair_jobs()&#160;:&#160;<a class="el" href="routed__softcapped__experts__checked_8c.html#aecd4919cf46b001ab8fba79e3c4fbbe5">routed_softcapped_experts_checked.c</a></li>
 <li>combine_expert()&#160;:&#160;<a class="el" href="routed__softcapped__experts__checked_8c.html#aebd45de7bc5d639ce6524c56aa71b1e3">routed_softcapped_experts_checked.c</a></li>
 <li>COMBINING&#160;:&#160;<a class="el" href="case__spans_8h.html#a2048d87add51a5a3f5b3c7b28ec4b2c4a549cfeccd5a0c0d2e552b1cdcf33c65c">case_spans.h</a></li>
