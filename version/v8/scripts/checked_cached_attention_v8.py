@@ -24,3 +24,20 @@ def append_attention(g: Graph, prefix, query, key, value, *, heads, head_dim, ca
               staged_output_elements=w, output_elements=w), H=h, KV=h, S=capacity, D=d)
     g.ops[-1]["graph_slots"]["outputs"] = dict(
         work_scores=p+"scores", staged=p+"staged", out=p+"context", **cache)
+
+
+def append_rotary_attention(g: Graph, prefix, *, heads, head_dim, capacity, theta):
+    """Compose single-token full split RoPE and sequence-owned MHA from Q/K/V."""
+    width = heads * head_dim
+    if head_dim % 2 or g.rows != 1:
+        raise ValueError("expected even split rotary dimension and one token")
+    for side in ("q", "k"):
+        source = prefix + side
+        g.op(source + "_rope", "rope_split_partial_position_checked",
+             "rope_split_partial_position_f32_checked", {"input": source}, width,
+             dict(input_elements=width, output_elements=width, heads=heads,
+                  head_dim=head_dim, rotary_dim=head_dim, capacity=capacity),
+             H=heads, D=head_dim, RD=head_dim, S=capacity, freq_base=float(theta))
+        g.buffers[source + "_rope"]["shape"] = [heads, head_dim]
+    append_attention(g, prefix, prefix + "q_rope", prefix + "k_rope", prefix + "v",
+                     heads=heads, head_dim=head_dim, capacity=capacity)

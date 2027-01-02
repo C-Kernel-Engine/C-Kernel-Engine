@@ -1,0 +1,17 @@
+{
+  "circuit": "bert_encoder",
+  "model": "BERT, MiniLM, BGE, E5 and GTE",
+  "capability": "Checked WordPiece text to normalized vectors over native HTTP",
+  "stages": [
+    "wordpiece",
+    "generated-c",
+    "pooling",
+    "http",
+    "native-trace",
+    "retrieval",
+    "position-limit",
+    "synthetic-backward"
+  ],
+  "status": "partial",
+  "remaining": "Multilingual Unigram, public retrieval benchmarks, padded backward and full checkpoint training remain open."
+}

@@ -3,9 +3,40 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
+
+
+def check_native_payload(root, *, model_bundle=False):
+    """Check staged files before running even the loader probe."""
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            # The compiler also emits this compatibility name for libmodel.
+            # Its sibling target must itself pass the complete scan.
+            if (model_bundle and path == root / "ck-kernel-inference.so"
+                    and path.readlink() == Path("libmodel.so")
+                    and (root / "libmodel.so").is_file()
+                    and not (root / "libmodel.so").is_symlink()):
+                continue
+            raise ValueError(f"linked worker asset: {path.name}")
+        if path.is_dir():
+            if path.name.lower() in {"__pycache__", "site-packages", "dist-packages"}:
+                raise ValueError(f"Python runtime directory: {path.name}")
+            continue
+        if (not path.is_file() or path.suffix.lower() in {".py", ".pyc", ".pyo", ".pyz", ".whl", ".egg", ".pyd"}
+                or re.match(r"^(libpython|python(?:[0-9.]+)?$)", path.name, re.I)):
+            raise ValueError(f"non-native worker asset: {path.name}")
+        with path.open("rb") as handle:
+            magic = handle.read(4)
+        if magic == b"\x7fELF":
+            dynamic = subprocess.check_output(["readelf", "-dW", path])
+            symbols = subprocess.check_output(["readelf", "--dyn-syms", "--wide", path])
+            if b"libpython" in dynamic.lower() or re.search(rb"\b(?:PyInit_|_?Py_|_?Py[A-Z]\w*_)", symbols):
+                raise ValueError(f"Python dependency: {path.name}")
+        elif magic.startswith(b"#!") or path.stat().st_mode & 0o111:
+            raise ValueError(f"non-native executable: {path.name}")
 
 
 def dependencies(output):
@@ -56,6 +87,7 @@ def stage(host, output, *, control=False, report=None):
             shutil.copyfile(source, target)
             target.chmod(0o555)
         shutil.copyfile(Path(__file__).with_name("Dockerfile.control" if control else "Dockerfile"), context / "Dockerfile")
+        check_native_payload(root)
         context.rename(output)
 
 
@@ -69,6 +101,7 @@ def stage_release(host, adapter, bundle):
         raise ValueError("empty IR visualizer")
     if host.read_bytes() != (bundle / "ck-host-v8").read_bytes():
         raise ValueError("host differs from the one in the model release")
+    check_native_payload(bundle, model_bundle=True)
     with tempfile.TemporaryDirectory(dir=bundle) as tmp:
         release = Path(tmp) / "release"
         stage(host, release / "worker", report=report)

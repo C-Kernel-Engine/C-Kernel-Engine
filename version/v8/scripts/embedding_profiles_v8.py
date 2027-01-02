@@ -31,13 +31,14 @@ def verify_checkpoint(profile, checkpoint):
             raise ValueError("profile and publisher pooling disagree")
 
 
-def compile_profile(name, folder, checkpoint, tokens, *, batch=1, projection_dtype="BF16"):
+def compile_profile(name, folder, checkpoint, tokens, *, batch=1, projection_dtype="BF16", serving=None):
     """One build directory per profile, storage type and shape."""
     profile = PROFILES[name]
     verify_checkpoint(profile, checkpoint)
     folder.mkdir(parents=True, exist_ok=False)
     result = compile_checkpoint(folder, checkpoint, tokens, batch=batch,
-                                projection_dtype=projection_dtype, pooling=profile["pooling"])
+                                projection_dtype=projection_dtype, pooling=profile["pooling"], serving=serving,
+                                emit_object=serving is not None)
     identity = dict(profile=name, **profile, batch=batch, capacity=tokens,
                     projection_dtype=projection_dtype,
                     circuit_sha256=hashlib.sha256((folder / "circuit.json").read_bytes()).hexdigest())

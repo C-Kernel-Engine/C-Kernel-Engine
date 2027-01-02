@@ -667,12 +667,18 @@ class RetirementTests(unittest.TestCase):
     def test_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name, content in [("hidden.pyc", b""), ("frontend", b"#!/usr/bin/python")]:
+            for name, content in [("hidden.pyc", b""), ("frontend", b"#!/usr/bin/python"),
+                                  ("hidden.egg", b""), ("library.pyd", b""), ("python3.14", b"")]:
                 path = root / name
                 path.write_bytes(content)
                 with self.assertRaises(ValueError):
                     compiler.check_native_payload(root)
                 path.unlink()
+            subprocess.run(["cc", "-shared", "-o", root / "module.so", "-x", "c", "-"],
+                           input=b"void *PyInit_embedded(void) { return 0; }", check=True)
+            with self.assertRaisesRegex(ValueError, "Python dependency"):
+                compiler.check_native_payload(root)
+            (root / "module.so").unlink()
             subprocess.run(["cc", "-shared", "-Wl,-soname,libpython-test.so", "-o",
                             root / "hidden.so", "-x", "c", "-"], input=b"int x;", check=True)
             with self.assertRaisesRegex(ValueError, "Python dependency"):
@@ -685,7 +691,7 @@ class RetirementTests(unittest.TestCase):
             worker.write_bytes(b"\x7fELF")
             trace = root / "process.1"
             for extra in ["", 'execve("/bin/sh", [], []) = 0', 'openat(0, "libpython3.so", 0) = 3',
-                          'open("hidden.py", 0) = 4', 'execveat(3, "", [], [], 0) = 0']:
+                          'open("hidden.py", 0) = 4', 'open("/lib/site-packages/hidden.so", 0) = 5', 'execveat(3, "", [], [], 0) = 0']:
                 trace.write_text(f'execve("{worker}", [], []) = 0\n{extra}\n+++ exited with 0 +++\n')
                 if extra:
                     with self.assertRaises(AssertionError):

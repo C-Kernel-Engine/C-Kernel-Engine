@@ -1,0 +1,166 @@
+{
+  "test": "tests/test_v8_bert_retrieval.py",
+  "reproduce": "CK_EMBEDDING_PROFILE=<profile> CK_BERT_CHECKPOINT=<pinned-local-directory> python -m pytest -qs tests/test_v8_bert_retrieval.py",
+  "scope": "Six hand-labelled queries against ten short passages. Compare the generated C batch with unpadded Transformers FP32. Separately test two equal-length 512-token inputs with different endings and reject capacity 513. Tokenization uses the pinned tokenizer.json through Hugging Face Tokenizers.",
+  "fixture_sha256": "64f0511ebd81554b1afd06b5d443d65fddf4aec5b187c1b10c731be2ed7c164a",
+  "queries": 6,
+  "documents": 10,
+  "runs": [
+    {
+      "profile": "bge-small",
+      "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "projection_dtype": "F32",
+      "retrieval": {
+        "arena_bytes": 167788352,
+        "circuit_sha256": "e56b0932376155fc33192ade7811a60feec94ccca4ee9e741de82a5536d670cf",
+        "capacity": 24,
+        "batch": 4,
+        "min_cosine": 0.9999999999997522,
+        "ranks": [
+          1,
+          1,
+          2,
+          1,
+          1,
+          1
+        ],
+        "hf_ranks": [
+          1,
+          1,
+          2,
+          1,
+          1,
+          1
+        ],
+        "recall_at_1": 0.8333333333333334,
+        "mrr": 0.9166666666666666,
+        "max_score_error": 2.6117529938751716e-07
+      },
+      "position_limit": {
+        "arena_bytes": 322521152,
+        "circuit_sha256": "5290ba11b2b36531cf5d6618a4bbc87c7356b2fc7dc64a6a0de1c2e538cf047c",
+        "capacity": 512,
+        "batch": 1,
+        "min_cosine": 0.9999999999998023,
+        "relative_suffix_error": 1.2479089892094157e-05
+      }
+    },
+    {
+      "profile": "bge-small",
+      "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "projection_dtype": "BF16",
+      "retrieval": {
+        "arena_bytes": 126500672,
+        "circuit_sha256": "146f9663d1a85a5993a187b1e816c0c2cc46f43734a1583600be931e499ccf0c",
+        "capacity": 24,
+        "batch": 4,
+        "min_cosine": 0.9999951747675838,
+        "ranks": [
+          1,
+          1,
+          2,
+          1,
+          1,
+          1
+        ],
+        "hf_ranks": [
+          1,
+          1,
+          2,
+          1,
+          1,
+          1
+        ],
+        "recall_at_1": 0.8333333333333334,
+        "mrr": 0.9166666666666666,
+        "max_score_error": 0.0006045942486536116
+      },
+      "position_limit": {
+        "arena_bytes": 280053824,
+        "circuit_sha256": "2852ab38d53a38763005872e6db3da275a4cb467ac0a63592f7c9f7e93052b50",
+        "capacity": 512,
+        "batch": 1,
+        "min_cosine": 0.9999959001801031,
+        "relative_suffix_error": 0.008362886520863316
+      }
+    },
+    {
+      "profile": "e5-small",
+      "revision": "ffb93f3bd4047442299a41ebb6fa998a38507c52",
+      "projection_dtype": "F32",
+      "retrieval": {
+        "arena_bytes": 160348928,
+        "circuit_sha256": "312a87b5ddb12430d2b277ac6917a7c9ac2fdff580c5691451b93bceecd30c93",
+        "capacity": 19,
+        "batch": 4,
+        "min_cosine": 0.9999999999996236,
+        "ranks": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "hf_ranks": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "recall_at_1": 1.0,
+        "mrr": 1.0,
+        "max_score_error": 1.1302686897529668e-07
+      },
+      "position_limit": {
+        "arena_bytes": 322521152,
+        "circuit_sha256": "f081536374854253efe8847b52de89be617866dee9353157424fc1a5cfd53af8",
+        "capacity": 512,
+        "batch": 1,
+        "min_cosine": 0.9999999999998891,
+        "relative_suffix_error": 1.7667136256673627e-05
+      }
+    },
+    {
+      "profile": "e5-small",
+      "revision": "ffb93f3bd4047442299a41ebb6fa998a38507c52",
+      "projection_dtype": "BF16",
+      "retrieval": {
+        "arena_bytes": 119307008,
+        "circuit_sha256": "e57339e866537cac0cda2c968af8e9e63dbd8a4d286c6c59a8d93f64c6b6960c",
+        "capacity": 19,
+        "batch": 4,
+        "min_cosine": 0.9999970370155906,
+        "ranks": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "hf_ranks": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "recall_at_1": 1.0,
+        "mrr": 1.0,
+        "max_score_error": 0.00029928124249500865
+      },
+      "position_limit": {
+        "arena_bytes": 280053824,
+        "circuit_sha256": "2564756f68c922cdc43911d6233f42caa80fbd634b9b6733550abe72851bbf17",
+        "capacity": 512,
+        "batch": 1,
+        "min_cosine": 0.9999960311220658,
+        "relative_suffix_error": 0.01284502404535843
+      }
+    }
+  ]
+}

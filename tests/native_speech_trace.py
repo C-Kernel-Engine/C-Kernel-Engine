@@ -8,7 +8,7 @@ import time
 def command(case, *args):
     tracer = shutil.which("strace")
     if not tracer:
-        raise RuntimeError("speech certification requires strace")
+        raise RuntimeError("native certification requires strace")
     directory = case.root / f"trace-{len(list(case.root.glob('trace-*')))}"
     directory.mkdir(mode=0o700)
     case.addCleanup(verify, directory, case.worker)
@@ -37,7 +37,7 @@ def verify(directory, worker):
             if not match or "\\" in match[1] or line[match.end():].startswith("..."):
                 raise AssertionError("ambiguous worker trace path")
             path = Path(match[1])
-            if re.search(r"(^|/)(libpython|python[0-9.]*($|/))|\.py[coz]?$", str(path), re.I):
+            if re.search(r"(^|/)(libpython|python[0-9.]*($|/))|\.(?:py[coz]?|whl|pyd|egg)$|/(?:site-packages|dist-packages|__pycache__)/", str(path), re.I):
                 raise AssertionError("worker accessed Python")
             if line.startswith("execve"):
                 if (not line.startswith("execve(") or not path.is_absolute()

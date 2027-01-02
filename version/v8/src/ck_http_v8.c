@@ -2132,7 +2132,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         json_object *response = NULL;
         int status = valid ? host->score(host->provider, obj, &response) : 400;
         enum MHD_Result result = reply(c, status, response ? json_object_to_json_string(response)
-                                                          : "{\"error\":\"decision request failed\"}");
+                                                          : "{\"error\":\"JSON request failed\"}");
         json_object_put(response);
         json_object_put(obj);
         return result;
@@ -2340,7 +2340,14 @@ int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, con
 
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {
     static const CKWorkerRouteV8 route = {"/v1/decisions", NULL, "application/json", BODY_LIMIT, 0, 0, 0};
-    Host host = { .route = &route, .provider = package, .score = score };
+    return ck_http_json_route_v8(package, score, port, &route);
+}
+
+int ck_http_json_route_v8(void *package, ck_score_v8 score, int port, const CKWorkerRouteV8 *route) {
+    if (!package || !score || !route || !route->path || !route->media ||
+        strcmp(route->media, "application/json") || !route->max_bytes || route->max_bytes > BODY_LIMIT)
+        return 1;
+    Host host = { .route = route, .provider = package, .score = score };
     return run_server(&host, port);
 }
 
