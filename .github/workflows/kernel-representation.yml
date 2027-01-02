@@ -94,6 +94,7 @@ jobs:
           fi
           python scripts/coverage_standards.py --out build/coverage/standards
           python -m pytest -q tests/test_coverage_standards.py tests/test_kernel_representation.py
+          python -m pytest -q tests/test_v8_generated_prefill_bindings.py tests/test_v8_asr_gate.py
           python -m pytest -q tests/test_v8_circuit_interface_validation.py tests/test_v8_template_circuit_audit.py \
             tests/test_v8_codegen_bridge.py::V8CodegenBridgeTests::test_dense_split_slots_survive_prefill_and_decode_provider_changes
       - name: Publish coverage summary

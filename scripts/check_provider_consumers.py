@@ -20,6 +20,8 @@ from scripts.contract_replays import check_changes, gradient_cases, requirements
 from version.v8.scripts.lowered_consumers_v8 import observed_maps
 
 MAPS = Path("version/v8/kernel_maps")
+METADATA = {"KERNEL_REGISTRY.json", "KERNEL_SOURCES.json",
+            "kernel_bindings.json", "kernel_bindings.overlay.json"}
 INDEX = Path("version/v8/regression/provider_consumers.json")
 INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.MULTILINE)
 
@@ -33,9 +35,12 @@ def local_includes(source):
     for name in INCLUDE.findall(path.read_text(errors="replace")):
         for directory in (path.parent, ROOT / "include"):
             header = (directory / name).resolve()
-            if header.is_relative_to(ROOT) and header.is_file():
+            # Keep missing candidates so a deleted or shadowed header still
+            # matches the diff. Stop at the first existing include.
+            if header.is_relative_to(ROOT):
                 found.append(str(header.relative_to(ROOT)))
-                break
+                if header.is_file():
+                    break
     return found
 
 
@@ -55,7 +60,7 @@ def touches_sources(sources, paths):
 def affected_maps(paths):
     affected = set()
     for path in (ROOT / MAPS).glob("*.json"):
-        if path.name.upper().startswith("KERNEL_"):
+        if path.name in METADATA:
             continue
         data = json.loads(path.read_text())
         if str(MAPS / path.name) in paths or touches_sources((data.get("impl") or implementation(data) or {}).get("sources", []), paths):
@@ -120,7 +125,7 @@ def observed_replays(nodes, jobs=1):
 
 def changed_paths(base, staged, *flags):
     target = ["--cached", base] if staged else [base, "HEAD"]
-    output = subprocess.check_output(["git", "diff", "--name-only", "-z", *flags, *target, "--"], cwd=ROOT)
+    output = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", *flags, *target, "--"], cwd=ROOT)
     return {os.fsdecode(path) for path in output.split(b"\0") if path}
 
 
@@ -242,8 +247,7 @@ def main():
     # Registration covers the entire inventory, even on unrelated diffs.
     # Fresh execution remains scoped to touched providers and compiler changes.
     inventory = {path.name for path in (ROOT / MAPS).glob("*.json")
-                 if path.name not in {"KERNEL_REGISTRY.json", "KERNEL_SOURCES.json",
-                                      "kernel_bindings.json", "kernel_bindings.overlay.json"}}
+                 if path.name not in METADATA}
     gaps = inventory.difference(*index.values()) | affected.difference(*hits.values())
     for name in sorted(gaps):
         print(f"No registered generated consumer: {MAPS / name}")

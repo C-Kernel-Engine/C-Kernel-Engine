@@ -1,0 +1,152 @@
+{
+  "id": "audio_frequency_invert_f32",
+  "op": "audio_frequency_invert",
+  "operation_interface": "audio.frequency.invert.v1",
+  "variant": "audio_frequency_invert_serial_v1",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "audio_frequency_invert_serial_v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "samples",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "count"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "Transpose 32 by 18, negating odd bands at odd instants. All pointer spans must be disjoint."
+  },
+  "impl": {
+    "function": "audio_frequency_invert_f32",
+    "c_declaration": "int audio_frequency_invert_f32(const float *samples, float *output, size_t count);",
+    "sources": [
+      "src/kernels/audio_codec.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_frequency_invert_serial_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_frequency_invert_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "samples",
+        "source": "activation:samples",
+        "ports": [
+          "input:samples"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ],
+        "cast": "float*"
+      },
+      {
+        "name": "count",
+        "source": "runtime:audio_frequency_invert_count",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_codec.py"
+    ],
+    "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "count": "audio_frequency_invert_count"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "samples",
+        "elements": "audio_frequency_invert_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_frequency_invert_count"
+      },
+      {
+        "pointer": "output",
+        "elements": "audio_frequency_invert_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_frequency_invert_count"
+      }
+    ]
+  }
+}

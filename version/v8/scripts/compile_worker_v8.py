@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -15,6 +16,7 @@ V8 = Path(__file__).resolve().parents[1]
 ROOT = V8.parents[1]
 sys.path.insert(0, str(ROOT))
 from server.native.stage_worker import check_native_payload, dependencies
+from version.v8.scripts.bf16_targets_v8 import TARGETS, target_flags
 
 
 def sha(path):
@@ -36,7 +38,20 @@ class Adapter(NamedTuple):
 
 
 # Registered adapter ABI. Only these trusted C symbols can appear in emitted code.
+def sequence_adapter(symbol, paired=False):
+    parts = ("encoder", "decoder") if paired else ("encoder",)
+    return Adapter(symbol, "audio/wav", 1048576,
+                   {part+"_"+key for part in parts for key in ("lib", "weights", "manifest")},
+                   [["--audio", "*"], ["--repl"]], {"max_frames": 448000, "sample_rate": 16000})
+
+
+SEQUENCES = {
+    "audio_transducer": sequence_adapter("ck_worker_audio_transducer"),
+    "audio_cross": sequence_adapter("ck_worker_audio_cross", True),
+    "audio_cached": sequence_adapter("ck_worker_audio_cached"),
+}
 ADAPTERS = {
+    **SEQUENCES,
     "wordpiece_embeddings": Adapter(
         "ck_worker_embeddings", "application/json", 65536, {"encoder_weights", "lexicon"},
         [["--probe"]], {}),
@@ -168,7 +183,20 @@ def compatibility_header(profiles, circuits):
     return "\n".join(lines + ["#endif", ""])
 
 
-def resolve(package):
+def resolve_projection(contract, backend):
+    key = contract["portable_projection"]
+    if not re.fullmatch(r"[a-z0-9_]+", key):
+        raise ValueError("invalid projection map id")
+    path = V8 / "kernel_maps" / (key + ".json")
+    doc = json.loads(path.read_text())
+    symbol = doc["impl"]["function"]
+    if (doc["id"] != key or symbol != "gemm_nt_bf16_parallel_dispatch"
+            or not any(v["name"] == backend for v in doc["impl"]["variants"])):
+        raise ValueError("unsupported projection binding")
+    return {"map": key, "symbol": symbol, "map_sha256": sha(path)}
+
+
+def resolve(package, backend=None):
     matches = []
     for profile in json.loads((V8 / "contracts/worker_profiles.json").read_text()):
         metadata = {}
@@ -205,13 +233,46 @@ def resolve(package):
     if "stream" in service:
         group, key = profile["identities"][profile["stream_identity"]].split(".")
         service["bundle_identity_sha256"] = metadata[group][key]
+    if profile["provider"] in SEQUENCES:
+        contract = circuit["contract"]
+        kernels = contract["sequence_kernels"]
+        required = {"audio_resample"}
+        if profile["provider"] != "audio_transducer":
+            required.add("audio_argmax")
+        if set(kernels) != required:
+            raise ValueError("invalid sequence operations")
+        service["bindings"] = {}
+        for op, key in kernels.items():
+            if not re.fullmatch(r"audio_[a-z0-9_]+", key):
+                raise ValueError("invalid kernel map id")
+            path = V8 / "kernel_maps" / (key + ".json")
+            doc = json.loads(path.read_text())
+            if doc["id"] != key or doc["op"] != op or doc["impl"]["function"] != key:
+                raise ValueError("invalid sequence kernel binding")
+            service["bindings"][op] = {"symbol": key, "map_sha256": sha(path)}
+        if profile["provider"] == "audio_cached":
+            from version.v8.scripts.audio_prompt_v8 import build_prompt_ids
+            if contract.get("native_backend") != "avx512_onednn_3_12_mkl_sleef":
+                raise ValueError("unsupported decoder backend")
+            if backend and (backend not in TARGETS or backend not in contract.get("alternate_backends", [])):
+                raise ValueError("undeclared numerical backend")
+            if backend:
+                target_flags(TARGETS[backend], platform.machine())
+                service["projection"] = resolve_projection(contract, backend)
+            service["native_backend"] = backend or contract["native_backend"]
+            prompt = build_prompt_ids(package / "model", None, **contract["prompt_slots"])
+            if not 0 < len(prompt) <= 64 or any(i < 0 or i >= metadata["model"]["vocab_size"] for i in prompt):
+                raise ValueError("invalid prompt")
+            service["prompt"] = prompt
+    if backend and (backend not in TARGETS or service.get("native_backend") != backend):
+        raise ValueError("unsupported numerical backend")
     return dict(profile, serving=service)
 
 
 def _bind_g711(profile, adapter):
     service = profile["serving"]
     circuit = json.loads((V8 / "circuits" / (profile["circuit"] + ".json")).read_text())
-    frontend = circuit["contract"].get("audio_frontend", {})
+    frontend = circuit["contract"].get("input_conversion", circuit["contract"].get("audio_frontend", {}))
     radius = frontend.get("resample_radius")
     required = dict(input_modality="wav_bytes", container="riff_wave", sample_encoding="pcm_s16_le",
                     channel_layout="mono_mean", resample="hann_windowed_sinc",
@@ -220,7 +281,7 @@ def _bind_g711(profile, adapter):
             or any(type(frontend.get(k)) is not type(v) or frontend[k] != v for k, v in required.items())):
         raise ValueError("incompatible audio frontend")
     service["wave_encodings"] = ["pcm_s16_le", "alaw", "mulaw"]
-    service["frontend"] = dict(required, adapter=adapter, source_channels=[1, 2],
+    service["frontend"] = dict(required, adapter=adapter, kernels=audio_bindings("g711_pcm16"), source_channels=[1, 2],
                                source_rate_range=[8000, 48000], resample_radius=radius)
 
 
@@ -240,35 +301,34 @@ def file_generation_policy(profile, generation):
     return '#include "ck_model_abi_v8.h"\n' + provider.decode("utf-8") + "\n" + policy
 
 
-def mp3_binding(kernels):
-    """Emit typed bindings after the compiler resolves the two reductions."""
-    names = [k["function"] for k in kernels]
-    if names != ["audio_filterbank_project_f32", "audio_overlap_add_f32"]:
-        raise ValueError("unexpected audio provider")
-    return ('#include "ck_audio_filterbank.h"\n#include "ck_mp3_ops_v8.h"\n'
-            'const CKMp3OpsV8 ck_mp3_ops = { .project = ' + names[0] +
-            ', .overlap = ' + names[1] + ' };\n')
+def audio_bindings(adapter):
+    """Select all required operations from the adapter contract in production mode."""
+    from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
+
+    contract = resolver.load_json(V8 / "contracts" / (adapter + ".json"))
+    registry = resolver.load_json(resolver.DEFAULT_CONTRACTS)
+    catalog = resolver.load_kernel_capabilities(contracts=registry)
+    bindings = []
+    for op in contract["required_numerical_contracts"]:
+        plan = resolver.resolve_contract(contract, registry, catalog, op, "prefill", mode="production")
+        selected = plan["kernel"]
+        provider = catalog["kernels"].get(selected.get("id"))
+        if (not provider or provider["op"] != op or provider["function"] != selected["function"]
+                or not re.fullmatch(r"audio_[a-z0-9_]+", op)
+                or not re.fullmatch(r"[a-zA-Z_]\w*", selected["function"], re.ASCII)):
+            raise ValueError(f"unexpected audio provider for {op}")
+        bindings.append(dict(operation=op, function=selected["function"],
+                             contract_id=plan["contract"]["id"], map_sha256=provider["source_hash"]))
+    return bindings
+
+
+def audio_header(bindings):
+    return "\n".join(['#include "ck_audio_filterbank.h"', '#include "ck_audio_codec.h"',
+                      *(f"#define CK_{b['operation'].upper()} {b['function']}" for b in bindings), ""])
 
 
 def _bind_mp3(profile, adapter):
-    from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
-
-    contract = resolver.load_json(V8 / "contracts/mp3_pcm16.json")
-    registry = resolver.load_json(resolver.DEFAULT_CONTRACTS)
-    catalog = resolver.load_kernel_capabilities(contracts=registry)
-    # This adapter calls a fixed C ABI. Reject stale, missing or ambiguous
-    # providers instead of substituting another reduction at link time.
-    bindings = []
-    for symbol in ("audio_filterbank_project_f32", "audio_overlap_add_f32"):
-        provider = catalog["kernels"].get(symbol)
-        if not provider:
-            raise ValueError(f"missing audio provider {symbol}")
-        op = provider["op"]
-        plan = resolver.resolve_contract(contract, registry, catalog, op, "prefill", mode="production")
-        if plan["kernel"]["function"] != symbol:
-            raise ValueError(f"unexpected audio provider for {op}")
-        bindings.append(dict(function=symbol, contract_id=plan["contract"]["id"],
-                             map_sha256=provider["source_hash"]))
+    bindings = audio_bindings(adapter)
     _bind_g711(profile, adapter)
     service = profile["serving"]
     service["encoded_media"] = "audio/mpeg"
@@ -318,10 +378,11 @@ def header(profile, manifest, hashes, policy=""):
     ingress = INPUT_ADAPTERS.get(service.get("frontend", {}).get("adapter"))
     lines = ["/* Generated by compile_worker_v8.py */",
              policy,
-             mp3_binding(service["frontend"]["compressed"]["kernels"])
-             if ingress and ingress.decoder == "ck_mp3_mono" else "",
+             *(['#include "audio_bindings.h"'] if ingress else []),
              f"static CKWorkerEntryV8 *const execute_worker = {adapter.symbol};",
              "static const CKWorkerPlanV8 plan = {",
+             f'    .portable_bf16 = {int(service.get("native_backend") in TARGETS)},',
+             f'    .requires_avx2 = {int(TARGETS.get(service.get("native_backend")) == "avx2")},',
              "    .route = {",
              *(f"        .{key} = {json.dumps(service[key])}," for key in ("family", "schema")),
              "        .prefix = ck_file_build_generation_prefix, .policy = ck_file_apply_generation_policy," if policy else "",
@@ -341,10 +402,14 @@ def header(profile, manifest, hashes, policy=""):
              '        .media = ' + json.dumps(service["media"]) + ',',
              '        .encoded_media = ' + (json.dumps(service["encoded_media"]) if ingress and ingress.sources else "NULL") + ',',
              '        .decode_mono = ' + (ingress.decoder if ingress else "NULL") + ',',
+             *(["        .codec = CK_WAVE_BINDINGS,"] if ingress else []),
              f'        .resample_radius = {service.get("frontend", {}).get("resample_radius", 0)},',
              *(f"        .{key} = {service[key]}," for key in adapter.limits),
              f'        .max_bytes = {service["max_bytes"]}', '    },',
              *(f"    .{key} = {json.dumps(value)}," for key, value in profile["files"].items()),
+             *(f'    .{op} = {json.dumps(binding["symbol"])},' for op, binding in service.get("bindings", {}).items()),
+             *(["    .prompt = {" + ", ".join(map(str, service["prompt"])) + "},",
+                f'    .prompt_count = {len(service["prompt"])},'] if "prompt" in service else []),
              "};",
              'static const char manifest[] = ' + json.dumps(manifest) + ';',
              'static const Command commands[] = {']
@@ -362,10 +427,65 @@ def inventory(root):
     return {p.relative_to(root).as_posix(): sha(p) for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def compile_worker(package, out, host, visualize, input_adapter=None):
+def stage_math_runtime(stage, profile, package):
+    """Relocate the selected native backend. Only package trusted local builds."""
+    if "native_backend" not in profile["serving"]:
+        return
+    if profile["serving"]["native_backend"] in TARGETS:
+        target = TARGETS[profile["serving"]["native_backend"]]
+        stamp = json.loads((package / "model/.ck_runtime_bundle.json").read_text())
+        if stamp["inputs"].get("bf16_target") != target:
+            raise ValueError("wrong BF16 target, rebuild components")
+        for name in ("libmodel.so", "libckernel_engine.so", "libckernel_tokenizer.so"):
+            path = (package / "model" if name == "libckernel_tokenizer.so" else stage / "runtime/model") / name
+            if sha(path) != stamp["outputs"][name]["sha256"]:
+                raise ValueError("BF16 bundle identity mismatch")
+        return
+    configured = os.environ.get("CK_WORKER_MATH_DIR")
+    if not configured:
+        raise ValueError("set CK_WORKER_MATH_DIR to the provisioned native backend")
+    src = Path(configured)
+    dest = stage / "runtime" / "math"
+    dest.mkdir()
+    for name in ("libdnnl.so.3", "libsleef.so.3", "libmkl_rt.so.3", "libmkl_core.so.3",
+                 "libmkl_gnu_thread.so.3", "libmkl_intel_lp64.so.3", "libmkl_avx512.so.3",
+                 "libmkl_avx2.so.3", "libmkl_def.so.3"):
+        shutil.copyfile(src / name, dest / name)
+    engine = stage / "runtime" / "model" / "libckernel_engine.so"
+    if b"[libdnnl.so.3]" not in subprocess.check_output(["readelf", "-dW", engine]):
+        raise ValueError("engine lacks required oneDNN backend")
+    engine.chmod(0o644)
+    # Bind the circuit's existing attention and activation providers locally.
+    # Missing libraries must fail at load time, before the first request.
+    subprocess.run(["patchelf", "--set-rpath", "$ORIGIN/../math",
+                    "--add-needed", "libmkl_rt.so.3", "--add-needed", "libsleef.so.3",
+                    engine], check=True)
+    engine.chmod(0o444)
+
+
+def build_components(package, backend=None):
+    """Compile converted sequence packages using the main build and backend planner."""
+    import ck_run_v8 as runner
+    profile = resolve(package, backend)
+    if profile["provider"] not in SEQUENCES:
+        raise ValueError("use the existing model build for this provider")
+    for part in profile["reports"]:
+        out = package / part
+        manifest = out / "weights_manifest.json"
+        config = json.loads(manifest.read_text())["config"]
+        metadata = json.loads((out / "config.json").read_text())
+        for key in profile["match"][part + "/config.json"]:
+            if config.get(key) != metadata[key]:
+                raise ValueError(f"manifest mismatch for {part}.{key}")
+        paths = runner.step_build_ir(manifest, out, prefill_only=config["artifact_scope"] != "audio_decoder")
+        source = runner.step_codegen(out, paths, strict_contracts=True)
+        runner.step_compile(source, out, bf16_target=TARGETS.get(backend))
+
+
+def compile_worker(package, out, host, visualize, input_adapter=None, backend=None):
     if out.exists() or out.is_symlink():
         raise FileExistsError(out)
-    profile = resolve(package)
+    profile = resolve(package, backend)
     if input_adapter is not None:
         bind_input_adapter(profile, input_adapter)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -376,6 +496,7 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(package / name, dest)
             dest.chmod(0o555 if (package / name).stat().st_mode & 0o111 else 0o444)
+        stage_math_runtime(stage, profile, package)
         if "stream" in profile["serving"]:
             # Retain only the validated identity. Build commands contain private absolute paths.
             identity = {"bundle_identity_sha256": profile["serving"]["bundle_identity_sha256"]}
@@ -442,7 +563,8 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
                 shutil.copyfile(src, stage / name.name)
             else:
                 system.append(name.name)
-        shutil.copyfile(host.parent / "libckernel_tokenizer.so", stage / "libckernel_tokenizer.so")
+        tokenizer = (package / "model" if backend else host.parent) / "libckernel_tokenizer.so"
+        shutil.copyfile(tokenizer, stage / "libckernel_tokenizer.so")
         hashes = inventory(stage)
         manifest = json.dumps({
             "schema": "cke.native.worker.v1", "circuit": profile["circuit"],
@@ -455,7 +577,15 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
         with tempfile.TemporaryDirectory(dir=ROOT / "build") as build:
             path = Path(build)
             (path / "binding.h").write_text(header(profile, manifest, hashes, policy))
-            sources = INPUT_ADAPTERS[input_adapter].sources if input_adapter else ""
+            sources = ""
+            if input_adapter:
+                frontend = profile["serving"]["frontend"]
+                bindings = frontend["kernels"] + frontend.get("compressed", {}).get("kernels", [])
+                (path / "audio_bindings.h").write_text(audio_header(bindings))
+                sources = "src/kernels/audio_codec.c " + INPUT_ADAPTERS[input_adapter].sources
+            if profile["provider"] in SEQUENCES:
+                sources += (" version/v8/src/ck_worker_sequence_v8.c"
+                            " version/v8/src/ck_audio_encoder_decoder_transcribe_v8.c")
             if "binding" in profile:
                 from version.v8.scripts.bind_embedding_worker_v8 import emit_binding
                 sources = emit_binding(path, profile, package, sha)
@@ -463,7 +593,12 @@ def compile_worker(package, out, host, visualize, input_adapter=None):
             if window:
                 shutil.copyfile(window / "window.o", path / "window.o")
                 sources += " " + str(path.relative_to(ROOT) / "window.o")
-            subprocess.run(["make", "worker-link-v8", "WORKER_INPUT_SOURCES=" + sources,
+            link_args = []
+            if backend:
+                target = TARGETS[backend]
+                _, link_args = target_flags(target, platform.machine())
+                link_args.append("BUILD_DIR=build/asr-" + target)
+            subprocess.run(["make", "worker-link-v8", *link_args, "WORKER_INPUT_SOURCES=" + sources,
                             "WORKER_BUILD=" + str(path.relative_to(ROOT))],
                            check=True, cwd=ROOT)
             shutil.copy2(path / "worker", stage / "worker")
@@ -485,5 +620,9 @@ if __name__ == "__main__":
         parser.add_argument("--" + arg, type=Path, required=True)
     parser.add_argument("--visualize", action="store_true")
     parser.add_argument("--input-adapter", choices=sorted(INPUT_ADAPTERS))
+    parser.add_argument("--build-components", action="store_true")
+    parser.add_argument("--backend", choices=sorted(TARGETS))
     args = parser.parse_args()
-    compile_worker(args.package, args.out, args.host, args.visualize, args.input_adapter)
+    if args.build_components:
+        build_components(args.package, args.backend)
+    compile_worker(args.package, args.out, args.host, args.visualize, args.input_adapter, args.backend)

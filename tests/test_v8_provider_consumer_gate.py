@@ -33,6 +33,34 @@ def checkout(tmp_path, monkeypatch):
     gate.local_includes.cache_clear()
 
 
+@pytest.mark.parametrize("change", ["delete", "rename"])
+def test_removed_header_selects_consumer(checkout, monkeypatch, change):
+    header = checkout / "include/packing.h"
+    if change == "rename":
+        header.rename(header.with_name("replacement.h"))
+    else:
+        header.unlink()
+    subprocess.run(["git", "add", "-A"], cwd=checkout, check=True)
+    monkeypatch.setattr(sys, "argv", ["check", "--changed-since", "HEAD", "--staged"])
+    with patch.object(gate, "observed_replays", return_value={}) as replay:
+        assert gate.main() == 1
+    replay.assert_called_once()
+    assert replay.call_args.args[0] == ["tests/test_fixture.py::test_a"]
+
+
+def test_kernel_prefix_does_not_exempt_provider(checkout, monkeypatch):
+    source = checkout / "kernel.c"
+    name = "kernel_projection.json"
+    (checkout / gate.MAPS / "covered.json").rename(checkout / gate.MAPS / name)
+    node = "tests/test_fixture.py::test_a"
+    (checkout / gate.INDEX).write_text(json.dumps({node: [name]}))
+    monkeypatch.setattr(sys, "argv", ["check", str(source)])
+    with patch.object(gate, "observed_replays", return_value={}) as replay:
+        assert gate.main() == 1
+    replay.assert_called_once()
+    assert replay.call_args.args[0] == [node]
+
+
 def test_partial_coverage_and_new_map(checkout, monkeypatch, capsys):
     legacy = checkout / gate.MAPS / "legacy.json"
     legacy.write_text('{"impl":{"sources":["kernel.c"]}}')

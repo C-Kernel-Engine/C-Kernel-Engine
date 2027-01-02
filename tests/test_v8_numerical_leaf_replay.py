@@ -678,3 +678,25 @@ def test_sequence(tmp_path, provider):
         ref = x * np.tile(np.cos(phase), 2) + np.hstack((-x[:, 8:], x[:, :8])) * np.tile(np.sin(phase), 2)
         close(q, ref)
         close(k, -ref)
+
+
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+def test_rnnt_step(tmp_path, phase):
+    (tmp_path / "predict").mkdir()
+    (tmp_path / "select").mkdir()
+    step = generated(tmp_path / "predict", "audio_lstm_step_out_of_place_f32", mode=phase)
+    x, h, c = data(3), data(2), data(2)[::-1].copy()
+    wi, wh, bi, bh = data(8, 3), data(8, 2), data(8), data(8)
+    hidden, cell, work = out(2), out(2), out(12)
+    gates = (wi @ x + bi + wh @ h + bh).reshape(4, 2)
+    i, f, o = 1 / (1 + np.exp(-gates[[0, 1, 3]]))
+    expected = f * c + i * np.tanh(gates[2])
+    step(x, h, c, wi, wh, bi, bh, hidden, cell, work, work.nbytes, 3, 2)
+    close(cell, expected)
+    close(hidden, o * np.tanh(expected))
+
+    select = generated(tmp_path / "select", "audio_argmax_last_row_checked_f32", mode=phase)
+    scores = np.array([[9, 1, 2, 0], [-1, 3, 3, 7]], dtype="f4")
+    token = np.full(1, -1, dtype="i4")
+    select(scores, scores.size, 2, 3, 4, token, 1)
+    assert token[0] == 1

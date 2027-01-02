@@ -73,6 +73,11 @@
   },
   "impl": {
     "function": "gemm_nt_bf16_parallel_dispatch",
+    "variants": [
+      {"name": "scalar_bf16_storage_fp32", "requires": []},
+      {"name": "avx2_bf16_storage_fp32", "requires": ["avx2", "fma", "f16c"]},
+      {"name": "arm64_bf16_storage_fp32", "requires": ["aarch64"]}
+    ],
     "c_declaration": "void gemm_nt_bf16_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
       "src/kernels/gemm_kernels_bf16.c",

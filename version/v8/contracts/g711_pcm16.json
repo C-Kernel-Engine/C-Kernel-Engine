@@ -1,0 +1,89 @@
+{
+  "name": "g711_pcm16",
+  "required_numerical_contracts": {
+    "audio_alaw_decode": {
+      "op": "audio_alaw_decode",
+      "template_ops": [
+        "audio_alaw_decode"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_alaw_decode_serial_v1",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_codec.py"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.audio_alaw_decode",
+        "producer": "audio_alaw_decode",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    },
+    "audio_mulaw_decode": {
+      "op": "audio_mulaw_decode",
+      "template_ops": [
+        "audio_mulaw_decode"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_mulaw_decode_serial_v1",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_codec.py"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.audio_mulaw_decode",
+        "producer": "audio_mulaw_decode",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    },
+    "audio_pcm16le_encode": {
+      "op": "audio_pcm16le_encode",
+      "template_ops": [
+        "audio_pcm16le_encode"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_pcm16le_encode_serial_v1",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_codec.py"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.audio_pcm16le_encode",
+        "producer": "audio_pcm16le_encode",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    },
+    "audio_stereo_mean": {
+      "op": "audio_stereo_mean",
+      "template_ops": [
+        "audio_stereo_mean"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stereo_mean_serial_v1",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_codec.py"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.audio_stereo_mean",
+        "producer": "audio_stereo_mean",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    }
+  }
+}

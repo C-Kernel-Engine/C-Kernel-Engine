@@ -20,7 +20,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-#if defined(__AVX__) || defined(__AVX2__) || defined(__AVX512F__)
+#if defined(CK_TARGET_X86) || defined(__AVX__) || defined(__AVX2__) || defined(__AVX512F__)
 #include <immintrin.h>
 #endif
 

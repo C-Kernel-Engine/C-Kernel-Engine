@@ -534,7 +534,15 @@ class AudioEncoderContractTests(unittest.TestCase):
                     op = value.get("op")
                     if op in projection_ops:
                         local = value.get("graph_slots", {}).get("inputs", {})
-                        declared = local or defaults.get(op, {})
+                        if "graph_slots_by_phase" in value:
+                            phases = value["graph_slots_by_phase"]
+                            self.assertTrue({"prefill", "decode"} <= phases.keys())
+                            for phase, slots in phases.items():
+                                self.assertTrue(slots.get("inputs"),
+                                                f"{circuit_path.name}: {phase} {op} needs inputs")
+                            declared = phases
+                        else:
+                            declared = local or defaults.get(op, {})
                         self.assertTrue(
                             declared,
                             f"{circuit_path.name}: {op} must declare an input port",

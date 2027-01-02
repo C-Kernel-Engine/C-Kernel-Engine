@@ -357,6 +357,10 @@ def check_wav_pcm16() -> None:
     assert np.array_equal(window, expected[2:])
     assert window_info.frames == 4
     assert lib.audio_wav_decode_memory_pcm16_mono_window_f32(
+        wav.ctypes.data_as(_U8_P), wav.size, 0, None,
+        window.size, ctypes.byref(window_info),
+    ) == -1
+    assert lib.audio_wav_decode_memory_pcm16_mono_window_f32(
         wav.ctypes.data_as(_U8_P), wav.size, 4, _fptr(window),
         window.size, ctypes.byref(window_info),
     ) == -7

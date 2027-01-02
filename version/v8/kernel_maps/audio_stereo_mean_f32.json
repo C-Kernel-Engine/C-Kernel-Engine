@@ -1,0 +1,179 @@
+{
+  "id": "audio_stereo_mean_f32",
+  "op": "audio_stereo_mean",
+  "operation_interface": "audio.stereo.mean.v1",
+  "variant": "audio_stereo_mean_serial_v1",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "audio_stereo_mean_serial_v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "left",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "right",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "count"
+  ],
+  "params": [],
+  "constraints": {
+    "notes": "Mean of two planar audio channels. All pointer spans must be disjoint."
+  },
+  "impl": {
+    "function": "audio_stereo_mean_f32",
+    "c_declaration": "int audio_stereo_mean_f32(const float *left, const float *right, float *output, size_t count);",
+    "sources": [
+      "src/kernels/audio_codec.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_stereo_mean_serial_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_stereo_mean_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "left",
+        "source": "activation:left",
+        "ports": [
+          "input:left"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "right",
+        "source": "activation:right",
+        "ports": [
+          "input:right"
+        ],
+        "cast": "const float*"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ],
+        "cast": "float*"
+      },
+      {
+        "name": "count",
+        "source": "runtime:audio_stereo_mean_count",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_codec.py"
+    ],
+    "oracle": "Independent NumPy and Python reference, FFmpeg codeword vectors for G.711"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "count": "audio_stereo_mean_count"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "left",
+        "elements": "audio_stereo_mean_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_stereo_mean_count"
+      },
+      {
+        "pointer": "right",
+        "elements": "audio_stereo_mean_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_stereo_mean_count"
+      },
+      {
+        "pointer": "output",
+        "elements": "audio_stereo_mean_count",
+        "element_bytes": 4,
+        "storage_dtype": "fp32",
+        "rows": 1,
+        "width": "audio_stereo_mean_count"
+      }
+    ]
+  }
+}

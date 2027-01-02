@@ -1,6 +1,6 @@
 /* Bounded MPEG Layer III speech input. No shared mutable decoder state.
  * Indices and equations follow ISO/IEC 11172-3 section 2.4.3 and Annex B. */
-#include "ck_mp3_ops_v8.h"
+#include "audio_bindings.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -28,73 +28,46 @@ typedef struct {
 } Granule;
 
 typedef struct {
-    float basis[4][36*18], synth[64*32];
+    float basis[4*36*18], synth[64*32];
     float overlap[2][576], history[2][1024];
     uint8_t reservoir[2048];
     int retained;
 } Decoder;
 
-static void init_basis(Decoder *d) {
-    const double pi = acos(-1.);
-    for (int type = 0; type < 4; ++type) {
-        int n = type == 2 ? 6 : 18;
-        for (int i = 0; i < 2*n; ++i) {
-            double window = sin(pi*(i+.5)/(2*n));
-            if (type == 1 && i >= 18)
-                window = i < 24 ? 1 : i < 30 ? sin(pi*(i-18+.5)/12) : 0;
-            if (type == 3 && i < 18)
-                window = i < 6 ? 0 : i < 12 ? sin(pi*(i-6+.5)/12) : 1;
-            for (int j = 0; j < n; ++j)
-                d->basis[type][i*n+j] = window*cos(pi/n*(i+.5+n/2)*(j+.5));
-        }
-    }
-    for (int i = 0; i < 64; ++i)
-        for (int j = 0; j < 32; ++j)
-            d->synth[i*32+j] = cos(pi/64*(i+16)*(2*j+1));
-}
-
 /* Compute the two hybrid filterbank stages in time order. */
 static int hybrid(Decoder *d, int ch, const Granule *g, float *x, float *pcm) {
-    static const double alias[] = {-.6,-.535,-.33,-.185,-.095,-.041,-.0142,-.0037};
     int long_bands = g->type != 2 ? 32 : g->mixed ? 2 : 0;
-    for (int i = 18; i < long_bands*18; i += 18) {
-        for (int j = 0; j < 8; ++j) {
-            double v = alias[j], norm = sqrt(1+v*v);
-            double a = x[i-1-j], b = x[i+j];
-            x[i-1-j] = (a-b*v)/norm;
-            x[i+j] = (b+a*v)/norm;
-        }
+    if (long_bands) {
+        float filtered[576];
+        if (CK_AUDIO_ALIAS_BUTTERFLY(x, filtered, 18*long_bands)) return -1;
+        memcpy(x, filtered, 18*long_bands*sizeof(float));
     }
     for (int band = 0; band < 32; ++band) {
         float block[36] = {0};
         float *in = x + 18*band, *tail = d->overlap[ch] + 18*band;
         if (band < long_bands) {
             int type = g->mixed ? 0 : g->type;
-            if (ck_mp3_ops.project(in, 18, d->basis[type], 648, block, 36)) return -1;
+            if (CK_AUDIO_FILTERBANK_PROJECT(in, 18, d->basis + type*648, 648, block, 36)) return -1;
         } else {
             for (int w = 0; w < 3; ++w) {
                 float input[6], segment[12];
                 for (int i = 0; i < 6; ++i) input[i] = in[i*3+w];
-                if (ck_mp3_ops.project(input, 6, d->basis[2], 72, segment, 12)) return -1;
-                for (int i = 0; i < 12; ++i) block[6+6*w+i] += segment[i];
+                if (CK_AUDIO_FILTERBANK_PROJECT(input, 6, d->basis + 2*648, 72, segment, 12)) return -1;
+                float sum[12];
+                if (CK_AUDIO_OVERLAP_ADD(block+6+6*w, segment, sum, 12)) return -1;
+                memcpy(block+6+6*w, sum, sizeof sum);
             }
         }
-        if (ck_mp3_ops.overlap(tail, block, in, 18)) return -1;
+        if (CK_AUDIO_OVERLAP_ADD(tail, block, in, 18)) return -1;
         memcpy(tail, block+18, 18*sizeof(float));
     }
     float *v = d->history[ch];
+    float bands[576];
+    if (CK_AUDIO_FREQUENCY_INVERT(x, bands, 576)) return -1;
     for (int t = 0; t < 18; ++t) {
-        float bands[32];
-        for (int b = 0; b < 32; ++b)
-            bands[b] = ((b&t)&1) ? -x[b*18+t] : x[b*18+t];
         memmove(v+64, v, 960*sizeof(float));
-        if (ck_mp3_ops.project(bands, 32, d->synth, 2048, v, 64)) return -1;
-        for (int i = 0; i < 32; ++i) {
-            double sum = 0;
-            for (int j = 0; j < 16; ++j)
-                sum += (double)mp_window[j*32+i] * v[j*64+(j%2)*32+i];
-            pcm[t*32+i] = sum / 65536;
-        }
+        if (CK_AUDIO_FILTERBANK_PROJECT(bands + 32*t, 32, d->synth, 2048, v, 64)) return -1;
+        if (CK_AUDIO_POLYPHASE_WINDOW(v, mp_window, pcm+t*32, 1024, 512, 32)) return -1;
     }
     return 0;
 }
@@ -161,10 +134,6 @@ static int signed_value(Bits *b, int value, int table) {
     return value && take(b,1) ? -value : value;
 }
 
-static float requant(int v, int shift) {
-    return v ? (float)(v*cbrt(fabs((double)v))*exp2(.25*shift)) : 0;
-}
-
 /* MPEG-2 non-intensity scalefactor partitions, long/short/mixed. */
 static void low_rate_scales(Bits *b, Granule *g) {
     static const int partitions[3][3][4] = {
@@ -223,11 +192,12 @@ static int spectrum(Bits *b, Granule *g, const Granule *previous, int reuse, int
         memcpy(values+k,v,sizeof v);
         k += 4;
     }
+    int32_t coeff[576], shifts[576];
     int i = 0, sf = 0;
     for (int band = 0; band < (short_block ? (g->mixed ? (rate < 3 ? 8 : 6) : 0) : 22); ++band) {
         int shift = g->gain-210-2*g->step*(g->sf[sf++] + g->pre*pre[band]);
         while (i < long_edge[rate][band+1]) {
-            x[i] = requant(values[i],shift);
+            coeff[i] = values[i]; shifts[i] = shift;
             ++i;
         }
     }
@@ -236,11 +206,11 @@ static int spectrum(Bits *b, Granule *g, const Granule *previous, int reuse, int
             for (int w = 0; w < 3; ++w) {
                 int shift = g->gain-210-8*g->sub[w]-2*g->step*g->sf[sf++];
                 for (int j = short_edge[rate][band]; j < short_edge[rate][band+1]; ++j)
-                    x[j*3+w] = requant(values[i++],shift);
+                    { coeff[j*3+w] = values[i++]; shifts[j*3+w] = shift; }
             }
         }
     }
-    return i == 576 ? 0 : -1;
+    return i == 576 ? CK_AUDIO_POWER_FOUR_THIRDS(coeff, shifts, x, 576) : -1;
 }
 
 static unsigned big32(const uint8_t *p) {
@@ -307,17 +277,13 @@ static int decode_frame(Decoder *d, const uint8_t *p, int length, int rate,
                 spectrum(&b,&g[t][c],t ? &g[0][c] : NULL,reuse[c],rate,x[c])) return -1;
             cursor = b.end;
         }
-        if (ms) {
-            for (int i = 0; i < 576; ++i) {
-                float mid = x[0][i], diff = x[1][i];
-                x[0][i] = (mid+diff)*0.7071067811865475f;
-                x[1][i] = (mid-diff)*0.7071067811865475f;
-            }
-        }
+        float stereo[2][576];
+        if (ms && CK_AUDIO_MID_SIDE(x[0], x[1], stereo[0], stereo[1], 576)) return -1;
         for (int c = 0; c < channels; ++c)
-            if (hybrid(d,c,&g[t][c],x[c],pcm[c])) return -1;
-        for (int i = 0; i < 576; ++i)
-            *output++ = channels == 1 ? pcm[0][i] : .5f*(pcm[0][i]+pcm[1][i]);
+            if (hybrid(d,c,&g[t][c],ms ? stereo[c] : x[c],pcm[c])) return -1;
+        if (channels == 1) memcpy(output, pcm[0], sizeof pcm[0]);
+        else if (CK_AUDIO_STEREO_MEAN(pcm[0], pcm[1], output, 576)) return -1;
+        output += 576;
     }
     int consumed = (cursor+7)/8;
     d->retained = payload+back-consumed;
@@ -387,8 +353,9 @@ int ck_mp3_mono(const uint8_t *p, size_t n, unsigned target, unsigned limit,
     Decoder *d = calloc(1,sizeof *d);
     float *pcm = malloc(plan.samples*sizeof(float));
     if (!d || !pcm) { free(d); free(pcm); return -1; }
-    init_basis(d);
-    int rc = walk(&live,p,n,d,pcm);
+    const int32_t types[4] = {0,1,2,3};
+    int rc = CK_AUDIO_HYBRID_BASIS(types, d->basis, d->synth, 4, 2592, 2048);
+    if (!rc) rc = walk(&live,p,n,d,pcm);
     free(d);
     if (rc) { free(pcm); return -1; }
     memmove(pcm,pcm+plan.skip,valid*sizeof(float));

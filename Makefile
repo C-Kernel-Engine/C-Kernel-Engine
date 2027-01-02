@@ -601,9 +601,11 @@ X86_ONLY_SRCS := src/kernels/gemm_kernels_q5_0_sse_v2.c \
 	           src/kernels/quantize_row_q8_k_avx512.c \
 	           src/kernels/fused/rmsnorm_q8_k_fused.c
 
-ifeq ($(IS_ARM_ARCH),)
-else
+ifneq ($(strip $(IS_ARM_ARCH) $(filter 1,$(CK_SCALAR_KERNELS))),)
 SRCS := $(filter-out $(X86_ONLY_SRCS),$(SRCS))
+ifeq ($(CK_SCALAR_KERNELS),1)
+CFLAGS += -fno-tree-vectorize
+endif
 AVX_FLAGS :=
 SSSE3_FLAGS :=
 ARM_ENGINE_LINK_FLAGS := -Wl,-z,defs
@@ -932,6 +934,11 @@ $(BUILD_DIR)/q8-block16/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DCK_EXPERIMENT_Q8_BLOCK16=1 -shared -Wl,-soname,libckernel_engine.so -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
 
+# Private engine for portable BF16 storage and ascending FP32 reductions.
+$(BUILD_DIR)/portable-bf16/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels/ck_bf16_projection.h Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_PORTABLE_BF16 -shared -Wl,-soname,libckernel_engine.so $(ARM_ENGINE_LINK_FLAGS) -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
 # A separate numerical contract for newer GGML. Never overwrite the default library.
 WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
 $(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile
@@ -945,6 +952,8 @@ test-fp32-input-attention test-fp32-input-gemm: $(WIDE_F16_LIB)
 		CK_LLAMA_CPP_ROOT="$(LLAMA_CPP_ABS)" LD_LIBRARY_PATH="$(LLAMA_CPP_ABS)/build/bin:$$LD_LIBRARY_PATH" \
 		$(PYTHON) unittest/$(if $(filter test-fp32-input-attention,$@),test_attention_f16_split_kv,test_f16_gemm_llama_contract).py; \
 	done
+
+$(LIB) $(LIB_AUDIO): include/ck_wave_parse.h
 
 $(LIB): $(BUILD_STAMP) $(SRCS) Makefile
 	@mkdir -p $(BUILD_DIR)
@@ -6050,7 +6059,7 @@ $(BUILD_DIR)/ck-media-http-test: server/tests/fixtures/native_media.c
 .PHONY: worker-v8 worker-link-v8
 worker-v8: check-server-architecture-v8 ck-host-v8
 	@test -n "$(PACKAGE)" -a -n "$(OUT)" || { echo 'Set PACKAGE and OUT (new directory)' >&2; exit 2; }
-	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize) $(if $(INPUT_ADAPTER),--input-adapter "$(INPUT_ADAPTER)")
+	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize) $(if $(INPUT_ADAPTER),--input-adapter "$(INPUT_ADAPTER)") $(if $(filter 1,$(BUILD_COMPONENTS)),--build-components) $(if $(WORKER_BACKEND),--backend "$(WORKER_BACKEND)")
 
 worker-link-v8: $(LIB_TOKENIZER)
 	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
@@ -7587,6 +7596,7 @@ v8-validate-contracts:
 		version/v8/tools/open_ir_visualizer_v8.py
 
 v8-kernel-map-contracts: test-kernel-maps
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_generated_prefill_bindings.py
 	@$(PYTHON) -m unittest tests.test_build_ir_v8_scaffold
 
 .PHONY: test-kernel-maps test-v8-kernel-allocations v8-kernel-registry-freshness v8-model-memory-plans-nightly

@@ -113,6 +113,11 @@ int audio_wav_decode_pcm16_mono_f32(
         info->data_offset > byte_count || info->data_bytes > byte_count - info->data_offset) {
         return -2;
     }
+    /* Supplied metadata must describe exactly the declared PCM16 payload. */
+    const size_t frame_bytes = (size_t)info->channels * 2u;
+    if (info->data_bytes % frame_bytes || info->data_bytes / frame_bytes != (size_t)info->frames) {
+        return -2;
+    }
     const uint8_t *pcm = bytes + info->data_offset;
     const float scale = 1.0f / 32768.0f;
     for (int frame = 0; frame < info->frames; ++frame) {
@@ -145,6 +150,7 @@ int audio_wav_decode_memory_pcm16_mono_window_f32(
     int mono_capacity,
     CKAudioWavInfo *info)
 {
+    if (mono == NULL) return -1;
     const int status = audio_wav_parse_memory(bytes, byte_count, info);
     if (status != 0) {
         return status;
@@ -376,7 +382,6 @@ int audio_preemphasis_pytorch_f32(
     return 0;
 }
 
-#if defined(__AVX2__) && defined(__FMA__)
 #define CK_TORCH_MT_STATE_N 624
 #define CK_TORCH_MT_STATE_M 397
 #define CK_TORCH_MT_MATRIX_A UINT32_C(0x9908b0df)
@@ -444,6 +449,7 @@ static float ck_torch_uniform_f32(ck_torch_mt19937 *generator)
 
 static void ck_torch_normal_fill_16_f32(float *data)
 {
+#if defined(__AVX2__) && defined(__FMA__)
     const __m256 one = _mm256_set1_ps(1.0f);
     const __m256 minus_two = _mm256_set1_ps(-2.0f);
     const __m256 two_pi = _mm256_set1_ps(
@@ -461,17 +467,21 @@ static void ck_torch_normal_fill_16_f32(float *data)
         _mm256_mul_ps(radius, cosine), one, zero));
     _mm256_storeu_ps(data + 8, _mm256_fmadd_ps(
         _mm256_mul_ps(radius, sine), one, zero));
-}
+#else
+    for (int lane = 0; lane < 8; ++lane) {
+        const float radius = sqrtf(-2.0f * ck_pt_normal_log(1.0f - data[lane]));
+        float sine, cosine;
+        ck_pt_normal_sincos(2.0f * CK_AUDIO_PI_F * data[lane + 8], &sine, &cosine);
+        data[lane] = fmaf(radius, cosine, 0.0f);
+        data[lane + 8] = fmaf(radius, sine, 0.0f);
+    }
 #endif
+}
 
 int audio_torch_cpu_randn_f32(float *output, int frames, uint64_t seed)
 {
     if (output == NULL) return -1;
     if (frames < 16) return -2;
-#if !defined(__AVX2__) || !defined(__FMA__)
-    (void)seed;
-    return -3;
-#else
     ck_torch_mt19937 generator;
     ck_torch_mt_seed(&generator, seed);
     for (int index = 0; index < frames; ++index) {
@@ -488,7 +498,6 @@ int audio_torch_cpu_randn_f32(float *output, int frames, uint64_t seed)
         ck_torch_normal_fill_16_f32(tail);
     }
     return 0;
-#endif
 }
 
 #if defined(__GNUC__) && !defined(__clang__)

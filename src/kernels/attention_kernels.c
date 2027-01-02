@@ -9615,13 +9615,9 @@ static float ck_pytorch_softmax_f32(float *scores, int count)
     return sum;
 }
 
-extern void gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
-    const float *A, const void *B, const float *bias, float *C,
-    int M, int N, int K,
-    uint16_t *input_bf16, size_t input_bf16_bytes,
-    uint16_t *output_bf16, size_t output_bf16_bytes,
-    uint16_t *bias_bf16, size_t bias_bf16_bytes);
-
+#endif
+#include "ck_bf16_projection.h"
+#if defined(__AVX512F__) || defined(CK_PORTABLE_BF16)
 static int ck_attention_size_product(size_t a, size_t b, size_t *out)
 {
     if (a != 0 && b > SIZE_MAX / a) return 0;
@@ -9670,7 +9666,6 @@ static int ck_attention_forward_head_major_gqa_pytorch_eager_bf16_storage_worksp
     int head_dim, int aligned_head_dim, int kv_stride_tokens,
     void *workspace, size_t workspace_bytes, int causal)
 {
-#if defined(__AVX512F__)
     if (!q || !k || !v || !output || !workspace || num_heads <= 0 ||
         num_kv_heads <= 0 || num_heads % num_kv_heads != 0 ||
         q_tokens <= 0 || kv_tokens <= 0 || head_dim <= 0 ||
@@ -9681,8 +9676,10 @@ static int ck_attention_forward_head_major_gqa_pytorch_eager_bf16_storage_worksp
         attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
             q_tokens, kv_tokens, head_dim);
     if (required == 0 || workspace_bytes < required) return 0;
+#if !defined(CK_PORTABLE_BF16)
     pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
     if (!ck_pytorch_attention_expf16) return 0;
+#endif
 
     size_t qd = 0, qs = 0, sd = 0;
     if (!ck_attention_size_product((size_t)q_tokens, (size_t)head_dim, &qd) ||
@@ -9728,7 +9725,16 @@ static int ck_attention_forward_head_major_gqa_pytorch_eager_bf16_storage_worksp
                     float_to_bf16(v_head[source]);
             }
         }
-        gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+        /* GEMM consumes dense rows. Reuse the output slice until QK finishes. */
+        if (aligned_head_dim != head_dim) {
+            for (int token = 0; token < q_tokens; ++token) {
+                memmove(out_head + (size_t)token * head_dim,
+                        q_head + (size_t)token * aligned_head_dim,
+                        (size_t)head_dim * sizeof(float));
+            }
+            q_head = out_head;
+        }
+        ck_bf16_projection(
             q_head, k_bf16, NULL, scores,
             q_tokens, kv_tokens, head_dim,
             gemm_input_bf16, max_input * sizeof(uint16_t),
@@ -9740,12 +9746,24 @@ static int ck_attention_forward_head_major_gqa_pytorch_eager_bf16_storage_worksp
                     float_to_bf16(row[key_token] * scale));
                 if (causal && key_token > token) row[key_token] = -INFINITY;
             }
+#if defined(CK_PORTABLE_BF16)
+            float maximum = row[0], sum = 0.0f;
+            for (int i = 1; i < kv_tokens; ++i)
+                if (row[i] > maximum) maximum = row[i];
+            for (int i = 0; i < kv_tokens; ++i) {
+                row[i] = expf(row[i] - maximum);
+                sum += row[i];
+            }
+            const float inverse = 1.0f / sum;
+            for (int i = 0; i < kv_tokens; ++i) row[i] *= inverse;
+#else
             (void)ck_pytorch_softmax_f32(row, kv_tokens);
+#endif
             for (int key_token = 0; key_token < kv_tokens; ++key_token) {
                 row[key_token] = bf16_to_float(float_to_bf16(row[key_token]));
             }
         }
-        gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+        ck_bf16_projection(
             scores, v_transposed_bf16, NULL, out_head,
             q_tokens, head_dim, kv_tokens,
             gemm_input_bf16, max_input * sizeof(uint16_t),
@@ -9764,13 +9782,6 @@ static int ck_attention_forward_head_major_gqa_pytorch_eager_bf16_storage_worksp
         }
     }
     return 1;
-#else
-    (void)q; (void)k; (void)v; (void)output;
-    (void)num_heads; (void)num_kv_heads; (void)q_tokens; (void)kv_tokens;
-    (void)head_dim; (void)aligned_head_dim; (void)kv_stride_tokens;
-    (void)workspace; (void)workspace_bytes; (void)causal;
-    return 0;
-#endif
 }
 
 int attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace(
@@ -9796,6 +9807,9 @@ int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace
         head_dim, aligned_head_dim, tokens, workspace, workspace_bytes, 1);
 }
 
+#endif
+
+#if defined(__AVX512F__)
 static ck_attention_status_t ck_attention_decode_bf16_pytorch_math_gqa(
     const float *q_token,
     const uint16_t *k_cache,
@@ -10331,7 +10345,7 @@ static ck_attention_status_t ck_attention_decode_bf16_pytorch_cpu_flash_masked(
 
 #endif
 
-#if !defined(__AVX512F__)
+#if !defined(__AVX512F__) && !defined(CK_PORTABLE_BF16)
 size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(
     int q_tokens, int kv_tokens, int head_dim)
 {

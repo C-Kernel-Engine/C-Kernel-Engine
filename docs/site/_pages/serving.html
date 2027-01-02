@@ -31,27 +31,99 @@ two-slot batch decode does and does not do, and what true continuous batching st
 <section id="compiled-speech-worker">
 <h2>Compile a native speech worker</h2>
 <p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>
+<h3 id="asr-targets">Choose a speech circuit and a CPU target</h3>
+<p><a href="audio-kernels-deep-dive.html#recording-to-text">Follow the signal from MP3 coefficients to text</a>.
+The build host converts weights, validates kernel maps, lowers the circuit and compiles C. The released worker
+uses a shared HTTP transport, CLI and REPL. Its manifest records the selected input adapter and model bindings.</p>
+<table>
+<thead><tr><th>Circuit</th><th>Package</th><th>Execution</th></tr></thead>
+<tbody>
+<tr><td>whisper_audio_frontend</td><td>encoder/ and decoder/</td><td>Whisper with timestamp policy</td></tr>
+<tr><td>zipformer_1s</td><td>window/ with pinned stream archive</td><td>TinyASR window state and explicit language</td></tr>
+<tr><td>nemotron_streaming_asr</td><td>Checked stages and model/</td><td>Bounded RNNT, six rows of lookahead</td></tr>
+<tr><td>parakeet_tdt</td><td>model/</td><td>Token and duration prediction</td></tr>
+<tr><td>cohere_transcribe</td><td>encoder/ and decoder/</td><td>Split GGUF encoder and cross-attention decoder</td></tr>
+<tr><td>cohere_asr_v2</td><td>model/</td><td>Nano or Full, cached decoding with verbatim prompt</td></tr>
+</tbody></table>
+<p>For the last three profiles, prepare each component with <code>config.json</code>,
+<code>weights_manifest.json</code> and <code>weights.bump</code>. Keep processor and tokenizer assets for cached decoding.
+Use the safetensors converter for the single-component models. For split GGUF, use
+<code>convert_cohere_transcribe_gguf_to_bump_v8.py</code> with the audio_encoder and audio_decoder scopes.
+Use separate package roots for each checkpoint and target.</p>
+<p>For Cohere 2 choose one of these numerical builds. The portable paths store BF16 values, use an FP32 dot product
+and apply scalar softmax. The default backend retains its own arithmetic and dependencies.</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Option</th><th>Scalar x86-64</th><th>AVX2</th><th>AVX-512 BF16</th><th>ARM64</th></tr></thead>
+<tbody><tr><th>WORKER_BACKEND</th><td><code>scalar_bf16_storage_fp32</code></td><td><code>avx2_bf16_storage_fp32</code></td><td>Omit</td><td><code>arm64_bf16_storage_fp32</code></td></tr>
+<tr><th>Requirements</th><td>Engine vectorization disabled</td><td>FMA and F16C</td><td>oneDNN 3.12, MKL, SLEEF</td><td>Armv8-A Linux</td></tr></tbody>
+</table></div>
+<p>Scalar describes the numerical build. System libraries can still use SIMD. ARM64 indicates native execution on that architecture.
+Individual operations may use scalar arithmetic.</p>
+<pre><code>make worker-v8 PACKAGE="$package" OUT="$release" BUILD_COMPONENTS=1 IR=1 \
+    INPUT_ADAPTER=mp3_pcm16 WORKER_BACKEND=avx2_bf16_storage_fp32
+env -i PATH=/nonexistent "$release"/worker --verify
+env -i PATH=/nonexistent "$release"/worker --capabilities
+env -i PATH=/nonexistent CK_NUM_THREADS=4 "$release"/worker --server --port 8080</code></pre>
+<p>Use a fresh release directory. For an already compiled matching package, omit <code>BUILD_COMPONENTS</code>.
+The portable packager checks target identity and hashes of the engine, model and tokenizer.
+Inspect <code>model/model_v8.c</code> in the original package and <code>inspection/binding.h</code>,
+<code>inspection/model.html</code> and <code>manifest.json</code> in the cached release.
+Keep the complete directory together on a trusted compatible host. Asset hashes assume a trusted executable.</p>
+<p>For the default cached build, set <code>CK_ONEDNN_LIBRARY</code> and <code>CK_ONEDNN_INCLUDE</code>.
+Provision <code>patchelf</code> and point <code>CK_WORKER_MATH_DIR</code> at the trusted libraries listed in
+<code>stage_math_runtime</code>. Check the direct dependencies and relative search path with
+<code>readelf -dW runtime/model/libckernel_engine.so</code>. The cached worker rejects numerical library overrides.</p>
+<p>Parakeet and both Cohere profiles accept one raw clip of up to 448,000 frames and 1 MiB.
+Use 16 kHz mono PCM16 WAV by default. The MP3 adapter also accepts supported G.711 WAV.
+Long-file stitching, multipart uploads, streaming and custom language prompts are outside these three profiles.
+Check discovery before using any optional endpoint.</p>
+<pre><code>curl --fail -H 'Content-Type: audio/mpeg' -H 'X-CKE-Request-ID: smoke' \
+    --data-binary @recording.mp3 http://127.0.0.1:8080/v1/audio/transcriptions</code></pre>
+<p>For regression testing run <code>make v8-kernel-map-contracts</code>. On a provisioned reference host run
+<code>python -m tests.certify_native_speech</code>. For a portable cached target, set
+<code>CK_WORKER_CACHED</code> to its package and <code>CK_TEST_CACHED_BACKEND</code> to its build option.
+Supply <code>CK_WORKER_ASR_MP3</code> and <code>CK_WORKER_ASR_G711</code>, enable <code>CK_TRACE_SPEECH=1</code>
+and run <code>python -m pytest -v tests/test_v8_compiled_worker.py -k cached</code>.
+On slow offline builds, <code>CK_TEST_ASR_SECONDS_PER_CLIP</code> can extend the test client startup and response deadlines to at most 600 seconds per clip.
+Record the override with the result. This setting leaves the server and default CI deadlines unchanged.
+Require three executed cases per checkpoint. Compare the request ID, completion and transcript with CLI and repeated REPL runs.</p>
 <h4 id="native-mp3">MP3 speech in a generated ASR worker</h4>
 <pre><code>make worker-v8 INPUT_ADAPTER=mp3_pcm16 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-mp3
 /tmp/asr-mp3/worker --capabilities
 /tmp/asr-mp3/worker --audio recording.mp3
 /tmp/asr-mp3/worker --repl
 /tmp/asr-mp3/worker --server --port 8100</code></pre>
-<p>For HTTP, send the complete file as <code>audio/mpeg</code> to the advertised transcription route. Use <code>http.full_file</code> for longer recordings. CLI and REPL use the short limits. Upload bytes and decoded duration are bounded separately. Each request owns the bit reservoir, transform overlap and synthesis delay line. A request never continues a previous file. WAV support includes PCM16 and G.711.</p>
+<p>For HTTP, send the complete file as <code>audio/mpeg</code> to the advertised transcription route. Use <code>http.full_file</code> for longer recordings only when advertised. CLI and REPL use the short limits. Upload bytes and decoded duration are bounded separately. Each request owns the bit reservoir, transform overlap and synthesis delay line. A request never continues a previous file. WAV support includes PCM16 and G.711.</p>
 <p>Supported inputs include MPEG-1 and MPEG-2 Layer III at 16, 22.05, 24, 32, 44.1 and 48 kHz, variable or constant bitrate, mono, independent stereo and mid/side. Input must start at a frame boundary after optional ID3v2 metadata. The decoder handles Xing/Info counts and LAME/Lavc gapless metadata. Without padding metadata it retains coded samples. MPEG-2.5, free-format, CRC-protected frames, intensity stereo, emphasis, raw network fragments and changing channel count or rate are unsupported. A missing frame at an exact boundary cannot always be detected on streams without a frame count.</p>
 <p>The compiler resolves the projection and overlap contracts in <code>contracts/mp3_pcm16.json</code> in production mode. The generated release records the provider symbols, numerical contract IDs and map digests under <code>http.frontend.compressed.kernels</code>. The same projection kernel applies a windowed IMDCT basis and the synthesis cosine basis. The frontend averages stereo channels and uses the encoder's resampling kernel before producing PCM16. No codec library or subprocess is required.</p>
 <p>Run <code>python -m unittest tests.test_v8_audio_filterbank</code> with FFmpeg on the test machine for speech comparisons. The reference uses an explicit arithmetic mean. Limits are 2e-6 peak absolute error and 1e-7 RMS on normalized samples before resampling, both below a PCM16 step. These comparisons cover the repository speech fixture. They do not establish conformance for every encoder. Set <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_ASR_MP3</code> to test a relocated worker with a short speech file via <code>make test-native-responses-v8</code>.</p>
 <p>Table provenance follows ISO/IEC 11172-3 Annex B. To reproduce the compiled constants, pass the pinned <a href="https://github.com/joncampbell123/iso-dist10/tree/ea3c5ee5fada34e7a53ed1e3fdd447fe11267dca/dist10/lsf/encoder/tables">ISO reference data directory</a> to <code>version/v8/scripts/gen_mp3_tables_v8.py</code> and compare stdout with <code>version/v8/src/ck_mp3_tables.inc</code>. The generator checks both input digests.</p>
+<h4 id="asr-replay">Discover and test a deployed recognizer</h4>
+<p>Compile the pinned Nemotron Streaming 0.6B checkpoint on a trusted build host. Use a fresh package directory. The worker accepts individual recordings up to 28 seconds. Internal chunking does not expose a live streaming endpoint.</p>
+<pre><code>python -m version.v8.scripts.compile_rnnt_worker_v8 --checkpoint "$CHECKPOINT" --out "$PACKAGE"
+make worker-v8 PACKAGE="$PACKAGE" OUT="$RELEASE" INPUT_ADAPTER=mp3_pcm16 IR=1
+sha256sum "$RELEASE/SHA256SUMS"</code></pre>
+<p>Inspect <code>schedule.h</code> in the package alongside each stage’s generated C, layout and call IR. The first stage consumes 49 mel rows. Subsequent stages consume 56. Eleven acoustic geometries share a single weight layout and one provider runtime. After 70 cached rows, the last transition retains the most recent 70 rows. The predictor and joint circuits exchange state through a reusable C transducer interface. The interface handles sequencing. Mathematical operations including logit projection and first-index argmax belong to checked kernel maps.</p>
+<p>LinuxUtilities can read <code>manifest.json</code> offline and compare the running <code>/v1/capabilities</code> manifest digest with the trusted deployment. Use the following commands from a separate CKE test checkout to produce JSON evidence. Verify CPU compatibility first. Obtain the inventory digest independently from the trusted build host. Use the same public English utterance in all three formats.</p>
+<pre><code>python -m version.v8.tools.asr_gate_v8 "$RELEASE"
+python -m version.v8.tools.asr_gate_v8 "$RELEASE" --run --trusted-sha256 "$DIGEST" \
+  --wav speech.wav --g711 speech-mulaw.wav --mp3 speech.mp3 --phrase "old portrait"</code></pre>
+<p><code>DISCOVERED</code> reads metadata without executing a worker. Only <code>PASS</code> establishes fixture parity across HTTP, CLI and repeated REPL requests after malformed, wrong-type and oversized inputs. Missing prerequisites return <code>BLOCKED</code> and a nonzero exit. <code>FAIL</code> identifies an unsuccessful replay. Keep the JSON with the deployment record. The probe runs on the control plane. Python never ships in the worker. Measure corpus WER, install and rollback, live cancellation, network isolation and concurrency separately.</p>
+<p>The nightly RNNT suite compares synthetic event sequences with a PyTorch LSTM, linear projections, ReLU and argmax. The provisioned waveform test accepts <code>CK_RNNT_REFERENCE</code> containing the final JSON line from the diagnostic harness for the public 2086-149220-0033 clip at lookahead six. Matching those events verifies scheduling against a shared implementation. It cannot substitute for the independent arithmetic tests.</p>
 <h4 id="speech-retirement">Certifying speech workers without a Python runtime</h4>
 <p>For a generated Whisper pair or bounded Kokoro package, run <code>./worker --verify</code> and <code>./worker --server --port 8110</code> from the release. Assign a different port to each worker. Clients should read the routes and limits from <code>./worker --capabilities</code>. Send each request ID, service instance ID and content type at most once. Duplicate headers return HTTP 400 before admission.</p>
 <p>Python still builds and tests the package. The compiler uses <code>readelf</code> to reject linked libpython dependencies and checks for scripts, Python assets and symbolic links before probing the staged release. For release certification, run on Linux with binutils, strace, the native build dependencies and permission to trace child processes. Use short, nonprivate speech samples with intelligible speech. The G.711 sample must be a WAV file.</p>
 <pre><code>CK_TZF3_ARCHIVE=/path/to/model.tzf \
+CK_WORKER_RNNT=/path/to/checked-rnnt \
+CK_WORKER_TRANSDUCER=/path/to/parakeet \
+CK_WORKER_CROSS=/path/to/cohere-1 \
+CK_WORKER_CACHED=/path/to/cohere-2 \
 CK_WORKER_ASR_PAIR=/path/to/whisper-pair \
 CK_WORKER_TTS_PACKAGE=/path/to/kokoro-package \
 CK_WORKER_ASR_G711=/path/to/speech-g711.wav \
 CK_WORKER_ASR_MP3=/path/to/speech.mp3 \
 make certify-native-speech-v8</code></pre>
-<p>The gate builds and relocates seven releases, including the <a href="tinyasr-replay.html#generated-worker">TinyASR window worker</a> with three frontend configurations. It checks HTTP, CLI and REPL with an empty executable search path. It follows workers and their children, checks executed files against the release directory and rejects observed Python file access. Temporary traces may include arguments and paths and are deleted after testing. The gate fails on missing fixtures, skipped cases or incomplete traces. This is evidence for the exercised paths on trusted packages, not a sandbox or a guarantee for arbitrary shared objects.</p>
+<p>The gate builds and relocates all declared releases, including the <a href="tinyasr-replay.html#generated-worker">TinyASR window worker</a> with three frontend configurations. It checks HTTP, CLI and REPL with an empty executable search path. It follows workers and their children, checks executed files against the release directory and rejects observed Python file access. Temporary traces may include arguments and paths and are deleted after testing. The gate fails on missing fixtures, skipped cases or incomplete traces. This is evidence for the exercised paths on trusted packages, not a sandbox or a guarantee for arbitrary shared objects.</p>
 <p>Certification compares the observed worker manifests with the speech circuits and input adapters in <code>version/v8/contracts/worker_profiles.json</code>. A new profile accepting audio or declaring an output sample rate needs a provisioned replay for the default binding and each declared input adapter. A standalone CLI replay alone cannot satisfy this gate.</p>
 <p>When adding a streaming recognizer, share decoding, mixing and resampling across CLI, REPL and HTTP. Compare the normalized samples first, then check model-specific features, token IDs and timestamps across arbitrary chunk boundaries and isolated sessions. Keep VAD and language identification as optional circuits with their own state. Selecting one language at startup does not establish safe language switching during a stream.</p>
 <p>Nightly runs the traced synthetic worker and negative controls even without model weights. That run alone cannot certify a release. The legacy Python launchers warn on startup and remain available for compatibility, including catalog workflows. Retire each deployment only after checking its providers, client requests, streaming and limits against the generated worker. The single-package gate does not certify a multi-model catalog.</p>

@@ -1,6 +1,13 @@
 {
   "circuit": "kokoro_runtime_waveform_bounded",
-  "related_circuits": ["whisper_audio_frontend"],
+  "related_circuits": [
+    "whisper_audio_frontend",
+    "parakeet_tdt",
+    "cohere_transcribe",
+    "audio_transformer_decoder",
+    "cohere_asr_v2",
+    "nemotron_streaming_asr"
+  ],
   "model": "Whisper encoder-decoder pair and bounded Kokoro waveform",
   "capability": "Circuit-declared native speech service compilation",
   "status": "partial",
@@ -15,5 +22,5 @@
     "serialize-response",
     "relocated-interface-parity"
   ],
-  "remaining": "Direct provider binding and HTTP limits are exercised for two trusted packages. The protocol handlers remain shared handwritten C. Independent model oracle certification and automated release identity checks against the original circuit lineage remain outstanding. Windowed workers rotate one arena at inference boundaries. Cross-request tensor fusion and sustained-load qualification remain open."
+  "remaining": "Short-clip native release parity covers selected checkpoints. Independent end-to-end numerical oracle evidence, model lineage checks and long-form sequencing across providers remain outstanding. Windowed workers rotate one arena at inference boundaries. Cross-request tensor fusion and sustained-load qualification remain open."
 }

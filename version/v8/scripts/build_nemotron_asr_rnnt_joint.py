@@ -14,7 +14,7 @@ def build_circuit(rows, *, encoder_width=1024, joint_width=640, vocab=1025):
     shapes = {
         "acoustic": [rows, encoder_width], "prediction": [rows, joint_width],
         "projected": [rows, joint_width], "combined": [rows, joint_width],
-        "activated": [rows, joint_width], "scores": [rows, vocab],
+        "selected": [1], "activated": [rows, joint_width], "scores": [rows, vocab],
     }
     graph["activation_buffers"] = {name: {"shape": shape} for name, shape in shapes.items()}
     graph["activation_bindings"] = {name: name for name in shapes}
@@ -45,6 +45,15 @@ def build_circuit(rows, *, encoder_width=1024, joint_width=640, vocab=1025):
                        }},
         },
         linear("joint_head", "activated", "scores", joint_width, vocab, rows, "joint.head"),
+        {
+            "id": "readout", "op": "argmax_last_row_checked",
+            "kernel": "audio_argmax_last_row_checked_f32", "returns_status": True,
+            "graph_slots": {"inputs": {"values": "scores"}, "outputs": {"index": "selected"}},
+            "params": {"R": rows, "C": vocab, "call_constants": {
+                "values_elements": rows * vocab, "rows": rows, "channels": vocab,
+                "row_stride": vocab, "selected_elements": 1,
+            }},
+        },
     ]
     config = {
         "num_layers": 1, "embed_dim": encoder_width, "num_heads": 1,

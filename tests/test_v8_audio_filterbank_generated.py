@@ -41,7 +41,10 @@ def test_project_overlap(tmp_path):
             "body": {"type": "dense", "ops": [overlap]}, "footer": []}},
     }
     contract = Path(__file__).resolve().parents[1] / "version/v8/contracts/mp3_pcm16.json"
-    circuit["required_numerical_contracts"] = json.loads(contract.read_text())["required_numerical_contracts"]
+    declarations = json.loads(contract.read_text())["required_numerical_contracts"]
+    circuit["required_numerical_contracts"] = {
+        node["op"]: declarations[node["op"]] for node in (project, overlap)
+    }
     path = tmp_path / "circuit.json"
     path.write_text(json.dumps(circuit))
     source = {"config": {"model": circuit["name"], "arch": circuit["name"],
