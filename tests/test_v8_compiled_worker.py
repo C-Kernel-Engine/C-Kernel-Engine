@@ -343,6 +343,13 @@ int main(int argc, char **argv) {
                 self.assertEqual(response.headers["X-CKE-Request-ID"], "probe")
                 return response.read()
 
+    def test_window_batch_scheduler(self):
+        probe = self.root / "window_batch"
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+                        "-Iinclude", "-Iversion/v8/src", "tests/test_v8_window_batch.c",
+                        "-o", probe], cwd=ROOT, check=True)
+        subprocess.run([probe], check=True, timeout=15)
+
     def sequence_release(self, key, adapter):
         route = self.release(key, input_adapter=adapter)
         clip, media = {
@@ -573,6 +580,10 @@ int main(int argc, char **argv) {
                         return exc.code, json.load(exc)
             task = route + "?language=en"
             self.assertEqual(health["http"]["pcm_sessions"], 2)
+            self.assertEqual(health["capabilities"]["active_capacity"], 2)
+            self.assertEqual(health["http"]["window_batch"], {
+                "policy": "round_robin", "quantum_windows": 1, "execution_width": 1,
+            })
             def chunk(owner, seq, data, final=0, language="en", ident="same"):
                 path = route + f"?language={language}&chunk={seq}&final={final}"
                 return exchange(path, owner, ident, data)
@@ -581,6 +592,27 @@ int main(int argc, char **argv) {
             refs = json.loads((fixture / "reference.json").read_text())["cases"]
             with wave.open(str(fixture / "es.wav")) as src:
                 spanish = src.readframes(src.getnframes())
+            # A short peer finishes and a third request takes its place while
+            # the long lane is live. Compare independent languages after resume.
+            with wave.open(str(fixture / "it.wav")) as src:
+                italian = src.readframes(src.getnframes())
+            long_audio = pcm * 3
+            isolated = exchange(task, "a", "isolated", long_audio)[1]
+            self.assertEqual(isolated["window_batch"]["handoffs"], 0)
+            live = pool.submit(exchange, task, "a", "long", long_audio)
+            for language, clip in (("it", italian), ("es", spanish)):
+                status, peer = exchange(route + "?language=" + language, "b", language, clip)
+                self.assertEqual(status, 200)
+                self.assertGreater(peer["window_batch"]["handoffs"], 0)
+                self.assertFalse(live.done(), "long lane monopolized the worker")
+                self.assertEqual(peer["token_ids"], refs[language]["int8"]["ids"])
+                self.assertEqual(peer["frames"], refs[language]["int8"]["frames"])
+            status, resumed = live.result()
+            self.assertEqual(status, 200)
+            self.assertGreater(resumed["window_batch"]["handoffs"], 1)
+            self.assertEqual(resumed["window_batch"]["windows"], isolated["window_batch"]["windows"])
+            for key in ("token_ids", "frames", "text"):
+                self.assertEqual(resumed[key], isolated[key])
             expected = exchange(task, "a", "baseline", pcm)[1]
             self.assertEqual(chunk("a", 0, b"x", language="zz")[0], 400)
             self.assertEqual(chunk("a", "01", b"x")[0], 400)

@@ -988,7 +988,7 @@ typedef struct {
     int speaking;
     struct SpeechStream *stream;
     ASRSlot *slots;
-    pthread_mutex_t arena_lock;
+    CKWindowBatchV8 window_batch;
     ck_score_v8 score;
     const CKWorkerRouteV8 *route;
     char identity[2048];
@@ -1196,7 +1196,10 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
             "\"cancellation\":false}}");
         json_object *caps = json_object_object_get(body, "capabilities");
         json_object_object_add(caps, "schema", json_object_new_string(h->route->schema));
-        json_object_object_add(caps, "active_capacity", json_object_new_int(1));
+        unsigned sessions = h->route->pcm_sessions;
+        json_object_object_add(caps, "active_capacity", json_object_new_int(sessions ? sessions : 1));
+        if (sessions > 1)
+            json_object_object_add(caps, "scheduling", json_object_new_string("window_round_robin"));
         json_object_object_add(caps, "cancellation", json_object_new_boolean(h->route->cancellable));
         json_object_object_add(caps, "pcm_sessions", json_object_new_int(h->route->pcm_sessions));
         json_object_object_add(caps, "queue_capacity", json_object_new_int(0));
@@ -1365,14 +1368,18 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
             free(out);
             return reply_id(c, status, "{\"error\":\"PCM session not admitted\"}", id);
         }
-        pthread_mutex_lock(&host->arena_lock);
+        slot->trace.batch = &host->window_batch;
+        slot->trace.windows = slot->trace.handoffs = 0;
+        ck_window_batch_enter(slot->trace.batch);
     }
     CKASRTrace *current = slot ? &slot->trace : &trace;
     int rc = atomic_load(&current->cancel) ? CK_SESSION_V8_ERROR_RUNTIME :
         host->transcribe(entry->pair, current, (const uint8_t *)u->body, u->size,
                          query.hint ? query.hint : "", &hint_count, full, encoded, collect, out, &result);
     if (slot) {
-        pthread_mutex_unlock(&host->arena_lock);
+        ck_window_batch_advance(current->batch, 0);
+        trace.windows = current->windows;
+        trace.handoffs = current->handoffs;
         pthread_mutex_lock(&host->speech_lock);
         int cancelled = atomic_load(&current->cancel);
         trace.count = current->count;
@@ -1404,7 +1411,13 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     json_object *response = json_object_new_object();
     json_object_object_add(response, "id", json_object_new_string(id));
     json_object_object_add(response, "service_instance_id", json_object_new_string(host->instance));
-    if (query.language) ck_asr_trace_json(response, &trace, host->route->frame_ms);
+    if (query.language) {
+        ck_asr_trace_json(response, &trace, host->route->frame_ms);
+        json_object *stats = json_object_new_object();
+        json_object_object_add(stats, "windows", json_object_new_int64(trace.windows));
+        json_object_object_add(stats, "handoffs", json_object_new_int64(trace.handoffs));
+        json_object_object_add(response, "window_batch", stats);
+    }
     json_object_object_add(response, "full_file", json_object_new_boolean(full));
     json_object_object_add(response, "inference_seconds", json_object_new_double(
         (finish.tv_sec-start.tv_sec)+(finish.tv_nsec-start.tv_nsec)*1e-9));
@@ -2329,13 +2342,13 @@ int ck_http_catalog_v8(const CKWorkerRouteV8 *route, const CKASREntry *models, s
     int rc = 1;
     if (route->pcm_sessions > 8 || !!route->language_required != !!route->pcm_sessions ||
         (route->pcm_sessions && (!route->idle_seconds || !route->pcm_media))) goto done;
-    if (pthread_mutex_init(&host.arena_lock, NULL)) goto done;
+    if (ck_window_batch_init(&host.window_batch)) goto done;
     if (!route->pcm_sessions || (host.slots = calloc(route->pcm_sessions, sizeof *host.slots))) {
         rc = run_server(&host, port);
         for (unsigned i = 0; i < route->pcm_sessions; ++i) asr_clear(&host.slots[i]);
         free(host.slots);
     }
-    pthread_mutex_destroy(&host.arena_lock);
+    ck_window_batch_destroy(&host.window_batch);
 done:
     pthread_mutex_destroy(&host.speech_lock);
     return rc;

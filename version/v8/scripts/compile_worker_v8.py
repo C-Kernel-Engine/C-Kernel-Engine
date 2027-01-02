@@ -536,6 +536,10 @@ def compile_worker(package, out, host, visualize, input_adapter=None, backend=No
             profile["serving"]["input_types"] = [*profile["serving"].get("input_types", [profile["serving"]["media"]]), profile["serving"]["pcm_media"]]
             profile["serving"]["pcm"] = {"format": "s16le", "channels": 1, "rate": doc["frontend"]["sample_rate"]}
             profile["serving"]["cancel"] = profile["serving"]["post"] + "/{id}/cancel"
+            if profile["serving"]["pcm_sessions"] > 1:
+                profile["serving"]["window_batch"] = {
+                    "policy": "round_robin", "quantum_windows": 1, "execution_width": 1,
+                }
             profile["serving"]["chunk_protocol"] = {
                 "sequence": "chunk", "flush": "final", "first": 0,
                 "identity": "X-CKE-Request-ID", "response": "cumulative",

@@ -4,6 +4,57 @@
 #include <pthread.h>
 #include <string.h>
 
+/* Continuous window batching for providers with one execution arena.
+ * Admission bounds membership. Each ready request owns exactly one ticket.
+ * Idle sessions own none. Only the current ticket can touch the arena.
+ * Counters wrap safely because the bounded live set cannot span a full wrap. */
+typedef struct CKWindowBatchV8 {
+    pthread_mutex_t lock;
+    pthread_cond_t changed;
+    uint64_t serving, issued;
+} CKWindowBatchV8;
+
+static inline int ck_window_batch_init(CKWindowBatchV8 *b) {
+    b->serving = b->issued = 0;
+    if (pthread_mutex_init(&b->lock, NULL)) return -1;
+    if (!pthread_cond_init(&b->changed, NULL)) return 0;
+    pthread_mutex_destroy(&b->lock);
+    return -1;
+}
+
+static inline void ck_window_batch_destroy(CKWindowBatchV8 *b) {
+    pthread_cond_destroy(&b->changed);
+    pthread_mutex_destroy(&b->lock);
+}
+
+static inline void ck_window_batch_wait_locked(CKWindowBatchV8 *b) {
+    uint64_t ticket = b->issued++;
+    while (ticket != b->serving) pthread_cond_wait(&b->changed, &b->lock);
+}
+
+static inline void ck_window_batch_enter(CKWindowBatchV8 *b) {
+    pthread_mutex_lock(&b->lock);
+    ck_window_batch_wait_locked(b);
+    pthread_mutex_unlock(&b->lock);
+}
+
+/* A ready peer cannot leave until it receives the arena, even on cancellation.
+ * This lets the owner save state without holding the scheduling lock. */
+static inline int ck_window_batch_has_peer(CKWindowBatchV8 *b) {
+    pthread_mutex_lock(&b->lock);
+    int ready = b->issued - b->serving > 1;
+    pthread_mutex_unlock(&b->lock);
+    return ready;
+}
+
+static inline void ck_window_batch_advance(CKWindowBatchV8 *b, int rejoin) {
+    pthread_mutex_lock(&b->lock);
+    ++b->serving;
+    pthread_cond_broadcast(&b->changed);
+    if (rejoin) ck_window_batch_wait_locked(b);
+    pthread_mutex_unlock(&b->lock);
+}
+
 /* Keep identity components separate. User-controlled delimiters must not
  * collapse distinct cache keys. These labels never authorize retrieval. */
 typedef struct {
