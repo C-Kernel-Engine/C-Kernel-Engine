@@ -7,9 +7,10 @@ import subprocess
 from pathlib import Path
 
 from version.v8.scripts.run_nemotron_asr_waveform import (
-    Acoustic, build_acoustic, WIDTH, LAYERS, LEFT_CONTEXT, TAPS, attention_ranges, digest,
+    Acoustic, WIDTH, LAYERS, LEFT_CONTEXT, TAPS, attention_ranges, digest,
 )
-from version.v8.scripts.build_nemotron_asr_waveform_frontend import build_frontend, HOP, MEL_BINS
+from version.v8.scripts.build_nemotron_asr_waveform_frontend import HOP, MEL_BINS
+from version.v8.scripts.build_rnnt_stages_v8 import build_chunk, build_frontend_stage
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 V8 = Path(__file__).resolve().parents[1]
@@ -27,28 +28,15 @@ def build(checkpoint, out):
         raise ValueError("unexpected tokenizer")
     out.mkdir()
     session = Acoustic(checkpoint, out)
-    graph, config = build_frontend(samples)
-    ops = graph["block_types"]["block"]["body"]["ops"]
-    # Preemphasize before padding. Padding raw samples would introduce a
-    # spurious impulse immediately after the final sample.
-    for name, body, ports in (
-        ("emphasis", ops[:1], {"pcm", "preemphasized"}),
-        ("features", ops[1:], set(graph["activation_buffers"]) - {"pcm"}),
-    ):
+    for name in ("emphasis", "features"):
         folder = out / name
         folder.mkdir()
-        stage = dict(graph, native_entry=dict(graph["native_entry"], function="ck_" + name),
-                     activation_buffers={k: v for k, v in graph["activation_buffers"].items() if k in ports},
-                     activation_bindings={k: k for k in sorted(ports)})
-        stage["block_types"]["block"]["body"]["ops"] = body
-        if name == "features":
-            body[2]["graph_slots"]["inputs"]["samples"] = "external:preemphasized"
+        stage, config = build_frontend_stage(samples, name)
         compile_checked_weight_graph(folder, stage, None, {}, source_config=config, plan_only=True)
     for past in range(0, LEFT_CONTEXT + 1, rows):
         folder = out / f"chunk{past}"
         folder.mkdir()
-        graph, config, schema = build_acoustic(8 * rows - (7 if not past else 0), past, first=not past)
-        graph["native_entry"]["function"] += f"_{past}"
+        graph, config, schema = build_chunk(rows, past)
         compile_checked_weight_graph(folder, graph, None, schema, source_config=config, plan_only=True)
     export(out, session, checkpoint, doc)
 

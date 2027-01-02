@@ -387,6 +387,13 @@ def test_declarative_prompt_builder_validates_slots_and_vocab(tmp_path: Path):
         }),
         encoding="utf-8",
     )
+    from version.v8.scripts.audio_prompt_v8 import build_prompt_ids
+
+    for language in ("en", None):
+        for mode in ("clean", "verbatim"):
+            assert build_prompt_ids(tmp_path, language, mode) == runner.build_prompt_ids(
+                tmp_path, language, mode
+            ).tolist()
     assert runner.build_prompt_ids(tmp_path, "en", "clean").tolist() == [
         0, 1, 2, 3, 5, 6
     ]

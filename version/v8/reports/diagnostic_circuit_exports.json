@@ -702,5 +702,49 @@
     "entry": "unlimited_ocr_clip_circuit",
     "kwargs": {},
     "sha256": "5643326b138c8a027a605723e5c4e88e21c0ff445f8fe5f570cc39e9eec01748"
+  },
+  "nemotron_asr_acoustic": {
+    "builder": "scripts/build_rnnt_stages_v8.py",
+    "entry": "build_chunk",
+    "kwargs": {
+      "rows": 7,
+      "past": 0
+    },
+    "sha256": "4931d460c5973a904e6ed9f329f91e9a591d1b9c5f1f178bddb169c32ae3d0eb"
+  },
+  "nemotron_asr_emphasis": {
+    "builder": "scripts/build_rnnt_stages_v8.py",
+    "entry": "build_frontend_stage",
+    "kwargs": {
+      "samples": 448000,
+      "name": "emphasis"
+    },
+    "sha256": "6f0900eb0154e8e4d96386e5649c979801f0472b21c14c7859893326c0247c16"
+  },
+  "nemotron_asr_features": {
+    "builder": "scripts/build_rnnt_stages_v8.py",
+    "entry": "build_frontend_stage",
+    "kwargs": {
+      "samples": 448000,
+      "name": "features"
+    },
+    "sha256": "9e044d1afeaf09f348dbf064973a7e00ae10b919899d764712ed343408f4af4e"
+  },
+  "nemotron_asr_streaming_rnnt_joint": {
+    "builder": "scripts/build_nemotron_asr_rnnt_joint.py",
+    "entry": "build_circuit",
+    "kwargs": {
+      "rows": 1
+    },
+    "sha256": "dd8f4147f9b6c8cb11b170ba328ff88e83c23b85d667099ddc00a5b5223468fd"
+  },
+  "nemotron_asr_waveform_frontend": {
+    "builder": "scripts/build_nemotron_asr_waveform_frontend.py",
+    "entry": "build_frontend",
+    "kwargs": {
+      "samples": 640,
+      "mask_final": true
+    },
+    "sha256": "5946803ae0e3e753c8fe3bf5ecc2bfc6a8c4bdab546c375a716b551902c96e9c"
   }
 }

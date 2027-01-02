@@ -110,3 +110,26 @@ def test_worker_wav_bindings():
             wav_bindings({**frontend, slot: "unknown"})
     with pytest.raises(ValueError, match="wav_decoder"):
         wav_bindings({**frontend, "wav_decoder": frontend["wav_parser"]})
+
+
+def test_worker_stages_preserve_frontend_and_chunk_boundaries():
+    from version.v8.scripts.build_rnnt_stages_v8 import build_chunk, build_frontend_stage
+    from version.v8.scripts.build_nemotron_asr_waveform_frontend import build_frontend
+
+    def operations(graph):
+        return graph["block_types"]["block"]["body"]["ops"]
+
+    whole, config = build_frontend(640)
+    emphasis, first = build_frontend_stage(640, "emphasis")
+    features, second = build_frontend_stage(640, "features")
+    assert first == second == config
+    assert set(emphasis["activation_buffers"]) == {"pcm", "preemphasized"}
+    assert set(features["activation_buffers"]) == set(whole["activation_buffers"]) - {"pcm"}
+    stft = next(op for op in operations(whole) if op["id"] == "stft")
+    stft["graph_slots"]["inputs"]["samples"] = "external:preemphasized"
+    assert operations(emphasis) + operations(features) == operations(whole)
+    with pytest.raises(ValueError, match="unknown RNNT"):
+        build_frontend_stage(640, "unknown")
+    for past in (0, 7, 70):
+        graph, _, _ = build_chunk(7, past)
+        assert graph["native_entry"]["function"] == f"ck_nemotron_asr_acoustic_{past}"
