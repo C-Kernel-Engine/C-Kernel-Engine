@@ -5861,6 +5861,14 @@ def main() -> None:
             "gemma3.attention.sliding_window",
             "gemma4.attention.sliding_window",
         )
+        if artifact_contract.get("attention_gate"):
+            gated_pattern = meta.get(contract_key("sliding_pattern"))
+            gated_cap = meta_float(contract_key("final_logit_softcapping"))
+            kinds = gguf_ck_layer_kinds_from_map(arch, num_layers)
+            if (not sliding_window or sliding_window < 0 or not kinds or
+                    gated_cap is None or not math.isfinite(gated_cap) or gated_cap <= 0 or
+                    gated_pattern != [kind == "sliding_attention" for kind in kinds]):
+                raise GGUFError("invalid gated attention pattern or softcap")
         # Note: sliding_window attention is now supported via attention_sliding kernels
         # The value is stored in config and passed to attention_sliding ops
 
@@ -8083,6 +8091,15 @@ def main() -> None:
                     f"{down.name}: expected dims [ne0={ff_width}, ne1={embed_dim}] for down, got {down.dims}"
                 )
 
+            attention_gate = None
+            if artifact_contract.get("attention_gate"):
+                gate_name = f"blk.{layer}." + artifact_contract["attention_gate"]
+                attention_gate = tensors.get(gate_name)
+                if (attention_gate is None or attention_gate.dims != wq.dims or
+                        attention_gate.ggml_type != wq.ggml_type):
+                    raise GGUFError(f"expected {gate_name} with query projection geometry and storage")
+                if any(t is None for t in (post_attention_norm, post_ffn_norm, q_norm, k_norm)):
+                    raise GGUFError(f"missing normalization weights for gated block {layer}")
             wq_dt = weight_dtype(wq, "attn_q")
             wk_dt = weight_dtype(wk, "attn_k")
             wv_dt = weight_dtype(wv, "attn_v")
@@ -8111,6 +8128,8 @@ def main() -> None:
                 layer_dtypes.append(CK_DT_FP32)  # post_attention_norm
             if post_ffn_norm is not None:
                 layer_dtypes.append(CK_DT_FP32)  # post_ffn_norm
+            if attention_gate is not None:
+                layer_dtypes.append(wq_dt)
             layer_dtypes.extend([
                 wq_dt,
                 CK_DT_FP32,  # bq
@@ -8139,6 +8158,7 @@ def main() -> None:
                 "ffn_norm": ffn_norm,
                 "post_attention_norm": post_attention_norm,
                 "post_ffn_norm": post_ffn_norm,
+                "attention_gate": attention_gate,
                 "wq": wq,
                 "wk": wk,
                 "wv": wv,
@@ -8340,6 +8360,11 @@ def main() -> None:
                 layer_v_dim = int(info.get("v_dim", num_kv_heads * head_dim))
 
                 wq_size = ggml_row_bytes(dense_storage_type(info["wq"]), aligned_embed_dim) * layer_q_dim
+                gate_projection = info.get("attention_gate")
+                if gate_projection is not None:
+                    record_entry(f"layer.{layer}.mla_gate_proj", dense_storage_name(gate_projection), wq_size)
+                    copy_dense_matrix(f, data_start, gate_projection, w,
+                                      stride=ggml_row_bytes(dense_storage_type(gate_projection), aligned_embed_dim))
                 record_entry(f"layer.{layer}.wq", dense_storage_name(info["wq"]), wq_size)
                 copy_qk_head_packed(
                     f, data_start, info["wq"], w,
@@ -8566,6 +8591,19 @@ def main() -> None:
                 layer_kinds = gguf_ck_layer_kinds_from_map(arch, num_layers)
                 if layer_kinds:
                     config["layer_kinds"] = layer_kinds
+                if artifact_contract.get("attention_gate"):
+                    width = num_heads * head_dim
+                    config.update(
+                        prefill_policy="batched", prefer_q8_activation=True,
+                        post_norm_eps=float(artifact_contract["post_norm_eps"]),
+                        attn_out_dim=width, attn_gate_dim=width, q_dim=width,
+                        k_dim=num_kv_heads * head_dim, v_dim=num_kv_heads * head_dim,
+                        layer_q_dim=[width] * num_layers, layer_attention_output_dim=[width] * num_layers,
+                        layer_attention_gate_dim=[width] * num_layers, final_logit_softcapping=gated_cap,
+                        layer_sliding_window=[sliding_window if sw else 0 for sw in gated_pattern],
+                        layer_rotary_dim=[head_dim if sw else 0 for sw in gated_pattern],
+                        layer_rope_theta=[rope_theta if sw else 0.0 for sw in gated_pattern],
+                        layer_rope_kind=["sliding" if sw else "none" for sw in gated_pattern])
                 if sliding_window and sliding_window > 0:
                     config["sliding_window"] = int(sliding_window)
                 logit_scale = meta_float(contract_key("logit_scale"))
@@ -8624,6 +8662,7 @@ def main() -> None:
                         "wo": dense_storage_name(info["wo"]),
                         "w1": dense_storage_name(info["gate"]),
                         "w2": dense_storage_name(info["down"]),
+                        **({"mla_gate_proj": dense_storage_name(info["attention_gate"])} if info.get("attention_gate") else {}),
                     }
                     if indexed:
                         summary = quant_summary[f"layer.{i}"]

@@ -5780,7 +5780,7 @@ const CKServingV1 *ck_session_v8_serving(CKSessionV8 *session) {
     if (!session || !session->api.serving) return NULL;
     const CKServingV1 *api = session->api.serving();
     const char *declared = ck_session_v8_tool_protocol(session);
-    if (!api || api->version != 1 || api->size != sizeof(*api) || !api->render || !api->finish ||
+    if (!api || api->version != 1 || api->size < offsetof(CKServingV1, visible_text) || !api->render || !api->finish ||
         !api->protocol || !declared || !*declared || strcmp(api->protocol, declared) ||
         (api->stop_after && !*api->stop_after)) return NULL;
 #ifdef CK_NATIVE_HTTP

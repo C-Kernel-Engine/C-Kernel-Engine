@@ -424,6 +424,7 @@ typedef struct {
     ToolChoice choice;
     int raw, total, reused, store, chat, include_usage, multiple, private_prefix, restore;
     json_object *turns, *defs;
+    void (*visible_text)(char *, size_t *);
     int32_t *ids;
     PrefixOwner owner;
     char previous[64], id[64];
@@ -562,6 +563,8 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
                      "{\"error\":\"generation failed\"}");
     }
     json_object *calls = NULL;
+    if (job->visible_text)
+        job->visible_text(out->output.text, &out->output.size);
     if (adapter) {
         json_object *parsed = adapter->finish(job->defs, out->output.text, &out->output.size,
                                               job->private_prefix, result.stop_reason == CK_SESSION_STOP_EOS,
@@ -745,7 +748,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
     s->client_fd = info ? info->connect_fd : -1;
     s->host = job->host;
     s->job = job;
-    s->defer = job->defs != NULL;
+    s->defer = job->defs != NULL || job->visible_text != NULL;
     s->chat = chat_mode;
     s->include_usage = job->include_usage;
     strcpy(s->id, job->id);
@@ -894,6 +897,10 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
         free(ids);
         free_job(job);
         return MHD_NO;
+    }
+    if (!raw && !defs) {
+        const CKServingV1 *api = ck_session_v8_serving(session);
+        if (api && api->size >= sizeof(*api)) job->visible_text = api->visible_text;
     }
     job->host = host;
     job->raw = raw && !host->batch;

@@ -118,6 +118,8 @@ def main():
         parser.error("--ik-logits requires --ik-reference and --reference-logits")
     if args.reference_engine == "ik" and args.ik_reference:
         parser.error("ambiguous IK references")
+    if args.require_quality and args.ik_reference and not args.ik_logits:
+        parser.error("--require-quality with --ik-reference needs --ik-logits")
     if args.require_quality and not (args.reference and args.reference_logits):
         parser.error("--require-quality needs --reference and --reference-logits")
     trials = args.trials if args.trials is not None else (1 if args.rollover_ids or args.prompt_ids else 5)

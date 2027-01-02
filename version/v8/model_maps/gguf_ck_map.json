@@ -2,6 +2,34 @@
   "version": 1,
   "description": "Declarative GGUF-to-CK model contract map. Keep model file tensor names here; keep kernel_maps focused on CK op-to-C-kernel bindings.",
   "architectures": {
+    "muse-glimmer": {
+      "template": "gated_gqa_gguf",
+      "family": "muse_glimmer",
+      "metadata_map": {
+        "attention_head_count": "muse-glimmer.attention.head_count",
+        "attention_head_count_kv": "muse-glimmer.attention.head_count_kv",
+        "attention_key_length": "muse-glimmer.attention.key_length",
+        "attention_layer_norm_rms_epsilon": "muse-glimmer.attention.layer_norm_rms_epsilon",
+        "attention_sliding_window": "muse-glimmer.attention.sliding_window",
+        "attention_value_length": "muse-glimmer.attention.value_length",
+        "block_count": "muse-glimmer.block_count",
+        "context_length": "muse-glimmer.context_length",
+        "embedding_length": "muse-glimmer.embedding_length",
+        "feed_forward_length": "muse-glimmer.feed_forward_length",
+        "logit_scale": "muse-glimmer.logit_scale",
+        "rope_freq_base": "muse-glimmer.rope.freq_base",
+        "sliding_pattern": "muse-glimmer.attention.sliding_window_pattern",
+        "final_logit_softcapping": "muse-glimmer.final_logit_softcapping"
+      },
+      "attention_gate": "attn_gate.weight",
+      "post_norm_eps": 1e-8,
+      "layer_kind_pattern": [
+        "sliding_attention",
+        "sliding_attention",
+        "sliding_attention",
+        "full_attention"
+      ]
+    },
     "rwkv7": {
       "template": "rwkv7",
       "packed_vectors": {
