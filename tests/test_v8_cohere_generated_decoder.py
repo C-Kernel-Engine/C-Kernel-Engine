@@ -96,19 +96,25 @@ def test_shared_decoder_declares_cohere_variants_without_family_dispatch() -> No
     )
 
     decoder = circuit["block_types"]["decoder"]
-    header = [row for row in decoder["header"] if isinstance(row, dict)]
-    body = [row for row in decoder["body"]["ops"] if isinstance(row, dict)]
-    footer = [row for row in decoder["footer"] if isinstance(row, dict)]
-    assert header[0]["when"] == {
-        "config_key": "decoder_embedding_layernorm",
-        "equals": True,
-    }
-    assert {row["op"] for row in body} == {"gelu", "audio_tdt_relu"}
-    assert footer[0]["op"] == "bias_add"
-    assert footer[0]["when"] == {
-        "config_key": "decoder_output_bias",
-        "equals": True,
-    }
+    # Explicit projection ports also use object syntax. Only conditional
+    # nodes select a decoder variant, regardless of their template position.
+    def conditional(rows):
+        return [(row["op"], row["when"]) for row in rows
+                if isinstance(row, dict) and "when" in row]
+
+    norm = {"config_key": "decoder_embedding_layernorm", "equals": True}
+    assert conditional(decoder["header"]) == [
+        ("residual_save", norm),
+        ("layernorm", norm),
+    ]
+    assert conditional(decoder["body"]["ops"]) == [
+        ("gelu", {"config_key": "decoder_activation", "not_equals": "relu"}),
+        ("audio_relu", {"config_key": "decoder_activation", "equals": "relu"}),
+    ]
+    assert circuit["kernels"]["audio_relu"] == "audio_relu_inplace_f32"
+    assert conditional(decoder["footer"]) == [
+        ("bias_add", {"config_key": "decoder_output_bias", "equals": True})
+    ]
     assert "cohere" not in json.dumps(circuit).lower()
 
 

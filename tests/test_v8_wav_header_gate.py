@@ -20,6 +20,20 @@ class HeaderContracts(unittest.TestCase):
         self.assertEqual(plans["cohere_asr_v2"][3]["provider"], "audio_preemphasis_pytorch_f32")
         self.assertEqual(plans["parakeet_tdt"][1]["provider"], "audio_preemphasis_f32")
 
+        self.assertNotIn("nemotron_streaming_asr", plans)
+
+    def test_checked_transducer_requires_bound_features(self):
+        source = audit.resolver.load_json(audit.V8 / "circuits/nemotron_streaming_asr.json")
+        audit.validate_transducer_frontend(source, self.contracts, self.catalog)
+        for field in ("wav_parser", "wav_decoder", "audio_stft", "audio_log_mel"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                circuit = copy.deepcopy(source)
+                if field.startswith("wav_"):
+                    del circuit["contract"]["audio_frontend"][field]
+                else:
+                    circuit["required_numerical_contracts"][field]["checkpoint"]["producer"] = "wrong"
+                audit.validate_transducer_frontend(circuit, self.contracts, self.catalog)
+
     def test_reject_invalid_header(self):
         for error in ("missing", "order", "arithmetic", "producer", "duplicate"):
             with self.subTest(error=error), self.assertRaises(ValueError):
