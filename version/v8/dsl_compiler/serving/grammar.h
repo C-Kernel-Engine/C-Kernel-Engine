@@ -419,6 +419,11 @@ static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
 /* The model can emit internal recipient channels. Only expose a user
  * channel as ordinary text. Never reparse its contents as a tool call. */
 static void muse_visible_text(char *text, size_t *length) {
+    if (strlen(text) != *length) {
+        text[0] = 0;
+        *length = 0;
+        return;
+    }
     const char *p = tool_space(text);
     if (strncmp(p, "to=", 3) && strncmp(p, "<|start|>", 9)) return;
     size_t n = 0;

@@ -207,7 +207,8 @@ def _pointwise_phase(tmp_path, provider, phase):
     ],
 )
 def test_normalization(tmp_path, provider):
-    phases = ("prefill", "decode") if provider == "rmsnorm_forward_llama_production" else (None,)
+    dual_phase = {"rmsnorm_forward_llama_production", "qk_norm_forward_llama_production"}
+    phases = ("prefill", "decode") if provider in dual_phase else (None,)
     for phase in phases:
         work = tmp_path / (phase or "default")
         work.mkdir()

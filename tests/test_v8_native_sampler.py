@@ -49,6 +49,9 @@ class V8NativeSamplerTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._temporary.cleanup()
 
+    def test_native_timed_decoder(self):
+        subprocess.run(["sh", "tests/test_timed_decoder_v8.sh"], cwd=ROOT, check=True)
+
     def test_greedy_replay_feedback_and_failures(self):
         from benchmarks.native_feedback import greedy_replay
 

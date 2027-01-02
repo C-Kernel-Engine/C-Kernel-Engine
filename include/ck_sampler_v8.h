@@ -19,6 +19,20 @@ int ck_sample_top_p_v8(
     float top_p,
     float random_value);
 
+/* A caller-owned clock for one synchronous request. Initialize as
+ * CKTimedDecoderV8 timer = { .remaining = prompt_tokens }. Start each
+ * model call with begin, then end on success. Discard on model failure.
+ * End returns 0 for prefill, 1 for decode and -1 on error. */
+typedef struct {
+    int remaining;
+    int active;
+    double start;
+    double seconds;
+} CKTimedDecoderV8;
+
+int ck_timed_begin_v8(CKTimedDecoderV8 *timer, int rows);
+int ck_timed_end_v8(CKTimedDecoderV8 *timer);
+
 /* Resumable greedy diagnostics. Initialize written to zero. The caller
  * supplies count slots. Consume one vector and return 1 for another vector,
  * 0 after a stop or budget exhaustion, or -1 on invalid input. */

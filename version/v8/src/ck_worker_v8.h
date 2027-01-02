@@ -48,6 +48,7 @@ typedef struct {
 } CKWorkerPlanV8;
 
 typedef int CKWorkerEntryV8(const CKWorkerPlanV8 *, const char *, int, int, char **);
+CKWorkerEntryV8 ck_worker_embeddings;
 CKWorkerEntryV8 ck_worker_audio_pair;
 CKWorkerEntryV8 ck_worker_audio_transducer;
 CKWorkerEntryV8 ck_worker_audio_cross;

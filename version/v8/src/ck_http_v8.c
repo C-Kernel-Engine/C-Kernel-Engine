@@ -424,6 +424,7 @@ typedef struct {
     ToolChoice choice;
     int raw, total, reused, store, chat, include_usage, multiple, private_prefix, restore;
     json_object *turns, *defs;
+    void (*visible_text)(char *, size_t *);
     int32_t *ids;
     PrefixOwner owner;
     char previous[64], id[64];
@@ -562,6 +563,8 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
                      "{\"error\":\"generation failed\"}");
     }
     json_object *calls = NULL;
+    if (job->visible_text)
+        job->visible_text(out->output.text, &out->output.size);
     if (adapter) {
         json_object *parsed = adapter->finish(job->defs, out->output.text, &out->output.size,
                                               job->private_prefix, result.stop_reason == CK_SESSION_STOP_EOS,
@@ -745,7 +748,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
     s->client_fd = info ? info->connect_fd : -1;
     s->host = job->host;
     s->job = job;
-    s->defer = job->defs != NULL;
+    s->defer = job->defs != NULL || job->visible_text != NULL;
     s->chat = chat_mode;
     s->include_usage = job->include_usage;
     strcpy(s->id, job->id);
@@ -894,6 +897,10 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
         free(ids);
         free_job(job);
         return MHD_NO;
+    }
+    if (!raw && !defs) {
+        const CKServingV1 *api = ck_session_v8_serving(session);
+        if (api && api->size >= sizeof(*api)) job->visible_text = api->visible_text;
     }
     job->host = host;
     job->raw = raw && !host->batch;
@@ -2142,7 +2149,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         json_object *response = NULL;
         int status = valid ? host->score(host->provider, obj, &response) : 400;
         enum MHD_Result result = reply(c, status, response ? json_object_to_json_string(response)
-                                                          : "{\"error\":\"decision request failed\"}");
+                                                          : "{\"error\":\"JSON request failed\"}");
         json_object_put(response);
         json_object_put(obj);
         return result;
@@ -2350,7 +2357,14 @@ int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, con
 
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {
     static const CKWorkerRouteV8 route = {"/v1/decisions", NULL, "application/json", BODY_LIMIT, 0, 0, 0};
-    Host host = { .route = &route, .provider = package, .score = score };
+    return ck_http_json_route_v8(package, score, port, &route);
+}
+
+int ck_http_json_route_v8(void *package, ck_score_v8 score, int port, const CKWorkerRouteV8 *route) {
+    if (!package || !score || !route || !route->path || !route->media ||
+        strcmp(route->media, "application/json") || !route->max_bytes || route->max_bytes > BODY_LIMIT)
+        return 1;
+    Host host = { .route = route, .provider = package, .score = score };
     return run_server(&host, port);
 }
 

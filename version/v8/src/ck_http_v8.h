@@ -30,6 +30,7 @@ int ck_http_asr_route_v8(void *, int, ck_transcribe_v8, int, const CKWorkerRoute
 int ck_http_tts_route_v8(void *, ck_synthesize_v8, int, const CKWorkerRouteV8 *);
 struct json_object;
 typedef int (*ck_score_v8)(void *, struct json_object *, struct json_object **);
+int ck_http_json_route_v8(void *, ck_score_v8, int, const CKWorkerRouteV8 *);
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port);
 typedef int (*ck_decision_entry_v8)(uint8_t *, size_t);
 /* Takes a verified, open package fd. Caller owns the returned library handle. */

@@ -226,15 +226,13 @@ def test_full_muse15_iq_greedy(kind):
 
 def test_lowbit_gate_contract():
     pytest.importorskip("gguf")
-    from benchmarks.plan_lowbit_prefill import KINDS, WIDTHS, compare, lowbit_panel
+    from benchmarks.plan_lowbit_prefill import compare, geometries, lowbit_panel
 
     def fixture():
         runs = {}
-        for family, width in WIDTHS.items():
-            for kind in KINDS:
-                plan = lowbit_panel(kind, 32, 64, width)
-                runs[f"{family}/{kind}"] = dict(plan=plan, samples_ms=[1]*5,
-                                                 median_ms=1, output_sha256="a"*64)
+        for name, kind, m, n, k in geometries():
+            runs[name] = dict(plan=lowbit_panel(kind, m, n, k), samples_ms=[1]*5,
+                              median_ms=1, output_sha256="a"*64)
         return {"host": "fixture", "runs": runs}
 
     assert lowbit_panel("IQ3_S", 32, 64, 4096)["vnni_candidate_tile"] == [32, 4]
@@ -243,6 +241,12 @@ def test_lowbit_gate_contract():
         lowbit_panel("IQ3_S", 32, 64, 4095)
     before, after = fixture(), fixture()
     assert not compare(before, after, .15)
+    assert len(before["runs"]) == 100
+    for case in (before, after):
+        case["runs"]["nemotron9_attn_out/IQ3_S/m33"]["plan"]["shape"][0] = 32
+    with pytest.raises(ValueError, match="changed projection"):
+        compare(before, after, .15)
+    before, after = fixture(), fixture()
     row = after["runs"]["muse/IQ2_S"]
     row.update(samples_ms=[2]*5, median_ms=2)
     assert len(compare(before, after, .15)) == 1
@@ -580,6 +584,12 @@ def test_fixed_history_reports_independent_reference_failures(tmp_path, monkeypa
         "--reference", str(ref), "--ik-reference", str(ref), "--require-quality",
         "--database", str(tmp_path / "ledger"), "--reference-logits", str(tmp_path / "llama"),
         "--ik-logits", str(tmp_path / "ik")])
+    with monkeypatch.context() as partial:
+        partial.setattr(sys, "argv", sys.argv[:-2])
+        with pytest.raises(SystemExit) as missing:
+            bench.main()
+        assert missing.value.code == 2
+        assert "--ik-logits" in capsys.readouterr().err
     with pytest.raises(SystemExit, match="quality"):
         bench.main()
     report = json.loads(capsys.readouterr().out)
@@ -627,3 +637,81 @@ def test_x8_tail_reuses_panel_without_repacking(decoder, temporary, monkeypatch)
             assert counter() == expected
     finally:
         clear()
+
+
+def _gated_fixture(path, defect):
+    gguf = pytest.importorskip("gguf")
+    writer = gguf.GGUFWriter(path, "muse-glimmer")
+    writer.add_block_count(4)
+    writer.add_context_length(512)
+    writer.add_embedding_length(512)
+    writer.add_feed_forward_length(512)
+    writer.add_head_count(4)
+    writer.add_head_count_kv(2)
+    writer.add_key_length(64)
+    writer.add_value_length(64)
+    writer.add_layer_norm_rms_eps(1e-5)
+    writer.add_rope_freq_base(500000.)
+    writer.add_sliding_window(128)
+    writer.add_array("muse-glimmer.attention.sliding_window_pattern",
+                     [True, True, True, defect == "pattern"])
+    writer.add_float32("muse-glimmer.final_logit_softcapping", 30.)
+    writer.add_float32("muse-glimmer.logit_scale", 0.25)
+    writer.add_tokenizer_model("gpt2")
+    writer.add_token_list([str(i) for i in range(256)])
+
+    def matrix(name, rows, cols):
+        writer.add_tensor(name + ".weight", np.zeros((rows, cols // 256 * 144), np.uint8),
+                          raw_dtype=gguf.GGMLQuantizationType.Q4_K)
+
+    matrix("token_embd", 256, 512)
+    matrix("output", 256, 512)
+    writer.add_tensor("output_norm.weight", np.ones(512, np.float32))
+    for i in range(4):
+        prefix = f"blk.{i}."
+        for norm in ("attn_norm", "ffn_norm", "post_attention_norm", "post_ffn_norm",
+                     "attn_q_norm", "attn_k_norm"):
+            n = 64 if norm in ("attn_q_norm", "attn_k_norm") else 512
+            writer.add_tensor(prefix + norm + ".weight", np.ones(n, np.float32))
+        matrix(prefix + "attn_q", 256, 512)
+        if i or defect != "missing":
+            matrix(prefix + "attn_gate", 512 if defect == "shape" else 256, 512)
+        matrix(prefix + "attn_k", 128, 512)
+        matrix(prefix + "attn_v", 128, 512)
+        matrix(prefix + "attn_output", 512, 256)
+        for name in ("ffn_gate", "ffn_up", "ffn_down"):
+            matrix(prefix + name, 512, 512)
+    writer.write_header_to_file()
+    writer.write_kv_data_to_file()
+    writer.write_tensors_to_file()
+    writer.close()
+
+
+@pytest.mark.parametrize("defect", ["", "missing", "shape", "pattern"])
+def test_gated_gguf_conversion(tmp_path, defect):
+    import json
+    import sys
+
+    path = tmp_path / "tiny.gguf"
+    manifest = tmp_path / "weights_manifest.json"
+    _gated_fixture(path, defect)
+    result = subprocess.run([
+        sys.executable, muse.ROOT / "version/v8/scripts/convert_gguf_to_bump_v8.py",
+        "--gguf", path, "--output", tmp_path / "weights.bump", "--manifest-out", manifest,
+    ], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if defect:
+        assert result.returncode != 0
+        expected = "attention pattern" if defect == "pattern" else "attn_gate.weight"
+        assert expected in result.stdout, result.stdout
+        assert not manifest.exists()
+        return
+    assert result.returncode == 0, result.stdout
+    data = json.loads(manifest.read_text())
+    assert data["template"]["name"] == "gated_gqa_gguf"
+    assert data["config"]["layer_sliding_window"] == [128, 128, 128, 0]
+    assert data["config"]["layer_rotary_dim"] == [64, 64, 64, 0]
+    assert data["config"]["attn_out_dim"] == 256
+    assert data["config"]["post_norm_eps"] == 1e-8
+    for i in range(4):
+        layer = data["quant_summary"][f"layer.{i}"]
+        assert layer["mla_gate_proj"] == layer["wq"] == "q4_k"

@@ -82,13 +82,16 @@ class NightlyVerdictTests(unittest.TestCase):
             self.assertEqual(git("show-ref"), refs)
             self.assertEqual(git("status", "--porcelain"), "")
 
-    def test_retargeted_pr_requires_main_nightly(self):
+    def test_full_nightly_is_scheduled_or_manual(self):
         from scripts.coverage_prs import summarize
         from scripts.pr_queue_summary import render
 
         workflow = (ROOT / ".github/workflows/nightly.yml").read_text()
         trigger = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
         self.assertIn("edited", next(line for line in trigger.splitlines() if "types:" in line))
+        job = workflow.split("  build-and-test:", 1)[1].split("    name:", 1)[0]
+        self.assertIn("always() && !cancelled() &&", job)
+        self.assertIn("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')", job)
         pr = dict(number=1, url="https://github.com/org/repo/pull/1", headRefOid="abcd1234",
                   headRefName="child",
                   mergeable="MERGEABLE", mergeStateStatus="CLEAN", baseRefName="parent",
@@ -97,9 +100,9 @@ class NightlyVerdictTests(unittest.TestCase):
         def table():
             return render(dict(at="now", pull_requests=[summarize(pr)]))
 
-        self.assertIn("needs main run", table())
+        self.assertIn("off PR path", table())
         pr["baseRefName"] = "main"
-        self.assertIn("missing", table())
+        self.assertIn("off PR path", table())
         verdict = dict(workflowName="Nightly Tests", name="Required nightly verdict")
         pr["statusCheckRollup"].extend([dict(verdict, conclusion="SUCCESS"),
                                        dict(verdict, status="QUEUED")])

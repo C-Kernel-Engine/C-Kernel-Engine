@@ -5971,6 +5971,16 @@ test-server-architecture-v8:
 generate-service-defaults-v8:
 	$(PYTHON) -c 'from version.v8.scripts.audit_server_architecture_v8 import write_defaults; write_defaults()'
 
+.PHONY: certify-native-embeddings-v8 certify-native-text-v8
+certify-native-embeddings-v8: test-server-architecture-v8 ck-host-v8
+	@test -n "$(CK_BERT_CHECKPOINT)" -a -n "$(CK_EMBEDDING_PROFILE)" -a -n "$(OUT)" || { echo "Set CK_BERT_CHECKPOINT, CK_EMBEDDING_PROFILE and fresh OUT"; exit 2; }
+	$(PYTHON) -m version.v8.scripts.build_embedding_worker_v8 --profile "$(CK_EMBEDDING_PROFILE)" --checkpoint "$(CK_BERT_CHECKPOINT)" --package "$(OUT)/build" --out "$(OUT)/release" --host "$(BUILD_DIR)/ck-host-v8" --tokens $(or $(CAPACITY),32) --batch 2 --storage $(or $(STORAGE),BF16)
+	CK_EMBEDDING_RELEASE="$(OUT)/release" CK_BERT_CHECKPOINT="$(CK_BERT_CHECKPOINT)" $(PYTHON) -m tests.certify_native_model embeddings
+
+certify-native-text-v8: test-server-architecture-v8
+	@test -n "$(CK_NATIVE_TEXT_BUNDLE)" -a -n "$(CK_NATIVE_TEXT_CIRCUIT)" || { echo "Set CK_NATIVE_TEXT_BUNDLE and CK_NATIVE_TEXT_CIRCUIT"; exit 2; }
+	$(PYTHON) -m tests.certify_native_model text
+
 .PHONY: certify-native-speech-v8
 certify-native-speech-v8: test-server-architecture-v8 ck-host-v8
 	$(PYTHON) -m tests.certify_native_speech

@@ -1,14 +1,43 @@
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "ck_sampler_v8.h"
 
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <time.h>
 
 typedef struct {
     float probability;
     int32_t token_id;
 } CKSampleCandidateV8;
+
+static double ck_decoder_time_v8(void) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return -1.0;
+    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
+}
+
+int ck_timed_begin_v8(CKTimedDecoderV8 *timer, int rows) {
+    if (!timer || timer->active || rows < 1 || timer->remaining < 0 ||
+        (timer->remaining ? rows > timer->remaining : rows != 1)) return -1;
+    timer->start = ck_decoder_time_v8();
+    if (timer->start < 0) return -1;
+    timer->active = rows;
+    return 0;
+}
+
+int ck_timed_end_v8(CKTimedDecoderV8 *timer) {
+    const double now = ck_decoder_time_v8();
+    if (!timer || timer->active <= 0 || now < timer->start) return -1;
+    const int decode = timer->remaining == 0;
+    if (!decode) timer->remaining -= timer->active;
+    timer->active = 0;
+    timer->seconds = now - timer->start;
+    return decode;
+}
 
 static int sample_argmax(const float *logits, int vocab_size) {
     int best = 0;

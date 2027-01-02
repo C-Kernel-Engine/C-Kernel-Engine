@@ -174,7 +174,7 @@ def publisher_pooling(metadata, width):
 
 
 def compile_checkpoint(folder, checkpoint, tokens, *, projection_dtype="BF16",
-                       batch=1, pooling=None, **build_policy):
+                       batch=1, pooling=None, serving=None, **build_policy):
     """Compile a local single-file SafeTensors checkpoint. Torch is import-time only."""
     import json
     from version.v8.scripts.convert_safetensors_to_bump_v8 import dense_checkpoint_reader
@@ -186,6 +186,17 @@ def compile_checkpoint(folder, checkpoint, tokens, *, projection_dtype="BF16",
         pooling = publisher_pooling(json.loads(path.read_text()), config["hidden_size"])
     graph, source = encoder(config, tokens, projection_dtype=projection_dtype,
                             batch=batch, pooling=pooling)
+    if serving is not None:
+        if not pooling:
+            raise ValueError("embedding service requires pooling")
+        from version.v8.scripts.checked_circuit_authoring_v8 import execution_port
+        graph.circuit["contract"]["serving"] = serving
+        graph.circuit["execution_exports"] = {
+            "schema": "cke.checked.execution_exports.v1",
+            "entries": {"encode": graph.circuit["native_entry"]["function"]},
+            "ports": {k: execution_port(graph.circuit, k) for k in ("word_ids", "type_ids", "mask", "vectors")},
+            "properties": {"pooling": pooling, "batch": batch, "capacity": tokens},
+        }
     if (checkpoint / "model.safetensors.index.json").exists():
         raise ValueError("expected a single encoder checkpoint file")
     names, read = dense_checkpoint_reader(checkpoint)

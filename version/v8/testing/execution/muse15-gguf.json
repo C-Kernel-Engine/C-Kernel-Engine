@@ -1,8 +1,14 @@
 {
-  "circuit": "muse_glimmer_text",
+  "circuit": "gated_gqa_gguf",
   "model": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
   "capability": "Single-turn greedy text generation from mixed GGUF matrices",
-  "stages": ["tokenization", "embedding", "prefill", "decode", "sampling"],
+  "stages": [
+    "tokenization",
+    "embedding",
+    "prefill",
+    "decode",
+    "sampling"
+  ],
   "status": "partial",
-  "remaining": "Python drives per-layer CKE kernels and tokenization. The native sampler owns token choice, budget and stops. Python supplies diagnostic logits one vector at a time. Generate the complete text circuit and verify it against the reference before claiming generated C completion."
+  "remaining": "The generated Q4 bundle covers short single-turn text through the native host. Verify long contexts, rollover, additional storage types and tool calls on real weights. The direct GGUF diagnostic still uses Python."
 }

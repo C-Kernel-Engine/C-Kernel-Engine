@@ -15,6 +15,19 @@ kernel library and runtime; serving is a layer on top of the generated model, no
 of the project. This page documents how HTTP serving actually executes today, what the merged
 two-slot batch decode does and does not do, and what true continuous batching still requires.</p>
 
+<section id="native-text-gate">
+<h2>Native text gate</h2>
+<p>For WordPiece workers, see <a href="bert-embeddings.html#native-embedding-release">native embedding acceptance</a>.</p>
+<p>Text staging scans the model bundle, Linux worker and control adapter with the same native payload guard as speech and embeddings. Install readelf on the builder. Stage into a dedicated generated directory. The only permitted symlink in a text bundle is the compiler compatibility name <code>ck-kernel-inference.so</code> pointing to the sibling <code>libmodel.so</code>. The runtime trace remains necessary to check what the binaries actually open and execute.</p>
+<pre><code class="language-sh">make certify-native-text-v8 CK_NATIVE_TEXT_BUNDLE=&quot;$BUNDLE&quot; \
+    CK_NATIVE_TEXT_CIRCUIT=version/v8/circuits/qwen35.json
+</code></pre>
+<p>This gate needs a trusted staged text release, strace and pyzmq on the test host. It verifies the source circuit, publisher Jinja digest, sidecar and resolved contract, runs a completion through native HTTP and checks the ZeroMQ status transition across shutdown. A nonempty answer and an EOS stop are required. Evaluate coherence separately. Both certification targets fail if a required case skips.</p>
+<h2>Training and other model boundaries</h2>
+<p>Run <code>python -m pytest -q tests/test_v8_bert_backward.py</code> with the v8 engine built. The synthetic two-layer FP32 token-selection fixture compares gradients, optimizer moments and 20 updates against PyTorch and checks a fresh-process replay. Padded training, retrieval loss and real-checkpoint fine-tuning remain open.</p>
+<p><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/native_model_probes.json">Additional model evidence</a> separates full-prefix execution, component tests and serving. Reproduce with the checkpoint variables in the corresponding tests. Muse has a generated fixed-prefix graph and a CKE differential reference. Instella compares against NumPy on the same GGUF row order. The Instella test covers full prefill and an independent sequence starting with an empty cache. Run <code>CK_INSTELLA_Q8_GGUF=/path/to/Instella-3B-Q8.gguf python -m pytest -qs tests/test_v8_instella_dense.py</code> with the pinned file. The cached circuit accepts one ID and an explicit position per call. The generated operations rotate Q and K, update sequence-owned K and V for all 36 layers and produce logits. A two-token replay checks all logits, position zero reuse and capacity rejection. That test does not exercise prompt handoff, the publisher chat template or serving. Kimi and Laguna cover only the named components.</p>
+</section>
+
 <section id="compiled-speech-worker">
 <h2>Compile a native speech worker</h2>
 <p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>

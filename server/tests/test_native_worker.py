@@ -45,6 +45,19 @@ class NativeWorkerTests(unittest.TestCase):
                 stage(host, out)
 
     @unittest.skipUnless(platform.system() == "Linux", "Linux ELF release")
+    def test_python_linked_context_is_never_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            host = work / "host"
+            subprocess.run(["cc", "-rdynamic", "-x", "c", "-", "-o", host],
+                           input=b"void Py_Initialize(void){} int main(void){return 0;}", check=True)
+            for control in (False, True):
+                out = work / "output"
+                with self.subTest(control=control), self.assertRaisesRegex(ValueError, "Python dependency"):
+                    stage(host, out, control=control)
+                self.assertFalse(out.exists())
+
+    @unittest.skipUnless(platform.system() == "Linux", "Linux ELF release")
     def test_model_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             bundle = Path(tmp)
@@ -63,6 +76,19 @@ class NativeWorkerTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 stage_release(host, bundle / "missing", bundle)
             self.assertFalse(out.exists())
+            model = bundle / "libmodel.so"
+            alias = bundle / "ck-kernel-inference.so"
+            alias.symlink_to("ck-host-v8")
+            with self.assertRaisesRegex(ValueError, "linked worker asset"):
+                stage_release(host, adapter, bundle)
+            alias.unlink()
+            alias.symlink_to(model.name)
+            subprocess.run(["cc", "-shared", "-x", "c", "-", "-o", model],
+                           input=b"void *PyInit_runtime(void){return 0;}", check=True)
+            with self.assertRaisesRegex(ValueError, "Python dependency"):
+                stage_release(host, adapter, bundle)
+            self.assertFalse(out.exists())
+            model.write_bytes(host.read_bytes())
             stage_release(host, adapter, bundle)
             manifest = json.loads((out / "manifest.json").read_text())
             self.assertEqual((out / manifest["worker"]["report"]).read_bytes(), report.read_bytes())

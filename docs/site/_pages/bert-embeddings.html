@@ -147,3 +147,27 @@ run, arena, view, library = compile_profile(
   python -m pytest -qs tests/test_v8_bert_checkpoint.py::test_embedding_batch
 </code></pre>
 <p>For plain BERT set CK_BERT_POOLING=mean for the independent diagnostic reference. For a compatible new checkpoint, first validate it with compile_checkpoint and record its tested inputs in the catalog.</p>
+<section id="native-embedding-release">
+<h2>Native embedding and text acceptance</h2>
+<p>The worker runs on Linux and binds one trusted local model at build time. It listens on loopback. Python checkpoint conversion, graph authoring, testing and reference libraries stay on the build host. Ship the whole release directory. The build directory contains development artifacts and can be omitted.</p>
+<h3>Build and certify a WordPiece encoder</h3>
+<p>Provide the local files and revisions listed in <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/regression/embedding_sources.json">the embedding profiles</a>. Use the normal CKE native worker build environment including libmicrohttpd, json-c and libcrypto development headers. The acceptance host also needs strace, the Python testing dependencies, PyTorch, tokenizers and Transformers.</p>
+<pre><code class="language-sh">make certify-native-embeddings-v8 CK_EMBEDDING_PROFILE=minilm-l6 \
+    CK_BERT_CHECKPOINT=&quot;$MINILM&quot; OUT=&quot;$PWD/build/qualified-mini&quot; CAPACITY=32 STORAGE=BF16
+cd build/qualified-mini/release
+./worker --verify
+./worker --capabilities
+./worker --server --port 8080
+</code></pre>
+<p>Use a fresh OUT directory per build. BF16 stores projection weights only. Select F32 for full precision. The gate uses a two-row batch. The authoring tool accepts a fixed batch of 1 to 32 rows and 2 to 512 positions within the encoder limit. Allocate for the full fixed shape. The model's position table limit can exceed its recommended sentence length.</p>
+<pre><code class="language-sh">curl --fail http://127.0.0.1:8080/v1/embeddings \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;model&quot;:&quot;local&quot;,&quot;input&quot;:[&quot;Test a database restore&quot;,&quot;Check a backup&quot;],&quot;encoding_format&quot;:&quot;float&quot;}'
+</code></pre>
+<p>The API accepts a string or an array of strings. It returns normalized vectors in input order and counts the special tokens in usage. Requests exceeding capacity, unknown models, embedded NULs, unsupported options and numeric inputs are rejected. Supply retrieval prefixes explicitly. The fixed-batch worker processes one request at a time. Unused rows repeat a valid sequence and are excluded from output and usage. The current adapter rejects the multilingual MiniLM Unigram configuration. It requires a different normalizer and special-token contract.</p>
+<h3>Ownership and verification</h3>
+<p>The checkpoint profile verifies publisher files. The authored circuit declares the service and named execution ports. The compiler checks their types, shapes and writes against the provider maps. The worker links the same verified relocatable object as the checked graph, with offsets taken from execution-bindings.json. The native tokenizer uses the frozen Unicode contract and the checkpoint vocabulary. The checked graph owns attention, pooling and L2 normalization. No scalar token IDs or checkpoint names are dispatched by the HTTP server.</p>
+<p>The acceptance suite checks the release inventory, artifact hashes, real HTTP requests, error recovery and independent unpadded reference vectors. It runs with executable lookup disabled and traces file opens and process execution using the speech release verifier. These results cover the exercised paths. Keep the deployment read-only and roll back by restarting the prior verified release. No checkpoint data is committed.</p>
+<p>See <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/native_embedding_workers.json">HTTP evidence</a> and <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/bert_retrieval.json">retrieval and position evidence</a>. The labelled corpus has six queries and ten documents. BGE-small missed one bicycle query in both implementations. E5-small matched all six. The 512-position checks compare two endings after a shared prefix. They test the compiled graph separately from the 32-position HTTP builds.</p>
+<p>See the <a href="serving.html#native-text-gate">native text and training checks</a>.</p>
+</section>
