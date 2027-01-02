@@ -1,0 +1,38 @@
+name: Generated serving
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('generated-serving-pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  serving:
+    name: Serving compiler ownership and Python parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install native build and offline reference dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libmicrohttpd-dev libjson-c-dev libssl-dev pkg-config
+          python -m pip install jsonschema jinja2 'fastapi>=0.115' 'pydantic>=2' httpx pytest numpy
+      - name: Compare generated model adapters against frozen Python references
+        run: |
+          make -j2 ck-host-v8
+          test -x build/ck-host-v8
+          python -m unittest server.tests.test_generated_serving server.tests.test_native_responses \
+            server.tests.test_python_server_freeze server.tests.test_serving_boundaries
+          python -m pytest -q server/tests/test_chat_completions.py \
+            server/tests/test_native_qwen_jinja_contract.py server/tests/test_gemma_tool_protocol.py \
+            server/tests/test_muse_atem_protocol.py server/tests/test_nemotron_tool_protocol.py

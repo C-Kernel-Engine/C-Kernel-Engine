@@ -1,10 +1,51 @@
 # V8 Local Inference Server
 
+## Python serving is frozen for decommissioning
+
+All new server work, including bug fixes, security hardening, HTTP routes,
+tool parsing, caching, scheduling and multimodal support, belongs in the
+[native C worker](../version/v8/src/ck_http_v8.c) and its native dependencies.
+Keep Python for compilation, packaging, control, test clients and parity
+verification. Never move request handling into those directories.
+
+Run `make server-discover` for contributor commands and
+`make test-python-server-freeze` before submitting. PR and nightly checks
+compare Python serving files with `server/python-serving-freeze.json`.
+Do not refresh hashes. When native parity is certified for a path, retire its
+Python files and remove only the corresponding entries in the same PR.
+Keep the compatibility server available for outstanding parity checks.
+Starting a legacy app prints a migration warning on stderr. Existing clients can continue during migration. Use the indicated native command with a compatible generated package.
+The same gate scans Python source across the repository, including clients
+and tests, for server framework imports and listener calls. Existing uses
+in fixtures, visualizers, launchers and ZIP workers are counted by path and
+symbol in `server/python-listener-sites.json`. Remove retired uses from the
+inventory. Adding new allowances is prohibited. Client connections and
+TestClient imports remain supported. Static analysis cannot detect every
+dynamic import or a change in behavior behind an unchanged listener.
+The Native serving workflow runs the freeze and launcher checks on every
+PR base and merge group. It builds the C host and checks the running
+executable, HTTP responses and streaming with a deterministic fixture.
+
+## Native launch policy
+
+Build `make ck-host-v8` with libmicrohttpd and json-c development packages.
+Run `version/v8/scripts/cks-v8-run serve BUNDLE --port 8080` for a trusted
+local text bundle. The command executes `build/ck-host-v8 --server` directly
+after source integrity checks. A GGUF source goes through the existing build
+pipeline first. Python exits before the worker accepts any connections.
+The worker listens on loopback and reports model ID `local`. It rejects
+unsupported launch flags and incompatible packages without a Python fallback.
+
+The Sigma and ZAYA first-run `--serve` aliases require a prepared native
+text bundle via `--checkpoint`. Raw resident checkpoints retain offline chat.
+For a prepared decision package use `build/ck-host-v8 --decision DIR --server`.
+The frozen compatibility code remains available for parity testing.
+
 The v8 server loads one generated CKE runtime and exposes the supported subset
 of the OpenAI Responses API. A Chat Completions compatibility route serves
 clients such as Qwen Code through the same Responses implementation.
 
-The HTTP layer remains a development server. Current boundaries are:
+For verified local text bundles, start with the [native C worker](#native-c-worker). The Python compatibility server has the following limits.
 
 - stores are process-local and non-durable;
 - ordinary serving admits one generation at a time; an experimental opt-in
@@ -12,18 +53,53 @@ The HTTP layer remains a development server. Current boundaries are:
 - there is no authentication or durable request queue;
 - the Chat Completions route intentionally rejects options it cannot preserve.
 
-FastAPI owns the current HTTP/session lifecycle. Native model execution remains
-behind the C session ABI shared with the native C worker.
+FastAPI owns the Python HTTP/session lifecycle. Both workers use the native C session ABI.
 
 ## Native C worker
+
+Use [the model release guide](../docs/site/serving.html#native-release) for
+`make ck-host-release-v8`. It packages the existing model-specific IR report
+inside the worker and stages the read-only C ZeroMQ adapter separately.
+Use `make stage-host-release-v8 CK_HOST_DIR=...` for a completed host bundle.
 
 Build with `make ck-host-v8` and run `make test-native-responses-v8` with
 libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
 CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
-for API limits, cancellation, storage and deployment boundaries. Keep the
-Python worker for structured tool dialogs or experimental batching.
+for API limits, cancellation, storage and deployment boundaries. Use a [verified native tool protocol](#check-tool-prompt-parity-before-debugging-generation) for tool dialogs. Keep Python available for unsupported templates, modalities and schedules.
+
+For transcription, WAV synthesis and OCR, see the [native media migration guide](../docs/site/serving.html#native-media).
+Check the worker's `GET /v1/models/local` response for the `cke_media` contract.
+Use `--asr PAIR --server`, `--tts PACKAGE --server` or `--reader PACKAGE --server`.
+For multiple Whisper pairs, use `--asr-catalog FILE --server`. Check `cke_media.stream_endpoint` for natural speech streaming.
+
+### Restore a resident branch point
+
+Use a single serial resident slot with a generated sequence checkpoint
+contract. The optional byte limit covers the full numerical checkpoint.
+Allow additional memory for token IDs, weights and the active arena.
+
+```sh
+CK_NATIVE_RESIDENT_SLOTS=1 CK_NATIVE_ROLLBACK_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+```
+
+The first successful request for an owner establishes one in-memory
+checkpoint at the evaluated token boundary. The active sequence can
+advance while that checkpoint stays fixed. A divergent branch must share
+every saved ID and leave at least one suffix ID to regenerate logits.
+A longer usable resident prefix wins. Any owner change replaces the saved
+branch point on successful completion. Give distinct conversations distinct
+identities. A user label alone provides no authentication.
+
+Inspect `performance.prefix_cache.checkpoint_restored`, `checkpoint_bytes`,
+`previous_request_id`, `reused_tokens` and `suffix_tokens` on Responses.
+A failed restore or cursor mismatch invalidates the saved history and
+replays the full input. This switch requires a generated checkpoint ABI,
+rejects batching and multiple slots, and leaves no disk checkpoint.
+A full state copy and integrity check can cost more than replaying a
+short prompt. Measure the workload before enabling this option.
 
 ## Native runtime boundary
 
@@ -81,16 +157,12 @@ version/v8/scripts/cks-v8-run serve \
   --run /path/to/qwen38-agent-runtime \
   --context-len 16384 \
   --force-compile \
-  --model-name qwen38-27b-q4km
+  --port 8080
 ```
 
-The server reuses cached model bytes and regenerates the candidate runtime. On
-later `--no-build` starts it reads the compiled capacity from
-`layout_decode.json`; an explicit context larger than that plan is rejected.
-Normal serving requires the converted `chat_template.jinja` before opening the
-native session. Intentional untemplated serving requires both
-`--no-chat-template` and `--allow-raw-prompt`; explicit serving overrides use
-`--chat-template-file` or `--chat-template-inline`.
+For subsequent launches pass the compiled directory as the model argument
+with `--no-build`. Recompile from source to change the context or template.
+The native host requires compiled chat and stop-token capabilities.
 The native template's `qwen_xml` protocol recognizes
 `<tool_call><function=...><parameter=...>` output. The Qwen Code compatibility
 variant declares `qwen_code_xml` for the two XML envelopes observed in actual
@@ -373,33 +445,98 @@ python version/v8/scripts/certify_batch_session_v8.py --bundle "$BUNDLE" \
 ### Check tool prompt parity before debugging generation
 
 Regenerate the library with the exact publisher template in the bundle.
-The generated protocol selects a bounded C adapter. The worker does not
-import Jinja or run a tool. The builder uses Jinja as a reference.
+The DSL compiler records the selected protocol and serving ABI in the
+tokenizer initialization operation. The normal v8 build links the generated
+adapter into libmodel.so. Tool-enabled builds need the json-c development
+headers and library on the builder and a compatible json-c library at runtime.
+The adapter and HTTP worker share json-c objects in process.
+
+The generated adapter owns tool prompt rendering, replay syntax, parsing,
+private channel handling and protocol stops. The shared C worker owns HTTP,
+request validation, tool choice, IDs, storage, SSE and cancellation. Python
+and Jinja provide offline reference behavior. The client executes tools.
+A legacy protocol string alone cannot enable tool requests. Regenerate old
+tool-enabled bundles before deploying this worker. Plain text can still run
+without an adapter. Both the native CLI and worker require a runtime descriptor.
+The CLI also uses the generated chat formatter for templated turns.
 
 | Circuit | Wire protocol | Scope |
 |---|---|---|
 | qwen3 | chatml_json_v1 | Pinned ChatML templates |
 | qwen38 | qwen_xml | Suppressed thinking, XML function and parameter tags |
+| qwen38 | qwen_code_xml_raw_v2 or qwen_code_xml | Pinned operator tool template with one invocation |
 | nemotron_h | nemotron_toolcall_v1 | TOOLCALL JSON array, explicit /think and /no_think |
-| muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, flat function definitions |
+| muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, nondeferred namespaces on Responses |
+| gemma4 | gemma4_dsl_v1 | Pinned text template, suppressed thinking, tokenizer-owned BOS, scalar fields and a single invocation |
 
-The circuit pins the template digest. For the three new adapters the
-builder checks the protocol against the serving profile and extracts
-fixed prompt spans. Run `python -m server.native.protocol_codegen` after
+The circuit pins the template digest. The offline builder checks profile
+bindings and extracts fixed prompt spans into
+`version/v8/dsl_compiler/serving_spans.json`. Run `python -m server.native.protocol_codegen` after
 reviewing any change to those templates. Regenerate serving coverage,
 run `make test-native-responses-v8` and run the two-turn probe below.
 Use `CK_NATIVE_REQUIRE_TOOLS=1` on a normal templated worker to reject
 an unsupported bundle at startup.
 
-Use automatic choice and client-executed functions. Chat supports up to
+New tagged JSON grammars can select `tagged_json_v1` in a resolved chat
+contract and provide a `tool_grammar` object with the six string fields in
+`version/v8/dsl_compiler/tagged_json.json`. The instructions must describe
+the selected delimiters. The compiler rejects empty, ambiguous or incomplete
+marker sets. New grammars that need different parsing semantics must add a
+reusable compiler provider and differential tests. Keep HTTP independent
+of protocol names and syntax. The Generated serving workflow checks the
+worker binary, host source, template drift, unsupported bindings, synthetic
+delimiters, tool choices and replay against the frozen reference fixtures.
+This check covers the tested text subset. It does not certify all Python
+endpoints, strict schemas or live model output.
+
+Both endpoints accept automatic, disabled, required and named function
+choices. The worker checks completed calls against the selector before
+emitting any tool events. A missing required call fails the request.
+Chat supports up to
 eight calls. Responses accepts one pending call. The worker buffers through
 EOS before releasing a structured call. It rejects unknown functions,
 duplicate argument keys and trailing text as executable calls. Keep
-argument validation and permission checks in the client. Namespace tools,
-strict JSON Schema, free-form reasoning before a call and alternate Qwen
-Code templates are outside this gate. Muse prompts with an explicit
-reasoning-effort override are unsupported. The Gemma tool DSL still
-requires Python serving.
+argument validation and permission checks in the client. For Muse Responses,
+nondeferred namespaces render as qualified recipients. Return the separate
+namespace and function name with the same call ID when replaying history.
+The Nemotron tool adapter suppresses prompt-opened reasoning through
+`</think>`. A length stop inside reasoning yields no visible answer and
+no call. Use the publisher's `/no_think` directive for short tool budgets.
+Deferred tools, strict JSON Schema and arbitrary preambles are outside this gate. Muse prompts with an explicit
+reasoning-effort override are unsupported. Gemma tool requests use the serving profile's
+`<|tool_response>` marker. They stop before generating the tool result.
+Only a complete call becomes executable. The final sampled marker token
+does not advance the resident cursor. Keep nested declarations, multiple
+calls per turn and visible reasoning on the Python path.
+
+To opt into the Qwen Code compatibility template before generating C,
+keep the pinned publisher chat template and stage the exact bytes from
+`server/tests/fixtures/qwen_code_xml_compat.jinja` under
+`additional_chat_templates/tool_use.jinja`. Supply `tool_protocol.json`
+with schema `cke.v8.tool_protocol.v1`, the selected `protocol` and the
+secondary file's `template_sha256`. Regenerate in suppressed thinking mode.
+A changed digest or unsupported dialect cannot silently select the publisher
+parser. Verify both prompts with the live probe below.
+
+Raw v2 preserves edit whitespace and literal entities. A short plain
+introduction may precede a terminal envelope after a blank line. Legacy
+XML accepts the five predefined entities and requires a standalone
+envelope. Both native variants support one invocation. Numeric character
+references, nested protocol delimiters and general XML require a different
+client format. The client remains responsible for approving tool effects.
+
+Run the coding fixture against a disposable local worker. Keep each
+prompt variant as a separate result. All use the same strict edit, test
+tool, independent retest and final answer checks.
+
+```sh
+CK_NATIVE_RESIDENT_SLOTS=1 CK_NATIVE_REQUIRE_TOOLS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
+# In another terminal with OpenCode installed
+python -m server.opencode_acceptance --model local --context 8192 --output 384 --stepwise
+python -m server.opencode_acceptance --model local --context 8192 --output 384 --stepwise --exact-status
+python -m server.opencode_acceptance --model local --context 8192 --output 384 --stepwise --no-think
+```
+
 
 Start an isolated test worker with no other clients. Raw Responses mode
 is for this comparison only. Omit the tool preflight and batch flags.

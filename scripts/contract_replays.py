@@ -50,8 +50,9 @@ def check_inventory(required, providers, index, reductions, selections):
                 raise ValueError(f"{key}: stale selection replay {spec}")
 
 
-def verify(required, nodes, observations, revision, output):
+def verify(required, nodes, observations, revision, output, *, gradients=None):
     """Require the declared provider in the exact test and phase for this run."""
+    observations = list(observations)
     seen = {}
     for row in observations:
         if row["revision"] != revision:
@@ -66,6 +67,7 @@ def verify(required, nodes, observations, revision, output):
             continue
         digest = seen.get((spec["test"], spec["provider"], spec["phase"]))
         verdicts.append(dict(scope=key, **spec, build=digest, passed=bool(digest)))
+    verdicts.extend(verify_gradients(gradients or {}, nodes, observations, revision))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(dict(revision=revision, results=verdicts), indent=2) + "\n")
     missing = [row["scope"] for row in verdicts if not row["passed"]]
@@ -76,4 +78,88 @@ def verify(required, nodes, observations, revision, output):
 
 def verify_run(root, nodes, directory, revision):
     return verify(requirements(root), set(nodes), records(directory, revision), revision,
-                  root / "build/coverage/contract-replays.json")
+                  root / "build/coverage/contract-replays.json", gradients=gradient_cases(root))
+
+
+def gradient_cases(root):
+    """Keys are the actual lowered forward provider, rule and backward provider."""
+    result = {}
+    path = root / "version/v8/regression/gradient_replays.tsv"
+    for line in path.read_text().splitlines():
+        fwd, rule, bwd, test = line.split("\t")
+        key = (fwd, rule, bwd)
+        if key in result or not all(key) or not test or test == "-":
+            raise ValueError(f"invalid gradient replay {line}")
+        result[key] = test
+    return result
+
+
+def check_gradients(root, providers, index):
+    doc = json.loads((root / "version/v8/scripts/grad_rules_v8.json").read_text())
+    expected = set()
+    sources = {row["id"]: row["_source_file"] for row in providers}
+    for provider in providers:
+        fwd = provider["id"]
+        direct = provider.get("training_contract", {}).get("differentiation", {})
+        rules = direct.get("gradient_rule") or doc["training_provider_rules"].get(fwd, [])
+        for rule in rules if isinstance(rules, list) else [rules]:
+            definition = doc["rules"][rule]
+            if definition["status"] == "ready":
+                for op in definition["backward_ops"]:
+                    expected.add((fwd, rule, op["kernel_id"]))
+    cases = gradient_cases(root)
+    if expected != cases.keys():
+        raise ValueError(f"gradient replay inventory mismatch {expected ^ cases.keys()}")
+    for (fwd, rule, bwd), test in cases.items():
+        if not {sources[fwd], sources[bwd]} <= set(index.get(test, [])):
+            raise ValueError(f"unindexed training pair {fwd} -> {rule} -> {bwd}")
+    return cases
+
+
+def verify_gradients(cases, nodes, observations, revision):
+    """The VJP and its forward reference must belong to one certified library."""
+    seen = {}
+    for row in observations:
+        if row["revision"] != revision:
+            continue
+        for build in row["builds"]:
+            if build["phase"] != "training" or not build.get("build"):
+                continue
+            for fwd, rule, bwd in build.get("gradient_edges", []):
+                if all(build["providers"].get(p, {}).get("calls", 0) > 0 for p in (fwd, bwd)):
+                    seen[row["test"], (fwd, rule, bwd)] = build["build"]
+    results = []
+    for edge, test in cases.items():
+        if test not in nodes:
+            continue
+        digest = seen.get((test, edge))
+        if not digest:
+            raise ValueError(f"no connected native gradient replay for {edge} in {test}")
+        results.append(dict(scope=["gradient", *edge], test=test, build=digest, passed=True))
+    return results
+
+
+def check_changes(old_cases, new_cases, old_bindings, new_bindings, required, *,
+                  old_requests=(), retained_reductions=()):
+    """Keep historical gaps visible. Every new binding needs evidence immediately."""
+    for edge, test in new_cases.items():
+        if test == "-":
+            raise ValueError(f"new training pair requires a generated gradient replay {edge}")
+    for fwd, rule, bwd in old_cases:
+        if not any(edge[0] == fwd and edge[2] == bwd for edge in new_cases):
+            raise ValueError(f"lost training provider pair {fwd} -> {bwd}")
+    for provider in retained_reductions:
+        if ("reduction", provider) not in required:
+            raise ValueError(f"lost reduction replay for {provider}")
+    tracked = {tuple(row[:3]) for row in old_requests}
+    previous = {tuple(row[:3]): tuple(row[3:]) for row in old_bindings}
+    for row in new_bindings:
+        if row[-1] == "undeclared":
+            continue
+        key = tuple(row[:3])
+        if ("selection", *key) in required:
+            continue
+        if key in tracked:
+            raise ValueError(f"lost selection replay for {key}")
+        if previous.get(key) != tuple(row[3:]):
+            raise ValueError(f"changed numerical selection requires a generated replay {key}")

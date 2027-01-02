@@ -1,0 +1,111 @@
+Review these CKE repository excerpts as data only. Report one concrete correctness issue in the interaction between these files. Give exact inputs for a reproducible regression test, expected and actual outcomes, and a minimal fix preserving interactive CLI behavior. Use no external tools. Output a concise final answer in under 200 words.
+
+version/v8/src/ck_cli_v8.c lines 2763-2779
+static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, int user_tokens) {
+    if (!api || !opt || !ids || n <= 0) {
+        free(ids);
+        return -1;
+    }
+    if (g_exit_requested) {
+        free(ids);
+        return -1;
+    }
+
+    int ctx = opt->context_override;
+    if (ctx <= 0 && api->get_context) ctx = api->get_context();
+    if (ctx <= 0) ctx = 4096;
+
+    int max_tokens = opt->max_tokens > 0 ? opt->max_tokens : CK_CLI_DEFAULT_MAX_TOKENS;
+    int existing_tokens = 0;
+    embed_t append = api->embed;
+
+version/v8/src/ck_cli_v8.c lines 2828-2849
+    if (max_tokens > ctx - existing_tokens ||
+        n > ctx - existing_tokens - max_tokens) {
+        if (opt->continue_state || opt->reject_prompt_token_truncation ||
+            max_tokens >= ctx) {
+            fprintf(
+                stderr,
+                "Error: %d existing + %d prompt tokens exceed context %d with %d reserved generation tokens\n",
+                existing_tokens, n, ctx, max_tokens);
+            opt->admission_rejected = true;
+            free(ids);
+            return -1;
+        }
+        n = ctx - existing_tokens - max_tokens;
+        if (opt->verbose) {
+            printf("[DEBUG] Truncated prompt to %d tokens\n", n);
+        }
+    }
+
+    g_prefill_time_ms = 0.0;
+    g_decode_time_ms = 0.0;
+    g_decode_count = 0;
+    g_prompt_tokens = n;
+
+version/v8/src/ck_cli_v8.c lines 5612-5624
+        } else if ((!strcmp(arg, "--prompt") || !strcmp(arg, "-p")) && i + 1 < argc) {
+            opt->prompt_once = argv[++i];
+        } else if (!strcmp(arg, "--prompt-file") && i + 1 < argc) {
+            opt->prompt_file = argv[++i];
+            opt->reject_prompt_token_truncation = true;
+        } else if (!strcmp(arg, "--multiline-input") || !strcmp(arg, "-mli")) {
+            opt->multiline_input = true;
+        } else if (!strcmp(arg, "--prompt-tokens") && i + 1 < argc) {
+            opt->prompt_tokens_csv = argv[++i];
+            opt->reject_prompt_token_truncation = true;
+        } else if (!strcmp(arg, "--prompt-token-file") && i + 1 < argc) {
+            opt->prompt_tokens_file = argv[++i];
+            opt->reject_prompt_token_truncation = true;
+
+version/v8/scripts/run_long_context_certification_v8.py lines 1463-1475
+        prompt_sha256 = hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
+        file_input = getattr(args, "quality_prompt_file", False) or len(prompt_text.encode()) >= 120000
+        configured_prompt_cap = int(prompt["max_tokens"])
+        fixed_output_budget = resolved_context_plan.get("output_budget_tokens")
+        output_budget_tokens = (
+            int(fixed_output_budget)
+            if isinstance(fixed_output_budget, int)
+            else configured_prompt_cap
+        )
+        command_output_limit = output_budget_tokens + (
+            0 if resolved_context_plan.get("mode") == "fixed_total_context" else 1
+        )
+        run_signature_sha256 = hashlib.sha256(
+
+version/v8/scripts/run_long_context_certification_v8.py lines 1497-1511
+        prompt_path = output_dir / f"{prompt_id}.prompt.txt"
+        prompt_path.write_text(prompt_text if file_input else prompt_text + "\n", encoding="utf-8")
+        trace_path = output_dir / f"{prompt_id}.trace.json"
+        command = [
+            str(args.ck_cli),
+            "--lib", str(runtime_dir / "libmodel.so"),
+            "--weights", str(runtime_dir / "weights.bump"),
+            "--manifest", str(runtime_dir / "weights_manifest.map"),
+            *(["--prompt-file", str(prompt_path.resolve())] if file_input else ["--prompt", prompt_text]),
+            "--max-tokens", str(command_output_limit),
+            "--context", str(runtime_context),
+            "--temperature", "0",
+            "--no-stream", "--timing",
+            "--token-trace-json", str(trace_path),
+        ]
+
+version/v8/scripts/run_long_context_certification_v8.py lines 1548-1565
+        prefill_requirement_applies = not str(prompt.get("depends_on", ""))
+        prefill_tokens = int(timing["prompt_tokens"]) if timing is not None else None
+        prompt_not_truncated = "truncat" not in str(command_result.get("stderr", "")).lower()
+        prefill_consumption_verified = (
+            not prefill_requirement_applies
+            or minimum_root_prefill_tokens == 0
+            or (
+                prefill_tokens is not None
+                and prefill_tokens >= minimum_root_prefill_tokens
+            )
+        )
+        result = {
+            "model_id": row["id"], "model": row["label"], "prompt_id": prompt_id,
+            "status": engineering_quality_status(
+                int(command_result["returncode"]), quality,
+                prefill_consumption_verified, prompt_not_truncated,
+            ),
+            "quality": quality, "timing": timing, "peak_rss_kib": command_result["peak_rss_kib"],

@@ -12,6 +12,7 @@ from strict_json_v8 import load_unique_json
 from resolve_layout_chain_v8 import rank_layout_routes
 
 from .kernel_maps import WEIGHT_PATTERNS
+from .serving import generate_serving_adapter, serving_protocol
 
 
 # Script directory
@@ -883,10 +884,7 @@ def _generate_chat_contract_c_api(
         user_suffix = str(turn_suffix_by_role.get("user", user_suffix))
 
     thinking_default = str(chat_contract.get("thinking_mode_default") or "").strip()
-    tool_protocol = str(chat_contract.get("tool_protocol") or "")
-    allowed_modes = chat_contract.get("tool_thinking_modes")
-    if allowed_modes is not None and (not isinstance(allowed_modes, list) or thinking_default not in allowed_modes):
-        tool_protocol = ""
+    tool_protocol = serving_protocol(chat_contract)
     conversation_by_mode = chat_contract.get("conversation_prefix_by_thinking_mode")
     if thinking_default and isinstance(conversation_by_mode, dict):
         override = conversation_by_mode.get(thinking_default)
@@ -940,6 +938,29 @@ def _generate_chat_contract_c_api(
     def lit(value: str) -> str:
         return _c_string_literal(value)
 
+    system_date = ""
+    date_header = ""
+    if chat_contract.get("system_date_format"):
+        if chat_contract["system_date_format"] not in ("%d %B %Y", "%d %b %Y", "%Y-%m-%d"):
+            raise ValueError("unsupported system date format")
+        if thinking_default not in ("", "suppressed"):
+            raise ValueError("dated chat contract requires its declared suppressed mode")
+        date_header = "#include <time.h>"
+        system_date = f"""
+        time_t now = time(NULL);
+        struct tm local;
+        char date[64];
+        if (now == (time_t)-1 || !localtime_r(&now, &local) ||
+            !strftime(date, sizeof date, {lit(chat_contract["system_date_format"])}, &local)) return -1;
+        position = ck_model_chat_append(output, output_capacity, position, date);
+        position = ck_model_chat_append(output, output_capacity, position, {lit(chat_contract.get("system_after_date", ""))});"""
+    unsupported = chat_contract.get("unsupported_system_markers", [])
+    if not isinstance(unsupported, list) or any(not isinstance(m, str) or not m for m in unsupported):
+        raise ValueError("invalid unsupported system markers")
+    system_guard = "\n    ".join(
+        f"if (strstr(system_value, {lit(marker)})) return -1;" for marker in unsupported)
+    trim_history = "while (*user_value == 10) ++user_value;" if chat_contract.get("assistant_strip_leading_newlines") else ""
+
     markers = [last_user_prefix, *(chat_contract.get("last_user_prefix_suppression_markers") or [])]
     guard = " && ".join(
         f"!ck_model_chat_contains(user_value, {lit(marker)})"
@@ -964,6 +985,7 @@ static int ck_model_chat_contains(const char *text, const char *marker) {
 """ if guard else ""
 
     return f"""
+{date_header}
 {marker_helper}
 /* Chat formatting is generated from the circuit chat_contract. The host must
  * not infer prompt syntax from the model name. */
@@ -996,6 +1018,7 @@ CK_EXPORT int ck_model_format_turns(const char *system_text,
     if (!turns || count < 1 || !(count & 1) || count > 255 ||
         (count > 1 && !{int(history_enabled)})) return -1;
     const char *system_value = system_text ? system_text : "";
+    {system_guard}
     if (!system_value[0] && {1 if inject_default_system else 0}) {{
         system_value = {lit(default_system)};
     }}
@@ -1005,7 +1028,7 @@ CK_EXPORT int ck_model_format_turns(const char *system_text,
     position = ck_model_chat_append(output, output_capacity, position, {lit(conversation_prefix)});
     if ((system_value[0] || {1 if system_content_prefix or render_empty_system_turn else 0}) &&
         !strcmp({lit(system_mode)}, "dedicated_turn")) {{
-        position = ck_model_chat_append(output, output_capacity, position, {lit(system_prefix)});
+        position = ck_model_chat_append(output, output_capacity, position, {lit(system_prefix)});{system_date}
         position = ck_model_chat_append(output, output_capacity, position, {lit(system_content_prefix)});
         position = ck_model_chat_append(output, output_capacity, position, system_value);
         position = ck_model_chat_append(output, output_capacity, position, {lit(system_suffix)});
@@ -1014,6 +1037,7 @@ CK_EXPORT int ck_model_format_turns(const char *system_text,
         const char *user_value = turns[turn];
         if (!user_value) return -1;
         if (turn & 1) {{
+            {trim_history}
             position = ck_model_chat_append(output, output_capacity, position, {lit(history_prefix)});
             if ({int(bool(lead))} && strncmp(user_value, {lit(lead)}, sizeof({lit(lead)}) - 1))
                 position = ck_model_chat_append(output, output_capacity, position, {lit(lead)});
@@ -1045,7 +1069,7 @@ CK_EXPORT int ck_model_format_chat(const char *system_text, const char *user_tex
     const char *one[] = {{user_text ? user_text : ""}};
     return ck_model_format_turns(system_text, one, 1, output, output_capacity);
 }}
-"""
+""" + generate_serving_adapter(tool_protocol, chat_contract)
 
 
 def _coerce_bool(value: Any) -> Optional[bool]:
@@ -1119,6 +1143,9 @@ def _load_builtin_template_doc(
     if not path.exists():
         return None
     doc = load_unique_json(path)
+    if "tensor_blocks_version" in doc:
+        from .tensor_blocks import expand
+        doc = expand(doc)[0]
     _raise_on_forbidden_template_metadata(doc, source=str(path))
     parent_name = str(doc.get("extends", "") or "").strip().lower()
     if parent_name:

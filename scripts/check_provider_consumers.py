@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.check_kernel_representation import implementation
-from scripts.contract_replays import verify_run
+from scripts.contract_replays import check_changes, gradient_cases, requirements, verify_run
 from version.v8.scripts.lowered_consumers_v8 import observed_maps
 
 MAPS = Path("version/v8/kernel_maps")
@@ -124,6 +124,17 @@ def changed_paths(base, staged, *flags):
     return {os.fsdecode(path) for path in output.split(b"\0") if path}
 
 
+def check_numerical_debt(old_contracts, new_contracts, old_sites, new_sites):
+    """Compare identities so closing one gap cannot conceal another."""
+    def pending(contracts):
+        return {name for name, spec in contracts.items() if spec["status"] != "validated"}
+
+    observed = pending(new_contracts) - pending(old_contracts)
+    logical = set(new_sites) - set(old_sites)
+    if logical or observed:
+        raise ValueError(f"New numerical debt: logical sites={sorted(logical)}, contracts={sorted(observed)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", type=Path)
@@ -156,6 +167,37 @@ def main():
                                        cwd=ROOT, text=True).strip()
         paths.update(changed_paths(base, args.staged))
 
+    contract_path = "version/v8/contracts/numerical_execution.json"
+    sites_path = "version/v8/contracts/logical_reductions.tsv"
+    if args.changed_since and paths.intersection({contract_path, sites_path}):
+        def original(path):
+            return subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=ROOT, text=True)
+
+        check_numerical_debt(json.loads(original(contract_path))["contracts"],
+                             json.loads((ROOT / contract_path).read_text())["contracts"],
+                             original(sites_path).splitlines(), (ROOT / sites_path).read_text().splitlines())
+
+    gradient_path = "version/v8/regression/gradient_replays.tsv"
+    selection_path = "tests/fixtures/v8_numerical_coverage.tsv"
+    phase_path = "version/v8/regression/selection_replays.tsv"
+    reduction_path = "version/v8/regression/reduction_replays.tsv"
+    if args.changed_since and paths.intersection({gradient_path, selection_path, phase_path, reduction_path}):
+        def previous(path):
+            if not subprocess.check_output(["git", "ls-tree", base, "--", path], cwd=ROOT):
+                return None
+            content = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=ROOT, text=True)
+            return [line.split("\t") for line in content.splitlines()]
+
+        old = previous(gradient_path)
+        cases = gradient_cases(ROOT)
+        before = {tuple(row[:3]): row[3] for row in old} if old is not None else cases
+        current = (ROOT / selection_path).read_text().splitlines()[1:]
+        check_changes(before, cases, (previous(selection_path) or [])[1:],
+                      [line.split("\t") for line in current], requirements(ROOT),
+                      old_requests=previous(phase_path) or (),
+                      retained_reductions={row[0] for row in previous(reduction_path) or ()
+                                           if (ROOT / MAPS / (row[0] + ".json")).is_file()})
+
     index = json.loads((ROOT / INDEX).read_text())
     if not isinstance(index, dict) or not index:
         parser.error("empty generated consumer index")
@@ -174,8 +216,13 @@ def main():
     affected = affected_maps(paths)
     hits = {}
     recheck_index = bool(paths.intersection({
+        "tests/v8_causal_attention_reference.py", "tests/test_v8_circuit_providers.py",
+        "tests/v8_training_oracles.py", "tests/deltanet_mail_v8.py", "version/v8/scripts/xray_train_activations_v8.py",
+        "version/v8/scripts/map_training_binding_v8.py", "version/v8/training/bf16_projection.py",
+        gradient_path, "version/v8/scripts/grad_rules_v8.json", "tests/v8_training_test_helpers.py",
+        "version/v8/scripts/lower_circuit_training_v8.py", "version/v8/scripts/lower_ir2_backward_v8.py",
         str(INDEX), "scripts/check_provider_consumers.py", "scripts/contract_replays.py",
-        "version/v8/regression/reduction_replays.tsv", "version/v8/regression/selection_replays.tsv",
+        reduction_path, phase_path,
         "tests/fixtures/v8_numerical_coverage.tsv", "tests/fixtures/v8_reduction_maps.tsv", "tests/conftest.py",
         "version/v8/scripts/lowered_consumers_v8.py",
     })) or any(p.startswith(("version/v8/scripts/build_", "version/v8/scripts/codegen_",

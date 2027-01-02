@@ -178,7 +178,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_online_fp32_merge"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Public routing and llama.cpp oracle cases pass at KV 511, 512, and 1058; full multimodal parity remains the production gate."
         }
       }
@@ -200,7 +200,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_sdpa"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "PyTorch Qwen3-VL evaluates text-before, visual, and text-after together in one causal prefill and stores K/V as BF16 in DynamicCache."
         },
         "decode": {
@@ -211,7 +211,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_sdpa"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "PyTorch Qwen3-VL BF16 DynamicCache preserves BF16 K/V storage during incremental decode."
         }
       }

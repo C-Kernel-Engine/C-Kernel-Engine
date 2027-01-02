@@ -40,6 +40,9 @@
     "chat_contract_by_template_sha256": {
       "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041": {
         "tool_protocol": "qwen_xml",
+        "tool_variants_by_template_sha256": {
+          "f0a6d275213ac7b3bead27ecb73e7d94a5690102bdf04d98c7bc8f2703ce4ccf": ["qwen_code_xml_raw_v2", "qwen_code_xml"]
+        },
         "tool_thinking_modes": ["suppressed"]
       }
     },
@@ -170,7 +173,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_sdpa"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Qwen3Next BF16 full-attention prefill preserves BF16 Q/K/V storage and uses the PyTorch SDPA arithmetic contract."
         },
         "decode": {
@@ -181,7 +184,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "bf16_pytorch_sdpa"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "Qwen3Next DynamicCache preserves BF16 K/V storage during incremental decode."
         }
       }

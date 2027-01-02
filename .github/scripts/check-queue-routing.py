@@ -35,6 +35,9 @@ for path in sorted(workflows.glob("*.yml")):
     if "pull_request" not in events:
         continue
     fallback = "'pages'" if path.stem == "docs" else "format('run-{0}', github.run_id)"
+    # Reusable workflows share the caller's run_id. Each needs a distinct group.
+    if "workflow_call" in events:
+        fallback = "format('" + path.stem + "-run-{0}', github.run_id)"
     expected_group = (
         "${{ github.event_name == 'pull_request' && format('"
         + path.stem + "-pr-{0}', github.event.pull_request.number) || " + fallback + " }}"

@@ -4077,6 +4077,12 @@ def emit_prefill_weight_prepare_function(ops: List[Dict]) -> str:
                     bytes_expr = str(preparation.get("prepared_bytes", "0") or "0")
                     for symbol, expr in resolved_args.items():
                         bytes_expr = re.sub(rf"\b{re.escape(symbol)}\b", f"({expr})", bytes_expr)
+                    # The provider rounds up partial panels and its C arguments
+                    # are signed ints. Price the layout before calling it.
+                    if function == "ck_q4k_prepare_vnni_x8_weight":
+                        bytes_expr = f"ck_model_q4_panel_bytes({resolved_args['N']}, {resolved_args['K']}, 1, 8, 1)"
+                    elif function == "ck_moe_prepare_q4k_gate_up_vnni_x8":
+                        bytes_expr = f"ck_model_q4_panel_bytes({resolved_args['I']}, {resolved_args['H']}, {resolved_args['E']}, 8, 2)"
                     max_bytes = int(preparation.get("max_total_bytes", 0) or 0)
                     min_remaining_bytes = int(
                         preparation.get("min_remaining_memory_bytes", 0) or 0
@@ -4102,6 +4108,9 @@ def emit_prefill_weight_prepare_function(ops: List[Dict]) -> str:
         "    if (!model) return;",
         "    int prepared = 0;",
     ]
+    if mapped_groups or weights:
+        reserve = max((key[2] for key in mapped_groups), default=0)
+        lines.append(f"    size_t prepare_remaining = ck_model_preparation_budget(0, (size_t){reserve});")
     for group_idx, (
         (function, max_bytes, min_remaining_bytes),
         entries,
@@ -4118,19 +4127,12 @@ def emit_prefill_weight_prepare_function(ops: List[Dict]) -> str:
                 f"    const size_t mapped_prepared_item_{group_idx}_{entry_idx} = "
                 f"(size_t)({bytes_expr});"
             )
-            if max_bytes <= 0:
-                condition = (
-                    f"SIZE_MAX - mapped_prepared_bytes_{group_idx} >= "
-                    f"mapped_prepared_item_{group_idx}_{entry_idx}"
-                )
-            else:
-                condition = (
-                    f"mapped_prepared_item_{group_idx}_{entry_idx} <= "
-                    f"mapped_prepared_budget_{group_idx} && "
-                    f"mapped_prepared_bytes_{group_idx} <= "
-                    f"mapped_prepared_budget_{group_idx} - "
-                    f"mapped_prepared_item_{group_idx}_{entry_idx}"
-                )
+            item = f"mapped_prepared_item_{group_idx}_{entry_idx}"
+            condition = (
+                f"{item} > 0 && {item} <= prepare_remaining && "
+                f"{item} <= mapped_prepared_budget_{group_idx} && "
+                f"mapped_prepared_bytes_{group_idx} <= mapped_prepared_budget_{group_idx} - {item}"
+            )
             lines.append(f"    if ({condition}) {{")
             lines.append(
                 f"        const int mapped_prepared_result_{group_idx}_{entry_idx} = "
@@ -4144,6 +4146,7 @@ def emit_prefill_weight_prepare_function(ops: List[Dict]) -> str:
                 f"            mapped_prepared_bytes_{group_idx} += "
                 f"mapped_prepared_item_{group_idx}_{entry_idx};"
             )
+            lines.append(f"            prepare_remaining -= {item};")
             lines.append("        } else {")
             lines.append(f"            mapped_prepared_skipped_{group_idx} += 1;")
             lines.append("        }")
@@ -4158,11 +4161,16 @@ def emit_prefill_weight_prepare_function(ops: List[Dict]) -> str:
             f'        fprintf(stderr, "[CK parallel prefill] {function}: prepared %zu bytes within runtime budget %zu (map max {max_bytes}, reserve {min_remaining_bytes}); skipped %d weight(s)\\n", mapped_prepared_bytes_{group_idx}, mapped_prepared_budget_{group_idx}, mapped_prepared_skipped_{group_idx});'
         )
         lines.append("    }")
-    for b_expr, n_expr, k_expr in weights:
-        lines.append(
-            "    prepared += ck_q4k_prepare_vnni_x16_weight("
-            f"{b_expr}, {n_expr}, {k_expr});"
-        )
+    for idx, (b_expr, n_expr, k_expr) in enumerate(weights):
+        item = f"x16_panel_{idx}"
+        lines.extend([
+            f"    const size_t {item} = ck_model_q4_panel_bytes({n_expr}, {k_expr}, 1, 16, 1);",
+            f"    if ({item} && {item} <= prepare_remaining &&",
+            f"        ck_q4k_prepare_vnni_x16_weight({b_expr}, {n_expr}, {k_expr}) > 0) {{",
+            f"        prepare_remaining -= {item};",
+            "        ++prepared;",
+            "    }",
+        ])
     lines.extend(
         [
             "    if (prepared > 0) {",

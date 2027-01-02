@@ -207,7 +207,15 @@ def _pointwise_phase(tmp_path, provider, phase):
     ],
 )
 def test_normalization(tmp_path, provider):
-    run = generated(tmp_path, provider)
+    phases = ("prefill", "decode") if provider == "rmsnorm_forward_llama_production" else (None,)
+    for phase in phases:
+        work = tmp_path / (phase or "default")
+        work.mkdir()
+        _normalization_phase(work, provider, phase)
+
+
+def _normalization_phase(tmp_path, provider, phase):
+    run = generated(tmp_path, provider, mode=phase)
     x = np.tile(np.array([-0.5, 0.5], dtype="f4"), (3, 16))
     gamma = np.full(32, 0.5, "f4")
     y = out(*x.shape)

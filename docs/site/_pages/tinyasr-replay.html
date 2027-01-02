@@ -1,0 +1,70 @@
+<!-- TITLE: TinyASR on CPU with a generated Zipformer circuit -->
+<!-- NAV: contributing -->
+<div class="container">
+<h1>TinyASR on CPU with a generated Zipformer circuit</h1>
+<p>Choose a stateful speech stream or a single independent English window. Both paths accept 16 kHz mono PCM16 and use one pinned multilingual pack. Python builds the executable. C handles audio input, archive verification, weight binding, inference and text output.</p>
+<h2>Replay a public speech sample</h2>
+<p>Use a Linux checkout with the CKE Python environment and a C11 compiler and OpenSSL development files. Download the <a href="https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models">pinned Telegram archive</a> once. The loader checks the digest after decompression.</p>
+<pre><code>work=$(mktemp -d)
+curl -fL https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-es-it-pt.tzf.gz -o "$work/model.gz"
+gzip -dc "$work/model.gz" &gt; "$work/model.tzf"
+export CK_TZF3_ARCHIVE="$work/model.tzf"
+python -m pytest -q tests/test_audio_kaldi_fbank.py tests/test_sequence_tensors.py
+python -m version.v8.scripts.run_tensor_blocks_v8 \
+  version/v8/circuits/zipformer_1s.json "$work/request"
+"$work/request/audio-request" "$CK_TZF3_ARCHIVE" \
+  version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav \
+  16000 "$work/window.f32"</code></pre>
+<h2 id="generated-worker">Serve a fixed-language request from a generated C worker</h2>
+<p>After verifying the archive above, use the shared worker compiler. Select the default PCM16 WAV frontend, <code>INPUT_ADAPTER=g711_pcm16</code> for companded WAV or <code>INPUT_ADAPTER=mp3_pcm16</code> to include MP3. The example includes the model-specific IR report.</p>
+<pre><code>mkdir -p "$work/package/window"
+cp "$CK_TZF3_ARCHIVE" "$work/package/window/model.tzf"
+printf '%s\n' '{"archive":"tzf3","circuit":"zipformer_1s"}' &gt; "$work/package/window/config.json"
+make worker-v8 PACKAGE="$work/package" OUT="$work/worker" IR=1 INPUT_ADAPTER=mp3_pcm16
+"$work/worker/worker" --verify
+"$work/worker/worker" --capabilities
+"$work/worker/worker" --audio version/v8/test_assets/tzf3_stream/es.wav --language es
+"$work/worker/worker" --repl --language es
+"$work/worker/worker" --server --port 8110</code></pre>
+<p>Enter one WAV or supported compressed file path per REPL line. Use <code>/exit</code> to quit. For raw signed little-endian mono 16 kHz PCM use <code>--pcm FILE --language en</code>. The CLI and REPL return JSON with text, language, nonblank token IDs, frame indices and milliseconds per frame. A frame index is a decoder emission time. It does not identify a word boundary.</p>
+<pre><code>curl -H 'Content-Type: audio/wav' -H 'X-CKE-Request-ID: clip1' \
+  --data-binary @version/v8/test_assets/tzf3_stream/es.wav \
+  'http://127.0.0.1:8110/v1/audio/transcriptions?language=es'
+curl -X POST http://127.0.0.1:8110/v1/audio/transcriptions/clip1/cancel</code></pre>
+<p>Choose <code>en</code>, <code>es</code>, <code>it</code> or <code>pt</code> for each utterance. Submit a complete WAV, raw PCM or supported MP3 up to 1 MiB and 28 seconds. A client can also send mono 16 kHz signed little-endian PCM16 in ordered POST requests. Discover <code>http.chunk_protocol</code>, <code>pcm_sessions</code> and <code>idle_seconds</code> in <code>/health</code> before starting.</p>
+<h3>Receive partial transcripts</h3>
+<p>Use one unique request ID per utterance. Preserve the language, principal and service instance ID across chunks. Wait for each acknowledgement. A single HTTP upload is buffered. Each POST returns a cumulative transcript, token IDs and frame indices. Replace the previous display with each response. A chunk can end halfway through a sample. Only the last request flushes the tail, and the complete sequence must contain whole samples.</p>
+<pre><code>url=http://127.0.0.1:8110/v1/audio/transcriptions
+head -c 32769 utterance.pcm &gt; first.pcm
+tail -c +32770 utterance.pcm &gt; last.pcm
+curl -fsS -H 'Content-Type: audio/pcm' -H 'X-CKE-Request-ID: clip2' \
+  --data-binary @first.pcm "$url?language=en&amp;chunk=0&amp;final=0"
+curl -fsS -H 'Content-Type: audio/pcm' -H 'X-CKE-Request-ID: clip2' \
+  --data-binary @last.pcm "$url?language=en&amp;chunk=1&amp;final=1"</code></pre>
+<p>Two session slots share immutable weights and serialize access to one compute arena. Each slot preserves the declared state slices, frontend overlap, pending byte, decoder cursor and step count. The aggregate audio limit is 896,000 bytes per PCM sequence. Idle sessions expire after 120 seconds and are reclaimed on admission. A missing continuation returns 404, conflicting sequence numbers or language changes return 409, and saturation returns 429. After an ambiguous network failure cancel the ID and restart with a fresh ID. Without keys, loopback clients share a principal. Use the original principal to cancel an idle or active request. Active execution observes cancellation at window boundaries. Its response is 409. A foreign cancellation returns 404.</p>
+<p>Run <code>make certify-native-speech-v8</code> with the <a href="serving.html#speech-retirement">speech fixtures</a> to verify a relocated build.</p>
+<h3>Measure recognition quality on retained speech</h3>
+<p>Run <code>python -m version.v8.scripts.replay_speech_corpus_v8 clips.jsonl --port 8110</code> on the evaluation machine. Give each JSON line a unique <code>id</code>, <code>language</code>, relative <code>pcm</code> filename, PCM <code>sha256</code> and human <code>reference</code>. The client checks each digest, pins the service instance and aggregates edit counts per language. It reports word error rate and character error rate without storing transcripts. Character scoring removes word separators after the same case folding and punctuation normalization as word scoring.</p>
+<p>Add <code>--chunk-bytes 32769</code> to compare whole and fragmented requests. The evaluator checks every committed token and frame prefix and final text. To test a dedicated Linux worker over eight hours, add <code>--soak-seconds 28800 --worker-pid "$pid" --max-rss-kib 196608</code>. Set the KiB ceiling for the selected build. The test checks listener ownership, process peak memory, service instance and scores across repeated bounded utterances. It does not certify one eight-hour utterance.</p>
+<p>On P3, the first eight test archive recordings per language from <a href="https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd">Google FLEURS</a> (CC BY 4.0) produced 57 word errors in 734 words and 114 character errors in 3,686 characters. All 32 recordings matched across complete and 32,769-byte fragmented PCM requests for text, token IDs and frame indices. These clips are a smoke test. The evaluator converted float WAV to mono 16 kHz signed PCM16 with FFmpeg before submission. It used the raw reference text in the third TSV column. The service processed each complete recording independently with the language supplied by the client.</p>
+
+
+<p>The second window prints <samp>Wish to see it anymore.</samp> The output directory contains the expanded circuit, call IR, memory layout, generated C and a standalone executable. The optional final argument writes concatenated FP32 arrays in the circuit’s output order. Audio features and tokens can reveal speech content.</p>
+<h2>Stream a recording or live PCM</h2>
+<pre><code>python -m version.v8.scripts.run_tensor_blocks_v8 \
+  version/v8/circuits/zipformer_1s.json "$work/live" --stream --int8
+"$work/live/audio-request" "$CK_TZF3_ARCHIVE" version/v8/test_assets/tzf3_stream/es.wav es
+"$work/live/audio-request" "$CK_TZF3_ARCHIVE" - en &lt; samples.raw</code></pre>
+<p>Select <code>en</code>, <code>es</code>, <code>it</code> or <code>pt</code> once per process. Use a WAV path or pipe signed little-endian PCM16 without a header to standard input. The first step needs 7,320 samples (457.5 ms). Subsequent steps advance 5,120 samples (320 ms) each. Text is flushed after each step that emits pieces. Closing the pipe drains the final context. A partial sample at EOF is an error.</p>
+<p>The stream holds the archive bindings and a fixed arena across steps. The circuit declares the cache slices to retain, valid attention history and decoder feedback. Each generated step processes eight encoder frames. The host copies declared state, slides the PCM window and writes text. A diagnostic dump grows with duration. Omit it during long runs. The <code>--int8</code> option selects quantized activations for eligible projections with packed INT4 groups or INT8 rows. Omit that option for FP32 activations.</p>
+<h2>Independent window execution</h2>
+<p>The C frontend verifies the SHA-256 digest of the uncompressed archive with OpenSSL, binds packed INT4 codes and FP32 group scales, and expands the small convolution filters and INT8 weights into FP32. The circuit declares the Kaldi frontend, convolutional embedding, six encoder stacks and a 23-frame greedy transducer. The shared compiler expands each named block and unrolls the three symbol slots per frame. One generated C entry computes the token trace, including blank handling and feedback. The build uses Python to resolve the circuit and link the checked object. It needs neither weights nor audio. At runtime C reads the files, binds each weight at its planned offset, calls the registered PCM16 window decoder and renders the selected token pieces. The WAV must contain a complete window at the specified sample offset. Both input files have a 128 MiB limit. The executable runs without Python.</p>
+<p>A tensor instruction declares its output, registered provider, logical shape, source names and scalar dimensions. Sources follow the input and weight order in the kernel map. The compiler derives buffer lengths, rejects duplicate or unresolved tensors, checks the weight storage type and lowers the expanded graph through the checked memory planner. Repeated blocks can carry one named result into the next invocation. The compiler policy allows zero model literals in this lowering stage.</p>
+<h2>What the tests establish</h2>
+<p>In the original offline benchmark on a Ryzen 9 9950X3D, 12 single-threaded process launches after one warmup took a median 350 ms per one-second window. This includes loading, inference, text rendering and writing the diagnostic output. All nine arrays per window matched the in-memory replay byte for byte across six windows.</p>
+<p>Offline tests exercise the generated request with deterministic synthetic weights and compare intermediate values with NumPy. Setting <code>CK_TZF3_ARCHIVE</code> enables six independent windows checked against greedy IDs from the <a href="https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/src/model.rs">publisher implementation</a>. The checkpoint and measurements are recorded in <code>version/v8/reports/tinyasr-bringup-20261230.json</code>.</p>
+<h2>Streaming parity and timing</h2>
+<p>With <code>CK_TZF3_ARCHIVE</code> set, the suite checks every nonblank token and its 40 ms frame against a pinned Rust stream in both activation modes. Across 106 steps, all 134 emissions per mode matched. With INT8 activations on x86, the 434,176 FP32 encoder values also matched byte for byte. See <code>version/v8/test_assets/tzf3_stream/reference.json</code> for the hashes and replay method. The English clip is a LibriSpeech recording. Spanish, Italian and Portuguese use synthetic speech. Matching a decoder can reproduce its recognition errors.</p>
+<p>On one Ryzen 9 9950X3D thread with INT8 activations, median process time per clip ranged from 0.177 to 0.196 seconds per second of audio. Each clip ran three times after one warmup. Timing includes archive loading and text output with a warm filesystem cache. Live latency depends on buffering and when the decoder emits a piece.</p>
+<p>Automatic language detection, switching during a session, VAD, timestamp rendering, beam search, other packs and corpus word error rates remain open.</p>
+</div>

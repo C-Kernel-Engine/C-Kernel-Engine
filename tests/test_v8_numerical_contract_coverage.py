@@ -67,6 +67,11 @@ def test_production_attention_cannot_use_bringup():
         "template": _load_builtin_template_doc("gemma4"),
         "config": {"numerical_contract_mode": "production"},
     }
+    _resolve_manifest_numerical_contracts(manifest, "prefill")
+    # Downgrade an actual selected phase, independent of the current baseline.
+    manifest["template"] = _load_builtin_template_doc("gemma4")
+    request = manifest["template"]["required_contracts"]["decoder.attention.gemma4_full"]
+    request["phases"]["prefill"]["validation"] = "observed"
     with pytest.raises(RuntimeError, match="Production contract resolution rejected"):
         _resolve_manifest_numerical_contracts(manifest, "prefill")
 
@@ -362,4 +367,4 @@ def test_flash_schedules_are_explicit_and_do_not_replace_each_other():
             assert (geometry["query_rows"], geometry["key_tile"], geometry["lanes"]) == (rows, 512, 16)
             assert geometry["schedules"][name] == {"exponential": exponent, "sum_vectors": count}
             assert geometry["selection"] == "internal"
-            assert kernel["implementation_status"] == "observed"
+            assert kernel["implementation_status"] == ("observed" if suffix else "validated")

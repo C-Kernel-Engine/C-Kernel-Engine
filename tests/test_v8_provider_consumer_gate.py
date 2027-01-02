@@ -23,6 +23,7 @@ def checkout(tmp_path, monkeypatch):
     index = tmp_path / gate.INDEX
     index.parent.mkdir(parents=True)
     (index.parent / "selection_replays.tsv").touch()
+    (index.parent / "gradient_replays.tsv").touch()
     (index.parent / "reduction_replays.tsv").write_text("p\tbackward\ta::test_0\n")
     index.write_text(json.dumps({"tests/test_fixture.py::test_a": ["covered.json"]}))
     for args in (["init", "-q"], ["add", "."], ["-c", "user.email=test@local",

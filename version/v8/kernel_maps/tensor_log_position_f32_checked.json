@@ -1,0 +1,101 @@
+{
+  "id": "tensor_log_position_f32_checked",
+  "op": "tensor_log_position",
+  "operation_interface": "tensor.log.position.fp32.v1",
+  "variant": "checked_contiguous",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "OUTPUT_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "output_n",
+    "width"
+  ],
+  "impl": {
+    "function": "tensor_log_position_f32_checked",
+    "c_declaration": "int tensor_log_position_f32_checked(float *output, size_t output_n, size_t width);",
+    "sources": [
+      "src/kernels/sequence_tensor_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_n",
+        "source": "dim:output_n"
+      },
+      {
+        "name": "width",
+        "source": "dim:width"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_sequence_tensors.py"
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "tensor_log_position_serial_f32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "tensor_log_position_f32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

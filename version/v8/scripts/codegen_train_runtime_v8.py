@@ -1480,8 +1480,19 @@ def generate_c(ir2: Dict[str, Any], registry: Dict[str, Any], manifest: Optional
     if exec_plan is not None:
         validate_plan(ir2, exec_plan)
     gradient_edges = []
-    if ("training_integer_inputs" in cfg
-            or any(op.get("map_call") and op.get("role") == "loss_seed" for op in backward_ops)):
+    # Pooling can supply integer spans alongside the decoder's implicit CE.
+    # Only recognize that exact seed and its non-map logits producer.
+    seeds = [op for op in backward_ops if op.get("role") == "loss_seed"]
+    seed = seeds[0] if len(seeds) == 1 else {}
+    decoder_seed = (
+        seed.get("op") == "loss_backward"
+        and seed.get("kernel_id") == "softmax_cross_entropy_loss"
+        and not seed.get("map_call") and seed is backward_ops[0]
+        and any(op.get("op") == "logits" and not op.get("map_call")
+                and op.get("op_id") == seed.get("forward_ref") for op in forward_ops)
+    )
+    if (("training_integer_inputs" in cfg and not decoder_seed)
+            or any(op.get("map_call") for op in seeds)):
         gradient_edges = validate_circuit_stitch(
             forward_ops, backward_ops, ir2["tensors"], _kernel_registry_map(registry))
     exec_plan_info = _load_train_exec_plan(exec_plan)

@@ -17,8 +17,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 422
-EXPECTED_MAP_OWNED_ABI_COUNT = 1565
+EXPECTED_GOVERNED_MAP_COUNT = 454
+EXPECTED_MAP_OWNED_ABI_COUNT = 1593
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -338,6 +338,16 @@ class V8KernelCallABITests(unittest.TestCase):
         self.assertIn("audio_stft_power_centered_model_window_f32", call_abis)
         self.assertIn("audio_log_mel_time_major_model_filter_f32", call_abis)
         self.assertIn("audio_raw_log_mel_left_checked_f32", call_abis)
+        self.assertIn("audio_kaldi_fbank_16k_f32_checked", call_abis)
+        self.assertIn("tensor_biasnorm_poly_f32_checked", call_abis)
+        self.assertIn("tensor_pool_logits_poly_f32_checked", call_abis)
+        self.assertIn("tensor_q4_a8_f32_checked", call_abis)
+        self.assertIn("tensor_q8_a8_f32_checked", call_abis)
+        self.assertIn("tensor_split_gate_poly_f32_checked", call_abis)
+        self.assertIn("tensor_swoosh_poly_f32_checked", call_abis)
+        self.assertIn("tensor_tanh_poly_f32_checked", call_abis)
+        self.assertIn("tensor_window_probs_f32_checked", call_abis)
+        self.assertIn("tensor_window_probs_poly_f32_checked", call_abis)
         self.assertIn("audio_duration_expand_token_major_f32", call_abis)
         self.assertIn("runtime_extent_affine_i32", call_abis)
         self.assertIn("audio_scaled_residual_add_runtime_f32", call_abis)

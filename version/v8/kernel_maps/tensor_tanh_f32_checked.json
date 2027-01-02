@@ -1,0 +1,122 @@
+{
+  "id": "tensor_tanh_f32_checked",
+  "op": "tensor_tanh",
+  "operation_interface": "tensor.tanh.fp32.v1",
+  "variant": "checked_contiguous",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "A_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "OUTPUT_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "a_n",
+    "output_n"
+  ],
+  "impl": {
+    "function": "tensor_tanh_f32_checked",
+    "c_declaration": "int tensor_tanh_f32_checked(const float *a, float *output, size_t a_n, size_t output_n);",
+    "sources": [
+      "src/kernels/sequence_tensor_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "activation:a",
+        "cast": "const float *",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "a_n",
+        "source": "dim:a_n"
+      },
+      {
+        "name": "output_n",
+        "source": "dim:output_n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_sequence_tensors.py"
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "tensor_tanh_serial_f32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "tensor_tanh_f32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

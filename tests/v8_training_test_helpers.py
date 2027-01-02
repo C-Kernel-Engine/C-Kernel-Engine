@@ -59,7 +59,7 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
         path = Path(tmp)
         (path / 'train.c').write_text(source)
         library = path / 'train.so'
-        checked_flags = (['-DCK_RUNTIME_CANARY_CHECKS=1', '-DCK_RUNTIME_BOUNDS_ASSERT=1',
+        checked_flags = (['-DCK_TRAIN_XRAY=1', '-DCK_RUNTIME_CANARY_CHECKS=1', '-DCK_RUNTIME_BOUNDS_ASSERT=1',
                           '-Werror=incompatible-pointer-types'] if checked_runtime else [])
         if stitch_oracle is not None:
             checked_flags.append("-DCK_TRAIN_XRAY=1")
@@ -194,12 +194,21 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 # the existing decoder assertion for its original trajectory.
                 if loss_function is None or step == 0:
                     self.assertGreater(float(params[probe_parameter].grad.abs().max()), gradient_floor)
+                if checked_runtime and step == 0:
+                    from version.v8.scripts.xray_train_activations_v8 import Observer
+                    events = []
+                    observer = Observer(lambda phase, op_id, *_: events.append((phase, op_id)))
+                    lib.ck_train_set_observer.argtypes = [Observer]
+                    lib.ck_train_set_observer.restype = None
+                    lib.ck_train_set_observer(observer)
                 native_loss = ctypes.c_float()
                 if stitch_oracle is not None:
                     observer = ActivationTrace(ir, layout)
                     lib.ck_train_set_observer(observer.callback)
                 self.assertGreater(native_step(ids.ctypes.data_as(ip), targets.ctypes.data_as(ip),
                                                        count, ctypes.byref(native_loss), learning_rate), 0)
+                if checked_runtime and step == 0:
+                    lib.ck_train_set_observer(Observer())
                 self.assertAlmostEqual(native_loss.value, loss.item(), delta=3e-5, msg=str(step))
                 if stitch_oracle is not None:
                     lib.ck_train_set_observer(Observer())
@@ -345,8 +354,9 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                 self.assertEqual(inferred['weight_sha256'], request['weights_sha256'])
                 np.testing.assert_array_equal(inferred['logits'], activations[output_tensor].tolist())
             if checked_runtime and summary["emitted_training_maps"]:
-                sys.audit("cke.training.certified", summary["emitted_training_maps"],
-                          hashlib.sha256((path / "train.so").read_bytes()).hexdigest())
+                from version.v8.scripts.lowered_consumers_v8 import training_observation
+                sys.audit("cke.training.certified", *training_observation(
+                    ir, events, library, summary["emitted_training_maps"]))
             print('%s native %s: loss %.8f -> %.8f; %d gradient/update comparisons' % (precision_label, config["optimizer"], losses[0], losses[-1], updates))
             print(json.dumps(dict(initialization=initialization_evidence or {"seed":837}, torch_version=torch.__version__, max_abs_errors=errors,
                                   runtime_contract_sha256=summary['runtime_contract_sha256'],

@@ -18,8 +18,18 @@ OUTPUT = ROOT / 'version/v8/circuits/kokoro_runtime_waveform_bounded.json'
 
 def build_circuit():
     graph = add_waveform(add_stage1_pool(runtime_join_circuit()), runtime_lengths=True)
-    graph['name'] = 'kokoro_runtime_waveform_bounded'
-    graph['native_entry']['function'] = 'ck_kokoro_runtime_waveform_bounded'
+    # The canonical declaration owns the public ABI. Verify the composed
+    # parameters before carrying that interface through regeneration.
+    declaration = json.loads((ROOT / 'version/v8/contracts/kokoro_runtime_waveform_entry.json').read_text())
+    entry = declaration['native_entry']
+    abi = {key: value for key, value in graph['native_entry'].items() if key != 'function'}
+    if abi != {key: value for key, value in entry.items() if key != 'function'}:
+        raise ValueError('composed waveform ABI differs from the declared entry')
+    graph['name'] = declaration['name']
+    graph['native_entry'] = entry
+    profiles = json.loads((ROOT / 'version/v8/contracts/worker_profiles.json').read_text())
+    profile, = (item for item in profiles if item['circuit'] == graph['name'])
+    graph['contract'] = {'serving': profile['serving'], **graph['contract']}
     graph['contract']['runtime_invariants'].update(
         generated_runtime_waveform=True,
         captured_gaussian_input=True,

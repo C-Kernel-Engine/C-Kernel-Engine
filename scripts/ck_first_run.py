@@ -95,20 +95,18 @@ def command(args, folder):
     if args.model == "bison":
         output = args.run or Path("build") / f"bison-{time.time_ns()}"
         ticket = args.input or ROOT / "tests/fixtures/decision/bison_choices.json"
-        mode = ["--serve", str(args.port)] if args.serve else ["--repl" if args.repl else "--run"]
+        mode = ["--repl" if args.repl else "--run"]
         return [sys.executable, "-m", "version.v8.decision.render_bison_choices",
                 "--checkpoint", str(folder), "--input", str(ticket), "--output", str(output), *mode]
-    if args.model == "sigma" and not args.serve and not args.chat:
+    if args.model == "sigma" and not args.chat:
         cmd = [sys.executable, "-m", "version.v8.scripts.run_sigma_text_v8",
                "--checkpoint", str(folder), "--projection-backend", "native", "--threads", "6",
                "--seed", "41", "--sampler", "ddpm", "--steps", "16", "--guidance", "1",
                "--block", "8", "--budget", "8", "--frequency-mode", "portable", "--json"]
     else:
         cmd = [sys.executable, str(ROOT / "scripts/ck_resident.py"),
-               "serve" if args.serve else "run", str(folder), "--runtime", args.model,
+               "run", str(folder), "--runtime", args.model,
                "--context-len", "256", "--max-tokens", "12"]
-        if args.serve:
-            cmd.extend(["--port", str(args.port)])
         if args.run:
             cmd.extend(["--run", str(args.run.resolve())])
         if args.generate_visualizer:
@@ -141,19 +139,28 @@ def main(argv=None):
             p.error("no native AVX-512 BF16 or AMX BF16 for the DaisyRose oneDNN profile")
         print("Native BF16 CPU flags present. oneDNN identity and execution still require validation.")
         return
+    if args.serve:
+        if not args.checkpoint or not (args.checkpoint / "libmodel.so").is_file():
+            p.error("--serve requires a prepared native text bundle via --checkpoint. "
+                    "Use ck-host-v8 --decision DIR --server for decision packages.")
+        if args.model == "bison" or args.check or args.run or args.generate_visualizer or args.chat:
+            p.error("use cks-v8-run serve BUNDLE --port PORT for native text serving")
+        launcher = ROOT / "version/v8/scripts/cks-v8-run"
+        os.execv(launcher, [str(launcher), "serve", str(args.checkpoint), "--port", str(args.port)])
+        return
     if args.prompt is not None and not args.prompt.strip():
         p.error("empty prompt")
     if args.run and args.run.exists():
         p.error("--run needs a fresh directory")
     if args.model == "bison":
         if args.prompt or args.chat or args.generate_visualizer:
-            p.error("Bison uses --input, --repl or --serve")
+            p.error("Bison uses --input or --repl")
         if args.input and not args.input.is_file():
             p.error("missing Bison input file")
     elif args.input or args.repl:
         p.error("--input and --repl are for Bison")
-    if args.model == "sigma" and not (args.chat or args.serve) and (args.run or args.generate_visualizer):
-        p.error("use --chat or --serve for Sigma IR reports")
+    if args.model == "sigma" and not args.chat and (args.run or args.generate_visualizer):
+        p.error("use --chat for Sigma IR reports")
     if not 1 <= args.port <= 65535:
         p.error("invalid port")
     repo, rev, gib, flags = MODELS[args.model]
@@ -165,12 +172,7 @@ def main(argv=None):
         if missing:
             raise ValueError("CPU missing " + ", ".join(sorted(missing)))
         packages = ["torch", "tokenizers", "safetensors", "huggingface_hub", "numpy"]
-        if args.serve:
-            packages += ["fastapi", "uvicorn"]
         absent = [k for k in packages if importlib.util.find_spec(k) is None]
-        if args.serve and absent:
-            raise ValueError(f"check version/v8/requirements.txt and install with {sys.executable} "
-                             f"-m pip install -r {ROOT / 'server/requirements-text-serving.txt'}")
         if absent:
             raise ValueError(f"install with {sys.executable} -m pip install " + " ".join(absent))
         if args.model == "bison":
