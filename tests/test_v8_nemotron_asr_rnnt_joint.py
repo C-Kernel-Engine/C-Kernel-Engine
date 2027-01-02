@@ -96,3 +96,17 @@ def test_joint_readout_is_required_by_composition():
     graph["block_types"]["block"]["body"]["ops"].pop()
     with pytest.raises(ValueError, match="joint circuit drift"):
         validate_contracts({"joint": graph}, contract)
+
+
+def test_worker_wav_bindings():
+    from version.v8.scripts.compile_rnnt_worker_v8 import CIRCUIT, wav_bindings
+
+    frontend = json.loads(CIRCUIT.read_text())["contract"]["audio_frontend"]
+    bindings = wav_bindings(frontend)
+    for slot in ("wav_parser", "wav_decoder"):
+        assert bindings[slot]["function"] == frontend[slot]
+        assert bindings[slot]["sources"]
+        with pytest.raises(ValueError, match=slot):
+            wav_bindings({**frontend, slot: "unknown"})
+    with pytest.raises(ValueError, match="wav_decoder"):
+        wav_bindings({**frontend, "wav_decoder": frontend["wav_parser"]})

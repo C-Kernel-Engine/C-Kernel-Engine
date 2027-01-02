@@ -66,7 +66,7 @@ int ck_model_decode_tokens(const int32_t *ids, int count, char *text, int capaci
 
 static int output_rows(const uint8_t *wav, size_t bytes) {
     CKAudioWavInfo info;
-    if (!wav || audio_wav_parse_memory(wav, bytes, &info) || info.sample_rate != 16000 ||
+    if (!wav || RUN_wav_parser(wav, bytes, &info) || info.sample_rate != 16000 ||
         info.channels != 1 || info.bits_per_sample != 16 || info.format_tag != 1 ||
         info.frames < HOP || info.frames > LIMIT) return 0;
     int remaining = info.frames / HOP + 1 - (int)steps[0].count;
@@ -120,7 +120,7 @@ int ck_model_transcribe_audio_wav(const uint8_t *wav, size_t bytes, int32_t *eve
     float *encoded = (float *)(front + SIZE_features);
     memset(pre, 0, SIZE_emphasis + SIZE_features);
     CKAudioWavInfo info;
-    int n = audio_wav_decode_memory_pcm16_mono_f32(wav, bytes, (float *)(pre + A_emphasis_pcm), LIMIT, &info);
+    int n = RUN_wav_decoder(wav, bytes, (float *)(pre + A_emphasis_pcm), LIMIT, &info);
     if (n < HOP || n != info.frames || RUN_emphasis(pre, SIZE_emphasis)) return -1;
     memcpy(front + A_features_preemphasized, pre + A_emphasis_preemphasized, sizeof(float)*n);
     if (RUN_features(front, SIZE_features)) return -1;

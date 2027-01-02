@@ -89,6 +89,21 @@ def validate_contracts(graphs, doc):
         raise ValueError("unused numerical declarations in RNNT composition")
 
 
+def wav_bindings(frontend):
+    registry = json.loads((V8 / "kernel_maps/KERNEL_REGISTRY.json").read_text())
+    kernels = {row["id"]: row for row in registry["kernels"]}
+    bindings = {}
+    for slot, interface in (
+        ("wav_parser", "wav_parse.audio_wav_parse_memory.v1"),
+        ("wav_decoder", "wav_decode.audio_wav_decode_memory_pcm16_mono_f32.v1"),
+    ):
+        provider = kernels.get(frontend.get(slot))
+        if not provider or provider.get("operation_interface") != interface:
+            raise ValueError(f"invalid RNNT {slot} binding")
+        bindings[slot] = provider["impl"]
+    return bindings
+
+
 def export(out, session, checkpoint, doc):
     model = out / "model"
     model.mkdir()
@@ -98,6 +113,9 @@ def export(out, session, checkpoint, doc):
     stages = ["emphasis", "features", "predictor", "joint"]
     chunks = [f"chunk{i}" for i in range(0, LEFT_CONTEXT + 1, rows)]
     layouts, graphs, sources, code = {}, {}, set(), []
+    for slot, impl in wav_bindings(doc["contract"]["audio_frontend"]).items():
+        code.append(f"#define RUN_{slot} {impl['function']}")
+        sources.update(V8.parents[1] / path for path in impl["sources"])
     for name in stages + chunks:
         folder = out / name
         layout = json.loads((folder / "layout.json").read_text())

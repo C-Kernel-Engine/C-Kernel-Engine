@@ -3366,7 +3366,8 @@
     "audio_preemphasis_f32.json",
     "audio_stft_power_centered_window_f32.json",
     "audio_stft_precompute_tables_fp64_phase_f32.json",
-    "audio_whisper_mel_filters_slaney_f32.json"
+    "audio_whisper_mel_filters_slaney_f32.json",
+    "tensor_channel_copy_f32_checked.json"
   ],
   "tests/test_v8_nemotron_decision.py::test_isolated_reads": [
     "add_bf16_checked.json",
@@ -3637,6 +3638,14 @@
   ],
   "tests/test_v8_numerical_leaf_replay.py::test_pointwise[swiglu_forward_pytorch_bf16_storage]": [
     "swiglu_forward_pytorch_bf16_storage.json"
+  ],
+  "tests/test_v8_numerical_leaf_replay.py::test_rnnt_step[decode]": [
+    "audio_argmax_last_row_checked_f32.json",
+    "audio_lstm_step_out_of_place_f32.json"
+  ],
+  "tests/test_v8_numerical_leaf_replay.py::test_rnnt_step[prefill]": [
+    "audio_argmax_last_row_checked_f32.json",
+    "audio_lstm_step_out_of_place_f32.json"
   ],
   "tests/test_v8_numerical_leaf_replay.py::test_sequence[gated_deltanet_chunked_bf16_prefill_forward]": [
     "gated_deltanet_chunked_bf16_prefill_forward.json"
