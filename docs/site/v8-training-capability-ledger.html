@@ -1029,7 +1029,7 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>5fe629394eb0fdc185a9dcd5056bf4975ddcb75e669242fb570173677e0b558c</code>; provider maps: 1593.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>fdc856e87ee91cfa80ee6b9c10924aafc3f0e4bef284a8e0c1385ed3d783d0d3</code>; provider maps: 1594.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 destinations and accumulate in FP32 for mixed destinations. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
@@ -1037,7 +1037,7 @@
 <p><strong>Frozen eight-bit LoRA bases.</strong> Use <code>quant="int8"</code> for signed bytes with zero point zero or <code>quant="fp8_e4m3fn"</code> for finite E4M3FN bytes. Provide row-major weights and a positive FP32 <code>tensor_scale</code> multiplier. Both paths compute input gradients in FP32 and train FP32 adapters. GGML Q8_0 uses separate block scales. ModelOpt activation rounding and E5M2 are outside this contract.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>752</td><td>671</td><td>38</td><td>81</td><td>0</td><td>752</td></tr>
+<tr><td>fp32-tagged</td><td>753</td><td>672</td><td>38</td><td>81</td><td>0</td><td>753</td></tr>
 <tr><td>bf16-tagged</td><td>326</td><td>293</td><td>7</td><td>33</td><td>0</td><td>326</td></tr>
 <tr><td>quantized</td><td>452</td><td>428</td><td>1</td><td>24</td><td>0</td><td>452</td></tr>
 <tr><td>unspecified</td><td>63</td><td>63</td><td>1</td><td>0</td><td>0</td><td>63</td></tr>
@@ -1188,7 +1188,7 @@
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. The review list includes frozen and stateful operations. Its length does not measure missing derivatives.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>For review</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>663</td><td>30</td><td>633</td></tr>
+<tr><td>fp32-tagged</td><td>664</td><td>30</td><td>634</td></tr>
 <tr><td>bf16-tagged</td><td>288</td><td>12</td><td>276</td></tr>
 </tbody></table>
 <details><summary>Review fp32-tagged inference maps without explicit bindings</summary><ul>
@@ -1691,6 +1691,7 @@
 <li><code>rmsnorm_qkv_fp32_fused_v3</code></li>
 <li><code>rmsnorm_qkv_separate_fp32</code></li>
 <li><code>rmsnorm_rows_checked_f32</code></li>
+<li><code>rmsnorm_unweighted_llama_f32</code></li>
 <li><code>rope_forward</code></li>
 <li><code>rope_forward_q_gemma4</code></li>
 <li><code>rope_forward_q_split_direct_f32</code></li>
@@ -2827,6 +2828,7 @@
 <tr><td>fp32-tagged</td><td>topk_softmax</td><td>3</td><td>deepseek_dsa_topk_softmax_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>topk_softmax_backward</td><td>1</td><td>topk_softmax_backward_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>transpose_strided_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>unweighted_rmsnorm</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>v_norm</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>video_depth_to_space_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>video_space_to_depth_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2959,7 +2961,7 @@
 <tr><td>unspecified</td><td>wav_parse</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1593 provider maps</summary>
+<details><summary>All 1594 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -4277,6 +4279,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_rows_centered_single_round_bf16_checked.json">version/v8/kernel_maps/rmsnorm_rows_centered_single_round_bf16_checked.json</a></td><td>rmsnorm_rows_centered_single_round_bf16_checked</td><td>rmsnorm_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_rows_checked_f32.json">version/v8/kernel_maps/rmsnorm_rows_checked_f32.json</a></td><td>rmsnorm_rows_checked_f32</td><td>rmsnorm_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_rows_weighted_single_round_bf16_checked.json">version/v8/kernel_maps/rmsnorm_rows_weighted_single_round_bf16_checked.json</a></td><td>rmsnorm_rows_weighted_single_round_bf16_checked</td><td>rmsnorm_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_unweighted_llama_f32.json">version/v8/kernel_maps/rmsnorm_unweighted_llama_f32.json</a></td><td>rmsnorm_unweighted_llama_f32</td><td>unweighted_rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_backward.json">version/v8/kernel_maps/rope_backward.json</a></td><td>rope_backward</td><td>rope_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_backward_bf16.json">version/v8/kernel_maps/rope_backward_bf16.json</a></td><td>rope_backward_bf16</td><td>rope_backward_bf16</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rope_backward_inplace.json">version/v8/kernel_maps/rope_backward_inplace.json</a></td><td>rope_backward_inplace</td><td>rope_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
