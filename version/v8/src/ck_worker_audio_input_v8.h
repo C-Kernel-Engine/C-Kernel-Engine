@@ -11,7 +11,7 @@ typedef int (*CKResampleV8)(const float *, int, int, float *, int, int, int);
 
 #include "ck_wave_parse.h"
 
-#include "ck_media_v8.h"
+#include "ck_worker_v8.h"
 
 static void audio_le16(uint8_t *p, uint32_t n) { p[0] = n; p[1] = n >> 8; }
 static void audio_le32(uint8_t *p, uint32_t n) {
@@ -20,7 +20,7 @@ static void audio_le32(uint8_t *p, uint32_t n) {
 }
 
 /* Takes ownership of mono float samples, including on conversion failure. */
-static int ck_pcm_wave(float *samples, int used, int source, unsigned rate, unsigned limit,
+static int ck_pcm_wave(const CKWaveBindingsV8 *codec, float *samples, int used, int source, unsigned rate, unsigned limit,
                        int radius, CKResampleV8 resample, uint8_t **owned, size_t *wav_bytes) {
     float *converted = NULL;
     uint8_t *wav = NULL;
@@ -45,7 +45,7 @@ static int ck_pcm_wave(float *samples, int used, int source, unsigned rate, unsi
     audio_le16(wav+34, 16);
     memcpy(wav+36, "data", 4);
     audio_le32(wav+40, length-44);
-    if (ck_media_pack_s16le(converted ? converted : samples, frames, wav+44, length-44)) {
+    if (!codec->encode || codec->encode(converted ? converted : samples, wav+44, frames, length-44)) {
         free(wav);
         wav = NULL;
         goto done;
@@ -59,7 +59,7 @@ done:
 }
 
 /* PCM16 is borrowed unchanged. Companded input yields a request-owned WAV. */
-static int ck_wave_input(const uint8_t *input, size_t bytes, unsigned rate,
+static int ck_wave_input(const CKWaveBindingsV8 *codec, const uint8_t *input, size_t bytes, unsigned rate,
                          unsigned limit, int radius, CKResampleV8 resample,
                          uint8_t **owned, size_t *wav_bytes) {
     CKAudioWavInfo info;
@@ -74,15 +74,29 @@ static int ck_wave_input(const uint8_t *input, size_t bytes, unsigned rate,
     if ((size_t)used > SIZE_MAX / sizeof(float)) return -1;
     float *samples = malloc((size_t)used * sizeof(float));
     if (!samples) return -1;
-    if (ck_media_g711_mono(input + info.data_offset, bytes - info.data_offset,
-                           info.format_tag, info.channels, samples, used)) {
-        free(samples);
-        return -1;
+    const uint8_t *pcm = input + info.data_offset;
+    CKExpandV8 *expand = info.format_tag == 6 ? codec->alaw : codec->mulaw;
+    if (!expand || !codec->mean) { free(samples); return -1; }
+    if (info.channels == 1) {
+        if (expand(pcm, samples, used)) { free(samples); return -1; }
+    } else {
+        /* Deinterleave in bounded blocks. The selected kernels own all arithmetic. */
+        uint8_t a[256], b[256];
+        float left[256], right[256];
+        for (int i = 0; i < used;) {
+            int n = used - i > 256 ? 256 : used - i;
+            for (int j = 0; j < n; ++j) { a[j] = *pcm++; b[j] = *pcm++; }
+            if (expand(a, left, n) || expand(b, right, n) || codec->mean(left, right, samples+i, n)) {
+                free(samples);
+                return -1;
+            }
+            i += n;
+        }
     }
-    return ck_pcm_wave(samples, used, source, rate, limit, radius, resample, owned, wav_bytes);
+    return ck_pcm_wave(codec, samples, used, source, rate, limit, radius, resample, owned, wav_bytes);
 }
 
-#include "ck_worker_v8.h"
+
 static inline int ck_prepare_audio(const CKWorkerRouteV8 *r, CKResampleV8 resample, const uint8_t *bytes, size_t *size,
                          int full, int encoded, uint8_t **owned) {
     *owned = NULL;
@@ -94,10 +108,10 @@ static inline int ck_prepare_audio(const CKWorkerRouteV8 *r, CKResampleV8 resamp
         unsigned limit = full ? r->file_frames : r->max_frames;
         if (!r->decode_mono || r->decode_mono(bytes, *size, r->sample_rate, limit, &mono, &frames, &rate))
             return -1;
-        return ck_pcm_wave(mono, frames, rate, r->sample_rate, limit,
+        return ck_pcm_wave(&r->codec, mono, frames, rate, r->sample_rate, limit,
                            r->resample_radius, resample, owned, size);
     }
-    return ck_wave_input(bytes, *size, r->sample_rate, full ? r->file_frames : r->max_frames,
+    return ck_wave_input(&r->codec, bytes, *size, r->sample_rate, full ? r->file_frames : r->max_frames,
                          r->resample_radius, resample, owned, size);
 }
 

@@ -709,7 +709,28 @@ def _validate_codegen_contract(config: Dict) -> list[str]:
     if not isinstance(contract, dict):
         return ["missing config.contract object in lowered IR"]
     artifact_scope = str(config.get("artifact_scope") or "").strip().lower()
-    if artifact_scope == "audio_frontend":
+    if artifact_scope == "audio_transducer":
+        required = {
+            **AUDIO_FRONTEND_CODEGEN_REQUIRED_CONTRACT_FIELDS,
+            "audio_encoder": ("stem", "blocks", "subsampling_factor", "attention"),
+            "transducer": ("prediction_network", "joint_activation", "blank_token_id_config_key",
+                           "durations_config_key", "max_symbols_per_step_config_key",
+                           "blank_zero_duration_policy", "decoder_state_lifetime"),
+            "runtime_invariants": ("production_kernel_heap_allocation", "lstm_scratch"),
+        }
+    elif artifact_scope == "audio_transcription":
+        required = {
+            **AUDIO_FRONTEND_CODEGEN_REQUIRED_CONTRACT_FIELDS,
+            **AUDIO_ENCODER_CODEGEN_REQUIRED_CONTRACT_FIELDS,
+            "decoder": ("width", "self_attention", "cross_attention", "ffn", "lm_head"),
+        }
+    elif artifact_scope == "audio_decoder":
+        required = {
+            "audio_decoder": ("input", "encoder_memory", "output"),
+            "attention_contract": ("self_attention", "cross_attention", "kv_layout"),
+            "tokenizer_contract": ("tokenizer_type", "bos_policy", "eos_policy"),
+        }
+    elif artifact_scope == "audio_frontend":
         required = AUDIO_FRONTEND_CODEGEN_REQUIRED_CONTRACT_FIELDS
     elif artifact_scope in {
         "audio_subsampling",

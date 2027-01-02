@@ -27,7 +27,7 @@ class Bindings(C.Structure):
         ("predictor", ENTRY), ("joint", ENTRY),
         ("predictor_arena", C.c_void_p), ("joint_arena", C.c_void_p),
         ("predictor_bytes", C.c_size_t), ("joint_bytes", C.c_size_t),
-        ("token", IP), ("acoustic", FP), ("prediction", FP), ("predicted", FP), ("scores", FP),
+        ("token", IP), ("acoustic", FP), ("prediction", FP), ("predicted", FP), ("selected", IP),
         ("state_in", C.POINTER(FP)), ("state_out", C.POINTER(FP)),
         ("acoustic_width", C.c_size_t), ("predictor_width", C.c_size_t),
         ("vocabulary", C.c_size_t), ("state_rows", C.c_size_t),
@@ -58,7 +58,7 @@ class Decoder:
             C.cast(pfn, ENTRY), C.cast(jfn, ENTRY), C.addressof(pa), C.addressof(ja), len(pa), len(ja),
             pv("token", np.int32).ctypes.data_as(IP), jv("acoustic").ctypes.data_as(FP),
             jv("prediction").ctypes.data_as(FP), pv("prediction").ctypes.data_as(FP),
-            jv("scores").ctypes.data_as(FP), state_in, state_out, self.encoder_width, width, vocabulary, 4,
+            jv("selected", np.int32).ctypes.data_as(IP), state_in, state_out, self.encoder_width, width, vocabulary, 4,
         )
         path = folder / "rnnt_greedy.so"
         subprocess.run([os.environ.get("CC", "cc"), "-O2", "-Werror", "-Wall", "-Wextra",

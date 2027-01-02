@@ -1794,6 +1794,8 @@ void gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
 }
 
 
+#include "ck_bf16_projection.h"
+
 static size_t ck_audio_conv_align64(size_t value)
 {
     if (value > SIZE_MAX - 63u) return SIZE_MAX;
@@ -1976,7 +1978,7 @@ static int ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace(
             }
         }
     }
-    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+    ck_bf16_projection(
         columns_buffer, weights, bias, token_output,
         (int)rows, output_channels, (int)columns,
         (uint16_t *)input_bf16_raw, rows * columns * sizeof(uint16_t),
@@ -2299,7 +2301,7 @@ int audio_fastconformer_subsampling_pytorch_bf16_storage_workspace(
                    (size_t)w2 * sizeof(float));
         }
     }
-    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+    ck_bf16_projection(
         stage_a, linear_weight, linear_bias_f32, output,
         h2, hidden_size, conv_channels * w2,
         (uint16_t *)gemm_input_raw, flat_elements * sizeof(uint16_t),
@@ -2581,7 +2583,7 @@ int audio_fastconformer_block_pytorch_bf16_storage_workspace(
 #undef CK_EXPAND
 
 #define CK_GEMM(a, weight, bias, c, m, n, kdim) \
-    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace( \
+    ck_bf16_projection( \
         (a), (weight), (bias), (c), (m), (n), (kdim), gemm_input, \
         max_gemm_elements * sizeof(uint16_t), gemm_output, \
         max_gemm_elements * sizeof(uint16_t), gemm_bias, \
@@ -2739,7 +2741,7 @@ int audio_encoder_finalize_pytorch_bf16_storage_workspace(
     rmsnorm_forward_pytorch_bf16_storage(
         input, gamma, normalized, NULL, frames, hidden_size, hidden_size,
         rms_norm_epsilon);
-    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(
+    ck_bf16_projection(
         normalized, projection_weight, NULL, output,
         frames, output_size, hidden_size,
         (uint16_t *)gemm_input_raw, input_elements * sizeof(uint16_t),
@@ -2962,7 +2964,7 @@ static int ck_audio_transformer_decoder_block(
 #undef CK_DEC_EXPAND
 
 #define CK_DEC_GEMM(a, weight, c, m, n, kdim) \
-    gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace( \
+    ck_bf16_projection( \
         (a), (weight), NULL, (c), (m), (n), (kdim), gemm_input, \
         max_gemm_elements * sizeof(uint16_t), gemm_output, \
         max_gemm_elements * sizeof(uint16_t), NULL, 0)

@@ -334,7 +334,10 @@ int tensor_log_position_f32_checked(float *output, size_t output_n,
   for (size_t i = 0; i < n; i++) {
     float v = (float)i - (float)(n / 2);
     float x = copysignf(root * (logf(fabsf(v) + root) - logf(root)), v);
-    float angle = atanf(x / (width / 6.283185307179586f));
+    /* Keep the ratio in FP32. Some libm atanf implementations differ by
+     * one ulp, enough to move a later quantized transducer emission. */
+    float ratio = x / (width / 6.283185307179586f);
+    float angle = (float)atan((double)ratio);
     for (size_t j = 0; j < width / 2; j++) {
       output[i * width + 2 * j] = cosf(angle * (j + 1));
       output[i * width + 2 * j + 1] = sinf(angle * (j + 1));

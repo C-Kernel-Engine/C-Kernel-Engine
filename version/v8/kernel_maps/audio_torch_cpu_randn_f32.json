@@ -117,7 +117,7 @@
     ]
   },
   "constraints": {
-    "notes": "Requires AVX2 and FMA. frames must be at least 16. Reproduces the pinned PyTorch contiguous FP32 CPU normal_fill path, including the recomputed final 16 values. Fixed 624-word MT19937 state is call-local stack state; no heap or shared mutable state."
+    "notes": "Uses AVX2 and FMA where enabled, otherwise single-lane evaluation of the same polynomial with explicit fused operations. frames must be at least 16. Reproduces the pinned PyTorch contiguous FP32 CPU normal_fill path, including the recomputed final 16 values. Fixed 624-word MT19937 state is call-local stack state; no heap or shared mutable state."
   },
   "tests": {
     "unit": [

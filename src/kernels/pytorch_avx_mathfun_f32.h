@@ -12,12 +12,11 @@
  *
  * CKE changes: prefix every identifier, retain only the FP32 AVX2 log and
  * combined sine/cosine routines needed by the pinned PyTorch CPU randn
- * contract, and use intrinsic loads instead of pointer punning.
+ * contract. Added a portable single-lane evaluation for the bounded
+ * Box-Muller inputs, sharing coefficients with the intrinsic path.
  */
 
-#if defined(__AVX2__)
-
-#include <immintrin.h>
+#include <math.h>
 
 #if defined(__GNUC__)
 #define CK_PT_ALIGN32 __attribute__((aligned(32)))
@@ -67,6 +66,8 @@ CK_PT_PS256_CONST(cos_p1, -1.388731625493765E-003f);
 CK_PT_PS256_CONST(cos_p2, 4.166664568298827E-002f);
 CK_PT_PS256_CONST(four_over_pi, 1.27323954473516f);
 
+#if defined(__AVX2__) && defined(__FMA__)
+#include <immintrin.h>
 static inline __m256 ck_pt_load_ps(const float values[8]) {
     return _mm256_load_ps(values);
 }
@@ -173,9 +174,53 @@ static inline void ck_pytorch_sincos256_ps(
     *cosine = _mm256_xor_ps(cosine_value, cosine_sign);
 }
 
+#else
+/* Uniform inputs guarantee 2^-24 <= u <= 1 and 0 <= angle < 2*pi.
+ * The pinned CPU vector transform contracts polynomial multiply-adds. */
+#define COEFF(name) ck_pt_ps256_##name[0]
+static inline float ck_pt_normal_log(float u) {
+    int exponent;
+    float m = frexpf(u, &exponent);
+    float x = m - 1.0f;
+    if (m < COEFF(sqrt_half)) {
+        --exponent;
+        x += m;
+    }
+    float z = x * x;
+    float p = COEFF(log_p0);
+    p = fmaf(p, x, COEFF(log_p1));
+    p = fmaf(p, x, COEFF(log_p2));
+    p = fmaf(p, x, COEFF(log_p3));
+    p = fmaf(p, x, COEFF(log_p4));
+    p = fmaf(p, x, COEFF(log_p5));
+    p = fmaf(p, x, COEFF(log_p6));
+    p = fmaf(p, x, COEFF(log_p7));
+    p = fmaf(p, x, COEFF(log_p8));
+    float y = fmaf(p * x, z, (float)exponent * COEFF(log_q1));
+    return fmaf((float)exponent, COEFF(log_q2), x + (y - z * 0.5f));
+}
+
+static inline void ck_pt_normal_sincos(float x, float *sine, float *cosine) {
+    const int q = ((int)(x * COEFF(four_over_pi)) + 1) & ~1;
+    x = fmaf(q, COEFF(minus_dp1), x);
+    x = fmaf(q, COEFF(minus_dp2), x);
+    x = fmaf(q, COEFF(minus_dp3), x);
+    const float z = x * x;
+    float c = fmaf(COEFF(cos_p0), z, COEFF(cos_p1));
+    c = fmaf(c, z, COEFF(cos_p2));
+    c = fmaf(c * z, z, -0.5f * z) + 1.0f;
+    float s = fmaf(COEFF(sin_p0), z, COEFF(sin_p1));
+    s = fmaf(s, z, COEFF(sin_p2));
+    s = fmaf(s * z, x, x);
+    *sine = (q & 4 ? -1.0f : 1.0f) * (q & 2 ? c : s);
+    *cosine = ((q + 2) & 4 ? -1.0f : 1.0f) * (q & 2 ? s : c);
+}
+#undef COEFF
+#endif
+
 #undef CK_PT_PS256_CONST
 #undef CK_PT_PI256_CONST
 #undef CK_PT_ALIGN32
 
-#endif /* __AVX2__ */
+
 #endif /* CK_PYTORCH_AVX_MATHFUN_F32_H */

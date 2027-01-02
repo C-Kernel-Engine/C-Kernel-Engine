@@ -1962,6 +1962,16 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     const char *expected_instance = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Service-Instance-ID");
     if (host->instance[0] && expected_instance && strcmp(expected_instance, host->instance))
         return reply(c, 409, "{\"error\":\"service instance changed\"}");
+    /* Expose the verified serving contract without listing private bundle files. */
+    if (host->route && host->route->release && host->route->http &&
+        !strcmp(method, "GET") && !strcmp(path, "/v1/capabilities")) {
+        json_object *body = json_object_new_object();
+        if (!body) return reply(c, 500, "{}");
+        speech_identity(host, body);
+        enum MHD_Result rc = reply(c, 200, json_object_to_json_string(body));
+        json_object_put(body);
+        return rc;
+    }
     if (host->read_image && host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\",\"cke_input\":\"ocr_grounded_chat\"}]}");
     if (host->read_image && host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))

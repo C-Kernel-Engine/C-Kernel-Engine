@@ -1299,6 +1299,10 @@ TEST_SUITES = {
         "Checked Clamped Cartesian Spectrum", "inference",
         ROOT / "tests" / "test_v8_audio_spectrum_cartesian.py", timeout_sec=120,
     ),
+    "audio_codec": TestSuite(
+        "Generated waveform and spectral codec transforms", "kernels",
+        ROOT / "tests" / "test_v8_audio_codec.py", pytest=True, timeout_sec=120,
+    ),
     "audio_filterbank": TestSuite(
         "Audio Filterbank, Overlap and MP3 Speech", "kernels",
         ROOT / "tests" / "test_v8_audio_filterbank.py", pytest=True, timeout_sec=120,

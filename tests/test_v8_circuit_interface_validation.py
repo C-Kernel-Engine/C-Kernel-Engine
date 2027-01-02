@@ -57,6 +57,22 @@ def validate(graph_slots, operation_interface):
 
 
 class CircuitInterfaceValidationTests(unittest.TestCase):
+    def test_q5_prefill_projections_bind_semantic_slots(self):
+        from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
+
+        catalog = resolver.load_kernel_capabilities()
+        for provider in ("gemm_nt_q5_1", "gemm_nt_q5_k"):
+            with self.subTest(provider=provider):
+                key = catalog["kernels"][provider]["operation_interface"]
+                result = validator.validate_graph_slots(
+                    graph_slots={"inputs": {"x": "main"}, "outputs": {"y": "next"}},
+                    interface=catalog["operation_interfaces"][key],
+                    provider_id=provider, operation="q_proj", phase="prefill",
+                    context="circuit=test section=body layer=0 op=q_proj instance=0",
+                )
+                self.assertEqual(result["inputs"], {"A": "main"})
+                self.assertEqual(result["outputs"], {"C": "next"})
+
     def test_physical_port_accepts_one_circuit_name(self):
         spec = interface(dict(port("input", "A"), circuit_port="x"),
                          dict(port("output", "C"), circuit_port="y"))

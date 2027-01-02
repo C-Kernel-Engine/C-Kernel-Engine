@@ -64,8 +64,14 @@ def load_concurrent_certifier():
         sys.path.remove(str(scripts))
 
 
-@pytest.fixture(scope="module")
-def frontend_kernels():
+FRONTEND_FLAGS = [["-fno-tree-vectorize"]]
+CPU_INFO = Path("/proc/cpuinfo")
+if CPU_INFO.exists() and {"avx2", "fma"} <= set(CPU_INFO.read_text().split()):
+    FRONTEND_FLAGS.append(["-mavx2", "-mfma"])
+
+
+@pytest.fixture(scope="module", params=FRONTEND_FLAGS)
+def frontend_kernels(request):
     with tempfile.TemporaryDirectory(prefix="cke-cohere-asr-v2-frontend-") as directory:
         library_path = Path(directory) / "libcohere_frontend.so"
         stubs_path = Path(directory) / "unreached_audio_dependencies.c"
@@ -89,7 +95,7 @@ void recurrent_silu_forward(const float *input, float *output, int rows, int wid
         subprocess.run(
             [
                 "gcc", "-std=gnu11", "-O3", "-shared", "-fPIC",
-                "-mavx2", "-mfma", "-ffp-contract=fast",
+                *request.param, "-ffp-contract=fast",
                 "-I", str(ROOT / "include"),
                 str(ROOT / "src/kernels/audio_kernels.c"),
                 str(ROOT / "src/ckernel_strict.c"),
@@ -381,6 +387,13 @@ def test_declarative_prompt_builder_validates_slots_and_vocab(tmp_path: Path):
         }),
         encoding="utf-8",
     )
+    from version.v8.scripts.audio_prompt_v8 import build_prompt_ids
+
+    for language in ("en", None):
+        for mode in ("clean", "verbatim"):
+            assert build_prompt_ids(tmp_path, language, mode) == runner.build_prompt_ids(
+                tmp_path, language, mode
+            ).tolist()
     assert runner.build_prompt_ids(tmp_path, "en", "clean").tolist() == [
         0, 1, 2, 3, 5, 6
     ]
@@ -416,9 +429,10 @@ def _reference_mel_filters():
     slopes = np.expand_dims(filter_freqs, 0) - np.expand_dims(fft_freqs, 1)
     down = -slopes[:, :-2] / filter_diff[:-1]
     up = slopes[:, 2:] / filter_diff[1:]
-    reference = np.maximum(np.zeros(1), np.minimum(down, up)).astype(
-        np.float32, copy=False
-    )
+    # The pinned processor preserves -0 at DC. NumPy maximum breaks
+    # signed-zero ties differently on NEON and x86.
+    triangle = np.minimum(down, up)
+    reference = np.where(triangle < 0, 0.0, triangle).astype(np.float32)
     reference *= np.expand_dims(
         2.0 / (filter_freqs[2:130] - filter_freqs[:128]), 0
     )
