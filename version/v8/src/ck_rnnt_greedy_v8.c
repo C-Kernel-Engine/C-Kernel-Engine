@@ -1,6 +1,5 @@
 /* Greedy RNNT control over two checked generated entries. All model math
  * remains in the predictor and joint circuits. */
-#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -13,7 +12,8 @@ typedef struct {
     size_t predictor_bytes, joint_bytes;
     int32_t *token;
     float *acoustic, *prediction;
-    const float *predicted, *scores;
+    const float *predicted;
+    const int32_t *selected;
     float *const *state_in;
     const float *const *state_out;
     size_t acoustic_width, predictor_width, vocabulary, state_rows;
@@ -40,7 +40,7 @@ int ck_rnnt_greedy_decode_v8(const ck_rnnt_bindings *b, const float *frames,
     if (!b || !frames || !frame_count || !max_symbols || !events || !scratch || !written ||
         !b->predictor || !b->joint || !b->predictor_arena || !b->joint_arena ||
         !b->predictor_bytes || !b->joint_bytes || !b->token || !b->acoustic ||
-        !b->prediction || !b->predicted || !b->scores || !b->state_in || !b->state_out ||
+        !b->prediction || !b->predicted || !b->selected || !b->state_in || !b->state_out ||
         !b->acoustic_width || !b->predictor_width || !b->state_rows || !b->vocabulary ||
         b->vocabulary > INT32_MAX || blank < 0 || (size_t)blank >= b->vocabulary ||
         b->predictor_width > SIZE_MAX / sizeof(float) ||
@@ -73,11 +73,8 @@ int ck_rnnt_greedy_decode_v8(const ck_rnnt_bindings *b, const float *frames,
             status = b->joint(b->joint_arena, b->joint_bytes);
             if (status != 0)
                 return status;
-            int32_t best = 0;
-            for (size_t id = 0; id < b->vocabulary; ++id) {
-                if (!isfinite(b->scores[id])) return -1;
-                if (b->scores[id] > b->scores[best]) best = (int32_t)id;
-            }
+            int32_t best = *b->selected;
+            if (best < 0 || (size_t)best >= b->vocabulary) return -1;
             scratch[count++] = best;
             if (best == blank)
                 break;

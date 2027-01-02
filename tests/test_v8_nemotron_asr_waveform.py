@@ -153,3 +153,47 @@ def test_generated_centered_tail(tmp_path, samples):
     output = view("output")
     np.testing.assert_allclose(output[:-1], np.log(2.0 ** -24), atol=2e-6)
     assert not output[-1].view(np.uint32).any()
+
+
+@pytest.mark.skipif(not os.getenv("CK_WORKER_RNNT") or not os.getenv("CK_RNNT_REFERENCE"),
+                    reason="provision a compiled RNNT package and independent harness output")
+def test_native_event_stream():
+    import ctypes as c
+    import json
+
+    model = Path(os.environ["CK_WORKER_RNNT"]) / "model"
+    ref = json.loads(Path(os.environ["CK_RNNT_REFERENCE"]).read_text())
+    wav = (Path(__file__).resolve().parents[1] /
+           "version/v8/test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav").read_bytes()
+    lib = c.CDLL(str(model / "libmodel.so"))
+    lib.ck_model_audio_transcription_output_capacity.argtypes = [c.c_char_p, c.c_size_t]
+    lib.ck_model_audio_transcription_workspace_bytes.argtypes = [c.c_char_p, c.c_size_t, c.c_int]
+    lib.ck_model_transcribe_audio_wav.argtypes = [
+        c.c_char_p, c.c_size_t, c.POINTER(c.c_int32), c.POINTER(c.c_int32), c.c_int,
+        c.POINTER(c.c_int), c.c_void_p, c.c_size_t,
+    ]
+    assert lib.ck_model_init_with_manifest(os.fsencode(model / "weights.bump"),
+                                           os.fsencode(model / "weights_manifest.map")) == 0
+    try:
+        assert lib.ck_model_audio_transcription_output_capacity(wav, 20) == 0
+        cap = lib.ck_model_audio_transcription_output_capacity(wav, len(wav))
+        assert cap > 0
+        workspace = lib.ck_model_audio_transcription_workspace_bytes
+        workspace.restype = c.c_size_t
+        size = workspace(wav, len(wav), cap)
+        assert 0 < size < 2**31
+        events, scratch = (c.c_int32 * cap)(), (c.c_int32 * cap)()
+        count = c.c_int()
+        work = c.create_string_buffer(size)
+        args = wav, len(wav), events, scratch, cap, c.byref(count), work
+        assert lib.ck_model_transcribe_audio_wav(*args, size-1) != 0
+        assert lib.ck_model_transcribe_audio_wav(*args, size) == 0
+        assert events[:count.value] == ref["events"]
+        blank = lib.ck_model_audio_blank_token_id()
+        ids = [v for v in events[:count.value] if v != blank]
+        assert ids == ref["tokens"]
+        text = c.create_string_buffer(4096)
+        assert lib.ck_model_decode_tokens((c.c_int32 * len(ids))(*ids), len(ids), text, len(text)) > 0
+        assert text.value.decode() == ref["text"]
+    finally:
+        lib.ck_model_free()

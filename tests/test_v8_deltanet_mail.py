@@ -258,6 +258,8 @@ def test_deltanet_mail(tmp_path, objective, record_property):
         peak = np.abs(a["moments"].reshape(16, 2, -1)).max(axis=(0, 2))
         assert np.all(errors[:, 1:] < peak * [2e-6, 2e-5]), errors
 
+    sys.audit("cke.training.certified", *json.loads((path / "observed.json").read_text()))
+
 
 def test_answer_objective_learns_heldout_days(tmp_path, record_property):
     path = tmp_path / "swiglu"

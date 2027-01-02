@@ -72,19 +72,15 @@ class AttentionTrainingNative(unittest.TestCase):
     def test_gradients_adamw_resume_export_and_wrong_edge(self):
         try:
             import numpy as np
-            import torch
+            from tests.v8_training_oracles import attention
         except ImportError as exc:self.skipTest('PyTorch oracle unavailable: '+str(exc))
         rng=np.random.default_rng(837)
         values=dict(features=np.eye(4,dtype='f'),**{n:rng.normal(0,.3,(4,4)).astype('f') for n in ('up','query','key','value','score')})
-        def forward(p):
-            x=p['features']@p['up'].T
-            q,k,v=[(x@p[n].T).reshape(4,2,2).transpose(0,1) for n in ('query','key','value')]
-            y=(torch.softmax(q@k.transpose(-1,-2)/(2**.5),-1)@v).transpose(0,1).reshape(4,4)
-            return (x+y)@p['score'].T
+        forward = attention
         for frozen in (False,True):
             with self.subTest(frozen_key=frozen):
                 trainable=set(values)-{'features'}-({'key'} if frozen else set())
-                certify_training(self,lower(fixture(frozen)),REGISTRY,values,trainable,forward)
+                certify_training(self,lower(fixture(frozen)),REGISTRY,values,trainable,forward, checked_runtime=True)
         wrong=fixture();wrong['ops'][5]['save_for_backward']=dict(wrong['ops'][5]['save_for_backward'])
         wrong['ops'][5]['save_for_backward']['key']=wrong['ops'][5]['save_for_backward']['value']
         with self.assertRaisesRegex(AssertionError,'Not equal to tolerance'):

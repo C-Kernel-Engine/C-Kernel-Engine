@@ -37,7 +37,8 @@ def test_records_leaf(tmp_path, provider):
             output.setparams((2, 2, 16000, 0, "NONE", ""))
             output.writeframes(pcm.tobytes())
         raw = stream.getvalue()
-        data = (ct.c_uint8 * len(raw)).from_buffer_copy(raw)
+        data = (ct.c_uint8 * (len(raw) + 32))()
+        data[:len(raw)] = raw
         expected = (1, 2, 16000, 16, 4, 44, pcm.nbytes)
         supplied = name == "audio_wav_decode_pcm16_mono_f32"
         info = WavInfo(*expected) if supplied else WavInfo()
@@ -67,8 +68,36 @@ def test_records_leaf(tmp_path, provider):
         assert tuple(getattr(info, key) for key, _ in info._fields_) == expected
         if "decode" in name:
             np.testing.assert_array_equal(mono, pcm.mean(axis=1) / 32768)
+        mono.fill(37)
         args[1] = len(raw) - 1
         assert run(*args) < 0
+        if supplied:
+            # The backing allocation is large enough. The declared span is not.
+            args[1] = len(raw)
+            for extent in (0, pcm.nbytes - 1, pcm.nbytes - 4):
+                info.data_bytes = extent
+                assert run(*args) < 0
+                assert np.all(mono == 37)
+            info.data_bytes = pcm.nbytes
+        else:
+            # Include the damaged tail in RIFF's declared size. A valid first
+            # data chunk must not hide another chunk or a truncated header.
+            for tail in [b"LIST" + bytes(3), raw[12:36], raw[36:], b"JUNK" + bytes([3, 0, 0, 0, 1])]:
+                damaged = raw + tail
+                args[1] = len(damaged)
+                data[:len(damaged)] = damaged
+                data[4:8] = (len(damaged) - 8).to_bytes(4, "little")
+                info.frames = 77
+                before = bytes(info)
+                assert run(*args) < 0
+                assert bytes(info) == before
+                assert np.all(mono == 37)
+            data[:len(raw)] = raw
+            args[1] = len(raw)
+        assert run(*args) == status
+        assert tuple(getattr(info, key) for key, _ in info._fields_) == expected
+        if "decode" in name:
+            np.testing.assert_array_equal(mono, pcm.mean(axis=1) / 32768)
     elif name.startswith("ck_kokoro"):
         assert status == 0
         assert list(shape) == [3, 7, 112, 14, 210, 43, 230, 230]

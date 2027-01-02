@@ -37,6 +37,7 @@ def check_generated(tmp_path, weights, acoustic, prediction, expected, *, atol, 
     np.testing.assert_array_equal(scores, fp64_scores)
     np.testing.assert_allclose(scores, expected, atol=atol, rtol=rtol)
     np.testing.assert_array_equal(scores.argmax(1), expected.argmax(1))
+    assert view("selected", np.int32)[0] == expected[-1].argmax()
     saved = scores.copy()
     view("prediction")[0, 1] = np.nan
     assert run(arena, len(arena)) != 0
@@ -79,3 +80,19 @@ def test_released_rnnt_joint(tmp_path):
         )}
         check_generated(tmp_path, weights, content["acoustic"], content["prediction"],
                         content["scores"], atol=3e-5, rtol=4e-7)
+
+
+def test_joint_readout_is_required_by_composition():
+    from version.v8.scripts.compile_rnnt_worker_v8 import CIRCUIT, validate_contracts
+
+    graph, _ = build_circuit(1)
+    doc = json.loads(CIRCUIT.read_text())
+    rule = doc["required_numerical_contracts"]["argmax_last_row_checked"]
+    contract = dict(doc, required_numerical_contracts={"argmax_last_row_checked": rule})
+    validate_contracts({"joint": graph}, contract)
+    contract["required_numerical_contracts"]["unused"] = rule
+    with pytest.raises(ValueError, match="unused numerical"):
+        validate_contracts({"joint": graph}, contract)
+    graph["block_types"]["block"]["body"]["ops"].pop()
+    with pytest.raises(ValueError, match="joint circuit drift"):
+        validate_contracts({"joint": graph}, contract)

@@ -161,11 +161,52 @@ def _case(name):
     "patch_projection_bf16_pytorch_onednn_conv3d_storage",
 ])
 def test_bfserve_leaf(tmp_path, provider):
+    _run_leaf(tmp_path, provider, *_case(provider))
+
+
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+@pytest.mark.parametrize("selector", [4, 11], ids=["math", "flash"])
+def test_bf16_cache_selector(tmp_path, phase, selector):
+    import torch
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    # Exercise paired 16-lane accumulators. Force the reference backend so
+    # a fallback to math SDPA cannot certify a flash selector.
+    tokens = 64
+    rng = np.random.default_rng(47)
+    q, k, v = [rng.integers(-8, 9, (heads, tokens, 64)).astype("f4") / 16
+               for heads in (4, 2, 2)]
+    tensors = [torch.from_numpy(x).bfloat16().unsqueeze(0) for x in
+               (q if phase == "prefill" else q[:, -1:], k.repeat(2, 0), v.repeat(2, 0))]
+
+    def reference(backend):
+        with sdpa_kernel(backend):
+            result = torch.nn.functional.scaled_dot_product_attention(
+                *tensors, is_causal=phase == "prefill")
+        return result[0].float().numpy()
+
+    math = reference(SDPBackend.MATH)
+    flash = reference(SDPBackend.FLASH_ATTENTION)
+    assert np.any(math[:, -1] != flash[:, -1])
+    ref = {4: math, 11: flash}[selector]
+    given = dict(k_cache=_bits(k), v_cache=_bits(v), num_heads=4, num_kv_heads=2,
+                 cache_capacity=tokens, head_dim=64, aligned_head_dim=64, reduction=selector)
+    if phase == "decode":
+        provider = "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract"
+        given.update(q_token=q[:, -1], kv_tokens=tokens)
+        expected = dict(out_token=ref[:, -1])
+    else:
+        provider = "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract"
+        given.update(q=q, q_tokens=tokens, past_tokens=0)
+        expected = dict(output=ref)
+    _run_leaf(tmp_path, provider, given, expected, phase)
+
+
+def _run_leaf(tmp_path, provider, given, expected, mode="prefill"):
     from tests.test_v8_decision_provider_replay import MAPS, _provider_call
     from tests.cross_provider_replay_v8 import replay_cross
 
     spec = json.loads((MAPS / (provider + ".json")).read_text())
-    given, expected = _case(provider)
     from scripts.check_kernel_source_abi import signature
     impl = spec["impl"]
     exact_types = {p["name"]: p["type"] for p in signature(impl["function"], impl["c_declaration"])[1]}
@@ -175,7 +216,7 @@ def test_bfserve_leaf(tmp_path, provider):
         key = arg["name"]
         typ = arg.get("cast", "size_t" if key == "workspace_bytes" else
                       "float" if key in ("rms_norm_epsilon", "rope_theta") else "int")
-        if impl.get("replay_target") == "sapphirerapids":
+        if impl.get("replay_target") == "sapphirerapids" or "reduction" in given:
             typ = exact_types[key]
         if key in expected:
             outputs.append(expected[key])
@@ -194,7 +235,7 @@ def test_bfserve_leaf(tmp_path, provider):
         params.append(dict(name="result", c_type="int *"))
         args.append(bytes(4))
     data = replay_cross(tmp_path, dict(function="ck_bf_leaf", params=params), call,
-                        {p["name"]: a for p, a in zip(params, args)}, "sapphirerapids")
+                        {p["name"]: a for p, a in zip(params, args)}, "sapphirerapids", mode=mode)
     for ref in outputs:
         if ref is None:
             data = data[65536:]

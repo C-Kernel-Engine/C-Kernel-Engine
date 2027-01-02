@@ -85,7 +85,8 @@ def main():
         [
             "cc",
             "-O2",
-            *(["-DCK_TRAIN_XRAY=1"] if args.probe else []),
+            *(["-DCK_TRAIN_XRAY=1", "-DCK_RUNTIME_CANARY_CHECKS=1",
+               "-DCK_RUNTIME_BOUNDS_ASSERT=1", "-Werror=incompatible-pointer-types"] if args.probe else []),
             f"-DCK_NUM_TOKENS={T}",
             "-shared",
             "-fPIC",
@@ -205,7 +206,14 @@ def main():
         trace = ActivationTrace(ir2, layout)
         lib.ck_train_set_observer.argtypes = [Observer]
         lib.ck_train_set_observer.restype = None
-        lib.ck_train_set_observer(trace.callback)
+        events = []
+
+        @Observer
+        def observe(phase, op_id, addr, floats):
+            events.append((phase, op_id))
+            trace.observe(phase, op_id, addr, floats)
+
+        lib.ck_train_set_observer(observe)
         gradients, updated, moments = [], [], []
         for i in range(16):
             loss = run(train[1] if not i else train[rng.integers(len(train))], True)
@@ -236,6 +244,10 @@ def main():
                     db=value("L0.recurrent_beta_proj.0.y", 2, True),
                     reads=len(reads),
                 )
+        from version.v8.scripts.lowered_consumers_v8 import training_observation
+        evidence = training_observation(ir2, events, p / "train.so", t["emitted_training_maps"],
+                                        registry=b.REGISTRY, rules=b.RULES)
+        (p / "observed.json").write_text(json.dumps(evidence))
         np.savez(
             p / "native.npz", **state, grad=gradients, updated=updated, moments=moments
         )

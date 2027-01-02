@@ -259,5 +259,40 @@
       "encoder_weights": "model/weights.bump",
       "encoder_manifest": "model/weights_manifest.map"
     }
+  },
+  {
+    "circuit": "nemotron_streaming_asr",
+    "provider": "audio_transducer",
+    "input_adapters": [
+      "g711_pcm16",
+      "mp3_pcm16"
+    ],
+    "match": {
+      "model/config.json": {
+        "model_type": "nemotron_streaming_asr",
+        "artifact_scope": "audio_transducer",
+        "audio_sample_rate": 16000
+      }
+    },
+    "equal": [],
+    "probe": [
+      "--repl"
+    ],
+    "reports": [
+      "features",
+      "chunk70",
+      "predictor",
+      "joint"
+    ],
+    "assets": [
+      "model/libmodel.so",
+      "model/weights.bump",
+      "model/weights_manifest.map"
+    ],
+    "files": {
+      "encoder_lib": "model/libmodel.so",
+      "encoder_weights": "model/weights.bump",
+      "encoder_manifest": "model/weights_manifest.map"
+    }
   }
 ]

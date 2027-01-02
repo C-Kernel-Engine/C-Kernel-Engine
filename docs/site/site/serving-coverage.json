@@ -1,12 +1,12 @@
 {
   "chat_scope_counts": {
-    "component": 18,
-    "linked_chat_declaration": 9,
+    "component": 19,
+    "linked_chat_declaration": 21,
     "text_decoder_candidate": 13,
     "unassessed": 7
   },
-  "circuit_count": 47,
-  "circuit_linked_count": 9,
+  "circuit_count": 60,
+  "circuit_linked_count": 21,
   "rows": [
     {
       "artifact": {
@@ -691,7 +691,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "instella_moe",
       "circuit_path": "version/v8/circuits/instella_moe.json",
-      "circuit_sha256": "a319a0c51924b6c80aa1a011494eac51bdfef9822a4d9ca064d09fe5a1b6a149",
+      "circuit_sha256": "15b21033a243437a47087b3903de65870963a6af5fcf2dee27ed570f3e0e1200",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -737,7 +737,7 @@
       "chat_scope_reason": "no independent text-decoder serving path declared",
       "circuit": "kaldi_fbank_16k_1s",
       "circuit_path": "version/v8/circuits/kaldi_fbank_16k_1s.json",
-      "circuit_sha256": "1ec160dad42c80ec77e614754542b997f712ce8d19b6da59547e42a6fd242ecc",
+      "circuit_sha256": "c3b5d7a52303b8f7ce7a6796ad9c9e8e93a6253521df733a7defcaaf41d28b03",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -775,7 +775,7 @@
       "chat_scope_reason": "no independent text-decoder serving path declared",
       "circuit": "kaldi_fbank_16k_47",
       "circuit_path": "version/v8/circuits/kaldi_fbank_16k_47.json",
-      "circuit_sha256": "133aa9298ddfc870efe45c1b43be1c6461041d280b8020a99991d61e5b470d82",
+      "circuit_sha256": "ca46ea35f71acd24508f999860ec9bbc2c2423bda009e592c7c369d19a95024f",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1003,7 +1003,7 @@
       "chat_scope_reason": "text decoder and token/logit contracts; serving unlinked",
       "circuit": "llama",
       "circuit_path": "version/v8/circuits/llama.json",
-      "circuit_sha256": "6426f41fe844df0e69a08d09e45e9f189f0ccf3c37e02411e25dfcdec99dac17",
+      "circuit_sha256": "806f90d514ea6fc1d16f03160a58332f9c414c1c117f04085ab5316f517f2eff",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1027,6 +1027,98 @@
       "stop_policy": null,
       "tool_template": null,
       "variant": null
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "llama32_1b_instruct",
+      "circuit_path": "version/v8/circuits/llama32_1b_instruct.json",
+      "circuit_sha256": "750f81ea792c868a7922f9a09e3deb80af5ccb334192cfd9e8b8d1827defcd81",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "llama32_3b_instruct",
+      "circuit_path": "version/v8/circuits/llama32_3b_instruct.json",
+      "circuit_sha256": "93eca2fee7ba62232b0290b370f71fea74ed01b0c4a51c23019cb5e874910f2b",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
     },
     {
       "artifact": {
@@ -1117,7 +1209,7 @@
       "chat_scope_reason": "text decoder and token/logit contracts; serving unlinked",
       "circuit": "ministral3",
       "circuit_path": "version/v8/circuits/ministral3.json",
-      "circuit_sha256": "f5e29a65eec32ef8620c287ca5343ff82dd9582a4e56af50e2710f9c71167e70",
+      "circuit_sha256": "24e6ed044558fd9aa60c40260c750b23ca1b91120f451de7f87fc4f2b0114ced",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1151,11 +1243,103 @@
         "revision": null,
         "tokenizer_sha256": null
       },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "ministral3_3b_instruct",
+      "circuit_path": "version/v8/circuits/ministral3_3b_instruct.json",
+      "circuit_sha256": "e4cc7545ae968bd0ca64c8c62952c9d799f09483ed706994ac967aba6e5a953f",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "ministral3",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "mistral_7b_instruct_v03",
+      "circuit_path": "version/v8/circuits/mistral_7b_instruct_v03.json",
+      "circuit_sha256": "e2508348fbad8d20aa9f3c64f03b3a1ac5ba5af6200581f88c9e06e24ba0a5d8",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
       "chat_scope": "text_decoder_candidate",
       "chat_scope_reason": "text decoder and token/logit contracts; serving unlinked",
       "circuit": "mixtral",
       "circuit_path": "version/v8/circuits/mixtral.json",
-      "circuit_sha256": "ad9bad24b2665812f2b9fab7d285b6f1da3fb96a920e7f10f59923460992bc4f",
+      "circuit_sha256": "83cb0343cdafaefaa1a78feb50017e40ba5a5c7111dc51c54d261373c33300e5",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1193,7 +1377,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "muse_glimmer_text",
       "circuit_path": "version/v8/circuits/muse_glimmer_text.json",
-      "circuit_sha256": "2dc9a45d289c3b8b89d3abe6ada225e275fdeff4ca6e4f3623373bdc6b6d392a",
+      "circuit_sha256": "a047d061aee67b87cd74f51a4ba873df082ccab8151e1d259fe5f0f96efd7bbd",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1212,6 +1396,52 @@
       "profile_id": "muse-glimmer-v1",
       "profile_ref": "serving_profiles/muse_glimmer_v1.json",
       "profile_sha256": "94db70c01ca9ae4f1baf96cc0a31e87577674e9c9c846ffd8d64c9f6a2116ce1",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "nanbeige41_3b",
+      "circuit_path": "version/v8/circuits/nanbeige41_3b.json",
+      "circuit_sha256": "44531b7055a40b82222e7a4fbe15578ac5bda06c72ae1a5891b3abe9edf60876",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
       "publisher_template": {
         "source": "publisher",
         "variant": "default"
@@ -1283,6 +1513,44 @@
       },
       "chat_scope": "component",
       "chat_scope_reason": "no independent text-decoder serving path declared",
+      "circuit": "nemotron_streaming_asr",
+      "circuit_path": "version/v8/circuits/nemotron_streaming_asr.json",
+      "circuit_sha256": "86822cf0c922771d0a21f04fc2f2a6f616cbb1488690c47fadf8afac6d4ae149",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "bounded_graph",
+      "input_modalities": null,
+      "output_protocol": null,
+      "profile_id": null,
+      "profile_ref": null,
+      "profile_sha256": null,
+      "publisher_template": null,
+      "reasoning_protocol": null,
+      "renderer": null,
+      "serving_declaration": "missing",
+      "stop_policy": null,
+      "tool_template": null,
+      "variant": null
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "component",
+      "chat_scope_reason": "no independent text-decoder serving path declared",
       "circuit": "parakeet_tdt",
       "circuit_path": "version/v8/circuits/parakeet_tdt.json",
       "circuit_sha256": "483c6e72de60db43d69f93a8e0838af38793ed2c584145bf9c4122db0be5ffbe",
@@ -1323,7 +1591,7 @@
       "chat_scope_reason": "text decoder and token/logit contracts; serving unlinked",
       "circuit": "phi3",
       "circuit_path": "version/v8/circuits/phi3.json",
-      "circuit_sha256": "117456e386f97caffe840f3b5eff5e9b45d3ca462b3de9fb0fbbb22337b5dbf4",
+      "circuit_sha256": "fae4b61353f5c7ecb2f8f15e091768804a4f538f370fde6d17bc19a56228f9ba",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1347,6 +1615,52 @@
       "stop_policy": null,
       "tool_template": null,
       "variant": null
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "phi3_mini_4k_instruct",
+      "circuit_path": "version/v8/circuits/phi3_mini_4k_instruct.json",
+      "circuit_sha256": "15a9f17d3dbe75ded8c8a129309ff19ed8894d4f9a25dbf4af68761b13fbdf91",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "phi3",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
     },
     {
       "artifact": {
@@ -1437,7 +1751,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "qwen35",
       "circuit_path": "version/v8/circuits/qwen35.json",
-      "circuit_sha256": "42d5a2f97da4bbd78101e47d2bf84d7eae98a008d58dedd55fe6f5aa110304c9",
+      "circuit_sha256": "77506f90692ae3bb673674cb5df5ad7bbbbefa44ca8ad32e4461d472e927fb26",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1522,7 +1836,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "qwen38",
       "circuit_path": "version/v8/circuits/qwen38.json",
-      "circuit_sha256": "bfbd2146e174b06ee28cad6a25bf4ee6055021617124f9be343fd098bc5b3fd6",
+      "circuit_sha256": "974956811e49e2dc96e2dd567b7750afc53b2c49a89e566dba712fea25e15374",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1607,7 +1921,7 @@
       "chat_scope_reason": "no independent text-decoder serving path declared",
       "circuit": "qwen3_vl_vision",
       "circuit_path": "version/v8/circuits/qwen3_vl_vision.json",
-      "circuit_sha256": "dcf920f13fcaa97473e88d01291b22e4971725a38d2d6d6cdba4fa3e90ce0c59",
+      "circuit_sha256": "519cabc5f0c2eba788ffb6bb9b57cde725980f469a3b7d60db932c3bbe84dd50",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1645,7 +1959,7 @@
       "chat_scope_reason": "text decoder and token/logit contracts; serving unlinked",
       "circuit": "qwen3vl",
       "circuit_path": "version/v8/circuits/qwen3vl.json",
-      "circuit_sha256": "1de05bbe602b33588e9f1688bd3d383f49155aad60cf46e969ebd35ed3fca37d",
+      "circuit_sha256": "b24fb5f3f8fa2b9c70247e157bf4496af0dc6290688137e73cf73a4a42dac8c5",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1683,7 +1997,7 @@
       "chat_scope_reason": "circuit references a resolved serving profile",
       "circuit": "qwen4_exp",
       "circuit_path": "version/v8/circuits/qwen4_exp.json",
-      "circuit_sha256": "87f959a27bef3e4399e57eab84612e19206c09c3835617735e0a81160da47c36",
+      "circuit_sha256": "e20eccf78ddc670dae8264819054a065dec2bb512bdad228de28b9e003c28841",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",
@@ -1802,6 +2116,236 @@
         "revision": null,
         "tokenizer_sha256": null
       },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "smollm2_135m_instruct",
+      "circuit_path": "version/v8/circuits/smollm2_135m_instruct.json",
+      "circuit_sha256": "35c6d48c1d698a1a1796f68b5c7ab5c1467a5bb465addccfb00b4daf07b6466a",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "smollm2_1_7b_instruct",
+      "circuit_path": "version/v8/circuits/smollm2_1_7b_instruct.json",
+      "circuit_sha256": "121d076c63f8c1b5b6210735dcf7eb947cdff6b9ebd792798dfedaa781cdab68",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "smollm2_360m_instruct",
+      "circuit_path": "version/v8/circuits/smollm2_360m_instruct.json",
+      "circuit_sha256": "127bcf85fa80d1edb1805e7107eda094c3b5f51210590d0cad5d6877eb3d3cde",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "smollm3",
+      "circuit_path": "version/v8/circuits/smollm3.json",
+      "circuit_sha256": "d216e3cebaa30a3d3603db88f030af09e5029b1375d7cdcdd105c82bfd3e7470",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "tinyllama_1_1b_chat",
+      "circuit_path": "version/v8/circuits/tinyllama_1_1b_chat.json",
+      "circuit_sha256": "a1bd189eedc0f1b3a41a11c533785bb85c531e76aee4b40829234d3ce9b8fc4c",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
       "chat_scope": "unassessed",
       "chat_scope_reason": "independent chat-serving path not established by circuit metadata",
       "circuit": "whisper_audio_frontend",
@@ -1840,11 +2384,57 @@
         "revision": null,
         "tokenizer_sha256": null
       },
+      "chat_scope": "linked_chat_declaration",
+      "chat_scope_reason": "circuit references a resolved serving profile",
+      "circuit": "yi_1_5_6b_chat",
+      "circuit_path": "version/v8/circuits/yi_1_5_6b_chat.json",
+      "circuit_sha256": "e491dd3ee091f02c9916023c1533b321d894992ab77b08aa7f1cac870d00b2d8",
+      "evidence": {
+        "cancellation_recovery": "not_assessed",
+        "exact_token_ids": "not_assessed",
+        "generated_runtime": "not_assessed",
+        "harness_task": "not_assessed",
+        "loaded_artifact_identity": "not_assessed",
+        "rendered_prompt": "not_assessed",
+        "tool_protocol": "not_assessed",
+        "tool_round_trip": "not_assessed"
+      },
+      "family": "llama",
+      "input_modalities": [
+        "text"
+      ],
+      "output_protocol": "none",
+      "profile_id": "publisher-chat-v1",
+      "profile_ref": "serving_profiles/publisher_chat_v1.json",
+      "profile_sha256": "200fc72933f240c3cd58f936e5d793c87020828561fd0a8669bb8bbc520eb092",
+      "publisher_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "reasoning_protocol": null,
+      "renderer": "jinja-chat-v1",
+      "serving_declaration": "circuit_linked",
+      "stop_policy": null,
+      "tool_template": {
+        "source": "publisher",
+        "variant": "default"
+      },
+      "variant": "publisher"
+    },
+    {
+      "artifact": {
+        "conversion_to_circuit": null,
+        "quantization": null,
+        "repository": null,
+        "resolved_bundle_identity": null,
+        "revision": null,
+        "tokenizer_sha256": null
+      },
       "chat_scope": "unassessed",
       "chat_scope_reason": "independent chat-serving path not established by circuit metadata",
       "circuit": "zipformer_1s",
       "circuit_path": "version/v8/circuits/zipformer_1s.json",
-      "circuit_sha256": "9261d5fae5877d3e89a0e6a8b96b8f6aea0ccd95c967b385ad17e2c61ea07be3",
+      "circuit_sha256": "852cb15fe7cc9115456435a2baf67d38b8effcbbffe215a5598374a3a3ffda6c",
       "evidence": {
         "cancellation_recovery": "not_assessed",
         "exact_token_ids": "not_assessed",

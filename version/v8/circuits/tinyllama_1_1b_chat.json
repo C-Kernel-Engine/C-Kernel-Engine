@@ -1,0 +1,319 @@
+{
+  "storage_reductions": {
+    "projection": [
+      "logits",
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "mlp_down",
+      "mlp_gate_up",
+      "out_proj"
+    ]
+  },
+  "version": 2,
+  "name": "tinyllama_1_1b_chat",
+  "family": "llama",
+  "flags": {
+    "use_qkv_bias": "from_weights",
+    "activation": "swiglu",
+    "rope": "rope",
+    "tokenizer": "sentencepiece"
+  },
+  "contract": {
+    "runtime_defaults": {
+      "prefill_gateup_swiglu_fusion_default": false,
+      "prefill_reductions": {
+        "gemm_nt_q5_k": {
+          "schedule": "q8k_slab_fma_ge8"
+        },
+        "gemm_nt_q6_k_q8_k": {
+          "schedule": "q8k_slab_fma_ge8",
+          "native_final_layer_ops": [
+            "mlp_down"
+          ]
+        }
+      }
+    },
+    "tokenizer_contract": {
+      "tokenizer_type": "sentencepiece",
+      "accepted_tokenizer_types": [
+        "sentencepiece",
+        "bpe"
+      ],
+      "bos_policy": "model_defined",
+      "eos_policy": "model_defined",
+      "special_tokens": {
+        "source": "manifest_or_gguf"
+      }
+    },
+    "chat_contract_by_template_sha256": {
+      "66291cf0045c2425a3a667cf3cbb7af2b11f09e025c02f97245323ab79119362": {
+        "version": 1,
+        "name": "role_tag_eos",
+        "raw_prompt_allowed": false,
+        "turn_prefix": "<|{role}|>\n",
+        "turn_suffix": "</s>\n",
+        "assistant_generation_prefix": "<|assistant|>\n",
+        "system_prompt_mode": "dedicated_turn",
+        "template_markers": [
+          "<|user|>",
+          "<|assistant|>",
+          "<|system|>"
+        ],
+        "stop_text_markers": [
+          "</s>"
+        ],
+        "system_prompt_separator": "\n\n",
+        "token_stop_markers": [
+          "</s>"
+        ]
+      }
+    },
+    "attention_contract": {
+      "rope_layout": "pairwise",
+      "rope_type": "rope",
+      "qk_norm": false,
+      "kv_layout": "layer_major_kv_cache",
+      "attn_variant": "dense"
+    },
+    "block_contract": {
+      "norm_type": "rmsnorm",
+      "mlp_formula": "gate_up -> silu_mul -> down",
+      "activation": "swiglu",
+      "qkv_bias": "from_weights"
+    },
+    "logits_contract": {
+      "final_norm": "rmsnorm",
+      "lm_head": "weight_tying",
+      "logits_layout": "last"
+    },
+    "quant_contract": {
+      "kernel_select": "weight_dtype_registry",
+      "activation_dtype": "fp32_or_q8_path",
+      "per_tensor_mixed_quant": true
+    },
+    "runtime_invariants": {
+      "required_call_args": {
+        "kv_cache_batch_copy": [
+          "activation:k_src",
+          "activation:v_src",
+          "output:k_dst",
+          "output:v_dst",
+          "dim:_kv_copy_bytes"
+        ]
+      }
+    }
+  },
+  "kernels": {
+    "rmsnorm": "rmsnorm_forward_llama_production",
+    "rope_init": "rope_precompute_cache_llama_cpu",
+    "rope_init_factored": "rope_precompute_cache_factored_llama_cpu",
+    "rope_qk": "rope_forward_qk_pairwise_llama_cpu"
+  },
+  "required_numerical_contracts": {
+    "decoder.swiglu": {
+      "op": "swiglu",
+      "operation_interface": "swiglu.fp32.v1",
+      "template_ops": [
+        "silu_mul"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "swiglu_fp32_ggml_vector_exp_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/swiglu_forward_ggml.json"
+        },
+        "decode": {
+          "contract_id": "swiglu_fp32_ggml_vector_exp_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/swiglu_forward_ggml.json"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.swiglu.output",
+        "producer": "silu_mul",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "template_ops": [
+        "rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "llama.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "rmsnorm.fp32.v1"
+    }
+  },
+  "required_contracts": {
+    "decoder.attention": {
+      "op": "attention",
+      "template_ops": [
+        "attn"
+      ],
+      "phases": {
+        "prefill": {
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "f16_kv_fp32_causal"
+          },
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-tinyllama_1_1b_chat] (operator only)"
+        },
+        "decode": {
+          "requires": {
+            "execution.phase": "decode",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "f16_kv_fp32_causal"
+          },
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-tinyllama_1_1b_chat] (operator only)"
+        }
+      }
+    }
+  },
+  "sequence": [
+    "decoder"
+  ],
+  "block_types": {
+    "decoder": {
+      "sequence": [
+        "header",
+        "body",
+        "footer"
+      ],
+      "header": [
+        "bpe_tokenizer",
+        "dense_embedding_lookup"
+      ],
+      "body": {
+        "type": "dense",
+        "ops": [
+          "rmsnorm",
+          {
+            "op": "q_proj",
+            "graph_slots": {
+              "inputs": {
+                "A": "main_stream"
+              },
+              "outputs": {
+                "C": "q_scratch"
+              }
+            }
+          },
+          {
+            "op": "k_proj",
+            "graph_slots": {
+              "inputs": {
+                "A": "main_stream"
+              },
+              "outputs": {
+                "C": "k_scratch"
+              }
+            }
+          },
+          {
+            "op": "v_proj",
+            "graph_slots": {
+              "inputs": {
+                "A": "main_stream"
+              },
+              "outputs": {
+                "C": "v_scratch"
+              }
+            }
+          },
+          "rope_qk",
+          "attn",
+          {
+            "op": "out_proj",
+            "graph_slots": {
+              "inputs": {
+                "A": "attn_scratch"
+              },
+              "outputs": {
+                "C": "main_stream"
+              }
+            }
+          },
+          "residual_add",
+          "rmsnorm",
+          {
+            "op": "mlp_gate_up",
+            "graph_slots": {
+              "inputs": {
+                "A": "main_stream"
+              },
+              "outputs": {
+                "C": "mlp_scratch"
+              }
+            }
+          },
+          "silu_mul",
+          {
+            "op": "mlp_down",
+            "graph_slots": {
+              "inputs": {
+                "A": "mlp_scratch"
+              },
+              "outputs": {
+                "C": "main_stream"
+              }
+            }
+          },
+          "residual_add"
+        ]
+      },
+      "footer": [
+        "rmsnorm",
+        "weight_tying",
+        {
+          "op": "logits",
+          "graph_slots": {
+            "inputs": {
+              "A": "main_stream"
+            },
+            "outputs": {
+              "C": "logits"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "serving": {
+    "schema": "cke.circuit_serving.v1",
+    "profile_ref": "serving_profiles/publisher_chat_v1.json",
+    "default_variant": "publisher",
+    "publisher_template_sha256": "66291cf0045c2425a3a667cf3cbb7af2b11f09e025c02f97245323ab79119362",
+    "chat_template": "{% for message in messages %}\n{% if message['role'] == 'user' %}\n{{ '<|user|>\n' + message['content'] + eos_token }}\n{% elif message['role'] == 'system' %}\n{{ '<|system|>\n' + message['content'] + eos_token }}\n{% elif message['role'] == 'assistant' %}\n{{ '<|assistant|>\n'  + message['content'] + eos_token }}\n{% endif %}\n{% if loop.last and add_generation_prompt %}\n{{ '<|assistant|>' }}\n{% endif %}\n{% endfor %}"
+  }
+}

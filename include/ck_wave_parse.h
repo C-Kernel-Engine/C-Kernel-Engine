@@ -19,63 +19,76 @@ static inline uint32_t ck_wave_u32(const uint8_t *p)
 static inline int ck_wave_parse(
     const uint8_t *bytes,
     size_t byte_count,
-    CKAudioWavInfo *info, int allow_g711)
+    CKAudioWavInfo *result, int allow_g711)
 {
-    if (bytes == NULL || info == NULL) {
+    if (bytes == NULL || result == NULL) {
         return -1;
     }
     if (byte_count < 12 || memcmp(bytes, "RIFF", 4) != 0 ||
         memcmp(bytes + 8, "WAVE", 4) != 0) {
         return -2;
     }
-    const size_t riff_end = (size_t)ck_wave_u32(bytes + 4) + 8u;
-    if (riff_end < 12 || riff_end > byte_count) {
+    const uint32_t riff_bytes = ck_wave_u32(bytes + 4);
+    if (riff_bytes < 4 || riff_bytes > byte_count - 8u) {
         return -3;
     }
-    memset(info, 0, sizeof(*info));
+    const size_t riff_end = (size_t)riff_bytes + 8u;
+    /* Publish metadata only after validating the entire declared RIFF body. */
+    CKAudioWavInfo parsed = {0};
     int found_format = 0;
     int found_data = 0;
     size_t offset = 12;
-    while (offset + 8 <= riff_end) {
+    while (offset < riff_end) {
+        if (riff_end - offset < 8) {
+            return -3;
+        }
         const uint8_t *chunk = bytes + offset;
         const uint32_t chunk_bytes = ck_wave_u32(chunk + 4);
         const size_t payload = offset + 8;
         if ((size_t)chunk_bytes > riff_end - payload) {
             return -3;
         }
-        if (!found_format && memcmp(chunk, "fmt ", 4) == 0) {
-            if (chunk_bytes < 16) {
+        if (memcmp(chunk, "fmt ", 4) == 0) {
+            if (found_format || chunk_bytes < 16) {
                 return -4;
             }
-            info->format_tag = (int)ck_wave_u16(bytes + payload);
-            info->channels = (int)ck_wave_u16(bytes + payload + 2);
-            info->sample_rate = (int)ck_wave_u32(bytes + payload + 4);
-            info->bits_per_sample = (int)ck_wave_u16(bytes + payload + 14);
+            parsed.format_tag = (int)ck_wave_u16(bytes + payload);
+            parsed.channels = (int)ck_wave_u16(bytes + payload + 2);
+            const uint32_t sample_rate = ck_wave_u32(bytes + payload + 4);
+            if (sample_rate > INT_MAX) {
+                return -5;
+            }
+            parsed.sample_rate = (int)sample_rate;
+            parsed.bits_per_sample = (int)ck_wave_u16(bytes + payload + 14);
             found_format = 1;
-        } else if (!found_data && memcmp(chunk, "data", 4) == 0) {
-            info->data_offset = payload;
-            info->data_bytes = chunk_bytes;
+        } else if (memcmp(chunk, "data", 4) == 0) {
+            if (found_data) {
+                return -5;
+            }
+            parsed.data_offset = payload;
+            parsed.data_bytes = chunk_bytes;
             found_data = 1;
         }
-        const size_t padded = (size_t)chunk_bytes + ((size_t)chunk_bytes & 1u);
-        if (padded > SIZE_MAX - payload) {
-            return -3;
+        offset = payload + chunk_bytes;
+        /* Pad between chunks. Some writers omit the final odd sample's pad. */
+        if ((chunk_bytes & 1u) && offset < riff_end) {
+            ++offset;
         }
-        offset = payload + padded;
     }
-    int g711 = allow_g711 && (info->format_tag == 6 || info->format_tag == 7);
-    if (!found_format || !found_data || (!g711 && info->format_tag != 1) ||
-        info->channels <= 0 || info->sample_rate <= 0 ||
-        info->bits_per_sample != (g711 ? 8 : 16)) {
+    int g711 = allow_g711 && (parsed.format_tag == 6 || parsed.format_tag == 7);
+    if (!found_format || !found_data || (!g711 && parsed.format_tag != 1) ||
+        parsed.channels <= 0 || parsed.sample_rate <= 0 ||
+        parsed.bits_per_sample != (g711 ? 8 : 16)) {
         return -5;
     }
-    const size_t bytes_per_frame = (size_t)info->channels * (g711 ? 1u : 2u);
-    if (bytes_per_frame == 0 || info->data_bytes % bytes_per_frame != 0 ||
-        info->data_bytes / bytes_per_frame > (size_t)INT_MAX) {
+    const size_t bytes_per_frame = (size_t)parsed.channels * (g711 ? 1u : 2u);
+    if (!parsed.data_bytes || parsed.data_bytes % bytes_per_frame != 0 ||
+        parsed.data_bytes / bytes_per_frame > (size_t)INT_MAX) {
         return -6;
     }
-    info->frames = (int)(info->data_bytes / bytes_per_frame);
-    return info->frames > 0 ? 0 : -6;
+    parsed.frames = (int)(parsed.data_bytes / bytes_per_frame);
+    *result = parsed;
+    return 0;
 }
 
 #endif

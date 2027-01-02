@@ -30,8 +30,9 @@ For new or changed numerical selections, register the exact generated test and
 phase in `version/v8/regression/selection_replays.tsv`. For a new ready training
 pair, register a test in `version/v8/regression/gradient_replays.tsv` that runs
 both calls in one generated training library against an independent oracle.
-The dash in historical rows identifies outstanding evidence. New pairs cannot
-use it. Partial work must keep unsupported differentiation explicit.
+All ready pairs require a passing replay. Partial work must keep unsupported
+differentiation explicit. Removing a previously verified provider pair fails
+the pull request gate.
 
 The provider gate checks emitted calls, phase and the backward reference to
 the forward call. The nightly standards report lists outstanding pairs.

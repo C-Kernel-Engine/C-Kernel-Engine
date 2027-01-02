@@ -4571,8 +4571,8 @@
       "training_contract": {
         "differentiation": {
           "schema": "cke.training.direct-vjp.v1",
-          "operation_interface": "add.rows.checked.fp32.v1",
-          "gradient_rule": "add_rows_checked_backward",
+          "operation_interface": "add.flat.weight_rhs.checked.f32.v1",
+          "gradient_rule": "add_weight_vector_backward",
           "saved_operands": {},
           "constant_bindings": {}
         },
@@ -11453,10 +11453,10 @@
       },
       "supported_reductions": {
         "f16_online_single_range": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_flash_f16kv",
           "explicit_selector": true,
-          "notes": "Single-range FP16-rounded Q/K/V compatibility route; dedicated oracle promotion remains open."
+          "notes": "Single-range FP16-rounded Q/K/V compatibility route; generated prefill and decode compared with a per-update FP16 rounding oracle."
         }
       },
       "implementation": {
@@ -11656,7 +11656,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_flash_f16kv_fp32",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -11875,7 +11875,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal_prescale": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_flash_f16kv_fp32_prescale",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -14492,10 +14492,10 @@
       },
       "supported_reductions": {
         "f16_online_single_range": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace",
           "explicit_selector": true,
-          "notes": "Single-range FP16-rounded Q/K/V compatibility route; dedicated oracle promotion remains open."
+          "notes": "Single-range FP16-rounded Q/K/V compatibility route; generated prefill and decode compared with a per-update FP16 rounding oracle."
         }
       },
       "implementation": {
@@ -14815,7 +14815,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -15112,7 +15112,7 @@
       },
       "supported_reductions": {
         "f16_kv_fp32_causal_prescale": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale_workspace",
           "explicit_selector": true,
           "notes": "FP32 causal online softmax with K/V rounded once to FP16."
@@ -17620,7 +17620,7 @@
       },
       "supported_reductions": {
         "muse_eager_bf16": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage",
           "explicit_selector": true,
           "notes": "BF16 QK matmul, BF16 scaling, FP32 softmax, BF16 probability storage, and BF16 PV matmul."
@@ -18454,7 +18454,7 @@
       },
       "supported_reductions": {
         "muse_eager_bf16": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding",
           "explicit_selector": true,
           "notes": "Muse eager BF16 arithmetic with a causal sliding mask over the full softmax width."
@@ -22636,7 +22636,7 @@
           "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
         },
         "bf16_pytorch_cpu_flash": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
           "explicit_selector": true,
           "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH",
@@ -22647,7 +22647,7 @@
           "notes": "PyTorch CPU flash SDPA with BF16 probability tiles and FP32 running statistics."
         },
         "bf16_pytorch_sdpa": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
           "explicit_selector": true,
           "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA",
@@ -24811,7 +24811,7 @@
           "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
         },
         "bf16_pytorch_cpu_flash": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
           "explicit_selector": true,
           "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH",
@@ -24918,10 +24918,14 @@
         }
       ],
       "impl": {
+        "replay_math_library": "torch_cpu",
+        "replay_target": "sapphirerapids",
         "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
         "c_declaration": "ck_attention_status_t attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -28338,7 +28342,7 @@
       },
       "supported_reductions": {
         "muse_eager_bf16": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage",
           "explicit_selector": true,
           "notes": "Muse eager BF16 decode over the live KV cache."
@@ -28689,7 +28693,7 @@
       },
       "supported_reductions": {
         "muse_eager_bf16": {
-          "status": "observed",
+          "status": "validated",
           "function": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding",
           "explicit_selector": true,
           "notes": "Muse eager BF16 decode with the sliding mask retained across the full live key width."
@@ -29982,7 +29986,7 @@
         "f16_kv_fp32_online": {
           "status": "validated",
           "function": "attention_forward_full_head_major_gqa_flash_strided",
-          "explicit_selector": false,
+          "explicit_selector": true,
           "notes": "Legacy v8 ABI with validated FP32 Q and FP16-rounded K/V semantics."
         }
       },
@@ -54392,7 +54396,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_istft_complex_window_fp64_fold",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -55228,7 +55232,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_kaldi_fbank_povey_16k_80",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -61231,7 +61235,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_spectrum_cartesian_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -65962,7 +65966,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "audio_linear_half_pixel_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -78083,6 +78087,37 @@
         ],
         "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[ck_layernorm_row_fixed_chunk4_f32]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "layernorm_fp32_fixed_four_pairwise_fp64_merge",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_layernorm_row_fixed_chunk4_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "ascending_chunk",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "ck_layernorm_row_fixed_chunk4_f32",
       "_source_file": "ck_layernorm_row_fixed_chunk4_f32.json"
     },
@@ -104222,7 +104257,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "instella_farskip_bf16_shared_swiglu_fp32_two_stream",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -127766,7 +127801,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "bf16_weight_bf16_input_fp32_dot_fp32_output",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -188916,6 +188951,37 @@
         "oracle": "Pinned independent Kokoro/PyTorch 2.8 first-layer operation captures; live PyTorch at small widths and SIMD tails; bounds, padding, rejection and repeated calls"
       },
       "notes": "The checked FP32 row uses the same four-value FP32 pairwise variance chunks and ascending FP64 merge on every compiler target. Independent native-versus-PyTorch contract uses the existing FP32 LayerNorm family 1e-5 absolute bound; this is not the AdaLN reproducibility bound. Backward support is explicitly uncertified. Complete native model remains NOT_TESTED. This map variant binds epsilon per call from the circuit. Independent row ranges share the CKE worker pool; use sequential external math.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "layernorm_fp32_fixed_four_pairwise_fp64_merge",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_layernorm_rows_pool_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "ascending_chunk",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "layernorm_rows_pool_checked_param_epsilon_f32",
       "_source_file": "layernorm_rows_pool_checked_param_epsilon_f32.json"
     },
@@ -213544,7 +213610,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -237293,7 +237359,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_bf16_conv",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -237726,7 +237792,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "ple_gate_conv_inject_llama_fp32_activation_fp16_conv",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill",
             "decode"
@@ -306379,6 +306445,37 @@
         ],
         "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_backward_ref]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_overlap_grad_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "backward"
+          ],
+          "function": "ssm_conv1d_backward_ref",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_backward_ref",
       "_source_file": "ssm_conv1d_backward_ref.json"
     },
@@ -306557,6 +306654,37 @@
         "backward": false
       },
       "operation_interface": "ssm_conv1d.ssm_conv1d_forward.v1",
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ssm_conv1d_forward",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_forward",
       "_source_file": "ssm_conv1d_forward.json"
     },
@@ -307126,6 +307254,37 @@
         ],
         "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_llama_production_serial]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ssm_conv1d_forward_llama_production_serial",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_forward_llama_production_serial",
       "_source_file": "ssm_conv1d_forward_llama_production_serial.json"
     },
@@ -307455,6 +307614,37 @@
         ],
         "oracle": "Independent state transition reference in tests/test_v8_state_leaf_replay.py::test_state_leaf[ssm_conv1d_forward_ref]"
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "ssm_conv1d_checked_tap_ordered_fp32",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ssm_conv1d_forward_ref",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "name": "ssm_conv1d_forward_ref",
       "_source_file": "ssm_conv1d_forward_ref.json"
     },
@@ -310443,7 +310633,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_biasnorm_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -310916,7 +311106,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_bypass_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -311055,7 +311245,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_channel_copy_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -311601,7 +311791,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_edge_conv_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -311969,7 +312159,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_group4_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -312128,7 +312318,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_head_mix_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -312354,7 +312544,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_log_position_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -312883,7 +313073,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_pool_logits_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -313617,7 +313807,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_relative_probs_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -313894,7 +314084,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_split_gate_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -314157,7 +314347,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_swoosh_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -314410,7 +314600,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_tanh_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
@@ -314703,7 +314893,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "tensor_transducer_step_serial_f32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],

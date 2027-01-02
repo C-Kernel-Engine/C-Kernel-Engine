@@ -1,0 +1,508 @@
+{
+  "version": 3,
+  "name": "nemotron_streaming_asr",
+  "family": "bounded_graph",
+  "checked_native_entry": true,
+  "contract": {
+    "runtime_invariants": {
+      "inference_only": true
+    },
+    "serving": {
+      "provider": "audio_transducer",
+      "family": "nemotron_streaming_asr",
+      "schema": "cke.asr.capabilities.v1",
+      "media": "audio/wav",
+      "post": "/v1/audio/transcriptions",
+      "alias": "/audio/transcriptions",
+      "sample_rate": 16000,
+      "max_frames": 448000,
+      "max_bytes": 1048576
+    },
+    "sequence_kernels": {
+      "audio_resample": "audio_resample_windowed_sinc_f32"
+    },
+    "chunk_rows": 7,
+    "tokenizer_sha256": "60dc0361763fa3cd62df60f34fca3e61134676a939967853931db5f3869b2db2",
+    "audio_frontend": {
+      "input_modality": "wav_bytes",
+      "container": "riff_wave",
+      "sample_encoding": "pcm_s16_le",
+      "channels": 1,
+      "sample_rate": 16000,
+      "preemphasis": 0.97,
+      "n_fft": 512,
+      "window_length": 400,
+      "window": "nonperiodic_hann",
+      "hop_length": 160,
+      "centering": "constant_zero",
+      "mel_bins": 128,
+      "mel_scale": "slaney",
+      "log_zero_guard": 5.960464477539063e-08,
+      "normalization": "none",
+      "output": "log_mel"
+    },
+    "input_conversion": {
+      "input_modality": "wav_bytes",
+      "container": "riff_wave",
+      "sample_encoding": "pcm_s16_le",
+      "channel_layout": "mono_mean",
+      "resample": "hann_windowed_sinc",
+      "resample_identity_when_rate_matches": true,
+      "sample_rate": 16000,
+      "resample_radius": 16
+    }
+  },
+  "activation_buffers": {
+    "acoustic": {
+      "shape": [
+        1,
+        1024
+      ]
+    },
+    "prediction": {
+      "shape": [
+        1,
+        640
+      ]
+    },
+    "projected": {
+      "shape": [
+        1,
+        640
+      ]
+    },
+    "combined": {
+      "shape": [
+        1,
+        640
+      ]
+    },
+    "selected": {
+      "shape": [
+        1
+      ]
+    },
+    "activated": {
+      "shape": [
+        1,
+        640
+      ]
+    },
+    "scores": {
+      "shape": [
+        1,
+        1025
+      ]
+    }
+  },
+  "activation_bindings": {
+    "acoustic": "acoustic",
+    "prediction": "prediction",
+    "projected": "projected",
+    "combined": "combined",
+    "selected": "selected",
+    "activated": "activated",
+    "scores": "scores"
+  },
+  "native_entry": {
+    "function": "ck_nemotron_asr_rnnt_joint",
+    "params": [
+      {
+        "c_type": "uint8_t *",
+        "name": "arena"
+      },
+      {
+        "c_type": "size_t",
+        "name": "arena_bytes"
+      }
+    ],
+    "arena": {
+      "pointer": "arena",
+      "bytes": "arena_bytes"
+    }
+  },
+  "sequence": [
+    "block"
+  ],
+  "block_types": {
+    "block": {
+      "sequence": [
+        "header",
+        "body",
+        "footer"
+      ],
+      "header": [],
+      "footer": [],
+      "body": {
+        "type": "dense",
+        "ops": [
+          {
+            "id": "encoder_projector",
+            "op": "linear_rows_checked",
+            "kernel": "linear_rows_checked_f32",
+            "returns_status": true,
+            "weight_refs": {
+              "weight": "encoder_projector.weight",
+              "bias": "encoder_projector.bias"
+            },
+            "graph_slots": {
+              "inputs": {
+                "input": "external:acoustic"
+              },
+              "outputs": {
+                "output": "projected"
+              }
+            },
+            "params": {
+              "M": 1,
+              "K": 1024,
+              "N": 640,
+              "call_constants": {
+                "linear_input_elements": 1024,
+                "linear_input_stride": 1024,
+                "linear_weight_elements": 655360,
+                "linear_weight_stride": 1024,
+                "linear_bias_elements": 640,
+                "linear_output_elements": 640,
+                "linear_output_stride": 640,
+                "linear_rows": 1,
+                "linear_input_channels": 1024,
+                "linear_output_channels": 640
+              }
+            }
+          },
+          {
+            "id": "sum",
+            "op": "add_rows_checked",
+            "kernel": "add_rows_checked_f32",
+            "returns_status": true,
+            "graph_slots": {
+              "inputs": {
+                "left": "projected",
+                "right": "external:prediction"
+              },
+              "outputs": {
+                "output": "combined"
+              }
+            },
+            "params": {
+              "N": 640,
+              "call_constants": {
+                "left_elements": 640,
+                "right_elements": 640,
+                "output_elements": 640,
+                "elements": 640
+              }
+            }
+          },
+          {
+            "id": "relu",
+            "op": "clip_strided_checked",
+            "kernel": "clip_strided_f32_checked",
+            "returns_status": true,
+            "graph_slots": {
+              "inputs": {
+                "input": "combined"
+              },
+              "outputs": {
+                "output": "activated"
+              }
+            },
+            "params": {
+              "R": 1,
+              "C": 640,
+              "minimum": 0.0,
+              "maximum": 3.4028234663852886e+38,
+              "call_constants": {
+                "clip_input_elements": 640,
+                "clip_input_stride": 640,
+                "clip_output_elements": 640,
+                "clip_output_stride": 640,
+                "clip_rows": 1,
+                "clip_columns": 640
+              }
+            }
+          },
+          {
+            "id": "joint_head",
+            "op": "linear_rows_checked",
+            "kernel": "linear_rows_checked_f32",
+            "returns_status": true,
+            "weight_refs": {
+              "weight": "joint.head.weight",
+              "bias": "joint.head.bias"
+            },
+            "graph_slots": {
+              "inputs": {
+                "input": "activated"
+              },
+              "outputs": {
+                "output": "scores"
+              }
+            },
+            "params": {
+              "M": 1,
+              "K": 640,
+              "N": 1025,
+              "call_constants": {
+                "linear_input_elements": 640,
+                "linear_input_stride": 640,
+                "linear_weight_elements": 656000,
+                "linear_weight_stride": 640,
+                "linear_bias_elements": 1025,
+                "linear_output_elements": 1025,
+                "linear_output_stride": 1025,
+                "linear_rows": 1,
+                "linear_input_channels": 640,
+                "linear_output_channels": 1025
+              }
+            }
+          },
+          {
+            "id": "readout",
+            "op": "argmax_last_row_checked",
+            "kernel": "audio_argmax_last_row_checked_f32",
+            "returns_status": true,
+            "graph_slots": {
+              "inputs": {
+                "values": "scores"
+              },
+              "outputs": {
+                "index": "selected"
+              }
+            },
+            "params": {
+              "R": 1,
+              "C": 1025,
+              "call_constants": {
+                "values_elements": 1025,
+                "rows": 1,
+                "channels": 1025,
+                "row_stride": 1025,
+                "selected_elements": 1
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required_numerical_contracts": {
+    "audio_stft": {
+      "op": "audio_stft",
+      "operation_interface": "audio_stft.centered.explicit_window.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_centered_explicit_window_direct_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_power_centered_window_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_stft",
+        "producer": "audio_stft",
+        "logical_layout": "time_major",
+        "axis_names": [
+          "frame",
+          "bin"
+        ]
+      },
+      "template_ops": [
+        "audio_stft"
+      ]
+    },
+    "audio_log_mel": {
+      "op": "audio_log_mel",
+      "operation_interface": "audio_log_mel.time_major.natural_log_add_epsilon.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_log_mel_time_major_ln_add_epsilon_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_log_mel_time_major_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_log_mel",
+        "producer": "audio_log_mel",
+        "logical_layout": "time_major",
+        "axis_names": [
+          "frame",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_log_mel"
+      ]
+    },
+    "argmax_last_row_checked": {
+      "op": "argmax_last_row_checked",
+      "operation_interface": "tensor.argmax.last_valid_row.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "argmax_last_row_finite_first_index_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_argmax_last_row_checked_f32.json"
+        },
+        "decode": {
+          "contract_id": "argmax_last_row_finite_first_index_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_argmax_last_row_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.argmax_last_row_checked",
+        "producer": "argmax_last_row_checked",
+        "logical_layout": "scalar",
+        "axis_names": [
+          "index"
+        ]
+      },
+      "template_ops": [
+        "argmax_last_row_checked"
+      ]
+    },
+    "audio_lstm_step_out_of_place": {
+      "op": "audio_lstm",
+      "operation_interface": "audio_lstm.single_step.out_of_place.pytorch_ifgo.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_lstm_pytorch_ifgo_out_of_place_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_lstm_step_out_of_place_f32.json"
+        },
+        "decode": {
+          "contract_id": "audio_lstm_pytorch_ifgo_out_of_place_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_lstm_step_out_of_place_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_lstm_step_out_of_place",
+        "producer": "audio_lstm_step_out_of_place",
+        "logical_layout": "vector",
+        "axis_names": [
+          "hidden"
+        ]
+      },
+      "template_ops": [
+        "audio_lstm_step_out_of_place"
+      ]
+    },
+    "linear_rows_no_bias_scalar_fp64": {
+      "op": "linear_rows_checked_no_bias",
+      "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1",
+      "template_ops": [
+        "linear_rows_no_bias_scalar_fp64"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "linear_rows_checked_no_bias_f32_scalar_fp64_accumulation",
+          "validation": "validated",
+          "evidence": "tests/test_v8_karpo_readout.py"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.linear_rows_no_bias_scalar_fp64",
+        "producer": "linear_rows_no_bias_scalar_fp64",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "audio_conv2d": {
+      "op": "audio_conv2d",
+      "operation_interface": "audio_conv2d.whc.grouped.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv2d_whc_grouped_ascending_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv2d_whc_grouped_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv2d",
+        "producer": "audio_conv2d",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "height",
+          "width"
+        ]
+      },
+      "template_ops": [
+        "audio_conv2d"
+      ]
+    },
+    "layernorm": {
+      "op": "layernorm",
+      "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted_param_epsilon",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/layernorm_rows_checked_param_epsilon_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.layernorm",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "layernorm"
+      ]
+    },
+    "attention_relative_ranges_checked": {
+      "op": "attention_relative_ranges_checked",
+      "operation_interface": "attention.relative.two_ranges.token_major.gqa.fp32.checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_relative_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_relative_ranges_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_relative_ranges_checked",
+        "producer": "attention_relative_ranges_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_relative_ranges_checked"
+      ]
+    },
+    "audio_conv1d_depthwise_checked": {
+      "op": "audio_conv1d_depthwise_checked",
+      "operation_interface": "audio.conv1d.depthwise.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_depthwise_scalar_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_depthwise_channel_major_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_depthwise_checked",
+        "producer": "audio_conv1d_depthwise_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_depthwise_checked"
+      ]
+    }
+  }
+}

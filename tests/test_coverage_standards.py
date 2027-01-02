@@ -178,8 +178,9 @@ def test_training_requires_linked_calls_in_one_certified_build():
 def test_changed_arithmetic_and_new_gradient_debt_require_evidence():
     from scripts.contract_replays import check_changes
     edge = ("f", "vjp", "b")
-    check_changes({edge: "-"}, {edge: "-"}, [], [], {})
-    for before in ({}, {edge: "passed_case"}):
+    with pytest.raises(ValueError, match="lost training provider"):
+        check_changes({edge: "case"}, {}, [], [], {})
+    for before in ({}, {edge: "passed_case"}, {edge: "-"}):
         with pytest.raises(ValueError, match="new training pair"):
             check_changes(before, {edge: "-"}, [], [], {})
     old = ["c", "op", "prefill", "arithmetic", "provider", "bringup"]
@@ -196,3 +197,46 @@ def test_retained_production_scopes_cannot_drop_replays():
         check_changes({}, {}, [row], [row], {}, old_requests=[row])
     with pytest.raises(ValueError, match="lost reduction"):
         check_changes({}, {}, [], [], {}, retained_reductions={"provider"})
+
+
+def test_training_observation_needs_one_native_step_in_forward_reverse_order(tmp_path):
+    from version.v8.scripts.lowered_consumers_v8 import training_observation
+    library = tmp_path / "library"
+    library.write_bytes(b"test identity")
+    ir = dict(forward=[dict(op_id=1, kernel_id="f")],
+              backward=[dict(op_id=7, forward_ref=1, op="reverse", kernel_id="b", grad_rule="rule")])
+    def observe(events):
+        return training_observation(ir, events, library, {"f": {}, "b": {}})[2]
+    step = [(0, 1), (1, 7), (2, 0)]
+    assert observe(step) == [("f", "rule", "b")]
+    for events in (step[:-1], step + step, []):
+        with pytest.raises(ValueError, match="completed training step"):
+            observe(events)
+    for events in (step[1:], [(0, 1), (2, 0)], [(1, 7), (0, 1), (2, 0)]):
+        assert not observe(events)
+
+
+def test_bringup_blocks_even_without_strict_mode():
+    report = sample()
+    report["circuits"][0]["bringup"] = 1
+    assert any("bring-up" in error for error in standards.check(report, []))
+
+
+def test_strict_includes_unselected_contracts():
+    report = sample()
+    report["numerical_contracts"] = {"selected": "validated", "pending": "observed"}
+    assert not standards.check(report, [])
+    assert any("pending" in e for e in standards.check(report, [], strict=True))
+    assert "| Validated numerical execution contracts | 1 | 1 | 2 |" in standards.markdown(report, [])
+
+
+def test_numerical_debt_cannot_move_between_providers():
+    from scripts.check_provider_consumers import check_numerical_debt
+
+    before = {"a": {"status": "observed"}, "b": {"status": "validated"}}
+    after = {"b": before["a"], "a": before["b"]}
+    with pytest.raises(ValueError, match="contracts=.*b"):
+        check_numerical_debt(before, after, [], [])
+    with pytest.raises(ValueError, match="logical sites=.*new"):
+        check_numerical_debt(before, before, ["old"], ["new"])
+    check_numerical_debt(before, {"b": before["b"]}, ["old"], [])

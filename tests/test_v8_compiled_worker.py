@@ -729,7 +729,7 @@ int main(int argc, char **argv) {
         self.invoke("--server", expected=1)
 
 SEQUENCE_CASES = {}
-for provider in ("transducer", "cross", "cached"):
+for provider in ("transducer", "cross", "cached", "rnnt"):
     for adapter in ("", "g711_pcm16", "mp3_pcm16"):
         name = "test_" + provider + ("_" + adapter if adapter else "")
         SEQUENCE_CASES[name] = "CK_WORKER_" + provider.upper()
