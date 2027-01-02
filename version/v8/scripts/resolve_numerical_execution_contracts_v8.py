@@ -346,7 +346,13 @@ def _validate_operation_interface_call_abi(
         if __package__:
             from .scalar_result_v8 import valid_scalar_result
         else:
-            from scalar_result_v8 import valid_scalar_result
+            # File-based loaders may have only the repository root on sys.path.
+            try:
+                from scalar_result_v8 import valid_scalar_result
+            except ModuleNotFoundError as exc:
+                if exc.name != "scalar_result_v8":
+                    raise
+                from version.v8.scripts.scalar_result_v8 import valid_scalar_result
         if not valid_scalar_result(doc):
             raise hard_fault(
                 f"kernel {kernel_id!r} has an invalid scalar return binding",

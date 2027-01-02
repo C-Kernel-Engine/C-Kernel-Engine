@@ -32,9 +32,13 @@ def wav_header(circuit):
 
 
 def resolve_header(circuit, contracts, catalog):
+    return _resolve_stages(circuit, contracts, catalog, wav_header(circuit))
+
+
+def _resolve_stages(circuit, contracts, catalog, stages):
     rows = []
     requirements = circuit["required_numerical_contracts"]
-    for node in wav_header(circuit):
+    for node in stages:
         op = node["op"]
         keys = [key for key, req in requirements.items()
                 if req["op"] == op and op in req["template_ops"] and "prefill" in req["phases"]]
@@ -54,6 +58,15 @@ def resolve_header(circuit, contracts, catalog):
     return rows
 
 
+def validate_transducer_frontend(circuit, contracts, catalog):
+    # The checked joint block has no WAV header. The worker binds the PCM
+    # adapter separately and compiles STFT and log-Mel in its features stage.
+    from version.v8.scripts.compile_rnnt_worker_v8 import wav_bindings
+
+    wav_bindings(circuit["contract"]["audio_frontend"])
+    _resolve_stages(circuit, contracts, catalog, [{"op": "audio_stft"}, {"op": "audio_log_mel"}])
+
+
 def inventory():
     contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
     catalog = resolver.load_kernel_capabilities(contracts=contracts)
@@ -69,6 +82,12 @@ def inventory():
                 and circuit.get("frontend", {}).get("audio_kernel") and circuit.get("prefix")):
             continue
         try:
+            if (circuit.get("checked_native_entry") is True
+                    and circuit["contract"].get("serving", {}).get("provider") == "audio_transducer"
+                    and circuit["block_types"]
+                    and all(block.get("header") == [] for block in circuit["block_types"].values())):
+                validate_transducer_frontend(circuit, contracts, catalog)
+                continue
             result[path.stem] = resolve_header(circuit, contracts, catalog)
         except (ValueError, KeyError, resolver.ContractError) as exc:
             raise ValueError(f"{path.name}: {exc}") from exc

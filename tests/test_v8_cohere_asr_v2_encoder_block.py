@@ -138,9 +138,18 @@ def test_finalizer_map_and_provider_keep_tensor_scratch_caller_owned():
     assert not re.search(r"\b(?:malloc|calloc|realloc|free)\s*\(", body)
     assert "workspace_bytes < required" in body
     assert "rmsnorm_forward_pytorch_bf16_storage" in body
+    assert '#include "ck_bf16_projection.h"' in source
+    assert "ck_bf16_projection(" in body
+    assert "(uint16_t *)gemm_input_raw" in body
+    assert "(uint16_t *)gemm_output_raw" in body
+    header = SOURCE.with_name("ck_bf16_projection.h").read_text(encoding="utf-8")
+    portable, default = header.split("#if defined(CK_PORTABLE_BF16)", 1)[1].split("#else", 1)
+    assert "gemm_nt_bf16_parallel_dispatch(" in portable
+    assert not re.search(r"\b(?:malloc|calloc|realloc|free)\s*\(", portable)
     assert (
+        "#define ck_bf16_projection "
         "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace"
-        in body
+        in default
     )
 
 

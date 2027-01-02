@@ -17,13 +17,14 @@ class Profile(C.Structure):
 
 
 class PointwiseConvTests(unittest.TestCase):
-    def test_checked_avx2_fma_target_requires_both_features(self):
+    @patch("platform.machine", return_value="x86_64")
+    def test_checked_avx2_fma_target_requires_both_features(self, _machine):
         with patch.object(Path, 'read_text', return_value='flags : avx2 fma\nflags : avx2\n'):
-            self.assertEqual(checked_target_flags('avx2'), ('-mavx2',))
+            self.assertEqual(checked_target_flags('avx2'), ('-march=x86-64', '-mavx2'))
             with self.assertRaisesRegex(ValueError, 'AVX2_FMA'):
                 checked_target_flags('avx2_fma')
         with patch.object(Path, 'read_text', return_value='flags : avx2 fma\n'):
-            self.assertEqual(checked_target_flags('avx2_fma'), ('-mavx2', '-mfma'))
+            self.assertEqual(checked_target_flags('avx2_fma'), ('-march=x86-64', '-mavx2', '-mfma'))
 
     def test_grouped_tails_and_thread_override(self):
         targets = [()]

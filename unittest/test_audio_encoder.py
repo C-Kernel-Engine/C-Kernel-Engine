@@ -1215,12 +1215,17 @@ def check_split_glu() -> None:
     ) == 0
     value = torch.from_numpy(packed[:channels])
     gate = torch.from_numpy(packed[channels:])
+    # Vector sigmoid and scalar expf can round in opposite directions.
+    # Anchor absolute error to a single FP32 rounding of the FP64 oracle.
+    reference = (value.double() * torch.sigmoid(gate.double())).float().numpy()
     expected = (value * torch.sigmoid(gate)).numpy()
-    difference = np.abs(actual - expected)
-    maximum = float(np.max(difference))
+    maximum = float(np.max(np.abs(actual - reference)))
+    difference = actual - expected
     rmse = float(np.sqrt(np.mean(difference * difference)))
     assert maximum <= 1.2e-7, maximum
     assert rmse <= 2.0e-8, rmse
+    np.testing.assert_array_max_ulp(actual, reference, maxulp=2)
+    np.testing.assert_array_max_ulp(actual, expected, maxulp=3)
     print(
         "audio_split_glu "
         f"max_diff={maximum:.8e} tol=1.2e-07 [PASS] "

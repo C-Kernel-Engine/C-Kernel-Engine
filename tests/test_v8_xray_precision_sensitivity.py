@@ -207,6 +207,7 @@ def test_arm_target_requires_i8mm_across_cores(monkeypatch):
     from pathlib import Path
     from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 
+    monkeypatch.setattr("platform.machine", lambda: "aarch64")
     monkeypatch.setattr(Path, "read_text", lambda self: "Features : asimd i8mm\nFeatures : asimd\n")
     with pytest.raises(ValueError):
         checked_target_flags("neon_i8mm")
