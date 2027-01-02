@@ -132,4 +132,6 @@ def test_worker_stages_preserve_frontend_and_chunk_boundaries():
         build_frontend_stage(640, "unknown")
     for past in (0, 7, 70):
         graph, _, _ = build_chunk(7, past)
+        for field in ("activation_buffers", "activation_bindings"):
+            assert list(graph[field])[:2] == ["ranges", "relative_input"]
         assert graph["native_entry"]["function"] == f"ck_nemotron_asr_acoustic_{past}"

@@ -168,7 +168,7 @@ def build_stack(rows, history, *, width=1024, heads=8, inner=4096, taps=9, layer
     graph["native_entry"]["function"] = "ck_nemotron_asr_conformer_stack"
     source_ops = template["block_types"]["block"]["body"]["ops"]
     source_buffers = template["activation_buffers"]
-    shared = {"input", "ranges", "relative_input"}
+    shared = ("input", "ranges", "relative_input")
     buffers = {name: source_buffers[name] for name in shared}
     ops, weights = [], {}
     source = "external:input"
