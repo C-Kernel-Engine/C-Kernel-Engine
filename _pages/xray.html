@@ -104,6 +104,39 @@ Restoring layer 8 gave slightly lower logit MSE than restoring layer 0
 (0.000286 versus 0.000308). This single pass provides no speedup evidence.
 The planner leaves production dispatch unchanged.</p>
 
+<h3 id="precision-frontier">Compare precision under an accuracy and memory budget</h3>
+<p>Read the <a href="precision-pilot.html">CPU precision pilot and reproduction guide</a>.</p>
+<p>The updated native benchmark adds a transpose control. Both integer variants
+must produce identical logit bytes on every image. The direct version flattens
+the projection output for dequantization, avoiding two layout changes. Use
+<code>neon_i8mm</code> on Arm CPUs with Advanced SIMD and I8MM, or
+<code>avx2</code> or <code>avx512_vnni</code> on supported x86 CPUs.</p>
+<pre><code>export CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+taskset -c 2 python benchmarks/bench_precision_dot.py --target avx2 --out dot.json
+taskset -c 2 python benchmarks/bench_deit_precision.py --target avx2 \
+  --dataset pilot.npz --weights model.safetensors --report pilot-report/report.json --qualify --out native.json
+make performance-plan-precision PLAN_ARGS="--report pilot-report/report.json --native native.json --record --max-loss-pp 0 --max-arena-bytes 62000000 --out xray_precision_plan.json"</code></pre>
+<p>Open the IR Visualizer with <code>--xray-dir</code> pointing at the directory
+containing <code>xray_precision_plan.json</code>. The X-Ray tab shows the probe
+ranking and marks measured variants on the latency and arena size frontier.
+A variant must fit both limits, pass three 12-pair latency and scheduler windows and
+have no other qualifying variant that improves
+one cost without increasing the other. The memory limit covers the generated arena
+including weights. Account separately for process memory and transient allocations.
+Loss is measured in percentage points relative to the same run's FP32 result.
+Pass <code>--require both</code> to make the planner exit unsuccessfully if the four-projection
+variant misses any gate. Single-pass reports remain unqualified. SQLite tables
+<code>precision_execution_v1</code> and <code>precision_decoder_v1</code> join to
+<code>precision_trials_v1.id</code> via <code>trial_id</code>.
+Use <code>--sequence-steps 32</code> on the text probe to measure an intervention at every step. Re-evaluate any selection on new data.</p>
+<p>For a generated Qwen, Gemma or Nemotron decoder, probe the first, middle
+and last residual inputs at the final prompt token. Use a separate process for each
+model. This path retains the loaded model's weight precision. It replays each
+unmodified prefix and changes one boundary, checking that the replacement bytes
+were observed. The top-1 agreement compares against the unperturbed decoder.</p>
+<pre><code>python benchmarks/xray_text_precision.py MODEL_DIR --out text-probe.json
+make performance-plan-precision PLAN_ARGS="--report text-probe.json --record --out xray_precision_plan.json"</code></pre>
+
 <h3 id="reduction-policy">Preserve valid reductions across machines</h3>
 <p>Run <code>make xray-discover XRAY_QUERY=geometry</code>. Keep every numerically valid reduction as a named kernel-map option. Never remove or silently replace one to match a particular PyTorch build. Keep the circuit contract and tolerances intact. A failed ranking or parity gate stays visible.</p>
 <p>For a thread-sensitive result, start with one thread and repeat with 2, 4 and 6 where available. Hold the outer pool fixed while varying the inner library limit, then reverse the experiment. Record the actual settings. A change in output shows sensitivity to the setting. Identifying a different kernel requires dispatch evidence.</p>
@@ -554,7 +587,12 @@ make xray-vision-parity BACKEND=pytorch CHECKPOINT=&lt;hf_ckpt&gt; RUNTIME_DIR=&
 <p>Changes to circuit definitions, compiler modules, contracts and code generation
 require fresh replay of the registered consumers. From the repository root, run
 <code>python scripts/check_provider_consumers.py version/v8/dsl_compiler/circuits.py</code>.
-Use <code>--list</code> to preview the selection. A listed test still needs a passing
+Use <code>--list</code> to preview the selection.
+Add <code>--jobs 4</code> to run up to four independent test modules at once.
+The default is one worker. On a dedicated 16-core machine, use up to
+<code>--jobs 16</code> if memory permits. Divide the budget among simultaneous
+jobs and account for native threads. Modules that rebuild shared libraries run alone.
+The same option works with <code>--record</code>. A listed test still needs a passing
 checked bundle that observes the expected maps. When replacing a test, preserve a
 passing consumer for each retained provider and refresh the index with
 <code>--record</code>.</p>

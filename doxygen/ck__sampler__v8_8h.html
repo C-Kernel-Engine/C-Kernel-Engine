@@ -129,11 +129,135 @@ $(function(){initNavTree('ck__sampler__v8_8h.html','',''); });
 
 <p><a href="ck__sampler__v8_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
+Typedefs</h2></td></tr>
+<tr class="memitem:a8665fbe34fc09327f881cd362e2705db" id="r_a8665fbe34fc09327f881cd362e2705db"><td class="memItemLeft" align="right" valign="top">typedef const float *(*&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8665fbe34fc09327f881cd362e2705db">ck_next_logits_v8</a>) (int <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, void *user)</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:a17dd0dd909246b918d111ba13b65c87a" id="r_a17dd0dd909246b918d111ba13b65c87a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a17dd0dd909246b918d111ba13b65c87a">ck_greedy_feed_v8</a> (const float *logits, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, const int *stops, int nstops, int *tokens, int *written)</td></tr>
+<tr class="memitem:a4ac665e8f104758498ff27ba2de848c4" id="r_a4ac665e8f104758498ff27ba2de848c4"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4ac665e8f104758498ff27ba2de848c4">ck_greedy_replay_v8</a> (const float *seed, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, <a class="el" href="#a8665fbe34fc09327f881cd362e2705db">ck_next_logits_v8</a> next, void *user, const int *stops, int nstops, int *tokens)</td></tr>
 <tr class="memitem:a3f15d500622ecb57560af4c88efe06c6" id="r_a3f15d500622ecb57560af4c88efe06c6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3f15d500622ecb57560af4c88efe06c6">ck_sample_top_p_v8</a> (float *logits, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float temperature, float top_p, float random_value)</td></tr>
 </table>
+<a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+<a id="a8665fbe34fc09327f881cd362e2705db" name="a8665fbe34fc09327f881cd362e2705db"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8665fbe34fc09327f881cd362e2705db">&#9670;&#160;</a></span>ck_next_logits_v8</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">typedef const float *(* ck_next_logits_v8) (int <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, void *user)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="ck__sampler__v8_8h_source.html#l00033">33</a> of file <a class="el" href="ck__sampler__v8_8h_source.html">ck_sampler_v8.h</a>.</p>
+
+</div>
+</div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a17dd0dd909246b918d111ba13b65c87a" name="a17dd0dd909246b918d111ba13b65c87a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a17dd0dd909246b918d111ba13b65c87a">&#9670;&#160;</a></span>ck_greedy_feed_v8()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_greedy_feed_v8 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>vocab_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>count</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>stops</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>nstops</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int *</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int *</td>          <td class="paramname"><span class="paramname"><em>written</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00221">count</a>, and <a class="el" href="true__bpe_8h_source.html#l00209">vocab_size</a>.</p>
+
+</div>
+</div>
+<a id="a4ac665e8f104758498ff27ba2de848c4" name="a4ac665e8f104758498ff27ba2de848c4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4ac665e8f104758498ff27ba2de848c4">&#9670;&#160;</a></span>ck_greedy_replay_v8()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_greedy_replay_v8 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>seed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>vocab_size</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>count</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a8665fbe34fc09327f881cd362e2705db">ck_next_logits_v8</a></td>          <td class="paramname"><span class="paramname"><em>next</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>user</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>stops</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>nstops</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int *</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00221">count</a>, and <a class="el" href="true__bpe_8h_source.html#l00209">vocab_size</a>.</p>
+
+</div>
+</div>
 <a id="a3f15d500622ecb57560af4c88efe06c6" name="a3f15d500622ecb57560af4c88efe06c6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3f15d500622ecb57560af4c88efe06c6">&#9670;&#160;</a></span>ck_sample_top_p_v8()</h2>
 

@@ -122,6 +122,13 @@
 </section>
 
 <h2>Validation Notes</h2>
+<p>For quantized Dense bundles, check both prefill and decode with the checkpoint
+configuration. Qwen3.8 binds its projections to the shared storage reduction
+catalog. Each selected provider must offer a compatible phase-specific reduction.
+A BF16 oracle declaration alone cannot certify the quantized path. Run
+<code>python -m pytest tests/test_v8_reduction_preflight.py -k quantized_hybrid</code>
+before regenerating the bundle. This checks circuit coverage only. Verify
+logits and server capabilities on the generated artifact separately.</p>
 
 <ul>
   <li>All seven published files parse as XML, use an SVG root and viewBox, and contain no script or external reference.</li>

@@ -9,7 +9,6 @@ var gemm__kernels_8c =
     [ "gemm_blocked_serial", "gemm__kernels_8c.html#af4f0e756d3ac00b45ce2c7a296b61ae3", null ],
     [ "gemm_fine_grained_parallel", "gemm__kernels_8c.html#abab2d2aaed47f4c682c019bd77fab1ed", null ],
     [ "gemm_naive_parallel", "gemm__kernels_8c.html#a1cd1848bd75a4fb5874fe0feaa8716e4", null ],
-    [ "gemm_naive_serial_double", "gemm__kernels_8c.html#a155ee359c94e8d25746f5a2828c6c448", null ],
     [ "gemm_naive_serial_float", "gemm__kernels_8c.html#a24330b2f3614491ceed30ccb6d1acb3d", null ],
     [ "gemm_nn_avx512", "gemm__kernels_8c.html#a91c10e18555ecb27791d5405c8dc3ae4", null ],
     [ "gemm_nn_avx512_probe", "gemm__kernels_8c.html#a2ede2afc7813b9fa4fc663f93fa2e54d", null ],

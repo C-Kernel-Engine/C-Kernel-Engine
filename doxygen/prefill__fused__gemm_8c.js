@@ -9,7 +9,6 @@ var prefill__fused__gemm_8c =
     [ "fused_mlp_swiglu_prefill_w1w2_quant", "prefill__fused__gemm_8c.html#ada60aced9f99494621f97100803ccde8", null ],
     [ "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size", "prefill__fused__gemm_8c.html#a3d6e23529a459885aef87c78fb8b4466", null ],
     [ "fused_mlp_swiglu_scratch_size", "prefill__fused__gemm_8c.html#af5f2587e0d0324d1b2b342d1526c33a6", null ],
-    [ "fused_rmsnorm_gemm_2d_tiled", "prefill__fused__gemm_8c.html#a37f81ee7436379c0f97ebd7f475b57c3", null ],
     [ "fused_rmsnorm_qkv_prefill", "prefill__fused__gemm_8c.html#a88d8c0c539707aaaa9e1275f3c6c0807", null ],
     [ "fused_rmsnorm_qkv_prefill_head_major", "prefill__fused__gemm_8c.html#a40eb980b78fea10775ca56b350f2230a", null ],
     [ "fused_rmsnorm_qkv_prefill_head_major_quant", "prefill__fused__gemm_8c.html#afd9005557cdc687d7911f97f0bd01fbf", null ],

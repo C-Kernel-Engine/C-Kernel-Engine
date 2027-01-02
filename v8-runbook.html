@@ -1711,6 +1711,128 @@ make v8-training-capability-ledger-check</pre>
     <p>For executed evidence, open the current run's <code>training_workflow.json</code> and identity-bound <code>ir_report.html</code>; the ledger does not turn a registered provider into a PASS.</p>
 </div>
 
+<div class="card" id="backprop-kernel-audit">
+<h3>Audit v8 backpropagation coverage</h3>
+<p>Run from the repository root with the usual CKE Python environment.</p>
+<pre><code class="language-sh">make backprop kernel audit
+make backprop-kernel-audit BACKPROP_ROLE=weight BACKPROP_DTYPE=bf16 BACKPROP_DETAILS=1
+make backprop-kernel-verify BACKPROP_ROLE=weight BACKPROP_DTYPE=Q5_1
+make backprop-kernel-verify
+make backprop-kernel-audit BACKPROP_REPORT=build/backprop/run.json
+</code></pre>
+<p>The first command and <code>make backprop-kernel-audit</code> read the live provider maps,
+gradient rules and reviewed comparison registry. They require no model downloads
+or native build. The default evidence input is <code>build/coverage/run.json</code> if present.
+Use <code>BACKPROP_REPORT</code> to select a raw nightly runner report. A missing default
+report leaves every backward map awaiting verification. A report from another
+commit earns no passes. Commit checks cannot detect uncommitted local changes.
+Use a clean checkout for release evidence.</p>
+<p>The verify target builds the native libraries and runs the registered Python
+suites and Make targets for the selected backward maps. It saves a fresh
+<code>run.json</code> and checks each required case through the existing oracle audit.
+It fails on runner errors, an empty backward selection or missing passing
+evidence for any selected backward map. The runner can execute extra cases
+in a shared suite. Only the requested maps enter the table. A scoped report
+will leave other maps pending in a subsequent full audit.</p>
+<p>Both targets write <code>audit.json</code> and <code>providers.csv</code> under <code>build/backprop</code>.
+Use <code>BACKPROP_DIR</code> to preserve separate runs. The CSV includes provider IDs,
+operations, paths, formats, rules, test contracts, evidence status, measurements
+and actions. Set <code>BACKPROP_DETAILS=1</code> to print the action list.</p>
+<h4>Target full gradient coverage for training first</h4>
+<p>Run <code>make backprop-training-check</code> to require a gradient binding for
+100% of eligible training-forward maps. Use the unfiltered command for a release
+assessment. The check fails on missing bindings or an empty selection, after
+writing the reports. The regular audit remains informational.</p>
+<p>Use <code>make backprop-training-check BACKPROP_FAMILY=bf16-tagged</code>
+to select the BF16 family, including providers that round BF16 values inside
+an FP32 interface. <code>BACKPROP_DTYPE=BF16</code> selects a declared storage format.</p>
+<p>Count each training-forward map once, including unsupported providers.
+Exclude explicitly non-differentiable operations such as integer index expansion
+and optimizer steps. A binding is a declared gradient rule or a checked rewrite.
+Use <code>make backprop-kernel-verify</code> separately to check numerical evidence.</p>
+<ol>
+<li>Start with <code>training-gaps.csv</code>. Bind or implement derivatives,
+test saved tensors and accumulation, and verify the generated caller.</li>
+<li>Review <code>inference-review.csv</code> for shared gradients. The
+<code>review_peers</code> column lists bound providers with the same operation
+name across all dtypes. Check storage, shape, masking, gradient ownership and
+rounding before sharing a rule. A suggested peer earns no coverage credit.
+A training gap may also appear here.</li>
+<li>Use <code>backward-performance.csv</code> to track every backward provider
+independently. Verify missing evidence first, benchmark passing providers
+without measurements, then profile the measured cases against matched baselines.
+Performance has no effect on the training binding percentage.</li>
+</ol>
+<p>The <code>roadmap</code> object in <code>audit.json</code> records the target,
+family totals, missing providers, review peers and performance queues.</p>
+<h4>Reading the tables</h4>
+<p>The family table uses the training ledger's exclusive classifications.
+The dtype table uses the map's declared weight, activation and output formats
+with typed ports as a fallback. A mixed provider appears once per distinct
+format. Only the unique total counts each map once across all formats.
+Use <code>BACKPROP_ROLE=weight</code>, <code>activation</code>, <code>output</code> or <code>any</code> to narrow the view.
+NONE indicates an unspecified role. Transport labels remain distinct.</p>
+<table class="table">
+<thead>
+<tr>
+  <th>Column</th>
+  <th>Meaning and follow-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>maps, infer</td>
+  <td>All providers and those explicitly declaring inference</td>
+</tr>
+<tr>
+  <td>bound</td>
+  <td>Inference with a direct or managed gradient rule or an explicit training rewrite</td>
+</tr>
+<tr>
+  <td>review</td>
+  <td>Inspect unpaired inference, including unsupported providers. Reuse a gradient, implement one, or document an exclusion.</td>
+</tr>
+<tr>
+  <td>excl</td>
+  <td>Explicitly non-differentiable inference</td>
+</tr>
+<tr>
+  <td>train, bwd</td>
+  <td>Declared training forward and backward provider maps</td>
+</tr>
+<tr>
+  <td>oracle</td>
+  <td>Backward maps with a reviewed comparison route. Register missing routes.</td>
+</tr>
+<tr>
+  <td>passed, verify</td>
+  <td>Backward maps with passing evidence on this commit and the remaining verification queue</td>
+</tr>
+<tr>
+  <td>bench</td>
+  <td>Backward maps declaring a benchmark in their test metadata</td>
+</tr>
+<tr>
+  <td>need_t, timed</td>
+  <td>Passing backward maps awaiting timings and those with a matching native timing</td>
+</tr>
+</tbody>
+</table>
+<p>A bound forward map can use several adjoints. Several forward variants can
+share one adjoint. Subtracting backward from inference would miscount the
+work. An explicit binding alone cannot establish whole-model training parity.
+A packed weight format may supply a frozen base for an input gradient.
+Check the rule and tests before assuming the weights receive updates.</p>
+<h4>Performance follow-up</h4>
+<p>For each verified map awaiting timing, record a finite positive native
+<code>c_time_us</code> with the reviewed case ID, symbol and passing numerical tolerance.
+The profile queue contains maps with this evidence. Compare matched shapes,
+thread counts, ISA, memory configuration and precision on the same machine.
+Retain the baseline, repetitions and planner geometry with the results.
+A single timing gives no speedup or distance to the roofline. Separate
+forward prefill, decode and backward measurements.</p>
+</div>
+
 <div class="card card-blue">
     <h3 id="python-training-authoring" style="margin-top: 0;">Author the certified workflow from Python or Jupyter</h3>
     <p>
@@ -5288,7 +5410,7 @@ make v8-visualizer-vision-artifacts</pre>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2027-01-02</p>
             </div>
         </div>
     </footer>

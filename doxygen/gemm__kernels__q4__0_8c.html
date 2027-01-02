@@ -199,12 +199,12 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00334">334</a> of file <a class="el" href="gemm__kernels__q4__0_8c_source.html">gemm_kernels_q4_0.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  335</span>{</div>
-<div class="line"><span class="lineno">  336</span>    <span class="keywordtype">float</span> result;</div>
-<div class="line"><span class="lineno">  337</span>    <a class="code hl_function" href="#afabf6422c50382a3bcc897b43c18f0ac">gemv_q4_0</a>(&amp;result, w_q4_0, x, 1, K);</div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">return</span> result;</div>
-<div class="line"><span class="lineno">  339</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00340">340</a> of file <a class="el" href="gemm__kernels__q4__0_8c_source.html">gemm_kernels_q4_0.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  341</span>{</div>
+<div class="line"><span class="lineno">  342</span>    <span class="keywordtype">float</span> result;</div>
+<div class="line"><span class="lineno">  343</span>    <a class="code hl_function" href="#afabf6422c50382a3bcc897b43c18f0ac">gemv_q4_0</a>(&amp;result, w_q4_0, x, 1, K);</div>
+<div class="line"><span class="lineno">  344</span>    <span class="keywordflow">return</span> result;</div>
+<div class="line"><span class="lineno">  345</span>}</div>
 <div class="ttc" id="agemm__kernels__q4__0_8c_html_afabf6422c50382a3bcc897b43c18f0ac"><div class="ttname"><a href="#afabf6422c50382a3bcc897b43c18f0ac">gemv_q4_0</a></div><div class="ttdeci">void gemv_q4_0(float *y, const void *W, const float *x, int M, int K)</div><div class="ttdoc">Auto-dispatch GEMV.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4__0_8c_source.html#l00125">gemm_kernels_q4_0.c:125</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00125">gemv_q4_0()</a>.</p>
@@ -406,15 +406,18 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p>Batched backward pass. </p>
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00320">320</a> of file <a class="el" href="gemm__kernels__q4__0_8c_source.html">gemm_kernels_q4_0.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  324</span>{</div>
-<div class="line"><span class="lineno">  325</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
-<div class="line"><span class="lineno">  326</span>        <a class="code hl_function" href="#a423cd6b7c6ef81dab2446e07fad37d15">gemv_q4_0_backward</a>(&amp;dX[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K], W, &amp;dY[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M], M, K);</div>
-<div class="line"><span class="lineno">  327</span>    }</div>
-<div class="line"><span class="lineno">  328</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00323">323</a> of file <a class="el" href="gemm__kernels__q4__0_8c_source.html">gemm_kernels_q4_0.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  327</span>{</div>
+<div class="line"><span class="lineno">  328</span>    <span class="keywordflow">if</span> (!dX || !W || !dY || M &lt;= 0 || N &lt;= 0 || K &lt;= 0 || K % <a class="code hl_define" href="ckernel__quant_8h.html#a997a3f77c076f00da9fd4f6eb3d2b9da">QK4_0</a> != 0) {</div>
+<div class="line"><span class="lineno">  329</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  330</span>    }</div>
+<div class="line"><span class="lineno">  331</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno">  332</span>        <a class="code hl_function" href="#a423cd6b7c6ef81dab2446e07fad37d15">gemv_q4_0_backward</a>(&amp;dX[(<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K], W, &amp;dY[(<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M], M, K);</div>
+<div class="line"><span class="lineno">  333</span>    }</div>
+<div class="line"><span class="lineno">  334</span>}</div>
 <div class="ttc" id="agemm__kernels__q4__0_8c_html_a423cd6b7c6ef81dab2446e07fad37d15"><div class="ttname"><a href="#a423cd6b7c6ef81dab2446e07fad37d15">gemv_q4_0_backward</a></div><div class="ttdeci">void gemv_q4_0_backward(float *dX, const void *W, const float *dY, int M, int K)</div><div class="ttdoc">Auto-dispatch backward.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4__0_8c_source.html#l00305">gemm_kernels_q4_0.c:305</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00305">gemv_q4_0_backward()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00305">gemv_q4_0_backward()</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00036">QK4_0</a>.</p>
 
 </div>
 </div>
@@ -466,7 +469,7 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00049">gemv_q4_0_ref()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00334">dot_q4_0()</a>, and <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00144">gemm_q4_0()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00340">dot_q4_0()</a>, and <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00144">gemm_q4_0()</a>.</p>
 
 </div>
 </div>
@@ -508,17 +511,20 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00305">305</a> of file <a class="el" href="gemm__kernels__q4__0_8c_source.html">gemm_kernels_q4_0.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  309</span>{</div>
-<div class="line"><span class="lineno">  310</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
-<div class="line"><span class="lineno">  311</span>    gemv_q4_0_backward_avx512(dX, W, dY, M, K);</div>
-<div class="line"><span class="lineno">  312</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  313</span>    <a class="code hl_function" href="#abc16d5df1deb3af2ed0a321cf3b8cb93">gemv_q4_0_backward_ref</a>(dX, W, dY, M, K);</div>
-<div class="line"><span class="lineno">  314</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  315</span>}</div>
+<div class="line"><span class="lineno">  310</span>    <span class="keywordflow">if</span> (!dX || !W || !dY || M &lt;= 0 || K &lt;= 0 || K % <a class="code hl_define" href="ckernel__quant_8h.html#a997a3f77c076f00da9fd4f6eb3d2b9da">QK4_0</a> != 0) {</div>
+<div class="line"><span class="lineno">  311</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  312</span>    }</div>
+<div class="line"><span class="lineno">  313</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
+<div class="line"><span class="lineno">  314</span>    gemv_q4_0_backward_avx512(dX, W, dY, M, K);</div>
+<div class="line"><span class="lineno">  315</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">  316</span>    <a class="code hl_function" href="#abc16d5df1deb3af2ed0a321cf3b8cb93">gemv_q4_0_backward_ref</a>(dX, W, dY, M, K);</div>
+<div class="line"><span class="lineno">  317</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  318</span>}</div>
 <div class="ttc" id="agemm__kernels__q4__0_8c_html_abc16d5df1deb3af2ed0a321cf3b8cb93"><div class="ttname"><a href="#abc16d5df1deb3af2ed0a321cf3b8cb93">gemv_q4_0_backward_ref</a></div><div class="ttdeci">void gemv_q4_0_backward_ref(float *dX, const void *W, const float *dY, int M, int K)</div><div class="ttdoc">Backward pass: compute input gradient.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4__0_8c_source.html#l00223">gemm_kernels_q4_0.c:223</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00223">gemv_q4_0_backward_ref()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00223">gemv_q4_0_backward_ref()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00036">QK4_0</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00320">gemm_q4_0_backward()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q4__0_8c_source.html#l00323">gemm_q4_0_backward()</a>.</p>
 
 </div>
 </div>
@@ -581,7 +587,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  236</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> dy = dY[row];</div>
 <div class="line"><span class="lineno">  237</span> </div>
 <div class="line"><span class="lineno">  238</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; b++) {</div>
-<div class="line"><span class="lineno">  239</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q4__0.html">block_q4_0</a> *block = &amp;blocks[row * blocks_per_row + b];</div>
+<div class="line"><span class="lineno">  239</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q4__0.html">block_q4_0</a> *block = &amp;blocks[(size_t)row * blocks_per_row + b];</div>
 <div class="line"><span class="lineno">  240</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(block-&gt;<a class="code hl_variable" href="structblock__q4__0.html#a10fb3b42900b17eb3524821658b871b9">d</a>);</div>
 <div class="line"><span class="lineno">  241</span>            <span class="keywordtype">float</span> *dxp = &amp;dX[b * <a class="code hl_define" href="ckernel__quant_8h.html#a997a3f77c076f00da9fd4f6eb3d2b9da">QK4_0</a>];</div>
 <div class="line"><span class="lineno">  242</span> </div>

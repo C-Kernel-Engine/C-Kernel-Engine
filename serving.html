@@ -1043,8 +1043,140 @@ kernel library and runtime; serving is a layer on top of the generated model, no
 of the project. This page documents how HTTP serving actually executes today, what the merged
 two-slot batch decode does and does not do, and what true continuous batching still requires.</p>
 
+<section id="compiled-speech-worker">
+<h2>Compile a native speech worker</h2>
+<p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>
+<h4 id="native-mp3">MP3 speech in a generated ASR worker</h4>
+<pre><code>make worker-v8 INPUT_ADAPTER=mp3_pcm16 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-mp3
+/tmp/asr-mp3/worker --capabilities
+/tmp/asr-mp3/worker --audio recording.mp3
+/tmp/asr-mp3/worker --repl
+/tmp/asr-mp3/worker --server --port 8100</code></pre>
+<p>For HTTP, send the complete file as <code>audio/mpeg</code> to the advertised transcription route. Use <code>http.full_file</code> for longer recordings. CLI and REPL use the short limits. Upload bytes and decoded duration are bounded separately. Each request owns the bit reservoir, transform overlap and synthesis delay line. A request never continues a previous file. WAV support includes PCM16 and G.711.</p>
+<p>Supported inputs include MPEG-1 and MPEG-2 Layer III at 16, 22.05, 24, 32, 44.1 and 48 kHz, variable or constant bitrate, mono, independent stereo and mid/side. Input must start at a frame boundary after optional ID3v2 metadata. The decoder handles Xing/Info counts and LAME/Lavc gapless metadata. Without padding metadata it retains coded samples. MPEG-2.5, free-format, CRC-protected frames, intensity stereo, emphasis, raw network fragments and changing channel count or rate are unsupported. A missing frame at an exact boundary cannot always be detected on streams without a frame count.</p>
+<p>The compiler resolves the projection and overlap contracts in <code>contracts/mp3_pcm16.json</code> in production mode. The generated release records the provider symbols, numerical contract IDs and map digests under <code>http.frontend.compressed.kernels</code>. The same projection kernel applies a windowed IMDCT basis and the synthesis cosine basis. The frontend averages stereo channels and uses the encoder's resampling kernel before producing PCM16. No codec library or subprocess is required.</p>
+<p>Run <code>python -m unittest tests.test_v8_audio_filterbank</code> with FFmpeg on the test machine for speech comparisons. The reference uses an explicit arithmetic mean. Limits are 2e-6 peak absolute error and 1e-7 RMS on normalized samples before resampling, both below a PCM16 step. These comparisons cover the repository speech fixture. They do not establish conformance for every encoder. Set <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_ASR_MP3</code> to test a relocated worker with a short speech file via <code>make test-native-responses-v8</code>.</p>
+<p>Table provenance follows ISO/IEC 11172-3 Annex B. To reproduce the compiled constants, pass the pinned <a href="https://github.com/joncampbell123/iso-dist10/tree/ea3c5ee5fada34e7a53ed1e3fdd447fe11267dca/dist10/lsf/encoder/tables">ISO reference data directory</a> to <code>version/v8/scripts/gen_mp3_tables_v8.py</code> and compare stdout with <code>version/v8/src/ck_mp3_tables.inc</code>. The generator checks both input digests.</p>
+<h4 id="speech-retirement">Certifying speech workers without a Python runtime</h4>
+<p>For a generated Whisper pair or bounded Kokoro package, run <code>./worker --verify</code> and <code>./worker --server --port 8110</code> from the release. Assign a different port to each worker. Clients should read the routes and limits from <code>./worker --capabilities</code>. Send each request ID, service instance ID and content type at most once. Duplicate headers return HTTP 400 before admission.</p>
+<p>Python still builds and tests the package. The compiler uses <code>readelf</code> to reject linked libpython dependencies and checks for scripts, Python assets and symbolic links before probing the staged release. For release certification, run on Linux with binutils, strace, the native build dependencies and permission to trace child processes. Use short, nonprivate speech samples with intelligible speech. The G.711 sample must be a WAV file.</p>
+<pre><code>CK_TZF3_ARCHIVE=/path/to/model.tzf \
+CK_WORKER_ASR_PAIR=/path/to/whisper-pair \
+CK_WORKER_TTS_PACKAGE=/path/to/kokoro-package \
+CK_WORKER_ASR_G711=/path/to/speech-g711.wav \
+CK_WORKER_ASR_MP3=/path/to/speech.mp3 \
+make certify-native-speech-v8</code></pre>
+<p>The gate builds and relocates seven releases, including the <a href="tinyasr-replay.html#generated-worker">TinyASR window worker</a> with three frontend configurations. It checks HTTP, CLI and REPL with an empty executable search path. It follows workers and their children, checks executed files against the release directory and rejects observed Python file access. Temporary traces may include arguments and paths and are deleted after testing. The gate fails on missing fixtures, skipped cases or incomplete traces. This is evidence for the exercised paths on trusted packages, not a sandbox or a guarantee for arbitrary shared objects.</p>
+<p>Certification compares the observed worker manifests with the speech circuits and input adapters in <code>version/v8/contracts/worker_profiles.json</code>. A new profile accepting audio or declaring an output sample rate needs a provisioned replay for the default binding and each declared input adapter. A standalone CLI replay alone cannot satisfy this gate.</p>
+<p>When adding a streaming recognizer, share decoding, mixing and resampling across CLI, REPL and HTTP. Compare the normalized samples first, then check model-specific features, token IDs and timestamps across arbitrary chunk boundaries and isolated sessions. Keep VAD and language identification as optional circuits with their own state. Selecting one language at startup does not establish safe language switching during a stream.</p>
+<p>Nightly runs the traced synthetic worker and negative controls even without model weights. That run alone cannot certify a release. The legacy Python launchers warn on startup and remain available for compatibility, including catalog workflows. Retire each deployment only after checking its providers, client requests, streaming and limits against the generated worker. The single-package gate does not certify a multi-model catalog.</p>
+
+<h4 id="native-g711">Compressed speech in generated ASR workers</h4>
+<p>Add <code>INPUT_ADAPTER=g711_pcm16</code> to the build below for A-law and μ-law WAV. The compiler checks the worker profile against the circuit’s audio frontend and records <code>http.wave_encodings</code> and <code>http.frontend</code> in <code>worker --capabilities</code>. The default remains PCM16. No additional library is required.</p>
+<p>Use <code>worker --audio call.wav</code>, enter its path in <code>worker --repl</code>, or POST the file as <code>audio/wav</code>. Short request byte and duration limits apply to local compressed input. Use the full-file endpoint for longer recordings. The adapter mixes one or two channels, resamples the entire recording from 8–48 kHz to the declared rate as needed and passes PCM16 to the existing encoder. This option accepts RIFF/WAVE files. The G.711 option excludes raw telephone packets and MP3.</p>
+<pre><code>make worker-v8 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-release IR=1
+cd /tmp/asr-release
+sha256sum -c SHA256SUMS
+./worker --capabilities
+./worker --verify
+./worker --audio /path/to/clip.wav
+./worker --repl
+./worker --server --port 8080</code></pre>
+<p>Whisper pairs contain <code>encoder/</code> and <code>decoder/</code>. Send a WAV body with <code>Content-Type: audio/wav</code> to <code>POST /v1/audio/transcriptions</code>. For the bounded Kokoro 64 package, pass the directory containing <code>frontend/</code> and <code>bundle/</code>. Try <code>./worker --prompt "Hello there." --output sample.wav</code> or <code>./worker --output-dir /tmp/speech</code> with an existing output directory. Send JSON <code>{"input":"Hello there."}</code> to <code>POST /v1/audio/speech</code>.</p>
+<p>Copy the complete release to a compatible Linux host. The worker locates assets relative to its executable and runs without Python. The host supplies the system loader, libc, libcrypto, OpenMP and system dependencies of the bundled HTTP libraries. Confirm the CPU supports the original package and build flags. The architecture string alone cannot certify ISA compatibility. Keep releases read-only and trusted. Checksums detect drift, including before model loading. They provide no publisher authentication. Shared libraries can load before main. Keep inspection files private.</p>
+<p>Desktop orchestrators can read <code>manifest.json</code> offline or call <code>--capabilities</code> for the compiled route, command patterns, file identities and optional report paths. A star accepts one value. Use <code>IR=1</code> with the original generated IR evidence to include the existing visualizer. The circuit file identifies the selected component, and the reports describe individual generated graphs. Loopback service only. This stage does not certify model accuracy, distributed serving or multi-user isolation.</p>
+<h3 id="worker-compilation">How a circuit becomes a service</h3>
+<p>A generated speech worker serves one package. An external orchestrator such as LinuxUtilities can choose the machine, launch the release and send requests to the published route. CKE owns the contract for a single worker. The compiler runs on the build host and the compiled service runs independently.</p>
+<pre><code>Generated package metadata ──► worker_profiles.json ──► named asset slots
+                                                         │
+Circuit contract.serving ────► registered adapter ────────┤
+                                                         ▼
+                                               compile_worker_v8.py
+                                                  │             │
+                                          C binding.h       manifest.json
+                                                  │             │
+                                      native worker + HTTP    discovery
+                                                  │
+                                       generated model runtime</code></pre>
+<p>In <code>version/v8/circuits/whisper_audio_frontend.json</code>, the component declares the following service.</p>
+<pre><code>"serving": {
+  "family": "whisper",
+  "schema": "cke.whisper.capabilities.v1",
+  "hint_bytes": 1024,
+  "hint_tokens": 64,
+  "file_tokens": 224,
+  "file_windows": 16,
+  "provider": "audio_pair",
+  "post": "/v1/audio/transcriptions",
+  "media": "audio/wav",
+  "sample_rate": 16000,
+  "max_frames": 448000,
+  "max_bytes": 1048576,
+  "alias": "/audio/transcriptions",
+  "full_file": "/audio/transcriptions/file",
+  "file_bytes": 4194304,
+  "file_frames": 1440000,
+  "window_frames": 480000,
+  "timestamp_frames": 320
+}</code></pre>
+<h3 id="speech-worker-client">Connecting a desktop client to a generated speech worker</h3>
+<p>Verify the relocated release with <code>sha256sum -c SHA256SUMS</code> and <code>./worker --verify</code>. Compare <code>./worker --capabilities</code> with the manifest. After startup read <code>GET /health</code>, check <code>ready</code> and compare <code>manifest_sha256</code> with the trusted manifest digest. Use the returned <code>http</code> paths. The digest identifies a build and <code>service_instance_id</code> identifies a running process. A restart requires rediscovery even if the build stays the same. Each speech worker advertises one active slot and zero queued requests. The orchestrator owns admission and retries.</p>
+<p>For ASR also read <code>GET /audio/discovery</code>. Send a unique <code>X-CKE-Request-ID</code> and the expected <code>X-CKE-Service-Instance-ID</code>. A stale instance returns 409. Verify the echoed request ID and response instance before accepting <code>text</code>. Require <code>complete</code> and <code>stop=eos</code>. A token limit can produce partial text.</p>
+<ul>
+<li>Short dictation uses <code>http.post</code> or <code>http.alias</code> with mono PCM16 WAV at 16 kHz, up to 28 seconds and 1 MiB. Vocabulary hints are optional. Oversized bodies return 413.</li>
+<li>For longer recordings explicitly select <code>http.full_file</code> when <code>capabilities.timestamp_seek</code> is true. Send one WAV up to 90 seconds and 4 MiB without a vocabulary hint. The short endpoint keeps <code>long_audio=false</code>. Above 30 seconds the generated decoder policy uses timestamp tokens to advance encoder windows. A guard limits processing to 16 windows. The service returns a transcript without word alignment. Independently decoding client-side segments can change the transcript.</li>
+<li>Speech synthesis uses <code>http.post</code> for WAV or <code>http.stream</code> for a JSON lines reader. The body limit is 65,536 bytes. The stream accepts up to 8,192 text bytes split at sentence or whitespace boundaries with at most 1,024 bytes per synthesis call. Phoneme limits also apply. Check the started, chunk and complete events, contiguous Unicode character and sample spans, hashes and final bundle identity. A cancelled or failed stream is incomplete. POST to <code>{stream}/{id}/cancel</code> with the same principal. Keep unkeyed workers on trusted single-user loopback.</li>
+</ul>
+<p>The compiler validates the synthesis identity and stages an identity-only <code>runtime/bundle/bundle_manifest.json</code> under the release checksums. Rebuild older releases to obtain these contracts. Test a clean copy away from the build tree with the actual client before switching desktop shortcuts.</p>
+<table class="sv-table">
+<thead><tr><th>Owner</th><th>Decision</th><th>Where to inspect</th></tr></thead>
+<tbody>
+<tr><td>Circuit</td><td>Requested provider, POST path, alias, media and input limits</td><td><code>contract.serving</code></td></tr>
+<tr><td>Package profile</td><td>Match exactly one package, check dimensions or declared identities and bind named files</td><td><code>version/v8/contracts/worker_profiles.json</code></td></tr>
+<tr><td>Compiler</td><td>Check the provider ABI and its limits, emit a direct function reference, route, asset slots, accepted commands and digests</td><td><code>version/v8/scripts/compile_worker_v8.py</code> and release <code>inspection/binding.h</code></td></tr>
+<tr><td>Native adapter</td><td>Open the decoder session and encoder or call the native lexicon and waveform pipeline</td><td><code>ck_worker_audio_pair</code> and <code>ck_worker_lexicon</code></td></tr>
+<tr><td>Shared C host</td><td>Verify runtime assets, enforce the compiled route and limits, manage connections and reuse protocol handlers</td><td><code>ck_worker_v8.c</code> and <code>ck_http_v8.c</code></td></tr>
+</tbody></table>
+<p>The generated binding is compiled into the executable. Changing the manifest cannot redirect execution. Recompile to change a route or limit. The worker omits the generic CLI main and retains reusable C functions from the CLI source. A matching CLI or HTTP result establishes transport agreement. Numerical certification still requires model-specific oracle evidence.</p>
+<h3 id="server-architecture-gate">Checking the server boundary</h3>
+<p>Run the architecture check before building a new worker. The second target also injects invalid declarations, model dispatch and a branch hidden in an included helper. Neither target requires weights.</p>
+<pre><code>make check-server-architecture-v8
+make test-server-architecture-v8</code></pre>
+<p>Declare a generated endpoint under <code>contract.serving</code> and register its package in <code>version/v8/contracts/worker_profiles.json</code>. The compiler checks the family, capability schema and limits against the adapter ABI. The live worker publishes the compiled identity and advertises vocabulary hints only when the loaded decoder supports them. Keep model decisions out of shared HTTP handlers. Physical buffer capacities, transport framing and runtime capability probes remain native safety checks.</p>
+<p>For a change to the default unbound CLI host, regenerate and commit <code>version/v8/src/ck_service_defaults_v8.h</code> with <code>make generate-service-defaults-v8</code>. The gate requires a byte-for-byte match. The default host omits file and streaming routes that require additional verified bindings.</p>
+<p>Top-level <code>serving</code> selects a text template profile. Its default variant and protocol are checked by the existing resolver. That declaration alone does not produce a standalone worker. The source check covers shared HTTP and worker files, local quoted includes and the speech adapters. It detects common patterns and needs review for indirect dispatch. The live fixture changes identity, schema, path and bounds. Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> to exercise actual relocated releases.</p>
+<h3>Adding another model</h3>
+<ol>
+<li>Choose an existing adapter and declare the service in the component circuit. Add package matching and asset bindings only where needed. Keep family names and filenames out of the HTTP request loop.</li>
+<li>For a genuinely new execution interface, register one typed C adapter with supported slots, commands and limits. Keep the mathematical graph in the generated runtime. Add negative tests for mismatched contracts and missing assets.</li>
+<li>Run the live route test and provision the real package. Compare CLI, REPL and HTTP after relocation. Check the generated binding, manifest and IR before advertising capabilities.</li>
+</ol>
+<p>The compiled path currently covers the Whisper audio pair and bounded Kokoro lexicon package. The unbound host retains compatibility defaults. Text, OCR, scheduling, fleet orchestration and multi-user authorization have separate migration and acceptance requirements.</p>
+<p>Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> pointing to those input directories for live relocation and CLI, REPL and HTTP comparisons. Without those assets the native binding and rejection tests still run.</p>
+</section>
+
 <section id="native-server-v2">
 <h2>Server v2 and the native REPL</h2>
+<p><a href="#worker-planes">View the CKE deployment diagram</a> · <a href="#worker-capacity">Check worker capacity</a></p>
+<h3 id="native-cli-chat">Prompt and stop contracts in the native CLI</h3>
+<p>The command line and REPL use the loaded model’s generated formatter. A descriptor-bearing model without a formatter requires an explicit <code>--no-chat-template</code> for raw text. Changing its filename cannot switch its prompt format. The generated stop predicate takes precedence over legacy vocabulary probes. Use <code>--eos</code> to override the stop IDs or <code>--ignore-eos</code> to disable stopping.</p>
+<p>Every native v8 model library must export <code>ck_model_get_abi_version</code>, <code>ck_model_get_capabilities</code> and <code>ck_model_get_runtime_descriptor</code>. The loader verifies these before calling model initialization. <code>--require-generated-abi</code> remains accepted for scripts. Raw mode still requires a valid ABI. An encoder or other non-chat model does not need to advertise chat.</p>
+<p>If an older shared object fails this check, keep the source checkpoint and regenerate the bundle with the current compiler and the original conversion settings in a new directory. Verify it before switching consumers. Moving the library or adding a vocabulary file cannot supply the missing contract.</p>
+<h3 id="native-text-repl">Moving interactive text sessions to C</h3>
+<pre><code>make ck-cli-v8
+build/ck-cli-v8 --bundle MODEL_DIR --memory --multiline-input
+# To compile first and hand off to the same native REPL
+python version/v8/scripts/ck_run_v8.py run MODEL_SOURCE --native-repl --memory</code></pre>
+<p>Enter a single line per turn by default. In multiline mode submit with <code>/send</code> or <code>/</code> on a line of its own. Use <code>/stats</code> or <code>/timing</code>, <code>/temp</code>, <code>/top-p</code>, <code>/verbose</code> and <code>/help</code>. Exit with <code>/exit</code>, <code>/quit</code>, <code>exit</code> or <code>quit</code>.</p>
+<p>Memory is opt-in. The REPL retains complete user and assistant pairs in process, then replays them through the generated multi-turn formatter. This repeats prefill. An unsupported formatter, interrupted generation or excess context cannot silently drop earlier turns. Use <code>/reset</code> to clear conversation and KV state. The system instruction survives reset. <code>/system TEXT</code> replaces it for the next replay and <code>/clear</code> removes the override. Readline command history, when compiled in, is separate.</p>
+<p>Interactive text mode in <code>scripts/ck_chat.py</code> and <code>scripts/ck_chat_validated.py</code> is decommissioned. Both exit with status 2 before loading a model and print migration instructions on stderr. The v8 text runner now starts C by default. The explicit <code>--native-repl</code> flag still works. Build <code>make ck-cli-v8</code> first. Python single-prompt execution stays available via <code>--prompt</code>. The experimental Sigma and Zaya resident console is separate. The native handoff uses temperature and top-p sampling and rejects incompatible options. Use one-shot Python for diagnostics, speculative modes and additional sampler controls. The old interactive validation command is unavailable. The C REPL runs after compilation without Python.</p>
+<h3 id="native-host-gate">One shared inference host</h3>
+<p>The CLI, REPL, HTTP worker and session library share the opaque <code>CKSessionV8</code> interface in <code>include/ck_session_v8.h</code>. Checkpoints, cancellation tickets and two-slot batch execution live in <code>version/v8/src/ck_session_state_v8.c</code>. This module links independently of the CLI and HTTP transport. Only native session implementation files should include <code>ck_session_internal_v8.h</code>. The model supplies state operations through generated callbacks. The host owns locking and buffer lifetimes. The HTTP scheduler owns request queues.</p>
+<p>Use the repository build targets when embedding the session library. Custom builds that previously linked only <code>ck_cli_v8.c</code> for the session API must also compile <code>ck_session_state_v8.c</code>. The public ABI is unchanged. Two-slot execution and additional resident slots still require separate sessions.</p>
+<p>Put model behavior in circuit declarations and generated code. The CLI, REPL and HTTP transport consume the runtime ABI. New operations belong in registered providers. Reuse the existing HTTP entry point. A model package needs no private listener.</p>
+<pre><code>python -m version.v8.scripts.audit_native_host_v8
+make test-cli-chat-v8</code></pre>
+<p>The source audit checks common native listener APIs across the repository, including new files. Existing listener owners have a fixed call budget. Shared host files and their local quoted includes are checked for model-name dispatch and hardcoded stop IDs. The native session and HTTP regression targets also exercise missing and partial descriptors. Review indirect calls, dynamic symbol loading and new transport APIs separately. Source checks cannot establish arbitrary C behavior.</p>
 <p><strong>Proposed deployment contract.</strong> Build a model once with the v8 compiler. Copy a verified bundle to a compatible CPU host. Run a terminal, an HTTP service or an embedded application without installing Python on that host. Python remains useful for compilation, reference tests, training and inspection. Each release should say which interfaces were tested for each bundle.</p>
 
 <h3>What ships today</h3>
@@ -1054,6 +1186,23 @@ two-slot batch decode does and does not do, and what true continuous batching st
   --weights "$BUNDLE/weights.bump" --manifest "$BUNDLE/weights_manifest.map" \
   --temperature 0 --max-tokens 64</code></pre>
 <p>The native executable and <code>libck_session_v8.so</code> compile the same CLI and sampler sources. The library excludes <code>main</code>. The Python HTTP host opens that session through <code>server/session_v8.py</code>. The older <code>make ck-server</code> builds a demonstration using fixed response tokens. It cannot establish model serving support. The v8 launcher can still invoke Python chat. A native terminal replay proves only the tested text bundle and prompt mode.</p>
+
+<h3 id="compiled-tools">Compiled tool adapters</h3>
+<p>The builder resolves a pinned chat contract, selects a codec from
+<code>serving_codecs.json</code> and emits <code>ck_model_serving_v1</code> into
+<code>libmodel.so</code>. The adapter renders tool definitions, parses completed
+calls and declares stop boundaries. The C host owns HTTP, authentication,
+request budgets, tool selection, streaming and cancellation. Clients execute
+the selected tools. Python and Jinja are build and verification tools.</p>
+<p>Build tool-enabled models with json-c development headers. The native HTTP
+host supplies an immutable JSON function table to the generated codec. Model
+libraries load independently of json-c. Deploy json-c and libmicrohttpd with the host.
+Regenerate older tool bundles and set <code>CK_NATIVE_REQUIRE_TOOLS=1</code>
+to fail startup if the serving ABI or declared protocol does not match.
+Test the host with <code>make ck-host-v8 &amp;&amp; python -m unittest
+server.tests.test_generated_serving server.tests.test_native_responses</code>.
+The deterministic fixtures check the wire protocol. Validate actual tool
+selection separately with the target checkpoint and client.</p>
 
 <h3>Native HTTP preview</h3>
 <p>On Linux, install the usual compiler dependencies and the development packages for libmicrohttpd and json-c. Use a trusted local GGUF and a fresh destination. The compiler writes generated C, a shared model library, weights, tokenizer, IR report and the host executable. The deployed directory needs a compatible CPU and shared libraries. Verify the checksums against a trusted copy before loading it.</p>
@@ -1072,13 +1221,18 @@ sha256sum -c SHA256SUMS
 <pre><code>CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741824 build/ck-host-v8 --server BUNDLE --port 8080
 CK_NATIVE_BATCH2=1 CK_NATIVE_STATE_BYTES=1073741824 build/ck-host-v8 --server BUNDLE --port 8080
 CK_NATIVE_BATCH2=phase CK_NATIVE_STATE_BYTES=1073741824 build/ck-host-v8 --server BUNDLE --port 8080</code></pre>
-<p>Resident mode accepts one to three slots. Two or three require generated sequence switching and an explicit byte budget. Chat Completions and Responses compare the exact rendered token IDs, including evaluated assistant tokens. The longest reusable prefix for the same owner wins. Serial resident mode can rewind changed tool histories when the generated model exports <code>ck_model_rewind_kv_prefix</code> for full causal FP32 KV. Repeated or shortened prompts evaluate at least the last token to refresh logits. Responses report discarded rows as <code>performance.prefix_cache.rewound_tokens</code>. Older bundles, recurrent state and batch replay require a strict extension of the committed history. A miss replaces the least recently used state. Inspect <code>performance.prefix_cache</code> or Chat <code>usage.prompt_tokens_details.cached_tokens</code>. A stored text history can outlive its numerical state. A user label provides no authentication.</p>
+<p>Resident mode accepts one to three slots. Two or three require generated sequence switching and an explicit byte budget. Chat Completions and Responses compare the exact rendered token IDs, including evaluated assistant tokens. The longest reusable prefix for the same owner wins. Serial resident mode and two-slot replay can rewind changed tool histories when the generated model exports <code>ck_model_rewind_kv_prefix</code> for full causal FP32 KV. Repeated or shortened prompts evaluate at least the last token to refresh logits. Responses report discarded rows as <code>performance.prefix_cache.rewound_tokens</code>. Recurrent and windowed states require a strict extension of a complete resident or restored history. A miss replaces the least recently used state. Inspect <code>performance.prefix_cache</code> or Chat <code>usage.prompt_tokens_details.cached_tokens</code>. A stored text history can outlive its numerical state. A user label provides no authentication.</p>
+<p>For a generated checkpoint-capable worker, set <code>CK_NATIVE_RESIDENT_SLOTS=1</code> and budget one complete extra snapshot with <code>CK_NATIVE_ROLLBACK_BYTES</code>. This serial option retains the first successful evaluated boundary for an owner. A divergent suffix can resume from that exact branch point after the generated runtime verifies the checkpoint and position. An owner change replaces the saved branch on success. Check <code>performance.prefix_cache.checkpoint_restored</code> and <code>checkpoint_bytes</code>. The snapshot stays in memory and includes all planned sequence regions. Allow separate space for token histories. A failed restore replays the input.</p>
 <p>Batch mode requires a generated two-row decoder and explicit byte budget. Two request streams can advance together. A third receives HTTP 429 while both are occupied. Mode <code>1</code> runs synchronous whole-prompt prefill. Mode <code>phase</code> requires the generated standalone phase append and mixed prefill entries. It can pair a prompt token with a decode token. Inspect <code>/v1/cke/batch-observation</code> and append <code>/RESPONSE_ID</code> for peer counts on active requests or the last 32 completions. Mixed steps are included in shared steps.</p>
-<p>Certify each artifact and schedule separately. Prefill shape and decode replay can affect floating-point reductions. Short suffixes can cost more than cold prefill. The default is greedy text generation. Keep Python serving available for unsupported features, including structured tools and richer multimodal requests.</p>
+<p>Certify each artifact and schedule separately. Prefill shape and decode replay can affect floating-point reductions. Short suffixes can cost more than cold prefill. The default is greedy text generation. Keep Python serving available for unsupported features, including unsupported tool grammars and richer multimodal requests.</p>
 <h3 id="native-tool-protocol">Native tool calls (experimental)</h3>
 <p>For a supplemental stepwise test run <code>python -m server.opencode_acceptance --port 8080 --model local --context 8192 --stepwise</code>. The default task remains the release test. Inspect the edit, test tool, independent retest and final status separately. A failed status still exits nonzero even when the independent retest passes.</p>
+<p>For local Linux text workers with libcrypto, run <code>python -m server.native.identity BUNDLE build/ck-host-v8</code> on the builder. Pass the independent pins to the client gate as <code>NATIVE_AGENT_IDENTITY</code> and <code>NATIVE_SESSION_SHA256</code>. Start the worker with <code>CK_NATIVE_MEASURE_IDENTITY=1</code> and the bundle libraries on its loader path. This reads the weights once for hashing and validates mapped libraries. The native session digest covers the executable. The local <code>/v1/cke/loaded-identity</code> snapshot is hidden in bearer mode. Use immutable trusted assets.</p>
 <p>Regenerate the IR and library with the matching publisher chat template. The Qwen3 circuit selects <code>chatml_json_v1</code> for the declared template digest. Set <code>CK_NATIVE_REQUIRE_TOOLS=1</code> to check both the protocol and turn formatter before serving. Incompatible workers return 501 for tool requests. Use a context large enough for instructions and schemas. A captured Qwen Code request needed over 6,300 prompt tokens.</p>
-<p>Chat accepts nested function definitions. Responses accepts flat definitions. Use automatic tool choice. The host requests one call per turn even if parallel calls are permitted. For tool requests it buffers generation through EOS before emitting a complete argument delta. Incomplete calls, undeclared functions and mixed prose remain text. The client must validate arguments, authorize and execute the tool, then return its matching call ID. Strict schemas remain unsupported. Responses accepts a single call. Chat can also emit a complete group of up to eight calls unless <code>parallel_tool_calls</code> is false. The client controls scheduling and must serialize dependent actions. A missing, duplicated or unmatched tool result fails the request. Results are restored in call order. The server checks required fields and closed object keys but does not implement full JSON Schema.</p>
+<p>Chat accepts nested function definitions. Responses accepts flat definitions. Use automatic tool choice. The host follows the publisher tool instructions. The parser enforces the request’s parallel-call limit. For tool requests it buffers generation through EOS before emitting a complete argument delta. Incomplete calls, undeclared functions and mixed prose remain text. The client must validate arguments, authorize and execute the tool, then return its matching call ID. Strict schemas remain unsupported. Responses accepts a single call. Chat can also emit a complete group of up to eight calls unless <code>parallel_tool_calls</code> is false. The client controls scheduling and must serialize dependent actions. A missing, duplicated or unmatched tool result fails the request. Results are restored in call order. The server checks required fields and closed object keys but does not implement full JSON Schema.</p>
+<p>Additional pinned native protocols include Qwen3.8 XML with suppressed thinking, Nemotron TOOLCALL arrays and Muse ATEM recipient channels. These adapters support client-executed functions with automatic choice. Responses handles one pending call. Muse Responses accepts nondeferred function namespaces. Nemotron tool prompts track an open reasoning span and withhold its contents through the closing marker, including on length stops. A pinned secondary Qwen Code tool template can opt into one raw-v2 or legacy XML invocation per response. The builder checks both the circuit and operator selection. Raw v2 preserves edit whitespace and literal entities. Legacy XML decodes the five predefined entities. The pinned Gemma 4 text adapter supports suppressed thinking and one scalar-argument call per turn. Generation stops at the declared tool-response marker so the client can supply the result. Deferred tools, nested Gemma declarations and full reasoning histories remain outside this scope. Keep Python serving available for those paths.</p>
+<p>On the builder run <code>python -m server.native.protocol_codegen</code> to refresh fixed instruction spans after a reviewed template change. The native HTTP suite checks generation drift, rendered bytes, parser output, streaming and continuation. To include live token comparison for one circuit, use <code>make bringup-checklist MODEL=qwen38 ACTION=verify BRINGUP_ARGS="--native-tool-bundle $BUNDLE --native-tool-port 8080"</code>. This requires a separate disposable worker in the probe mode below. Test the actual client task separately.</p>
+<p>To check prompt parity, rebuild the suppressed-thinking bundle. Use a disposable worker with <code>CK_NATIVE_RAW_RESPONSES=1 CK_NATIVE_RESIDENT_SLOTS=1</code> and no batch or tool preflight flags. Run <code>python -m server.native.tool_parity BUNDLE --port 8080</code> on the builder. It checks actual CKE token reuse against the provider Jinja for initial and result turns. A successful comparison verifies those prompts only. Independently verify the emitted calls, tool results and final task.</p>
 <p>Run <code>make test-native-responses-v8</code> for deterministic transport tests. Use <code>make test-native-agent-clients-v8</code> with the options in server/README.md for live acceptance. A successful HTTP response alone cannot establish task completion.</p>
 <h3 id="native-history-contract">Native conversation readiness</h3>
 <p>Set <code>CK_NATIVE_REQUIRE_TURNS=1</code> for a conversational worker. Before listening it checks the generated formatter on a three-turn input. Rebuild the IR and model library if the check fails. Single-turn deployments retain their existing default. Raw mode cannot require formatted history.</p>
@@ -1092,7 +1246,7 @@ CK_NATIVE_BATCH2=phase CK_NATIVE_STATE_BYTES=1073741824 build/ck-host-v8 --serve
 <p>The server scopes response retrieval, continuation, cancellation, conversation items and prefix reuse to the principal. User labels remain additional cache partitions. Authenticated mode hides global progress, peer observations and batch slot statistics. Memory, timing and capacity are shared. This offers no resource quotas or protection against timing inference. Run separate workers for mutually untrusted workloads. Use a TLS gateway for remote clients.</p>
 <h3 id="native-batch-replay">Reuse state during continuous batching</h3>
 <pre><code>CK_NATIVE_BATCH2=replay CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741824 build/ck-host-v8 --server BUNDLE --port 8080</code></pre>
-<p>This opt-in schedule retains both generated arenas between requests. The worker resumes the longest complete idle prefix with matching token IDs and identity fields. It checks the evaluated position and issues a fresh cancellation ticket. An active request keeps its arena. A miss replaces an idle state. Token histories consume additional host memory.</p>
+<p>This opt-in schedule retains both generated arenas between requests. The worker resumes the longest reusable idle prefix with matching token IDs and identity fields. It checks the evaluated position and issues a fresh cancellation ticket. An active request keeps its arena. A miss replaces an idle state. The byte budget covers both arenas, workspace and two FP32 logits rows. Token histories consume additional host memory. Inspect <code>pending_requests</code> on <code>/v1/cke/batch-observation</code> for the admission queue depth.</p>
 <p>Prompt rows and decode rows use the decoder arithmetic throughout. The first prompt can take longer. Combining phase prefill with cached decoder history is rejected because it changed a trailing newline during Gemma testing. Compare cold and resumed outputs and inspect both cached token counts and per-peer mixed steps.</p>
 <h3 id="native-conversation-api">Conversation items and cache identity</h3>
 <p>Use <code>POST /v1/conversations</code> with an optional items array, <code>GET /v1/conversations/{id}</code> to read it and <code>POST /v1/conversations/{id}/items</code> to append items. This process-local store retains the last 16 conversations with a maximum of 1,024 items and 64 KiB of serialized JSON each. A rejected append leaves the previous contents intact.</p>
@@ -1143,7 +1297,165 @@ Rebuild after system library updates. Use a fresh output directory each time. Th
 Cross-compiled images need a matching target root filesystem and loader. The Arm banner describes features enabled when
 compiling the host. Check the model provider trace separately.</p>
 
-<h3>Control plane and data plane rollout</h3>
+<h3 id="native-release">Ship the model with its IR visualizer and inspect two workers</h3>
+<p>Give each model, quantization and target build its own release directory. The existing
+<code>ck-host-bundle-v8</code> build uses <code>--generate-visualizer</code> to write <code>ir_report.html</code>.
+The release target copies that exact file into the worker image. An operator can inspect the compiled graph,
+tensor layouts and available provider information offline. Check live readiness and tool support separately.</p>
+<pre><code># Trusted Linux builder with native host dependencies plus libzmq, json-c and libcurl development files
+export CK_HOST_DIR="$HOME/.cache/ck-engine-v8/releases/qwen3-q8_0-r1"
+mkdir -p "$(dirname "$CK_HOST_DIR")"
+make ck-host-release-v8 CK_HOST_MODEL="$PWD/Qwen3-0.6B-Q8_0.gguf" CK_HOST_THINKING=suppressed
+# For an existing completed ck-host-bundle-v8 directory without deployment/, use instead
+# make stage-host-release-v8 CK_HOST_DIR="$CK_HOST_DIR"</code></pre>
+<p>The model cache defaults to <code>~/.cache/ck-engine-v8/models</code>. Choose the release location explicitly with
+<code>CK_HOST_DIR</code>. Use a new directory for every release. Keep the approved digests outside the writable build tree.</p>
+<pre><code>CK_HOST_DIR/
+  model_v8.c, libmodel.so, weights.bump, tokenizer and runtime libraries
+  ck-host-v8, ir_report.html, SHA256SUMS
+  deployment/
+    manifest.json, contract.json, SHA256SUMS
+    worker/   Dockerfile, root/ck-host-v8, root/ir_report.html, loader and libraries
+    control/  Dockerfile, root/node-adapter, loader and libraries</code></pre>
+<p>Verify both checksum lists and compare the model list digest with <code>bundle_checksums_sha256</code>
+in the trusted deployment manifest before pairing the image and its read-only model mount. The lists cover
+the named files only. Verify additional template and protocol assets under the model's own contracts.
+Keep operator reports private. They may include build paths and profiling information.</p>
+<pre><code>set -eu
+(cd "$CK_HOST_DIR" &amp;&amp; sha256sum -c SHA256SUMS)
+(cd "$CK_HOST_DIR/deployment" &amp;&amp; sha256sum -c SHA256SUMS)
+test "$(sha256sum "$CK_HOST_DIR/SHA256SUMS" | cut -d' ' -f1)" = \
+  "$(jq -r .bundle_checksums_sha256 "$CK_HOST_DIR/deployment/manifest.json")"
+W="$CK_HOST_DIR/deployment/worker/root"
+LD_LIBRARY_PATH="$W/runtime:$CK_HOST_DIR" "$W/ck-host-v8" --viz "$W" &gt; operator-report.html
+cmp operator-report.html "$CK_HOST_DIR/ir_report.html"</code></pre>
+<p>Inside the worker image, <code>/ck-host-v8 --viz /</code> prints the same HTML. Redirect it from the host.
+There is no public report endpoint. The generic <code>stage_worker.py --out</code> context remains model-independent.</p>
+<h4>Run without containers</h4>
+<p>Set <code>QWEN</code> and <code>GEMMA</code> to two trusted, verified release directories.
+Run the following in Bash on a compatible Linux host. The builder can exit before any request arrives.</p>
+<pre><code>start_worker() {
+  local w="$1/deployment/worker/root"
+  LD_LIBRARY_PATH="$w/runtime:$1" CK_NUM_THREADS=2 OMP_NUM_THREADS=2 \
+    "$w/ck-host-v8" --server "$1" --port "$2" &amp;
+  worker_pid=$!
+}
+start_worker "$QWEN" 25439
+qwen_pid=$worker_pid
+start_worker "$GEMMA" 25440
+gemma_pid=$worker_pid
+A="$QWEN/deployment/control/root"
+LD_LIBRARY_PATH="$A/runtime" "$A/node-adapter" p3 25441 qwen=25439 gemma=25440 &amp;
+adapter_pid=$!</code></pre>
+<p>From a separate client shell with pyzmq, check the read-only ZeroMQ adapter. Wait for
+<code>observation_status=available</code> and <code>ready=true</code> before trying inference.</p>
+<pre><code>python server/control/client.py --node-id p3 --port 25441
+python server/control/client.py --node-id p3 --port 25441 --operation worker.status --worker-id qwen
+curl -fsS http://127.0.0.1:25439/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model":"local","messages":[{"role":"user","content":"What is 8 plus 7? Reply with the number only."}],"temperature":0,"max_tokens":32}'</code></pre>
+<p>Repeat on port 25440. In the launching shell, run <code>kill "$gemma_pid"</code> and wait for shutdown.
+Probe <code>gemma</code> again and repeat the Qwen request. Finish with <code>kill "$qwen_pid" "$adapter_pid"</code>.
+On P3 we observed both workers ready, both answering 15, Gemma becoming unavailable and Qwen answering again.
+The Qwen3 0.6B Q8_0 and Gemma 4 worker build contexts were about 31 and 36 MiB including reports, excluding weights.
+This checks independent text inference. It does not certify tool calls or a container runtime.</p>
+<h4>Gateway and Kubernetes boundaries</h4>
+<p>A gateway such as Antsand could map configured worker IDs to trusted HTTP endpoints, poll
+<code>cke.control.v1</code> over ZeroMQ and send generation and streaming directly over HTTP.
+The adapter lists configured IDs even after a worker dies. Check each observation and discard stale results.
+Unknown capabilities remain unknown. The adapter cannot start models, load weights, execute tools or carry inference.
+It cannot authenticate to a worker requiring a local key. Keep authentication enabled where required and use an authorized health probe.</p>
+<p>For a Kubernetes experiment, put the worker, adapter and a trusted gateway sidecar in the
+<a href="https://kubernetes.io/docs/concepts/workloads/pods/#pod-networking">same Pod network namespace</a>.
+Register only workers sharing that namespace. Expose the authenticated gateway through a Service.
+Have the gateway report upstream readiness on its Pod-facing port for
+<a href="https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/">Kubernetes probes</a>.
+Each replica owns its resident state. Keep a conversation on one replica and plan for replay after replacement.
+A deployment controller manages startup and replacement. Kubernetes and Antsand integration remain unverified.</p>
+
+<h3 id="worker-planes">One deployment path and one inference path</h3>
+<p>An external Model-as-a-Service (MaaS) platform, orchestrator or LLM gateway can request a deployment,
+call an existing worker, or do both. CKE owns the build tools in the <strong>control plane</strong>
+and the native inference workers in the <strong>data plane</strong>. The compiler stays out of the request path.</p>
+<figure class="sv-diagram">
+  <a href="assets/cke-worker-planes-v8.svg"><img src="assets/cke-worker-planes-v8.svg" width="1320" height="906" style="width:100%;height:auto"
+    alt="An external gateway requests a model and hardware target from the CKE control plane. The compiler packages a verified release. Inference goes directly to one compatible native data plane worker. Distributed execution is future work."></a>
+  <figcaption>Reference architecture. Orange shows deployment, green shows inference and the dashed box shows a possible future distributed group. Open the diagram at full size for the worker contents.</figcaption>
+</figure>
+<ol>
+<li><strong>Deploy a model.</strong> The external system specifies the model revision, quantization, context capacity,
+schedule, concurrency and target hardware. Today this is a build job and a launcher. A remote deployment API is a design goal.
+The CKE builder resolves the circuit and compatible kernel providers, plans memory and generates deterministic C
+for the selected numerical contract. Validate the OS, ABI, CPU features, tokenizer, numerical parity and memory
+requirements on each target before routing traffic. Different arithmetic schedules need separate verification.</li>
+<li><strong>Serve a request.</strong> The gateway selects a ready endpoint. The native worker handles admission,
+local scheduling, tokenization, inference and streaming. The gateway can keep a conversation on the same replica
+to reuse valid state. The worker still checks ownership and the exact evaluated prefix.
+The Linux preview listens on loopback. A remote gateway needs a trusted local proxy or a shared network namespace.
+Keep deployment credentials and executable paths out of inference requests.</li>
+</ol>
+
+<h4>What makes the worker specific to a model?</h4>
+<p><code>make ck-host-bundle-v8</code> pairs the shared <code>ck-host-v8</code> server, CLI and REPL with the
+generated <code>libmodel.so</code>, <code>weights.bump</code>, <code>weights_manifest.map</code>,
+<code>libckernel_engine.so</code>, <code>libckernel_tokenizer.so</code>, <code>ir_report.html</code> and checksums.
+The deployed combination determines the worker's capabilities. The server executable can be reused.
+Generating more serving logic from the circuit and linking only the kernels selected for that release are future packaging options.</p>
+<p>For example, an Arm build and an x86-64 build of the same model need compatible binaries for each target.
+Additional replicas on a compatible machine can reuse a verified release. Each worker owns its mutable state.
+A <a href="#native-scheduling">resident slot</a> stores state and does not imply a simultaneous decode lane.
+<a href="#native-batch-replay">Two-slot continuous batching with prefix reuse</a> requires an eligible generated decoder,
+the replay schedule and sufficient memory. Never infer a concurrency limit from the number of HTTP connections.</p>
+<h4 id="worker-capacity">What capacity can an operator count on?</h4>
+<p>Inspect the IR Visualizer for the exact release. Record the CPU, affinity, thread count, precision, compiled context,
+actual prompt and output lengths, active requests, schedule and cache hits together. A checkpoint may allow a much
+longer context than the compiled buffers. A short prompt at that capacity gives no long-context guarantee.</p>
+<ul>
+<li><strong>Memory.</strong> Separate the compiled layout from measured peak resident memory. Count shared weights once
+per worker, additional state per allocated slot, batch workspace, scratch, logits and runtime overhead.
+Check whether a buffer is already included in an arena before adding it. <code>CK_NATIVE_STATE_BYTES</code>
+bounds extra state and workspace. It is neither a process memory limit nor a measurement.</li>
+<li><strong>Throughput.</strong> For aggregate throughput divide total tokens by one shared wall-clock interval.
+For each stream use its own token count and elapsed time. Report the distribution across streams.
+Distinguish newly evaluated prompt tokens from cached tokens. Show time to first token separately from steady
+output speed. Dividing peak single-user speed by the user count misses batching gains and contention.</li>
+<li><strong>Planning.</strong> Use measured medians and variation as estimates only for matching deployments.
+Label planner projections separately. Recalibrate on the destination when hardware, thread placement,
+context, cache policy or concurrency changes. A kernel roofline alone cannot predict per-user service rates.</li>
+</ul>
+<h4>Generate a measured capacity report</h4>
+<p>Run this optional calibration on the deployment CPU against a trusted, read-only Linux text bundle built for
+<code>CK_NATIVE_BATCH2=phase</code>. Keep <code>config.json</code> and <code>layout_decode.json</code>
+from the same build. Choose CPUs, state budget, a free loopback port and a representative prompt for that target.
+The profiling client needs Python. The inference worker runs with no Python on its executable path.</p>
+<pre><code>taskset -c 0,2,4,6 python3 version/v8/tools/profile_worker_v8.py "$BUNDLE" \
+  --threads 4 --state-budget 1073741824 --port 18472 --runs 5 \
+  --prompt-file example.txt --tokens 64 --output worker-capacity.html</code></pre>
+<p>Open <code>worker-capacity.html</code> at <strong>Memory Layout → Serving capacity</strong>.
+The companion JSON records the hardware, file digests, request digest, phase timings and per-stream rates.
+Keep the pair with the release. If you package the new report as <code>ir_report.html</code>, regenerate the release
+checksums before publishing. Keep the original build immutable.</p>
+<p>After one warm-up pair the tool alternates one and two active requests, checking that concurrent
+responses exercised shared steps. Each request uses the same input and zero cached tokens.
+The table reports medians and observed ranges. Native prefill and decode use each request's own phase timers.
+Aggregate prompt delivery divides total input tokens by wall time through the last first token, including
+transport and initial sampling. Streaming counts tokens after each first token over the shared output interval.
+End-to-end throughput includes prefill and response completion. The tool rejects missing timing data, disjoint
+streams and outputs without one text delta per token. A successful probe measures capacity for that workload.
+It does not certify other context lengths, scheduling modes, or multi-tenant isolation.</p>
+<figure class="sv-diagram">
+  <a href="assets/worker-capacity-gemma-v8.png"><img src="assets/worker-capacity-gemma-v8.png" loading="lazy" width="1520" height="860" style="width:100%;height:auto"
+    alt="Gemma 3 270M on four i7-14700T threads. With 921 input and 64 output tokens the median per-user decode rate fell from 59.0 to 24.2 tokens per second at two streams."></a>
+  <figcaption>Measured example on a shared Intel i7-14700T. Three trials per configuration, 1,024 compiled positions.
+  Two simultaneous requests took 27.1 seconds to first token at the median versus 12.8 seconds for one.
+  The 36 MiB KV buffer and 1,024 MiB extra-state budget describe different quantities.
+  <a href="assets/worker-capacity-gemma-v8.json">Inspect the timings and artifact digests</a>.</figcaption>
+</figure>
+<p><strong>Future distributed execution.</strong> A single public worker endpoint could coordinate multiple ranks,
+each compiled for its hardware and assigned shard. MPI is one candidate for internal communication. This would
+require a partition plan, ownership of persistent state and explicit collective reduction semantics.
+The independent replicas in the diagram do not split a single inference request.</p>
+
+<h4>Roll out a verified release</h4>
 <ol>
 <li>Run the Python DSL compiler in a separate build job. Plan memory, resolve providers, generate C and run the model,
 numerical and deployment checks. Publish a versioned immutable artifact with its target CPU requirements and verified digest.</li>
@@ -1156,13 +1468,8 @@ resident session isolation and bounded queues. Track request IDs, committed toke
 The current preview cannot certify these features. Retain a rollback deployment until the parity suite passes.</li>
 </ol>
 
-<h3>Proposed boundaries</h3>
-<pre><code>Build machine    checkpoint → compiler → model, weights, tokenizer and runtime manifest
-Deployment host
-  ck-cli-v8        terminal input and output ──┐
-  ck-server-v8     HTTP, JSON, SSE and queue ──┼→ libck_session_v8 → generated model → kernels
-  embedded client C ABI ───────────────────────┘</code></pre>
-<p>Keep model-specific rendering, stop rules, thinking modes, cache policy and MTP support in the compiled contract. Resolve and validate the local bundle at startup. The HTTP layer should translate requests, enforce resource limits and deliver responses. A request must never supply executable paths. Do not execute model-requested tools inside the server.</p>
+<p>Keep the container runtime socket outside the builder. Keep model-specific rendering, stop rules,
+cache policy and MTP support in the compiled contract. Leave tool execution to the client.</p>
 
 <h3>Migration order and effort</h3>
 <p>These are planning estimates for one engineer familiar with v8. The stages can ship independently. Estimates exclude new model kernels and platform ports.</p>
@@ -1366,7 +1673,7 @@ It distinguishes a working HTTP connection from a completed tool task.</p>
             <tr><td>Generated model runtime (<code>libmodel.so</code>)</td><td>Actual model execution: prefill, decode steps, KV/state storage inside its arena</td></tr>
             <tr><td>Kernel execution</td><td>Arithmetic over supplied pointers; one process-global threadpool</td></tr>
             <tr><td>Serving layer (<code>server/live.py</code>, <code>batch_http.py</code>)</td><td>HTTP, admission, request lifecycle, streaming, cancellation, slot policy</td></tr>
-            <tr><td>Session bridge (<code>session_v8.py</code> / <code>ck_cli_v8.c</code>)</td><td>ctypes/native boundary, session state, batch2 slot ownership</td></tr>
+            <tr><td>Session bridge (<code>session_v8.py</code> / <code>ck_session_v8.h</code>)</td><td>ctypes/native boundary, session state, batch2 slot ownership</td></tr>
         </tbody>
     </table>
     <p>The serving layer never computes logits, and the generated runtime never sees HTTP. The
@@ -1652,8 +1959,8 @@ batch-N ABI, memory pool and paged KV do not exist yet.</p>
         <li>Serving layer: <code>server/live.py</code> · <code>server/batch_http.py</code> ·
         <code>server/batch_decode.py</code> · <code>server/session_v8.py</code> ·
         <code>server/README.md</code></li>
-        <li>Native bridge: <code>version/v8/src/ck_cli_v8.c</code> (session, batch2 step, KV
-        arenas, cancel) · <code>include/ck_model_abi_v8.h</code> · <code>include/ck_session_v8.h</code></li>
+        <li>Native bridge: <code>version/v8/src/ck_cli_v8.c</code> (session lifecycle and generation) ·
+        <code>version/v8/src/ck_session_state_v8.c</code> (checkpoints, two-slot execution and cancellation) · <code>include/ck_model_abi_v8.h</code> · <code>include/ck_session_v8.h</code></li>
         <li>Codegen: <code>version/v8/scripts/batch_decode_codegen_v8.py</code> (shared M=2 GEMM
         stages vs per-row local stages)</li>
         <li>Tests: <code>server/tests/test_batch_http.py</code> ·
@@ -2040,7 +2347,7 @@ An unset variable reports SKIP.</p>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2027-01-02</p>
             </div>
         </div>
     </footer>

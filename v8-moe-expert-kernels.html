@@ -1635,9 +1635,14 @@ CK_NUM_THREADS=16 python -m version.v8.scripts.intellect4_checkpoint \
 python -m benchmarks.plan_intellect4 --ledger trials.sqlite3</code></pre>
     <p>Use a local, verified copy of the three Bartowski shards and the pinned publisher tokenizer.
       The runner downloads nothing. Python checks 1,328 tensor declarations, matches the vocabulary and
-      merges, expands BF16 router weights and assembles attention parameters. The compiler lowers a
-      single-row graph using its prefill contracts. The native host maps packed weights read-only,
-      supplies positions, commits all 43 caches together and feeds back greedy predictions.
+      merges, expands BF16 router weights and assembles attention parameters. The request circuit in
+      <code>version/v8/circuits/requests/intellect4.json</code> declares the block sequence,
+      cache transitions and checked argmax operation. The shared compiler expands those blocks
+      into a single-row graph and generates the C request loop. It binds packed files, supplies
+      positions and feeds back the generated token. All 43 caches advance together only after
+      the step succeeds and returns a valid prediction. The previous decoder builder and host
+      remain available at commit <code>68ea80907d</code> in <code>version/v8/scripts/intellect4_native.py</code>
+      and <code>benchmarks/intellect4_native.c</code> for offline comparison.
       The 87.5 GB checkpoint needs a 64-bit address space. Resident memory and disk traffic depend on
       the experts selected and the file cache.</p>
     <p>The default prompt has six tokens and predicts four more using nine forward passes.
@@ -1956,7 +1961,7 @@ python -m benchmarks.plan_intellect4 --ledger trials.sqlite3</code></pre>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2027-01-02</p>
             </div>
         </div>
     </footer>

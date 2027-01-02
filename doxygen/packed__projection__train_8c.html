@@ -128,6 +128,7 @@ $(function(){initNavTree('packed__projection__train_8c.html','',''); });
 <div class="contents">
 <div class="textblock"><code>#include &quot;<a class="el" href="ckernel__engine_8h_source.html">ckernel_engine.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="ckernel__quant_8h_source.html">ckernel_quant.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="ck__e4m3fn_8h_source.html">ck_e4m3fn.h</a>&quot;</code><br />
 <code>#include &lt;math.h&gt;</code><br />
 <code>#include &lt;string.h&gt;</code><br />
 </div>
@@ -136,6 +137,8 @@ $(function(){initNavTree('packed__projection__train_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-define-members" class="groupheader"><a id="define-members" name="define-members"></a>
 Macros</h2></td></tr>
 <tr class="memitem:a803c4d211a2118ba4e1376de3fb56895" id="r_a803c4d211a2118ba4e1376de3fb56895"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a>&#160;&#160;&#160;0x4e4634</td></tr>
+<tr class="memitem:ab7b3b260527ae7541c2876ff56dcbd3d" id="r_ab7b3b260527ae7541c2876ff56dcbd3d"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab7b3b260527ae7541c2876ff56dcbd3d">CK_SCALED_E4M3FN</a>&#160;&#160;&#160;0x4534</td></tr>
+<tr class="memitem:a99ab4cecbed6c46c089a2867396a36a4" id="r_a99ab4cecbed6c46c089a2867396a36a4"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a99ab4cecbed6c46c089a2867396a36a4">CK_SCALED_INT8</a>&#160;&#160;&#160;0x4938</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -159,9 +162,45 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00051">51</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00057">57</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00071">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
+
+</div>
+</div>
+<a id="ab7b3b260527ae7541c2876ff56dcbd3d" name="ab7b3b260527ae7541c2876ff56dcbd3d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab7b3b260527ae7541c2876ff56dcbd3d">&#9670;&#160;</a></span>CK_SCALED_E4M3FN</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define CK_SCALED_E4M3FN&#160;&#160;&#160;0x4534</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00053">53</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
+
+</div>
+</div>
+<a id="a99ab4cecbed6c46c089a2867396a36a4" name="a99ab4cecbed6c46c089a2867396a36a4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a99ab4cecbed6c46c089a2867396a36a4">&#9670;&#160;</a></span>CK_SCALED_INT8</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define CK_SCALED_INT8&#160;&#160;&#160;0x4938</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00052">52</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
 
 </div>
 </div>
@@ -215,13 +254,13 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00160">160</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  162</span>{</div>
-<div class="line"><span class="lineno">  163</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a840ba981d55ee374f5f46714e3ab64e5">project</a>(d_output, packed, d_input, rows, width, channels, words, format, 1);</div>
-<div class="line"><span class="lineno">  164</span>}</div>
-<div class="ttc" id="apacked__projection__train_8c_html_a840ba981d55ee374f5f46714e3ab64e5"><div class="ttname"><a href="#a840ba981d55ee374f5f46714e3ab64e5">project</a></div><div class="ttdeci">static int project(const float *src, const int32_t *packed, float *dst, size_t rows, size_t width, size_t channels, size_t words, int format, int backward)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00071">packed_projection_train.c:71</a></div></div>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00175">175</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  177</span>{</div>
+<div class="line"><span class="lineno">  178</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a840ba981d55ee374f5f46714e3ab64e5">project</a>(d_output, packed, d_input, rows, width, channels, words, format, 1);</div>
+<div class="line"><span class="lineno">  179</span>}</div>
+<div class="ttc" id="apacked__projection__train_8c_html_a840ba981d55ee374f5f46714e3ab64e5"><div class="ttname"><a href="#a840ba981d55ee374f5f46714e3ab64e5">project</a></div><div class="ttdeci">static int project(const float *src, const int32_t *packed, float *dst, size_t rows, size_t width, size_t channels, size_t words, int format, int backward)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00077">packed_projection_train.c:77</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00071">project()</a>.</p>
+<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
 
 </div>
 </div>
@@ -274,12 +313,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00154">154</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  156</span>{</div>
-<div class="line"><span class="lineno">  157</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a840ba981d55ee374f5f46714e3ab64e5">project</a>(input, packed, output, rows, width, channels, words, format, 0);</div>
-<div class="line"><span class="lineno">  158</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00169">169</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  171</span>{</div>
+<div class="line"><span class="lineno">  172</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a840ba981d55ee374f5f46714e3ab64e5">project</a>(input, packed, output, rows, width, channels, words, format, 0);</div>
+<div class="line"><span class="lineno">  173</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00071">project()</a>.</p>
+<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
 
 </div>
 </div>
@@ -310,20 +349,20 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00009">9</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   10</span>{</div>
-<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
-<div class="line"><span class="lineno">   12</span>        uint32_t bits;</div>
-<div class="line"><span class="lineno">   13</span>        memcpy(&amp;bits, x + i, <span class="keyword">sizeof</span>(bits));</div>
-<div class="line"><span class="lineno">   14</span>        <span class="keywordflow">if</span> ((bits &amp; 0x7f800000u) == 0x7f800000u) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   15</span>    }</div>
-<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">return</span> 1;</div>
-<div class="line"><span class="lineno">   17</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00010">10</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   11</span>{</div>
+<div class="line"><span class="lineno">   12</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
+<div class="line"><span class="lineno">   13</span>        uint32_t bits;</div>
+<div class="line"><span class="lineno">   14</span>        memcpy(&amp;bits, x + i, <span class="keyword">sizeof</span>(bits));</div>
+<div class="line"><span class="lineno">   15</span>        <span class="keywordflow">if</span> ((bits &amp; 0x7f800000u) == 0x7f800000u) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   16</span>    }</div>
+<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">return</span> 1;</div>
+<div class="line"><span class="lineno">   18</span>}</div>
 <div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00071">project()</a>, and <a class="el" href="packed__projection__train_8c_source.html#l00052">unpack_nf4()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>, and <a class="el" href="packed__projection__train_8c_source.html#l00058">unpack_nf4()</a>.</p>
 
 </div>
 </div>
@@ -389,86 +428,96 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00071">71</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   74</span>{</div>
-<div class="line"><span class="lineno">   75</span>    <span class="comment">/* GGML type IDs, independent of the engine dtype enumeration. */</span></div>
-<div class="line"><span class="lineno">   76</span>    <span class="keywordtype">size_t</span> lanes, bytes;</div>
-<div class="line"><span class="lineno">   77</span>    void (*decode)(<span class="keyword">const</span> <span class="keywordtype">void</span> *, <span class="keywordtype">float</span> *, size_t) = NULL;</div>
-<div class="line"><span class="lineno">   78</span>    <span class="keyword">union </span>{</div>
-<div class="line"><span class="lineno">   79</span>        <a class="code hl_struct" href="structblock__q4__0.html">block_q4_0</a> q40; <a class="code hl_struct" href="structblock__q4__1.html">block_q4_1</a> q41; <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> q50; <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> q51;</div>
-<div class="line"><span class="lineno">   80</span>        <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> q80; <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> q4k; <a class="code hl_struct" href="structblock__q5__K.html">block_q5_K</a> q5k; <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> q6k;</div>
-<div class="line"><span class="lineno">   81</span>    } block;</div>
-<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">switch</span> (format) {</div>
-<div class="line"><span class="lineno">   83</span>        <span class="keywordflow">case</span> 2: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q40); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a03dfd2a1c4ee71909e61cd5fd22ed259">dequant_q4_0_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   84</span>        <span class="keywordflow">case</span> 3: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q41); decode = <a class="code hl_function" href="ckernel__engine_8h.html#acb27913bbbc25ab47e2967aa2178fad4">dequant_q4_1_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   85</span>        <span class="keywordflow">case</span> 6: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q50); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a4b1482bd60f21521ba08b497c5289770">dequant_q5_0_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   86</span>        <span class="keywordflow">case</span> 7: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q51); decode = <a class="code hl_function" href="ckernel__engine_8h.html#ac7a7fbd5c66b4bf7a1e5ce34033b0559">dequant_q5_1_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   87</span>        <span class="keywordflow">case</span> 8: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q80); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a9fe84053743b560c755728a0f43c8887">dequant_q8_0_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   88</span>        <span class="keywordflow">case</span> 12: lanes = 256; bytes = <span class="keyword">sizeof</span>(block.q4k); decode = <a class="code hl_function" href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   89</span>        <span class="keywordflow">case</span> 13: lanes = 256; bytes = <span class="keyword">sizeof</span>(block.q5k); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a7d2cd9b31d6920a1311a658b14599dd9">dequant_q5_k_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   90</span>        <span class="keywordflow">case</span> 14: lanes = 256; bytes = <span class="keyword">sizeof</span>(block.q6k); decode = <a class="code hl_function" href="ckernel__engine_8h.html#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a>; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   91</span>        <span class="keywordflow">case</span> 30: lanes = 1; bytes = 2; <span class="keywordflow">break</span>; <span class="comment">/* GGML BF16 */</span></div>
-<div class="line"><span class="lineno">   92</span>        <span class="keywordflow">case</span> <a class="code hl_define" href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a>: lanes = 64; bytes = 36; <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   93</span>        <span class="keywordflow">case</span> 39: lanes = 32; bytes = 17; <span class="keywordflow">break</span>; <span class="comment">/* GGML MXFP4 */</span></div>
-<div class="line"><span class="lineno">   94</span>        <span class="keywordflow">case</span> 40: lanes = <a class="code hl_define" href="ckernel__quant_8h.html#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a>; bytes = <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__nvfp4.html">block_nvfp4</a>); <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   95</span>        <span class="keywordflow">default</span>: <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   96</span>    }</div>
-<div class="line"><span class="lineno">   97</span>    <span class="keyword">const</span> uint32_t one = 1;</div>
-<div class="line"><span class="lineno">   98</span>    <span class="keywordflow">if</span> (*(<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)&amp;one != 1 || !src || !packed || !dst ||</div>
-<div class="line"><span class="lineno">   99</span>        !rows || !width || !channels || width % lanes || words &gt; 262145 ||</div>
-<div class="line"><span class="lineno">  100</span>        width / lanes &gt; SIZE_MAX / bytes / channels ||</div>
-<div class="line"><span class="lineno">  101</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / width ||</div>
-<div class="line"><span class="lineno">  102</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / channels) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  103</span> </div>
-<div class="line"><span class="lineno">  104</span>    <span class="keywordtype">size_t</span> blocks = width / lanes, length = channels * blocks * bytes;</div>
-<div class="line"><span class="lineno">  105</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> extra = format == 40 ? <span class="keyword">sizeof</span>(float) : 0;</div>
-<div class="line"><span class="lineno">  106</span>    <span class="keywordflow">if</span> (length &gt; 1048576 - extra || words != 1 + (length + extra + 3) / 4) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  107</span>    <span class="keywordtype">size_t</span> in = rows * (backward ? channels : width);</div>
-<div class="line"><span class="lineno">  108</span>    <span class="keywordtype">size_t</span> out = rows * (backward ? width : channels);</div>
-<div class="line"><span class="lineno">  109</span>    uintptr_t a = (uintptr_t)src, b = (uintptr_t)packed, c = (uintptr_t)dst;</div>
-<div class="line"><span class="lineno">  110</span>    <span class="keywordflow">if</span> ((a | b | c) % 4 || a &gt; UINTPTR_MAX - in * 4 ||</div>
-<div class="line"><span class="lineno">  111</span>        b &gt; UINTPTR_MAX - words * 4 || c &gt; UINTPTR_MAX - out * 4 ||</div>
-<div class="line"><span class="lineno">  112</span>        (c &lt; a + in * 4 &amp;&amp; a &lt; c + out * 4) ||</div>
-<div class="line"><span class="lineno">  113</span>        (c &lt; b + words * 4 &amp;&amp; b &lt; c + out * 4) ||</div>
-<div class="line"><span class="lineno">  114</span>        packed[0] != format || !<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(src, in)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  115</span> </div>
-<div class="line"><span class="lineno">  116</span>    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *data = (<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)(packed + 1);</div>
-<div class="line"><span class="lineno">  117</span>    <span class="keywordtype">float</span> tensor_scale = 1.f;</div>
-<div class="line"><span class="lineno">  118</span>    <span class="keywordflow">if</span> (extra) {</div>
-<div class="line"><span class="lineno">  119</span>        memcpy(&amp;tensor_scale, data, <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  120</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(&amp;tensor_scale, 1) || tensor_scale &lt;= 0) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  121</span>        data += extra;</div>
-<div class="line"><span class="lineno">  122</span>    }</div>
-<div class="line"><span class="lineno">  123</span>    memset(dst, 0, out * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; channels; ++j) {</div>
-<div class="line"><span class="lineno">  125</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; width; k += lanes, data += bytes) {</div>
-<div class="line"><span class="lineno">  126</span>            <span class="keywordtype">float</span> w[256];</div>
-<div class="line"><span class="lineno">  127</span>            <span class="keywordflow">if</span> (decode) {</div>
-<div class="line"><span class="lineno">  128</span>                memcpy(&amp;block, data, bytes);</div>
-<div class="line"><span class="lineno">  129</span>                decode(&amp;block, w, lanes);</div>
-<div class="line"><span class="lineno">  130</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (format == 30) {</div>
-<div class="line"><span class="lineno">  131</span>                uint16_t value;</div>
-<div class="line"><span class="lineno">  132</span>                memcpy(&amp;value, data, <span class="keyword">sizeof</span>(value));</div>
-<div class="line"><span class="lineno">  133</span>                uint32_t bits = (uint32_t)value &lt;&lt; 16;</div>
-<div class="line"><span class="lineno">  134</span>                memcpy(w, &amp;bits, <span class="keyword">sizeof</span>(bits));</div>
-<div class="line"><span class="lineno">  135</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (format == <a class="code hl_define" href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a>) {</div>
-<div class="line"><span class="lineno">  136</span>                <span class="keywordflow">if</span> (<a class="code hl_function" href="#acba6425c1d64731f8f92d1803e9f74b4">unpack_nf4</a>(data, w)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  137</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_function" href="#a4c2e482fb520400dd0edb49a228ee7cb">unpack_fp4</a>(data, w, format == 40, tensor_scale)) {</div>
-<div class="line"><span class="lineno">  138</span>                <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  139</span>            }</div>
-<div class="line"><span class="lineno">  140</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(w, lanes)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  141</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
-<div class="line"><span class="lineno">  142</span>                <span class="keywordtype">size_t</span> x = r * width + k, y = r * channels + j;</div>
-<div class="line"><span class="lineno">  143</span>                <span class="keywordflow">if</span> (backward) {</div>
-<div class="line"><span class="lineno">  144</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; lanes; ++i) dst[x+i] += src[y] * w[i];</div>
-<div class="line"><span class="lineno">  145</span>                } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno">  146</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; lanes; ++i) dst[y] += src[x+i] * w[i];</div>
-<div class="line"><span class="lineno">  147</span>                }</div>
-<div class="line"><span class="lineno">  148</span>            }</div>
-<div class="line"><span class="lineno">  149</span>        }</div>
-<div class="line"><span class="lineno">  150</span>    }</div>
-<div class="line"><span class="lineno">  151</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(dst, out) ? 0 : -3;</div>
-<div class="line"><span class="lineno">  152</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00077">77</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   80</span>{</div>
+<div class="line"><span class="lineno">   81</span>    <span class="comment">/* GGML type IDs, independent of the engine dtype enumeration. */</span></div>
+<div class="line"><span class="lineno">   82</span>    <span class="keywordtype">size_t</span> lanes, bytes;</div>
+<div class="line"><span class="lineno">   83</span>    void (*decode)(<span class="keyword">const</span> <span class="keywordtype">void</span> *, <span class="keywordtype">float</span> *, size_t) = NULL;</div>
+<div class="line"><span class="lineno">   84</span>    <span class="keyword">union </span>{</div>
+<div class="line"><span class="lineno">   85</span>        <a class="code hl_struct" href="structblock__q4__0.html">block_q4_0</a> q40; <a class="code hl_struct" href="structblock__q4__1.html">block_q4_1</a> q41; <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> q50; <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> q51;</div>
+<div class="line"><span class="lineno">   86</span>        <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> q80; <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> q4k; <a class="code hl_struct" href="structblock__q5__K.html">block_q5_K</a> q5k; <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> q6k;</div>
+<div class="line"><span class="lineno">   87</span>    } block;</div>
+<div class="line"><span class="lineno">   88</span>    <span class="keywordflow">switch</span> (format) {</div>
+<div class="line"><span class="lineno">   89</span>        <span class="keywordflow">case</span> 2: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q40); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a03dfd2a1c4ee71909e61cd5fd22ed259">dequant_q4_0_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   90</span>        <span class="keywordflow">case</span> 3: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q41); decode = <a class="code hl_function" href="ckernel__engine_8h.html#acb27913bbbc25ab47e2967aa2178fad4">dequant_q4_1_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   91</span>        <span class="keywordflow">case</span> 6: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q50); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a4b1482bd60f21521ba08b497c5289770">dequant_q5_0_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   92</span>        <span class="keywordflow">case</span> 7: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q51); decode = <a class="code hl_function" href="ckernel__engine_8h.html#ac7a7fbd5c66b4bf7a1e5ce34033b0559">dequant_q5_1_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   93</span>        <span class="keywordflow">case</span> 8: lanes = 32; bytes = <span class="keyword">sizeof</span>(block.q80); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a9fe84053743b560c755728a0f43c8887">dequant_q8_0_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   94</span>        <span class="keywordflow">case</span> 12: lanes = 256; bytes = <span class="keyword">sizeof</span>(block.q4k); decode = <a class="code hl_function" href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   95</span>        <span class="keywordflow">case</span> 13: lanes = 256; bytes = <span class="keyword">sizeof</span>(block.q5k); decode = <a class="code hl_function" href="ckernel__engine_8h.html#a7d2cd9b31d6920a1311a658b14599dd9">dequant_q5_k_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   96</span>        <span class="keywordflow">case</span> 14: lanes = 256; bytes = <span class="keyword">sizeof</span>(block.q6k); decode = <a class="code hl_function" href="ckernel__engine_8h.html#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a>; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   97</span>        <span class="keywordflow">case</span> 30: lanes = 1; bytes = 2; <span class="keywordflow">break</span>; <span class="comment">/* GGML BF16 */</span></div>
+<div class="line"><span class="lineno">   98</span>        <span class="keywordflow">case</span> <a class="code hl_define" href="#a99ab4cecbed6c46c089a2867396a36a4">CK_SCALED_INT8</a>:</div>
+<div class="line"><span class="lineno">   99</span>        <span class="keywordflow">case</span> <a class="code hl_define" href="#ab7b3b260527ae7541c2876ff56dcbd3d">CK_SCALED_E4M3FN</a>: lanes = 1; bytes = 1; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  100</span>        <span class="keywordflow">case</span> <a class="code hl_define" href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a>: lanes = 64; bytes = 36; <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  101</span>        <span class="keywordflow">case</span> 39: lanes = 32; bytes = 17; <span class="keywordflow">break</span>; <span class="comment">/* GGML MXFP4 */</span></div>
+<div class="line"><span class="lineno">  102</span>        <span class="keywordflow">case</span> 40: lanes = <a class="code hl_define" href="ckernel__quant_8h.html#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a>; bytes = <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__nvfp4.html">block_nvfp4</a>); <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  103</span>        <span class="keywordflow">default</span>: <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  104</span>    }</div>
+<div class="line"><span class="lineno">  105</span>    <span class="keyword">const</span> uint32_t one = 1;</div>
+<div class="line"><span class="lineno">  106</span>    <span class="keywordflow">if</span> (*(<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)&amp;one != 1 || !src || !packed || !dst ||</div>
+<div class="line"><span class="lineno">  107</span>        !rows || !width || !channels || width % lanes || words &gt; 262145 ||</div>
+<div class="line"><span class="lineno">  108</span>        width / lanes &gt; SIZE_MAX / bytes / channels ||</div>
+<div class="line"><span class="lineno">  109</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / width ||</div>
+<div class="line"><span class="lineno">  110</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / channels) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  111</span> </div>
+<div class="line"><span class="lineno">  112</span>    <span class="keywordtype">size_t</span> blocks = width / lanes, length = channels * blocks * bytes;</div>
+<div class="line"><span class="lineno">  113</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> scaled_byte = format == <a class="code hl_define" href="#a99ab4cecbed6c46c089a2867396a36a4">CK_SCALED_INT8</a> || format == <a class="code hl_define" href="#ab7b3b260527ae7541c2876ff56dcbd3d">CK_SCALED_E4M3FN</a>;</div>
+<div class="line"><span class="lineno">  114</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> extra = (scaled_byte || format == 40) ? <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) : 0;</div>
+<div class="line"><span class="lineno">  115</span>    <span class="keywordflow">if</span> (length &gt; 1048576 - extra || words != 1 + (length + extra + 3) / 4) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  116</span>    <span class="keywordtype">size_t</span> in = rows * (backward ? channels : width);</div>
+<div class="line"><span class="lineno">  117</span>    <span class="keywordtype">size_t</span> out = rows * (backward ? width : channels);</div>
+<div class="line"><span class="lineno">  118</span>    uintptr_t a = (uintptr_t)src, b = (uintptr_t)packed, c = (uintptr_t)dst;</div>
+<div class="line"><span class="lineno">  119</span>    <span class="keywordflow">if</span> ((a | b | c) % 4 || a &gt; UINTPTR_MAX - in * 4 ||</div>
+<div class="line"><span class="lineno">  120</span>        b &gt; UINTPTR_MAX - words * 4 || c &gt; UINTPTR_MAX - out * 4 ||</div>
+<div class="line"><span class="lineno">  121</span>        (c &lt; a + in * 4 &amp;&amp; a &lt; c + out * 4) ||</div>
+<div class="line"><span class="lineno">  122</span>        (c &lt; b + words * 4 &amp;&amp; b &lt; c + out * 4) ||</div>
+<div class="line"><span class="lineno">  123</span>        packed[0] != format || !<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(src, in)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  124</span> </div>
+<div class="line"><span class="lineno">  125</span>    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *data = (<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)(packed + 1);</div>
+<div class="line"><span class="lineno">  126</span>    <span class="keywordtype">float</span> tensor_scale = 1.f;</div>
+<div class="line"><span class="lineno">  127</span>    <span class="keywordflow">if</span> (extra) {</div>
+<div class="line"><span class="lineno">  128</span>        memcpy(&amp;tensor_scale, data, <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  129</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(&amp;tensor_scale, 1) || tensor_scale &lt;= 0) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  130</span>        data += extra;</div>
+<div class="line"><span class="lineno">  131</span>    }</div>
+<div class="line"><span class="lineno">  132</span>    memset(dst, 0, out * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  133</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; channels; ++j) {</div>
+<div class="line"><span class="lineno">  134</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; width; k += lanes, data += bytes) {</div>
+<div class="line"><span class="lineno">  135</span>            <span class="keywordtype">float</span> w[256];</div>
+<div class="line"><span class="lineno">  136</span>            <span class="keywordflow">if</span> (decode) {</div>
+<div class="line"><span class="lineno">  137</span>                memcpy(&amp;block, data, bytes);</div>
+<div class="line"><span class="lineno">  138</span>                decode(&amp;block, w, lanes);</div>
+<div class="line"><span class="lineno">  139</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (scaled_byte) {</div>
+<div class="line"><span class="lineno">  140</span>                <span class="keywordtype">int</span> code = *data;</div>
+<div class="line"><span class="lineno">  141</span>                <span class="keywordflow">if</span> (format == <a class="code hl_define" href="#ab7b3b260527ae7541c2876ff56dcbd3d">CK_SCALED_E4M3FN</a> &amp;&amp; (code &amp; 127) == 127) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  142</span>                <span class="keywordtype">float</span> value = format == <a class="code hl_define" href="#ab7b3b260527ae7541c2876ff56dcbd3d">CK_SCALED_E4M3FN</a> ? <a class="code hl_function" href="ck__e4m3fn_8h.html#af1d093f5d3c86e08455a8921450273bf">ck_e4m3fn</a>(code)</div>
+<div class="line"><span class="lineno">  143</span>                                                         : (float)(code &lt; 128 ? code : code - 256);</div>
+<div class="line"><span class="lineno">  144</span>                w[0] = value * tensor_scale;</div>
+<div class="line"><span class="lineno">  145</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (format == 30) {</div>
+<div class="line"><span class="lineno">  146</span>                uint16_t value;</div>
+<div class="line"><span class="lineno">  147</span>                memcpy(&amp;value, data, <span class="keyword">sizeof</span>(value));</div>
+<div class="line"><span class="lineno">  148</span>                uint32_t bits = (uint32_t)value &lt;&lt; 16;</div>
+<div class="line"><span class="lineno">  149</span>                memcpy(w, &amp;bits, <span class="keyword">sizeof</span>(bits));</div>
+<div class="line"><span class="lineno">  150</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (format == <a class="code hl_define" href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a>) {</div>
+<div class="line"><span class="lineno">  151</span>                <span class="keywordflow">if</span> (<a class="code hl_function" href="#acba6425c1d64731f8f92d1803e9f74b4">unpack_nf4</a>(data, w)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  152</span>            } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (<a class="code hl_function" href="#a4c2e482fb520400dd0edb49a228ee7cb">unpack_fp4</a>(data, w, format == 40, tensor_scale)) {</div>
+<div class="line"><span class="lineno">  153</span>                <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  154</span>            }</div>
+<div class="line"><span class="lineno">  155</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(w, lanes)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  156</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> r = 0; r &lt; rows; ++r) {</div>
+<div class="line"><span class="lineno">  157</span>                <span class="keywordtype">size_t</span> x = r * width + k, y = r * channels + j;</div>
+<div class="line"><span class="lineno">  158</span>                <span class="keywordflow">if</span> (backward) {</div>
+<div class="line"><span class="lineno">  159</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; lanes; ++i) dst[x+i] += src[y] * w[i];</div>
+<div class="line"><span class="lineno">  160</span>                } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">  161</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; lanes; ++i) dst[y] += src[x+i] * w[i];</div>
+<div class="line"><span class="lineno">  162</span>                }</div>
+<div class="line"><span class="lineno">  163</span>            }</div>
+<div class="line"><span class="lineno">  164</span>        }</div>
+<div class="line"><span class="lineno">  165</span>    }</div>
+<div class="line"><span class="lineno">  166</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(dst, out) ? 0 : -3;</div>
+<div class="line"><span class="lineno">  167</span>}</div>
+<div class="ttc" id="ack__e4m3fn_8h_html_af1d093f5d3c86e08455a8921450273bf"><div class="ttname"><a href="ck__e4m3fn_8h.html#af1d093f5d3c86e08455a8921450273bf">ck_e4m3fn</a></div><div class="ttdeci">static float ck_e4m3fn(unsigned byte)</div><div class="ttdef"><b>Definition</b> <a href="ck__e4m3fn_8h_source.html#l00007">ck_e4m3fn.h:7</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a03dfd2a1c4ee71909e61cd5fd22ed259"><div class="ttname"><a href="ckernel__engine_8h.html#a03dfd2a1c4ee71909e61cd5fd22ed259">dequant_q4_0_row</a></div><div class="ttdeci">void dequant_q4_0_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q4_0 row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00063">dequant_kernels.c:63</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a4b1482bd60f21521ba08b497c5289770"><div class="ttname"><a href="ckernel__engine_8h.html#a4b1482bd60f21521ba08b497c5289770">dequant_q5_0_row</a></div><div class="ttdeci">void dequant_q5_0_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q5_0 row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00195">dequant_kernels.c:195</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a7d2cd9b31d6920a1311a658b14599dd9"><div class="ttname"><a href="ckernel__engine_8h.html#a7d2cd9b31d6920a1311a658b14599dd9">dequant_q5_k_row</a></div><div class="ttdeci">void dequant_q5_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00379">dequant_kernels.c:379</a></div></div>
@@ -478,10 +527,12 @@ Functions</h2></td></tr>
 <div class="ttc" id="ackernel__engine_8h_html_addb481c891fc0db58976bf3d363235a6"><div class="ttname"><a href="ckernel__engine_8h.html#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a></div><div class="ttdeci">void dequant_q6_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q6_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00441">dequant_kernels.c:441</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_af2d02981687e405f123c38e442a53030"><div class="ttname"><a href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a></div><div class="ttdeci">void dequant_q4_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q4_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00369">dequant_kernels.c:369</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_a62339fb546a354a753c7ed8f1151e526"><div class="ttname"><a href="ckernel__quant_8h.html#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a></div><div class="ttdeci">#define QK_NVFP4</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00124">ckernel_quant.h:124</a></div></div>
-<div class="ttc" id="apacked__projection__train_8c_html_a4c2e482fb520400dd0edb49a228ee7cb"><div class="ttname"><a href="#a4c2e482fb520400dd0edb49a228ee7cb">unpack_fp4</a></div><div class="ttdeci">static int unpack_fp4(const unsigned char *data, float *w, int nv, float tensor_scale)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00021">packed_projection_train.c:21</a></div></div>
-<div class="ttc" id="apacked__projection__train_8c_html_a803c4d211a2118ba4e1376de3fb56895"><div class="ttname"><a href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a></div><div class="ttdeci">#define CK_BNB_NF4</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00051">packed_projection_train.c:51</a></div></div>
-<div class="ttc" id="apacked__projection__train_8c_html_aa427eae2778b79acfeaf5e728b46976b"><div class="ttname"><a href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a></div><div class="ttdeci">static int finite_array(const float *x, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00009">packed_projection_train.c:9</a></div></div>
-<div class="ttc" id="apacked__projection__train_8c_html_acba6425c1d64731f8f92d1803e9f74b4"><div class="ttname"><a href="#acba6425c1d64731f8f92d1803e9f74b4">unpack_nf4</a></div><div class="ttdeci">static int unpack_nf4(const unsigned char *data, float *w)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00052">packed_projection_train.c:52</a></div></div>
+<div class="ttc" id="apacked__projection__train_8c_html_a4c2e482fb520400dd0edb49a228ee7cb"><div class="ttname"><a href="#a4c2e482fb520400dd0edb49a228ee7cb">unpack_fp4</a></div><div class="ttdeci">static int unpack_fp4(const unsigned char *data, float *w, int nv, float tensor_scale)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00022">packed_projection_train.c:22</a></div></div>
+<div class="ttc" id="apacked__projection__train_8c_html_a803c4d211a2118ba4e1376de3fb56895"><div class="ttname"><a href="#a803c4d211a2118ba4e1376de3fb56895">CK_BNB_NF4</a></div><div class="ttdeci">#define CK_BNB_NF4</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00057">packed_projection_train.c:57</a></div></div>
+<div class="ttc" id="apacked__projection__train_8c_html_a99ab4cecbed6c46c089a2867396a36a4"><div class="ttname"><a href="#a99ab4cecbed6c46c089a2867396a36a4">CK_SCALED_INT8</a></div><div class="ttdeci">#define CK_SCALED_INT8</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00052">packed_projection_train.c:52</a></div></div>
+<div class="ttc" id="apacked__projection__train_8c_html_aa427eae2778b79acfeaf5e728b46976b"><div class="ttname"><a href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a></div><div class="ttdeci">static int finite_array(const float *x, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00010">packed_projection_train.c:10</a></div></div>
+<div class="ttc" id="apacked__projection__train_8c_html_ab7b3b260527ae7541c2876ff56dcbd3d"><div class="ttname"><a href="#ab7b3b260527ae7541c2876ff56dcbd3d">CK_SCALED_E4M3FN</a></div><div class="ttdeci">#define CK_SCALED_E4M3FN</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00053">packed_projection_train.c:53</a></div></div>
+<div class="ttc" id="apacked__projection__train_8c_html_acba6425c1d64731f8f92d1803e9f74b4"><div class="ttname"><a href="#acba6425c1d64731f8f92d1803e9f74b4">unpack_nf4</a></div><div class="ttdeci">static int unpack_nf4(const unsigned char *data, float *w)</div><div class="ttdef"><b>Definition</b> <a href="packed__projection__train_8c_source.html#l00058">packed_projection_train.c:58</a></div></div>
 <div class="ttc" id="astructblock__nvfp4_html"><div class="ttname"><a href="structblock__nvfp4.html">block_nvfp4</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00127">ckernel_quant.h:127</a></div></div>
 <div class="ttc" id="astructblock__q4__0_html"><div class="ttname"><a href="structblock__q4__0.html">block_q4_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00038">ckernel_quant.h:38</a></div></div>
 <div class="ttc" id="astructblock__q4__1_html"><div class="ttname"><a href="structblock__q4__1.html">block_q4_1</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00053">ckernel_quant.h:53</a></div></div>
@@ -492,9 +543,9 @@ Functions</h2></td></tr>
 <div class="ttc" id="astructblock__q6__K_html"><div class="ttname"><a href="structblock__q6__K.html">block_q6_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00228">ckernel_quant.h:228</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html"><div class="ttname"><a href="structblock__q8__0.html">block_q8_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00104">ckernel_quant.h:104</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00051">CK_BNB_NF4</a>, <a class="el" href="dequant__kernels_8c_source.html#l00063">dequant_q4_0_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00138">dequant_q4_1_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00369">dequant_q4_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00195">dequant_q5_0_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00254">dequant_q5_1_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00379">dequant_q5_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00441">dequant_q6_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00285">dequant_q8_0_row()</a>, <a class="el" href="packed__projection__train_8c_source.html#l00009">finite_array()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, <a class="el" href="packed__projection__train_8c_source.html#l00021">unpack_fp4()</a>, and <a class="el" href="packed__projection__train_8c_source.html#l00052">unpack_nf4()</a>.</p>
+<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00057">CK_BNB_NF4</a>, <a class="el" href="ck__e4m3fn_8h_source.html#l00007">ck_e4m3fn()</a>, <a class="el" href="packed__projection__train_8c_source.html#l00053">CK_SCALED_E4M3FN</a>, <a class="el" href="packed__projection__train_8c_source.html#l00052">CK_SCALED_INT8</a>, <a class="el" href="dequant__kernels_8c_source.html#l00063">dequant_q4_0_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00138">dequant_q4_1_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00369">dequant_q4_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00195">dequant_q5_0_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00254">dequant_q5_1_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00379">dequant_q5_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00441">dequant_q6_k_row()</a>, <a class="el" href="dequant__kernels_8c_source.html#l00285">dequant_q8_0_row()</a>, <a class="el" href="packed__projection__train_8c_source.html#l00010">finite_array()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, <a class="el" href="packed__projection__train_8c_source.html#l00022">unpack_fp4()</a>, and <a class="el" href="packed__projection__train_8c_source.html#l00058">unpack_nf4()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00160">ck_packed_projection_backward()</a>, and <a class="el" href="packed__projection__train_8c_source.html#l00154">ck_packed_projection_forward()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00175">ck_packed_projection_backward()</a>, and <a class="el" href="packed__projection__train_8c_source.html#l00169">ck_packed_projection_forward()</a>.</p>
 
 </div>
 </div>
@@ -535,35 +586,35 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00021">21</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   22</span>{</div>
-<div class="line"><span class="lineno">   23</span>    <span class="keyword">static</span> <span class="keyword">const</span> <span class="keywordtype">float</span> e2m1[16] = {</div>
-<div class="line"><span class="lineno">   24</span>        0, .5f, 1, 1.5f, 2, 3, 4, 6, -0.f, -.5f, -1, -1.5f, -2, -3, -4, -6</div>
-<div class="line"><span class="lineno">   25</span>    };</div>
-<div class="line"><span class="lineno">   26</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> groups = nv ? 4 : 1, half = nv ? 8 : 16;</div>
-<div class="line"><span class="lineno">   27</span>    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *pairs = data + groups;</div>
-<div class="line"><span class="lineno">   28</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> g = 0; g &lt; groups; ++g) {</div>
-<div class="line"><span class="lineno">   29</span>        <span class="keywordtype">unsigned</span> raw = data[g];</div>
-<div class="line"><span class="lineno">   30</span>        <span class="keywordtype">float</span> scale;</div>
-<div class="line"><span class="lineno">   31</span>        <span class="keywordflow">if</span> (nv) {</div>
-<div class="line"><span class="lineno">   32</span>            <span class="keywordflow">if</span> (raw &gt;= 127) <span class="keywordflow">return</span> -3;  <span class="comment">/* unsigned finite E4M3 */</span></div>
-<div class="line"><span class="lineno">   33</span>            <span class="keywordtype">int</span> e = (int)(raw &gt;&gt; 3), m = raw &amp; 7;</div>
-<div class="line"><span class="lineno">   34</span>            scale = (e ? ldexpf((<span class="keywordtype">float</span>)(8 + m), e - 10) : (float)m / 512) * tensor_scale;</div>
-<div class="line"><span class="lineno">   35</span>        } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno">   36</span>            <span class="keywordflow">if</span> (raw == 255) <span class="keywordflow">return</span> -3;  <span class="comment">/* reserved E8M0 exponent */</span></div>
-<div class="line"><span class="lineno">   37</span>            scale = ldexpf(1.f, (<span class="keywordtype">int</span>)raw - 127);</div>
-<div class="line"><span class="lineno">   38</span>        }</div>
-<div class="line"><span class="lineno">   39</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; half; ++j) {</div>
-<div class="line"><span class="lineno">   40</span>            <span class="keywordtype">unsigned</span> pair = *pairs++;</div>
-<div class="line"><span class="lineno">   41</span>            w[j] = scale * e2m1[pair &amp; 15];</div>
-<div class="line"><span class="lineno">   42</span>            w[j + half] = scale * e2m1[pair &gt;&gt; 4];</div>
-<div class="line"><span class="lineno">   43</span>        }</div>
-<div class="line"><span class="lineno">   44</span>        w += 2 * half;</div>
-<div class="line"><span class="lineno">   45</span>    }</div>
-<div class="line"><span class="lineno">   46</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   47</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00022">22</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   23</span>{</div>
+<div class="line"><span class="lineno">   24</span>    <span class="keyword">static</span> <span class="keyword">const</span> <span class="keywordtype">float</span> e2m1[16] = {</div>
+<div class="line"><span class="lineno">   25</span>        0, .5f, 1, 1.5f, 2, 3, 4, 6, -0.f, -.5f, -1, -1.5f, -2, -3, -4, -6</div>
+<div class="line"><span class="lineno">   26</span>    };</div>
+<div class="line"><span class="lineno">   27</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> groups = nv ? 4 : 1, half = nv ? 8 : 16;</div>
+<div class="line"><span class="lineno">   28</span>    <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *pairs = data + groups;</div>
+<div class="line"><span class="lineno">   29</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> g = 0; g &lt; groups; ++g) {</div>
+<div class="line"><span class="lineno">   30</span>        <span class="keywordtype">unsigned</span> raw = data[g];</div>
+<div class="line"><span class="lineno">   31</span>        <span class="keywordtype">float</span> scale;</div>
+<div class="line"><span class="lineno">   32</span>        <span class="keywordflow">if</span> (nv) {</div>
+<div class="line"><span class="lineno">   33</span>            <span class="keywordflow">if</span> (raw &gt;= 127) <span class="keywordflow">return</span> -3;  <span class="comment">/* unsigned finite E4M3 */</span></div>
+<div class="line"><span class="lineno">   34</span>            <span class="keywordtype">int</span> e = (int)(raw &gt;&gt; 3), m = raw &amp; 7;</div>
+<div class="line"><span class="lineno">   35</span>            scale = (e ? ldexpf((<span class="keywordtype">float</span>)(8 + m), e - 10) : (float)m / 512) * tensor_scale;</div>
+<div class="line"><span class="lineno">   36</span>        } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno">   37</span>            <span class="keywordflow">if</span> (raw == 255) <span class="keywordflow">return</span> -3;  <span class="comment">/* reserved E8M0 exponent */</span></div>
+<div class="line"><span class="lineno">   38</span>            scale = ldexpf(1.f, (<span class="keywordtype">int</span>)raw - 127);</div>
+<div class="line"><span class="lineno">   39</span>        }</div>
+<div class="line"><span class="lineno">   40</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; half; ++j) {</div>
+<div class="line"><span class="lineno">   41</span>            <span class="keywordtype">unsigned</span> pair = *pairs++;</div>
+<div class="line"><span class="lineno">   42</span>            w[j] = scale * e2m1[pair &amp; 15];</div>
+<div class="line"><span class="lineno">   43</span>            w[j + half] = scale * e2m1[pair &gt;&gt; 4];</div>
+<div class="line"><span class="lineno">   44</span>        }</div>
+<div class="line"><span class="lineno">   45</span>        w += 2 * half;</div>
+<div class="line"><span class="lineno">   46</span>    }</div>
+<div class="line"><span class="lineno">   47</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   48</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00071">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
 
 </div>
 </div>
@@ -594,28 +645,28 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00052">52</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   53</span>{</div>
-<div class="line"><span class="lineno">   54</span>    <span class="keyword">static</span> <span class="keyword">const</span> <span class="keywordtype">float</span> levels[16] = {</div>
-<div class="line"><span class="lineno">   55</span>        -1.f, -.696192801f, -.525073051f, -.394917488f,</div>
-<div class="line"><span class="lineno">   56</span>        -.284441382f, -.184773430f, -.0910500363f, 0.f,</div>
-<div class="line"><span class="lineno">   57</span>        .0795802996f, .160930201f, .246112302f, .337915242f,</div>
-<div class="line"><span class="lineno">   58</span>        .440709829f, .562617004f, .722956836f, 1.f</div>
-<div class="line"><span class="lineno">   59</span>    };</div>
-<div class="line"><span class="lineno">   60</span>    <span class="keywordtype">float</span> scale;</div>
-<div class="line"><span class="lineno">   61</span>    memcpy(&amp;scale, data, <span class="keyword">sizeof</span>(scale));</div>
-<div class="line"><span class="lineno">   62</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(&amp;scale, 1) || scale &lt; 0) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   63</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 32; ++i) {</div>
-<div class="line"><span class="lineno">   64</span>        <span class="keywordtype">unsigned</span> <span class="keywordtype">byte</span> = data[4 + i];</div>
-<div class="line"><span class="lineno">   65</span>        w[2*i] = levels[<span class="keywordtype">byte</span> &gt;&gt; 4] * scale;</div>
-<div class="line"><span class="lineno">   66</span>        w[2*i+1] = levels[<span class="keywordtype">byte</span> &amp; 15] * scale;</div>
-<div class="line"><span class="lineno">   67</span>    }</div>
-<div class="line"><span class="lineno">   68</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   69</span>}</div>
+<p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00058">58</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   59</span>{</div>
+<div class="line"><span class="lineno">   60</span>    <span class="keyword">static</span> <span class="keyword">const</span> <span class="keywordtype">float</span> levels[16] = {</div>
+<div class="line"><span class="lineno">   61</span>        -1.f, -.696192801f, -.525073051f, -.394917488f,</div>
+<div class="line"><span class="lineno">   62</span>        -.284441382f, -.184773430f, -.0910500363f, 0.f,</div>
+<div class="line"><span class="lineno">   63</span>        .0795802996f, .160930201f, .246112302f, .337915242f,</div>
+<div class="line"><span class="lineno">   64</span>        .440709829f, .562617004f, .722956836f, 1.f</div>
+<div class="line"><span class="lineno">   65</span>    };</div>
+<div class="line"><span class="lineno">   66</span>    <span class="keywordtype">float</span> scale;</div>
+<div class="line"><span class="lineno">   67</span>    memcpy(&amp;scale, data, <span class="keyword">sizeof</span>(scale));</div>
+<div class="line"><span class="lineno">   68</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a>(&amp;scale, 1) || scale &lt; 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   69</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 32; ++i) {</div>
+<div class="line"><span class="lineno">   70</span>        <span class="keywordtype">unsigned</span> <span class="keywordtype">byte</span> = data[4 + i];</div>
+<div class="line"><span class="lineno">   71</span>        w[2*i] = levels[<span class="keywordtype">byte</span> &gt;&gt; 4] * scale;</div>
+<div class="line"><span class="lineno">   72</span>        w[2*i+1] = levels[<span class="keywordtype">byte</span> &amp; 15] * scale;</div>
+<div class="line"><span class="lineno">   73</span>    }</div>
+<div class="line"><span class="lineno">   74</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   75</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00009">finite_array()</a>.</p>
+<p class="reference">References <a class="el" href="packed__projection__train_8c_source.html#l00010">finite_array()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00071">project()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00077">project()</a>.</p>
 
 </div>
 </div>

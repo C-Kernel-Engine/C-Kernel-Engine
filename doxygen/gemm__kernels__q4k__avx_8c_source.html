@@ -280,136 +280,135 @@ $(function(){initNavTree('gemm__kernels__q4k__avx_8c_source.html','',''); });
 <div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> *blocks = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> *)W;</div>
 <div class="line"><a id="l00153" name="l00153"></a><span class="lineno">  153</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *bx = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *)x_q8;</div>
 <div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> nb = K / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
-<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> bytes_per_row = (size_t)nb * <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>);</div>
-<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span> </div>
-<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span>    <span class="keyword">const</span> __m128i mask_low = _mm_set1_epi8(0x0F);</div>
-<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span>    <span class="keyword">const</span> __m128i ones = _mm_set1_epi16(1);</div>
-<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span> </div>
-<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span>    <span class="comment">/* Prefetch first few rows for this thread */</span></div>
-<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> PREFETCH_ROWS = 4;</div>
-<div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> p = 0; p &lt; PREFETCH_ROWS &amp;&amp; r0 + p &lt; r1; ++p) {</div>
-<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span>        <span class="keyword">const</span> <span class="keywordtype">char</span> *row_ptr = (<span class="keyword">const</span> <span class="keywordtype">char</span> *)(blocks + (r0 + p) * nb);</div>
-<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span>        _mm_prefetch(row_ptr, _MM_HINT_T0);</div>
-<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span>        _mm_prefetch(row_ptr + 64, _MM_HINT_T0);  <span class="comment">/* Second cache line */</span></div>
-<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span>    }</div>
-<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span> </div>
-<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = r0; row &lt; r1; ++row) {</div>
-<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>        <span class="comment">/* Prefetch rows ahead to hide memory latency */</span></div>
-<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>        <span class="keywordflow">if</span> (row + PREFETCH_ROWS &lt; r1) {</div>
-<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>            <span class="keyword">const</span> <span class="keywordtype">char</span> *prefetch_ptr = (<span class="keyword">const</span> <span class="keywordtype">char</span> *)(blocks + (row + PREFETCH_ROWS) * nb);</div>
-<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span>            _mm_prefetch(prefetch_ptr, _MM_HINT_T0);</div>
-<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>            _mm_prefetch(prefetch_ptr + 64, _MM_HINT_T0);</div>
-<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>            _mm_prefetch(prefetch_ptr + 128, _MM_HINT_T0);</div>
-<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span>        }</div>
-<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span> </div>
-<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> *x = blocks + row * nb;</div>
-<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span>        <span class="keywordtype">float</span> sumf = 0.0f;</div>
-<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span> </div>
-<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; nb; ++i) {</div>
-<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>            <span class="comment">/* Prefetch next block within row */</span></div>
-<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>            <span class="keywordflow">if</span> (i + 1 &lt; nb) {</div>
-<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>                _mm_prefetch((<span class="keyword">const</span> <span class="keywordtype">char</span> *)&amp;x[i + 1], _MM_HINT_T0);</div>
-<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>            }</div>
-<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span> </div>
-<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>            <span class="comment">/* Unpack scales using our format */</span></div>
-<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>            uint8_t sc[8], m_val[8];</div>
-<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span>            <a class="code hl_function" href="ckernel__quant_8h.html#adc037213865781c5c1ea63708ef94307">unpack_q4_k_scales</a>(x[i].scales, sc, m_val);</div>
-<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span> </div>
-<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(x[i].d) * bx[i].<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
-<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> dmin = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(x[i].dmin) * bx[i].<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
-<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span> </div>
-<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>            <span class="keyword">const</span> uint8_t *q4 = x[i].<a class="code hl_variable" href="structblock__q4__K.html#a74d5a6318849909fb1c19248961d7ac9">qs</a>;</div>
-<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>            <span class="keyword">const</span> int8_t *q8 = bx[i].<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a>;</div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span> </div>
-<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>            <span class="keywordtype">int</span> is = 0;</div>
-<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span> </div>
-<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>            <span class="comment">/* Process 4 groups of 64 elements */</span></div>
-<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>; j += 64) {</div>
-<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>                __m128i acc_lo = _mm_setzero_si128();</div>
-<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>                __m128i acc_hi = _mm_setzero_si128();</div>
-<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span> </div>
-<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>                <span class="comment">/* Process 32 bytes of Q4 (64 elements via nibbles) */</span></div>
-<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> l = 0; l &lt; 32; l += 16) {</div>
-<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>                    <span class="comment">/* Load 16 bytes of Q4 */</span></div>
-<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>                    __m128i q4_vec = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)(q4 + l));</div>
-<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span> </div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>                    <span class="comment">/* Extract low and high nibbles */</span></div>
-<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>                    __m128i q4_lo = _mm_and_si128(q4_vec, mask_low);</div>
-<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>                    __m128i q4_hi = _mm_and_si128(_mm_srli_epi16(q4_vec, 4), mask_low);</div>
-<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span> </div>
-<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>                    <span class="comment">/* Load Q8 values */</span></div>
-<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>                    __m128i q8_lo_vec = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)(q8 + j + l));</div>
-<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>                    __m128i q8_hi_vec = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)(q8 + j + 32 + l));</div>
-<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span> </div>
-<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>                    <span class="comment">/* _mm_maddubs_epi16: unsigned*signed multiply-add */</span></div>
-<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>                    __m128i prod_lo = _mm_maddubs_epi16(q4_lo, q8_lo_vec);</div>
-<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>                    __m128i prod_hi = _mm_maddubs_epi16(q4_hi, q8_hi_vec);</div>
-<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span> </div>
-<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>                    <span class="comment">/* Convert to int32 */</span></div>
-<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>                    acc_lo = _mm_add_epi32(acc_lo, _mm_madd_epi16(prod_lo, ones));</div>
-<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>                    acc_hi = _mm_add_epi32(acc_hi, _mm_madd_epi16(prod_hi, ones));</div>
-<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>                }</div>
-<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span> </div>
-<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>                int32_t sum_q4q8_lo = <a class="code hl_function" href="gemm__kernels__q4k__sse_8c.html#a1fd457548cf919a5f340dd1c8636eb01">hsum_epi32_sse</a>(acc_lo);</div>
-<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>                int32_t sum_q4q8_hi = <a class="code hl_function" href="gemm__kernels__q4k__sse_8c.html#a1fd457548cf919a5f340dd1c8636eb01">hsum_epi32_sse</a>(acc_hi);</div>
-<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span> </div>
-<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>                <span class="comment">/* bsums: each bsum is 16 elements */</span></div>
-<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>                int32_t bsum_lo = (int32_t)bx[i].bsums[j / 16] +</div>
-<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>                                  (int32_t)bx[i].<a class="code hl_variable" href="structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176">bsums</a>[j / 16 + 1];</div>
-<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>                int32_t bsum_hi = (int32_t)bx[i].bsums[(j + 32) / 16] +</div>
-<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>                                  (int32_t)bx[i].bsums[(j + 32) / 16 + 1];</div>
-<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span> </div>
-<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>                sumf += d * (float)sc[is] * (<span class="keywordtype">float</span>)sum_q4q8_lo;</div>
-<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>                sumf -= dmin * (float)m_val[is] * (<span class="keywordtype">float</span>)bsum_lo;</div>
-<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>                sumf += d * (float)sc[is + 1] * (<span class="keywordtype">float</span>)sum_q4q8_hi;</div>
-<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>                sumf -= dmin * (float)m_val[is + 1] * (<span class="keywordtype">float</span>)bsum_hi;</div>
-<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span> </div>
-<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>                q4 += 32;</div>
-<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>                is += 2;</div>
-<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>            }</div>
-<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>        }</div>
-<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>        y[row] = sumf;</div>
-<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>    }</div>
-<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>}</div>
-<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span> </div>
-<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span><span class="preprocessor">#else</span></div>
-<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span><span class="comment">/* Fallback for non-AVX builds */</span></div>
-<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#ac01f8caf84e100f3c72919c71217010e">gemv_q4_k_q8_k_ref</a>(<span class="keywordtype">float</span> *y, <span class="keyword">const</span> <span class="keywordtype">void</span> *W, <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8, <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K);</div>
-<div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span> </div>
-<div class="foldopen" id="foldopen00251" data-start="{" data-end="}">
-<div class="line"><a id="l00251" name="l00251"></a><span class="lineno"><a class="line" href="gemm__kernels__amx_8c.html#ae73d24e96a48e8e4b3af9e658b3360fd">  251</a></span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#ae73d24e96a48e8e4b3af9e658b3360fd">gemv_q4_k_q8_k_avx</a>(<span class="keywordtype">float</span> *y,</div>
-<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>                        <span class="keyword">const</span> <span class="keywordtype">void</span> *W,</div>
-<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>                        <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8,</div>
-<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>                        <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K)</div>
-<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>{</div>
-<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>    <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#ac01f8caf84e100f3c72919c71217010e">gemv_q4_k_q8_k_ref</a>(y, W, x_q8, M, K);</div>
-<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>}</div>
+<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span> </div>
+<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span>    <span class="keyword">const</span> __m128i mask_low = _mm_set1_epi8(0x0F);</div>
+<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span>    <span class="keyword">const</span> __m128i ones = _mm_set1_epi16(1);</div>
+<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span> </div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span>    <span class="comment">/* Prefetch first few rows for this thread */</span></div>
+<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> PREFETCH_ROWS = 4;</div>
+<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> p = 0; p &lt; PREFETCH_ROWS &amp;&amp; r0 + p &lt; r1; ++p) {</div>
+<div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span>        <span class="keyword">const</span> <span class="keywordtype">char</span> *row_ptr = (<span class="keyword">const</span> <span class="keywordtype">char</span> *)(blocks + (r0 + p) * nb);</div>
+<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span>        _mm_prefetch(row_ptr, _MM_HINT_T0);</div>
+<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span>        _mm_prefetch(row_ptr + 64, _MM_HINT_T0);  <span class="comment">/* Second cache line */</span></div>
+<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span>    }</div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span> </div>
+<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = r0; row &lt; r1; ++row) {</div>
+<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>        <span class="comment">/* Prefetch rows ahead to hide memory latency */</span></div>
+<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>        <span class="keywordflow">if</span> (row + PREFETCH_ROWS &lt; r1) {</div>
+<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>            <span class="keyword">const</span> <span class="keywordtype">char</span> *prefetch_ptr = (<span class="keyword">const</span> <span class="keywordtype">char</span> *)(blocks + (row + PREFETCH_ROWS) * nb);</div>
+<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>            _mm_prefetch(prefetch_ptr, _MM_HINT_T0);</div>
+<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span>            _mm_prefetch(prefetch_ptr + 64, _MM_HINT_T0);</div>
+<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>            _mm_prefetch(prefetch_ptr + 128, _MM_HINT_T0);</div>
+<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>        }</div>
+<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span> </div>
+<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a> *x = blocks + row * nb;</div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>        <span class="keywordtype">float</span> sumf = 0.0f;</div>
+<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span> </div>
+<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; nb; ++i) {</div>
+<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>            <span class="comment">/* Prefetch next block within row */</span></div>
+<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>            <span class="keywordflow">if</span> (i + 1 &lt; nb) {</div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>                _mm_prefetch((<span class="keyword">const</span> <span class="keywordtype">char</span> *)&amp;x[i + 1], _MM_HINT_T0);</div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>            }</div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span> </div>
+<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span>            <span class="comment">/* Unpack scales using our format */</span></div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>            uint8_t sc[8], m_val[8];</div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>            <a class="code hl_function" href="ckernel__quant_8h.html#adc037213865781c5c1ea63708ef94307">unpack_q4_k_scales</a>(x[i].scales, sc, m_val);</div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span> </div>
+<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(x[i].d) * bx[i].<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> dmin = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(x[i].dmin) * bx[i].<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span> </div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>            <span class="keyword">const</span> uint8_t *q4 = x[i].<a class="code hl_variable" href="structblock__q4__K.html#a74d5a6318849909fb1c19248961d7ac9">qs</a>;</div>
+<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>            <span class="keyword">const</span> int8_t *q8 = bx[i].<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a>;</div>
+<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span> </div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>            <span class="keywordtype">int</span> is = 0;</div>
+<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span> </div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>            <span class="comment">/* Process 4 groups of 64 elements */</span></div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>; j += 64) {</div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>                __m128i acc_lo = _mm_setzero_si128();</div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>                __m128i acc_hi = _mm_setzero_si128();</div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span> </div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>                <span class="comment">/* Process 32 bytes of Q4 (64 elements via nibbles) */</span></div>
+<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> l = 0; l &lt; 32; l += 16) {</div>
+<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>                    <span class="comment">/* Load 16 bytes of Q4 */</span></div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>                    __m128i q4_vec = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)(q4 + l));</div>
+<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span> </div>
+<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>                    <span class="comment">/* Extract low and high nibbles */</span></div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>                    __m128i q4_lo = _mm_and_si128(q4_vec, mask_low);</div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>                    __m128i q4_hi = _mm_and_si128(_mm_srli_epi16(q4_vec, 4), mask_low);</div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span> </div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>                    <span class="comment">/* Load Q8 values */</span></div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>                    __m128i q8_lo_vec = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)(q8 + j + l));</div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>                    __m128i q8_hi_vec = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)(q8 + j + 32 + l));</div>
+<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span> </div>
+<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>                    <span class="comment">/* _mm_maddubs_epi16: unsigned*signed multiply-add */</span></div>
+<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>                    __m128i prod_lo = _mm_maddubs_epi16(q4_lo, q8_lo_vec);</div>
+<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>                    __m128i prod_hi = _mm_maddubs_epi16(q4_hi, q8_hi_vec);</div>
+<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span> </div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>                    <span class="comment">/* Convert to int32 */</span></div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>                    acc_lo = _mm_add_epi32(acc_lo, _mm_madd_epi16(prod_lo, ones));</div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>                    acc_hi = _mm_add_epi32(acc_hi, _mm_madd_epi16(prod_hi, ones));</div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>                }</div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span> </div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>                int32_t sum_q4q8_lo = <a class="code hl_function" href="gemm__kernels__q4k__sse_8c.html#a1fd457548cf919a5f340dd1c8636eb01">hsum_epi32_sse</a>(acc_lo);</div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>                int32_t sum_q4q8_hi = <a class="code hl_function" href="gemm__kernels__q4k__sse_8c.html#a1fd457548cf919a5f340dd1c8636eb01">hsum_epi32_sse</a>(acc_hi);</div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span> </div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>                <span class="comment">/* bsums: each bsum is 16 elements */</span></div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>                int32_t bsum_lo = (int32_t)bx[i].bsums[j / 16] +</div>
+<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>                                  (int32_t)bx[i].<a class="code hl_variable" href="structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176">bsums</a>[j / 16 + 1];</div>
+<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>                int32_t bsum_hi = (int32_t)bx[i].bsums[(j + 32) / 16] +</div>
+<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>                                  (int32_t)bx[i].bsums[(j + 32) / 16 + 1];</div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span> </div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>                sumf += d * (float)sc[is] * (<span class="keywordtype">float</span>)sum_q4q8_lo;</div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>                sumf -= dmin * (float)m_val[is] * (<span class="keywordtype">float</span>)bsum_lo;</div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>                sumf += d * (float)sc[is + 1] * (<span class="keywordtype">float</span>)sum_q4q8_hi;</div>
+<div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span>                sumf -= dmin * (float)m_val[is + 1] * (<span class="keywordtype">float</span>)bsum_hi;</div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span> </div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>                q4 += 32;</div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>                is += 2;</div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>            }</div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>        }</div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>        y[row] = sumf;</div>
+<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>    }</div>
+<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>}</div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span> </div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span><span class="preprocessor">#else</span></div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span><span class="comment">/* Fallback for non-AVX builds */</span></div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#ac01f8caf84e100f3c72919c71217010e">gemv_q4_k_q8_k_ref</a>(<span class="keywordtype">float</span> *y, <span class="keyword">const</span> <span class="keywordtype">void</span> *W, <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8, <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K);</div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span> </div>
+<div class="foldopen" id="foldopen00250" data-start="{" data-end="}">
+<div class="line"><a id="l00250" name="l00250"></a><span class="lineno"><a class="line" href="gemm__kernels__amx_8c.html#ae73d24e96a48e8e4b3af9e658b3360fd">  250</a></span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#ae73d24e96a48e8e4b3af9e658b3360fd">gemv_q4_k_q8_k_avx</a>(<span class="keywordtype">float</span> *y,</div>
+<div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>                        <span class="keyword">const</span> <span class="keywordtype">void</span> *W,</div>
+<div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span>                        <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8,</div>
+<div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span>                        <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K)</div>
+<div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>{</div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>    <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#ac01f8caf84e100f3c72919c71217010e">gemv_q4_k_q8_k_ref</a>(y, W, x_q8, M, K);</div>
+<div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>}</div>
 </div>
-<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span> </div>
-<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span><span class="comment">/* Parallel fallback when no AVX */</span></div>
-<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#a7016896cc83c1467204ed6b8cc7356c6">gemv_q4_k_q8_k_parallel</a>(<span class="keywordtype">float</span> *y, <span class="keyword">const</span> <span class="keywordtype">void</span> *W, <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8,</div>
-<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span>                              <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K, <span class="keywordtype">int</span> ith, <span class="keywordtype">int</span> nth);</div>
-<div class="line"><a id="l00262" name="l00262"></a><span class="lineno">  262</span> </div>
-<div class="foldopen" id="foldopen00263" data-start="{" data-end="}">
-<div class="line"><a id="l00263" name="l00263"></a><span class="lineno"><a class="line" href="ckernel__engine_8h.html#afc21c886d418707b10378da94db876ab">  263</a></span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#afc21c886d418707b10378da94db876ab">gemv_q4_k_q8_k_parallel_simd</a>(<span class="keywordtype">float</span> *y,</div>
-<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>                                   <span class="keyword">const</span> <span class="keywordtype">void</span> *W,</div>
-<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>                                   <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8,</div>
-<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>                                   <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K,</div>
-<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>                                   <span class="keywordtype">int</span> ith, <span class="keywordtype">int</span> nth)</div>
-<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>{</div>
-<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>    <span class="comment">/* Fall back to reference parallel version */</span></div>
-<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span>    <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#a7016896cc83c1467204ed6b8cc7356c6">gemv_q4_k_q8_k_parallel</a>(y, W, x_q8, M, K, ith, nth);</div>
-<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>}</div>
+<div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span> </div>
+<div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span><span class="comment">/* Parallel fallback when no AVX */</span></div>
+<div class="line"><a id="l00259" name="l00259"></a><span class="lineno">  259</span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#a7016896cc83c1467204ed6b8cc7356c6">gemv_q4_k_q8_k_parallel</a>(<span class="keywordtype">float</span> *y, <span class="keyword">const</span> <span class="keywordtype">void</span> *W, <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8,</div>
+<div class="line"><a id="l00260" name="l00260"></a><span class="lineno">  260</span>                              <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K, <span class="keywordtype">int</span> ith, <span class="keywordtype">int</span> nth);</div>
+<div class="line"><a id="l00261" name="l00261"></a><span class="lineno">  261</span> </div>
+<div class="foldopen" id="foldopen00262" data-start="{" data-end="}">
+<div class="line"><a id="l00262" name="l00262"></a><span class="lineno"><a class="line" href="ckernel__engine_8h.html#afc21c886d418707b10378da94db876ab">  262</a></span><span class="keywordtype">void</span> <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#afc21c886d418707b10378da94db876ab">gemv_q4_k_q8_k_parallel_simd</a>(<span class="keywordtype">float</span> *y,</div>
+<div class="line"><a id="l00263" name="l00263"></a><span class="lineno">  263</span>                                   <span class="keyword">const</span> <span class="keywordtype">void</span> *W,</div>
+<div class="line"><a id="l00264" name="l00264"></a><span class="lineno">  264</span>                                   <span class="keyword">const</span> <span class="keywordtype">void</span> *x_q8,</div>
+<div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>                                   <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> K,</div>
+<div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>                                   <span class="keywordtype">int</span> ith, <span class="keywordtype">int</span> nth)</div>
+<div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span>{</div>
+<div class="line"><a id="l00268" name="l00268"></a><span class="lineno">  268</span>    <span class="comment">/* Fall back to reference parallel version */</span></div>
+<div class="line"><a id="l00269" name="l00269"></a><span class="lineno">  269</span>    <a class="code hl_function" href="gemm__kernels__q4k__avx_8c.html#a7016896cc83c1467204ed6b8cc7356c6">gemv_q4_k_q8_k_parallel</a>(y, W, x_q8, M, K, ith, nth);</div>
+<div class="line"><a id="l00270" name="l00270"></a><span class="lineno">  270</span>}</div>
 </div>
-<div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span><span class="preprocessor">#endif</span></div>
 <div class="ttc" id="ackernel__quant_8h_html"><div class="ttname"><a href="ckernel__quant_8h.html">ckernel_quant.h</a></div><div class="ttdoc">Quantization block structures for weight-only quantization.</div></div>
 <div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00475">ckernel_quant.h:475</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_adc037213865781c5c1ea63708ef94307"><div class="ttname"><a href="ckernel__quant_8h.html#adc037213865781c5c1ea63708ef94307">unpack_q4_k_scales</a></div><div class="ttdeci">static void unpack_q4_k_scales(const uint8_t *scales, uint8_t *sc, uint8_t *m)</div><div class="ttdoc">Unpack Q4_K sub-block scales and mins.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00322">ckernel_quant.h:322</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_afd2f43dcca46f268b2008cb200198e50"><div class="ttname"><a href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a></div><div class="ttdeci">#define QK_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00165">ckernel_quant.h:165</a></div></div>
 <div class="ttc" id="agemm__kernels__q4k__avx_8c_html_a7016896cc83c1467204ed6b8cc7356c6"><div class="ttname"><a href="gemm__kernels__q4k__avx_8c.html#a7016896cc83c1467204ed6b8cc7356c6">gemv_q4_k_q8_k_parallel</a></div><div class="ttdeci">void gemv_q4_k_q8_k_parallel(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k_8c_source.html#l00469">gemm_kernels_q4k_q8k.c:469</a></div></div>
 <div class="ttc" id="agemm__kernels__q4k__avx_8c_html_ac01f8caf84e100f3c72919c71217010e"><div class="ttname"><a href="gemm__kernels__q4k__avx_8c.html#ac01f8caf84e100f3c72919c71217010e">gemv_q4_k_q8_k_ref</a></div><div class="ttdeci">void gemv_q4_k_q8_k_ref(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k_8c_source.html#l00428">gemm_kernels_q4k_q8k.c:428</a></div></div>
-<div class="ttc" id="agemm__kernels__q4k__avx_8c_html_ae73d24e96a48e8e4b3af9e658b3360fd"><div class="ttname"><a href="gemm__kernels__q4k__avx_8c.html#ae73d24e96a48e8e4b3af9e658b3360fd">gemv_q4_k_q8_k_avx</a></div><div class="ttdeci">void gemv_q4_k_q8_k_avx(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdef"><b>Definition</b> <a href="#l00251">gemm_kernels_q4k_avx.c:251</a></div></div>
-<div class="ttc" id="agemm__kernels__q4k__avx_8c_html_afc21c886d418707b10378da94db876ab"><div class="ttname"><a href="gemm__kernels__q4k__avx_8c.html#afc21c886d418707b10378da94db876ab">gemv_q4_k_q8_k_parallel_simd</a></div><div class="ttdeci">void gemv_q4_k_q8_k_parallel_simd(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth)</div><div class="ttdef"><b>Definition</b> <a href="#l00263">gemm_kernels_q4k_avx.c:263</a></div></div>
+<div class="ttc" id="agemm__kernels__q4k__avx_8c_html_ae73d24e96a48e8e4b3af9e658b3360fd"><div class="ttname"><a href="gemm__kernels__q4k__avx_8c.html#ae73d24e96a48e8e4b3af9e658b3360fd">gemv_q4_k_q8_k_avx</a></div><div class="ttdeci">void gemv_q4_k_q8_k_avx(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdef"><b>Definition</b> <a href="#l00250">gemm_kernels_q4k_avx.c:250</a></div></div>
+<div class="ttc" id="agemm__kernels__q4k__avx_8c_html_afc21c886d418707b10378da94db876ab"><div class="ttname"><a href="gemm__kernels__q4k__avx_8c.html#afc21c886d418707b10378da94db876ab">gemv_q4_k_q8_k_parallel_simd</a></div><div class="ttdeci">void gemv_q4_k_q8_k_parallel_simd(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth)</div><div class="ttdef"><b>Definition</b> <a href="#l00262">gemm_kernels_q4k_avx.c:262</a></div></div>
 <div class="ttc" id="agemm__kernels__q4k__sse_8c_html_a1fd457548cf919a5f340dd1c8636eb01"><div class="ttname"><a href="gemm__kernels__q4k__sse_8c.html#a1fd457548cf919a5f340dd1c8636eb01">hsum_epi32_sse</a></div><div class="ttdeci">static int32_t hsum_epi32_sse(__m128i v)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__sse_8c_source.html#l00025">gemm_kernels_q4k_sse.c:25</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html"><div class="ttname"><a href="structblock__q4__K.html">block_q4_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00192">ckernel_quant.h:192</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html_a74d5a6318849909fb1c19248961d7ac9"><div class="ttname"><a href="structblock__q4__K.html#a74d5a6318849909fb1c19248961d7ac9">block_q4_K::qs</a></div><div class="ttdeci">uint8_t qs[256/2]</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00196">ckernel_quant.h:196</a></div></div>

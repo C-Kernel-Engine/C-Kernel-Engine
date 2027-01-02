@@ -162,7 +162,7 @@ Functions</h2></td></tr>
 <tr class="memitem:acda3ae2323f03f9d92026026443d75e8" id="r_acda3ae2323f03f9d92026026443d75e8"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acda3ae2323f03f9d92026026443d75e8">ck_deltanet_force_ref</a> (void)</td></tr>
 <tr class="memitem:ac9033305635ee3a715529eb42a5e2ffd" id="r_ac9033305635ee3a715529eb42a5e2ffd"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac9033305635ee3a715529eb42a5e2ffd">ck_deltanet_llama_sigmoidf</a> (float x)</td></tr>
 <tr class="memitem:a90b1a6086accda8140fc1f239d5f6a92" id="r_a90b1a6086accda8140fc1f239d5f6a92"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a90b1a6086accda8140fc1f239d5f6a92">ck_deltanet_pytorch_gate_values</a> (const float *g, const float *beta, float *gate_values, float *beta_values, int num_heads)</td></tr>
-<tr class="memitem:a2ab7f77a19bf56b4aa0c5f4371bd21bf" id="r_a2ab7f77a19bf56b4aa0c5f4371bd21bf"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2ab7f77a19bf56b4aa0c5f4371bd21bf">ck_deltanet_pytorch_outer_sum</a> (const float *matrix, const float *row_weights, float *output, int state_dim)</td></tr>
+<tr class="memitem:a2ab7f77a19bf56b4aa0c5f4371bd21bf" id="r_a2ab7f77a19bf56b4aa0c5f4371bd21bf"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2ab7f77a19bf56b4aa0c5f4371bd21bf">ck_deltanet_pytorch_outer_sum</a> (const float *<a class="el" href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a>, const float *row_weights, float *output, int state_dim)</td></tr>
 <tr class="memitem:a9331ad59b9c6268a1f1d4351db2dca6b" id="r_a9331ad59b9c6268a1f1d4351db2dca6b"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9331ad59b9c6268a1f1d4351db2dca6b">ck_deltanet_sigmoidf</a> (float x)</td></tr>
 <tr class="memitem:a13c4e09c2b0eaea0f19c8b162bb9c377" id="r_a13c4e09c2b0eaea0f19c8b162bb9c377"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a13c4e09c2b0eaea0f19c8b162bb9c377">gated_deltanet_autoregressive_backward</a> (const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps)</td></tr>
 <tr class="memitem:abcc51da16224e11073d3716c4f18b708" id="r_abcc51da16224e11073d3716c4f18b708"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abcc51da16224e11073d3716c4f18b708">gated_deltanet_autoregressive_backward_ref</a> (const float *d_out, const float *d_state_out, const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, const float *state_out, float *d_q, float *d_k, float *d_v, float *d_g, float *d_beta, float *d_state_in, int num_heads, int state_dim, float norm_eps)</td></tr>
@@ -704,7 +704,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  900</span>        <span class="keywordtype">int</span> i = 0;</div>
 <div class="line"><span class="lineno">  901</span>        <span class="keywordflow">for</span> (; i + level_step &lt;= state_dim;) {</div>
 <div class="line"><span class="lineno">  902</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; level_step; ++j, ++i) {</div>
-<div class="line"><span class="lineno">  903</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *row = matrix + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
+<div class="line"><span class="lineno">  903</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *row = <a class="code hl_function" href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a> + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
 <div class="line"><span class="lineno">  904</span>                <span class="keyword">const</span> __m512 weight = _mm512_set1_ps(row_weights[i]);</div>
 <div class="line"><span class="lineno">  905</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; 4; ++block) {</div>
 <div class="line"><span class="lineno">  906</span>                    <span class="keyword">const</span> __m512 <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = _mm512_mul_ps(</div>
@@ -727,7 +727,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  923</span>        }</div>
 <div class="line"><span class="lineno">  924</span> </div>
 <div class="line"><span class="lineno">  925</span>        <span class="keywordflow">for</span> (; i &lt; state_dim; ++i) {</div>
-<div class="line"><span class="lineno">  926</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *row = matrix + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
+<div class="line"><span class="lineno">  926</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *row = <a class="code hl_function" href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a> + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
 <div class="line"><span class="lineno">  927</span>            <span class="keyword">const</span> __m512 weight = _mm512_set1_ps(row_weights[i]);</div>
 <div class="line"><span class="lineno">  928</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; 4; ++block) {</div>
 <div class="line"><span class="lineno">  929</span>                <span class="keyword">const</span> __m512 <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = _mm512_mul_ps(</div>
@@ -758,7 +758,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  954</span>        <span class="keywordtype">int</span> i = 0;</div>
 <div class="line"><span class="lineno">  955</span>        <span class="keywordflow">for</span> (; i + level_step &lt;= state_dim;) {</div>
 <div class="line"><span class="lineno">  956</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; level_step; ++j, ++i) {</div>
-<div class="line"><span class="lineno">  957</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *row = matrix + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
+<div class="line"><span class="lineno">  957</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> *row = <a class="code hl_function" href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a> + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
 <div class="line"><span class="lineno">  958</span>                <span class="keyword">const</span> __m256 weight = _mm256_set1_ps(row_weights[i]);</div>
 <div class="line"><span class="lineno">  959</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; 4; ++block) {</div>
 <div class="line"><span class="lineno">  960</span>                    <span class="keyword">const</span> __m256 <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = _mm256_mul_ps(</div>
@@ -779,7 +779,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  975</span>            }</div>
 <div class="line"><span class="lineno">  976</span>        }</div>
 <div class="line"><span class="lineno">  977</span>        <span class="keywordflow">for</span> (; i &lt; state_dim; ++i) {</div>
-<div class="line"><span class="lineno">  978</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *row = matrix + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
+<div class="line"><span class="lineno">  978</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *row = <a class="code hl_function" href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a> + (size_t)i * (<span class="keywordtype">size_t</span>)state_dim + col;</div>
 <div class="line"><span class="lineno">  979</span>            <span class="keyword">const</span> __m256 weight = _mm256_set1_ps(row_weights[i]);</div>
 <div class="line"><span class="lineno">  980</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; 4; ++block) {</div>
 <div class="line"><span class="lineno">  981</span>                <span class="keyword">const</span> __m256 <a class="code hl_function" href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a> = _mm256_mul_ps(</div>
@@ -804,7 +804,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 1000</span>    <span class="keywordflow">for</span> (; col &lt; state_dim; ++col) {</div>
 <div class="line"><span class="lineno"> 1001</span>        <span class="keywordtype">float</span> sum = 0.0f;</div>
 <div class="line"><span class="lineno"> 1002</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; state_dim; ++row) {</div>
-<div class="line"><span class="lineno"> 1003</span>            sum += matrix[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + col] *</div>
+<div class="line"><span class="lineno"> 1003</span>            sum += <a class="code hl_function" href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a>[(size_t)row * (<span class="keywordtype">size_t</span>)state_dim + col] *</div>
 <div class="line"><span class="lineno"> 1004</span>                   row_weights[row];</div>
 <div class="line"><span class="lineno"> 1005</span>        }</div>
 <div class="line"><span class="lineno"> 1006</span>        output[col] = sum;</div>
@@ -812,9 +812,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 1008</span>}</div>
 <div class="ttc" id="aaudio__spectral__head_8c_html_a6cbb018b1e755f86de9d2dd05d164a53"><div class="ttname"><a href="audio__spectral__head_8c.html#a6cbb018b1e755f86de9d2dd05d164a53">product</a></div><div class="ttdeci">static int product(size_t a, size_t b, size_t *out)</div><div class="ttdef"><b>Definition</b> <a href="audio__spectral__head_8c_source.html#l00006">audio_spectral_head.c:6</a></div></div>
 <div class="ttc" id="adeltanet__kernels_8c_html_a3ec61d4c0579fc5e4b8d4d8b311da427"><div class="ttname"><a href="#a3ec61d4c0579fc5e4b8d4d8b311da427">ck_deltanet_ceil_log2</a></div><div class="ttdeci">static int ck_deltanet_ceil_log2(int value)</div><div class="ttdef"><b>Definition</b> <a href="deltanet__kernels_8c_source.html#l00862">deltanet_kernels.c:862</a></div></div>
+<div class="ttc" id="asequence__tensor__kernels_8c_html_afd0ac8bfcc895128f3796d4442c22d84"><div class="ttname"><a href="sequence__tensor__kernels_8c.html#afd0ac8bfcc895128f3796d4442c22d84">matrix</a></div><div class="ttdeci">static int matrix(size_t count, size_t rows, size_t cols)</div><div class="ttdef"><b>Definition</b> <a href="sequence__tensor__kernels_8c_source.html#l00043">sequence_tensor_kernels.c:43</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a03e2f161893f8f58a0999812d5274d2f"><div class="ttname"><a href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t int32_t mask</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00238">tokenizer.h:238</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l00862">ck_deltanet_ceil_log2()</a>, <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, and <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
+<p class="reference">References <a class="el" href="deltanet__kernels_8c_source.html#l00862">ck_deltanet_ceil_log2()</a>, <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, <a class="el" href="sequence__tensor__kernels_8c_source.html#l00043">matrix()</a>, and <a class="el" href="audio__spectral__head_8c_source.html#l00006">product()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="deltanet__kernels_8c_source.html#l01013">gated_deltanet_pytorch_grouped_bf16_forward_impl()</a>.</p>
 
@@ -1726,7 +1727,7 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel static">static</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">

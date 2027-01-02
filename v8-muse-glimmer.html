@@ -1065,7 +1065,7 @@ does not cover this checkpoint.</p>
 <p>Use the project's Python environment with numpy, gguf (tested with 0.19.0),
 tokenizers (0.22.2), and Jinja2. Set MODEL_DIR to storage with room for
 the 15,686,273,120-byte GGUF and tokenizer. Use trusted checkpoint files.</p>
-<pre class="muse-command"><code class="language-bash">make build/libckernel_engine.so
+<pre class="muse-command"><code class="language-bash">make build/libckernel_engine.so build/libck_session_v8.so
 mkdir -p &quot;$MODEL_DIR&quot;
 curl -fL https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf -o &quot;$MODEL_DIR/muse.gguf&quot;
 curl -fL https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/resolve/main/tokenizer.json -o &quot;$MODEL_DIR/tokenizer.json&quot;
@@ -1169,6 +1169,152 @@ g++ -O3 -I&quot;$src/include&quot; -I&quot;$src/ggml/include&quot; benchmarks/be
 taskset -c 16-31 &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &gt; &quot;$out/reference.txt&quot;
 CK_NUM_THREADS=16 taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --reference &quot;$out/reference.txt&quot;
+</code></pre>
+<h3 id="long-q4">Chunked Q4_K replay</h3>
+<p>Experimental <code>--match-q4</code> accepts Q4_K matrices and up to 11,008
+positions including decode. Keep 256-token prompt chunks and one final tail.
+At 64 queries the CPU reference switches to tiled attention. Sliding layers
+retain 2,048 positions and apply a different left boundary to each query.
+Single-token steps partition the padded key range using the worker count.
+Match the reference thread count even when checking only logits.</p>
+<p>For a fixed-history comparison, append eight continuation IDs to the
+whitespace-separated prompt IDs. Pass that file and <code>--fixed-history</code>
+to the C++ benchmark after the model and thread count. Pass the same file
+with <code>--prompt-ids FILE --fixed-history</code> to the Python benchmark.
+For free-running greedy decode omit the eight IDs and the flag on both sides.
+Compare all nine vectors using <code>--reference-logits</code> and optionally
+<code>--ik-reference</code> with <code>--ik-logits</code>. The joint check
+requires both engines, repeatable CKE results, matching top choices and
+relative L2 at most 1% at every step. SQLite timings remain unscored until
+separate performance and scheduler qualification.</p>
+<p>On AVX-VNNI x8, <code>CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL=1</code> releases
+temporary tail weights. <code>CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE=1</code>
+lets decode borrow an existing prefill panel with GEMV reduction order.
+A cache miss still needs a metadata panel. The source-review planner keeps
+the original chunks, including short tails that may require two layouts.
+The block panel budget excludes KV, scratch and the vocabulary projection.</p>
+<p>For bias-free projections, the experimental source review option
+<code>--reuse-x8-tail</code> with <code>--match-q4 --x8-panel-mib 16384</code>
+uses the prepared body panel for the last one to three rows. A batch of
+89 queries therefore runs 88 matrix rows and one GEMV row with a single
+layout. The GEMV still reduces integer contributions over each entire Q4_K
+block before updating its floating-point accumulators. The planner leaves
+short appends without a VNNI body on their existing route and records
+the number of reused rows. The measurements below predate this option.</p>
+<p>On the pinned 10,585-token source review, CKE fed its own greedy tokens
+back for eight steps. They matched the continuation used by both references.
+Worst relative L2 across all nine predictions was 0.0000063% against llama.cpp
+and 21.34% against IK. Those references disagree enough at prefill that the
+triangle inequality puts the best possible joint error above 11.8%.</p>
+<p>Two fresh processes produced identical hashes for the nine vectors. CKE prefill measured 12.67 and 13.44 tokens/s and decode measured 1.76 and 1.68 tokens/s. Anonymous memory at the end of prefill measured 15.68 and 15.68 GiB. Each run released 312 temporary tail panels. The archived second llama.cpp run measured 13.06 and 2.38 tokens/s respectively. IK measured 11.24 and 2.91. These are sequential diagnostics on a shared host. No speed win is qualified.</p>
+<p>The revised footprint estimate includes 104 small K/V panels and the
+last vocabulary projection in addition to the budgeted block weights.
+See the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/muse15_long_q4.json">per-step errors, timings and forecasts</a>.</p>
+<h3 id="short-q4">Short Q4_K replay with llama.cpp arithmetic</h3>
+<p>The following measurements cover the 32-token prompt on 1.5 UD-Q4_K_XL
+with singleton decode and a 512-position capacity.</p>
+<p>On a layer-zero replay, each of the eight quantized projections matched the
+reference exactly with identical inputs. The normal attention path differed by
+0.0297% in relative L2 before the gate. The CPU flash graph reads FP32 KV
+through an FP16 conversion. Keeping FP32 queries and accumulators while rounding
+only K and V matched that attention output exactly. Rounding the query too
+reintroduced error. The short path also selects the production RMSNorm reduction,
+sigmoid followed by multiplication, GGML-order SwiGLU and repacked Q4 decode.
+These remain native CKE kernels with Python orchestration.</p>
+<p>With both paths in the same Ryzen process, one warmup each and 12 alternating
+pairs, median prefill rose from 12.36 to 13.74 tokens/s and decode from 1.301 to
+1.445 tokens/s. Median request duration fell from 8.640 to 7.198 seconds.
+The comparison measures the complete precision and packing change. It cannot
+isolate a planner-only gain. No request crossed 5% scheduler wait, although
+a simultaneous workload on sibling SMT threads shared execution resources.
+Compare within this run only. See the
+<a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/muse15_short_q4.json">individual timings and logit errors</a>.</p>
+<p>Worst relative L2 across nine predictions fell from 3.72% to 0.000015%
+against the pinned llama.cpp output. The same change increased the error
+against the FP16-cache IK run from 3.77% to 5.15%. All greedy choices agreed.
+The joint 1% requirement still fails. These are reference comparisons and
+do not determine task accuracy or agreement with full precision.</p>
+<p>Two more 32-token prompts, about atmospheric scattering and Python, matched
+all 18 additional predictions. The largest relative L2 across all 27 predictions
+was 0.0000261%. Each additional prompt ran once. A separate 12-request llama.cpp
+run on the same CPU set measured 15.39 prefill tokens/s, 1.739 decode tokens/s and
+6.624 seconds per request. CKE took 8.7% longer. The runs were sequential and
+the CPU was shared, so these figures do not establish a machine-wide ranking.</p>
+<p>A fresh planner run with 24 calibration pairs per shape selected x16
+for all five shapes. Repeating the 12-pair session test with that profile
+reduced request time from 8.383 to 6.940 seconds and raised decode from
+1.300 to 1.519 tokens/s. Prefill fell from 14.52 to 13.63 tokens/s.
+The end-to-end and decode gains repeated. The prefill gain did not.
+The numerical hashes matched the earlier profile.</p>
+<p>To repeat, use the pinned reference build above. Generate and inspect the
+profile before compiling. A fresh calibration may select different routes.
+The initial header covers two feed-forward shapes. The second covers all five.
+The planner's <code>--probe-decode</code> option lets repacked GEMV reuse an
+existing x16 view only for a matching matrix shape and worker count. It never
+allocates an x16 view during decode. A miss falls back to the existing
+repacked provider, which can require an additional x8 copy of the weights.
+Budget memory for both formats. No default route changes.</p>
+<pre class="muse-command"><code class="language-bash">export CK_NUM_THREADS=16 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+taskset -c 16-31 .venv/bin/python benchmarks/plan_q4_prefill.py \
+  --family muse --workers 16 --tokens 32 --header build/muse.h --probe-decode
+make BUILD_DIR=build/muse CC="gcc -include $PWD/build/muse.h" build/muse/libckernel_engine.so
+CK_MUSE_TRIALS=12 CK_MUSE_LOGITS="$out/ref.f32" taskset -c 16-31 \
+  "$out/compare" "$MODEL_DIR/muse.gguf" 16 &gt; "$out/ref.txt"
+taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py \
+  "$MODEL_DIR/muse.gguf" --library build/muse/libckernel_engine.so \
+  --reference "$out/ref.txt" --reference-logits "$out/ref.f32" \
+  --trials 12 --match-q4 --pair-default --require-quality
+</code></pre>
+<p>The strict check covers all nine greedy choices, warmup logit error and
+repeatability. It does not certify speed. The paired run reports both paths
+and Linux runnable wait share where available. A cold request includes packing
+and is excluded from the warm medians.</p>
+<h3 id="planner-quality">Qualifying a Muse performance plan</h3>
+<p>On the Ryzen 9 9950X3D, the default and planned builds at <code>5e80cd6ac0</code>
+chose the same nine tokens as both references for the 32-token prompt. However,
+the largest per-step relative L2 error across the vocabulary reached 3.72% against
+llama.cpp and 3.77% against ik_llama.cpp. Even the two references differed by up to
+5.08% with llama.cpp as the denominator. CKE and llama.cpp used FP32 KV.
+The tested IK build required FP16 KV for this comparison. The 1% budget
+therefore blocks qualification. These measurements alone cannot identify which
+implementation is closer to full precision.</p>
+<p>For the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/muse15_planner_ryzen.json">Ryzen planner trials</a>,
+each process warmed up once before six timed requests. Compute the median
+of individual request durations, including eight decode steps. Keep scheduler
+delays in the results. A shared host and a single synthetic prompt limit the
+conclusions. This is Python orchestration of native CKE kernels.</p>
+<p>Warm medians for the second planner comparison and the two references follow.
+The vector experiment enables Q8_K activation packing on top of the open kernel changes.
+The first planner comparison improved median request time from 3.814 to 3.713 seconds.
+The repeat went in the opposite direction. Each comparison had a contended side.
+The open kernel build without vector packing also experienced a severe stall.
+The evidence retains both comparisons and the stalled request.</p>
+<table><thead><tr><th>Build</th><th>Prefill tokens/s</th><th>Decode tokens/s</th><th>Seconds/request</th></tr></thead>
+<tbody>
+<tr><td>CKE main</td><td>45.31</td><td>2.769</td><td>3.575</td></tr>
+<tr><td>CKE frozen Q4 plan (contended)</td><td>45.83</td><td>2.524</td><td>3.878</td></tr>
+<tr><td>CKE plan and open kernels (contended)</td><td>45.56</td><td>2.362</td><td>4.129</td></tr>
+<tr><td>CKE plan, open kernels and vector packing</td><td>52.14</td><td>2.640</td><td>3.646</td></tr>
+<tr><td>llama.cpp</td><td>50.76</td><td>2.845</td><td>3.450</td></tr>
+<tr><td>ik_llama.cpp (FP16 KV)</td><td>45.95</td><td>2.636</td><td>3.712</td></tr>
+</tbody></table>
+<p>In a separate resident process, alternating vector packing off and on across
+12 pairs raised median prefill from 33.33 to 35.57 tokens/s. Median request
+time fell from 5.060 to 4.959 seconds. The full CKE logits stayed byte-identical.
+All 24 requests spent over 5% of combined running and runnable time waiting
+for CPU service. Retest the packer under low contention before changing dispatch.</p>
+<p>Build the reference above or compile the same source against IK with
+<code>-DCK_BENCH_IK</code> and the IK headers and libraries. Pass <code>--reference-engine ik</code> for that run. Use a different
+output directory per reference. To compare a frozen plan, pass its compiled
+library to <code>--library</code>. The optional quality gate checks warmup
+logits, hashes every CKE request after timing and compares every greedy sequence.
+With the default decoder this sample exceeds the logit budget.</p>
+<pre class="muse-command"><code class="language-bash">CK_MUSE_TRIALS=6 CK_MUSE_LOGITS=&quot;$out/ref.f32&quot; taskset -c 16-31 \
+  &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &gt; &quot;$out/ref.txt&quot;
+CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 16-31 \
+  .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py &quot;$MODEL_DIR/muse.gguf&quot; \
+  --library build/libckernel_engine.so --trials 6 --reference &quot;$out/ref.txt&quot; \
+  --reference-logits &quot;$out/ref.f32&quot; --require-quality
 </code></pre>
 <h3 id="rollover">Attention past the 2,048-token window</h3>
 <p>The text shapes in Meta's <a href="https://huggingface.co/meta-models/Muse-Glimmer-30B/raw/main/config.json">original config</a>
@@ -1676,7 +1822,7 @@ python version/v8/scripts/certify_muse_glimmer_text_v8.py compare \
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2027-01-02</p>
             </div>
         </div>
     </footer>

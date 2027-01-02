@@ -540,9 +540,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  917</span>        seq_len              <span class="comment">/* kv_stride_tokens = seq_len for contiguous KV */</span></div>
 <div class="line"><span class="lineno">  918</span>    );</div>
 <div class="line"><span class="lineno">  919</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_a09d8f520b4991ea1b8b75891b1baf59e"><div class="ttname"><a href="ck__parity__api_8c.html#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a></div><div class="ttdeci">void attention_forward_causal_head_major_gqa_flash_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04722">attention_kernels.c:4722</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_a09d8f520b4991ea1b8b75891b1baf59e"><div class="ttname"><a href="ck__parity__api_8c.html#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a></div><div class="ttdeci">void attention_forward_causal_head_major_gqa_flash_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04727">attention_kernels.c:4727</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l04722">attention_forward_causal_head_major_gqa_flash_strided()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l04727">attention_forward_causal_head_major_gqa_flash_strided()</a>.</p>
 
 </div>
 </div>
@@ -963,12 +963,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  572</span> </div>
 <div class="line"><span class="lineno">  573</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  574</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_ab58c945a0911101ac318f093dfce1770"><div class="ttname"><a href="ck__parity__api_8c.html#ab58c945a0911101ac318f093dfce1770">gemm_nt_q5_0_q8_0</a></div><div class="ttdeci">void gemm_nt_q5_0_q8_0(const void *A_q8, const void *B_q5, const float *bias, float *C, int M, int N, int K)</div><div class="ttdoc">Batch GEMM with Q5_0 weights and Q8_0 activations for prefill.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01944">gemm_kernels_q5_0.c:1944</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_ab58c945a0911101ac318f093dfce1770"><div class="ttname"><a href="ck__parity__api_8c.html#ab58c945a0911101ac318f093dfce1770">gemm_nt_q5_0_q8_0</a></div><div class="ttdeci">void gemm_nt_q5_0_q8_0(const void *A_q8, const void *B_q5, const float *bias, float *C, int M, int N, int K)</div><div class="ttdoc">Batch GEMM with Q5_0 weights and Q8_0 activations for prefill.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01935">gemm_kernels_q5_0.c:1935</a></div></div>
 <div class="ttc" id="ack__parity__api_8c_html_adf8ea140a408f51698d95718f1d8db49"><div class="ttname"><a href="ck__parity__api_8c.html#adf8ea140a408f51698d95718f1d8db49">quantize_row_q8_0</a></div><div class="ttdeci">void quantize_row_q8_0(const float *x, void *vy, int k)</div><div class="ttdoc">Quantize FP32 to Q8_0 format (scalar reference).</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l00127">gemm_kernels_q8_0.c:127</a></div></div>
 <div class="ttc" id="ack__parity__api_8h_html_ac42bce785e077edbe8459e3b2f157d70"><div class="ttname"><a href="#ac42bce785e077edbe8459e3b2f157d70">CK_QK8_0</a></div><div class="ttdeci">#define CK_QK8_0</div><div class="ttdef"><b>Definition</b> <a href="ck__parity__api_8h_source.html#l00030">ck_parity_api.h:30</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html"><div class="ttname"><a href="structblock__q8__0.html">block_q8_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00104">ckernel_quant.h:104</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01944">gemm_nt_q5_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01935">gemm_nt_q5_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -1051,9 +1051,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  506</span> </div>
 <div class="line"><span class="lineno">  507</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  508</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_ac912d4edc9cd1c7de9f1697ae510fbff"><div class="ttname"><a href="ck__parity__api_8c.html#ac912d4edc9cd1c7de9f1697ae510fbff">gemm_nt_q6_k_q8_k</a></div><div class="ttdeci">void gemm_nt_q6_k_q8_k(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q6k__q8k_8c_source.html#l01596">gemm_kernels_q6k_q8k.c:1596</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_ac912d4edc9cd1c7de9f1697ae510fbff"><div class="ttname"><a href="ck__parity__api_8c.html#ac912d4edc9cd1c7de9f1697ae510fbff">gemm_nt_q6_k_q8_k</a></div><div class="ttdeci">void gemm_nt_q6_k_q8_k(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q6k__q8k_8c_source.html#l01580">gemm_kernels_q6k_q8k.c:1580</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00028">CK_QK_K</a>, <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l01596">gemm_nt_q6_k_q8_k()</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00232">quantize_row_q8_k()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00028">CK_QK_K</a>, <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l01580">gemm_nt_q6_k_q8_k()</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00232">quantize_row_q8_k()</a>.</p>
 
 </div>
 </div>
@@ -1136,9 +1136,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  539</span> </div>
 <div class="line"><span class="lineno">  540</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  541</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_aa90624e7e78519324b65d6a45b346bfe"><div class="ttname"><a href="ck__parity__api_8c.html#aa90624e7e78519324b65d6a45b346bfe">gemm_nt_q8_0_q8_0</a></div><div class="ttdeci">void gemm_nt_q8_0_q8_0(const void *A_q8, const void *B_q8, const float *bias, float *C, int M, int N, int K)</div><div class="ttdoc">gemm_nt_q8_0_q8_0 with optional bias (matches header signature)</div><div class="ttdef"><b>Definition</b> <a href="gemm__batch__int8_8c_source.html#l00552">gemm_batch_int8.c:552</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_aa90624e7e78519324b65d6a45b346bfe"><div class="ttname"><a href="ck__parity__api_8c.html#aa90624e7e78519324b65d6a45b346bfe">gemm_nt_q8_0_q8_0</a></div><div class="ttdeci">void gemm_nt_q8_0_q8_0(const void *A_q8, const void *B_q8, const float *bias, float *C, int M, int N, int K)</div><div class="ttdoc">gemm_nt_q8_0_q8_0 with optional bias (matches header signature)</div><div class="ttdef"><b>Definition</b> <a href="gemm__batch__int8_8c_source.html#l00525">gemm_batch_int8.c:525</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__batch__int8_8c_source.html#l00552">gemm_nt_q8_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__batch__int8_8c_source.html#l00525">gemm_nt_q8_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -1277,9 +1277,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  302</span> </div>
 <div class="line"><span class="lineno">  303</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  304</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_a4fb9cf343ac07a0868c55f25bd201ca3"><div class="ttname"><a href="ck__parity__api_8c.html#a4fb9cf343ac07a0868c55f25bd201ca3">gemv_q5_0_q8_0</a></div><div class="ttdeci">void gemv_q5_0_q8_0(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">Matrix-vector multiply with Q5_0 weights and Q8_0 input.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01856">gemm_kernels_q5_0.c:1856</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_a4fb9cf343ac07a0868c55f25bd201ca3"><div class="ttname"><a href="ck__parity__api_8c.html#a4fb9cf343ac07a0868c55f25bd201ca3">gemv_q5_0_q8_0</a></div><div class="ttdeci">void gemv_q5_0_q8_0(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">Matrix-vector multiply with Q5_0 weights and Q8_0 input.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01847">gemm_kernels_q5_0.c:1847</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01856">gemv_q5_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01847">gemv_q5_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -1353,7 +1353,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  357</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  358</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01856">gemv_q5_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01847">gemv_q5_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -1405,9 +1405,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  274</span>    <a class="code hl_function" href="ck__parity__api_8c.html#a7b78875a957c11b30c9f7170b6c87c45">gemv_q6_k_q8_k</a>(output, weight_q6k, q8_data, 1, cols);</div>
 <div class="line"><span class="lineno">  275</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  276</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_a7b78875a957c11b30c9f7170b6c87c45"><div class="ttname"><a href="ck__parity__api_8c.html#a7b78875a957c11b30c9f7170b6c87c45">gemv_q6_k_q8_k</a></div><div class="ttdeci">void gemv_q6_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">GEMV: y = W @ x where W is Q6_K and x is Q8_K.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q6k__q8k_8c_source.html#l01402">gemm_kernels_q6k_q8k.c:1402</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_a7b78875a957c11b30c9f7170b6c87c45"><div class="ttname"><a href="ck__parity__api_8c.html#a7b78875a957c11b30c9f7170b6c87c45">gemv_q6_k_q8_k</a></div><div class="ttdeci">void gemv_q6_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">GEMV: y = W @ x where W is Q6_K and x is Q8_K.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q6k__q8k_8c_source.html#l01386">gemm_kernels_q6k_q8k.c:1386</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00028">CK_QK_K</a>, <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l01402">gemv_q6_k_q8_k()</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00232">quantize_row_q8_k()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00028">CK_QK_K</a>, <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l01386">gemv_q6_k_q8_k()</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00232">quantize_row_q8_k()</a>.</p>
 
 </div>
 </div>
@@ -1481,9 +1481,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  330</span> </div>
 <div class="line"><span class="lineno">  331</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  332</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_ab56038b4e1cf73692b6be9c28ada9023"><div class="ttname"><a href="ck__parity__api_8c.html#ab56038b4e1cf73692b6be9c28ada9023">gemv_q8_0_q8_0</a></div><div class="ttdeci">void gemv_q8_0_q8_0(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">Matrix-vector multiply with Q8_0 weights and Q8_0 input.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01407">gemm_kernels_q8_0.c:1407</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_ab56038b4e1cf73692b6be9c28ada9023"><div class="ttname"><a href="ck__parity__api_8c.html#ab56038b4e1cf73692b6be9c28ada9023">gemv_q8_0_q8_0</a></div><div class="ttdeci">void gemv_q8_0_q8_0(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">Matrix-vector multiply with Q8_0 weights and Q8_0 input.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01412">gemm_kernels_q8_0.c:1412</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01407">gemv_q8_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01412">gemv_q8_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -1557,7 +1557,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  383</span>    free(q8_data);</div>
 <div class="line"><span class="lineno">  384</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01407">gemv_q8_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ck__parity__api_8h_source.html#l00030">CK_QK8_0</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01412">gemv_q8_0_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -2855,9 +2855,9 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  425</span>{</div>
 <div class="line"><span class="lineno">  426</span>    <a class="code hl_function" href="ck__parity__api_8c.html#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a>(cols, output, weight_q5_0, input_q8_0);</div>
 <div class="line"><span class="lineno">  427</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_a8744a3b1e4d1dc928fce050f111414a6"><div class="ttname"><a href="ck__parity__api_8c.html#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a></div><div class="ttdeci">void vec_dot_q5_0_q8_0(int n, float *s, const void *vx, const void *vy)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01738">gemm_kernels_q5_0.c:1738</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_a8744a3b1e4d1dc928fce050f111414a6"><div class="ttname"><a href="ck__parity__api_8c.html#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a></div><div class="ttdeci">void vec_dot_q5_0_q8_0(int n, float *s, const void *vx, const void *vy)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01729">gemm_kernels_q5_0.c:1729</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01738">vec_dot_q5_0_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01729">vec_dot_q5_0_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -2899,7 +2899,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  407</span>    <a class="code hl_function" href="ck__parity__api_8c.html#a7b78875a957c11b30c9f7170b6c87c45">gemv_q6_k_q8_k</a>(output, weight_q6_k, input_q8_k, 1, cols);</div>
 <div class="line"><span class="lineno">  408</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l01402">gemv_q6_k_q8_k()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l01386">gemv_q6_k_q8_k()</a>.</p>
 
 </div>
 </div>
@@ -2957,9 +2957,9 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  441</span>{</div>
 <div class="line"><span class="lineno">  442</span>    <a class="code hl_function" href="ck__parity__api_8c.html#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a>(cols, output, weight_q8_0, input_q8_0);</div>
 <div class="line"><span class="lineno">  443</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_aea5f7a52ed3f21e0c6795766cfb28751"><div class="ttname"><a href="ck__parity__api_8c.html#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a></div><div class="ttdeci">void vec_dot_q8_0_q8_0(int n, float *s, const void *vx, const void *vy)</div><div class="ttdoc">Auto-dispatch quantized dot product Q8_0 x Q8_0.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01370">gemm_kernels_q8_0.c:1370</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_aea5f7a52ed3f21e0c6795766cfb28751"><div class="ttname"><a href="ck__parity__api_8c.html#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a></div><div class="ttdeci">void vec_dot_q8_0_q8_0(int n, float *s, const void *vx, const void *vy)</div><div class="ttdoc">Auto-dispatch quantized dot product Q8_0 x Q8_0.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01375">gemm_kernels_q8_0.c:1375</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01370">vec_dot_q8_0_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01375">vec_dot_q8_0_q8_0()</a>.</p>
 
 </div>
 </div>

@@ -129,6 +129,7 @@ $(function(){initNavTree('ck__session__v8_8h.html','',''); });
 <div class="textblock"><code>#include &lt;stddef.h&gt;</code><br />
 <code>#include &lt;stdint.h&gt;</code><br />
 <code>#include &quot;<a class="el" href="ck__model__abi__v8_8h_source.html">ck_model_abi_v8.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="ck__serving__v8_8h_source.html">ck_serving_v8.h</a>&quot;</code><br />
 </div>
 <p><a href="ck__session__v8_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -208,12 +209,14 @@ Functions</h2></td></tr>
 <tr class="memitem:a5e8ba280e02e3bbbefc9e476ec60c62c" id="r_a5e8ba280e02e3bbbefc9e476ec60c62c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5e8ba280e02e3bbbefc9e476ec60c62c">ck_session_v8_batch2_request_cancel</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint64_t ticket)</td></tr>
 <tr class="memitem:a2bef83704381df6dd48ef00c404b0e1a" id="r_a2bef83704381df6dd48ef00c404b0e1a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2bef83704381df6dd48ef00c404b0e1a">ck_session_v8_batch2_reset_slot</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>)</td></tr>
 <tr class="memitem:a8f848567fcc235b5e27d0244cf21197a" id="r_a8f848567fcc235b5e27d0244cf21197a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f848567fcc235b5e27d0244cf21197a">ck_session_v8_batch2_resume</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t previous_ticket, int32_t position, int32_t new_total, uint64_t *ticket_out)</td></tr>
+<tr class="memitem:a5713a35107ac9498daf4ac99effc17e8" id="r_a5713a35107ac9498daf4ac99effc17e8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5713a35107ac9498daf4ac99effc17e8">ck_session_v8_batch2_resume_prefix</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t previous_ticket, int32_t position, int32_t keep, int32_t new_total, uint64_t *ticket_out)</td></tr>
 <tr class="memitem:acb9a36b7e815e71d85c9aa1ce705f45c" id="r_acb9a36b7e815e71d85c9aa1ce705f45c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acb9a36b7e815e71d85c9aa1ce705f45c">ck_session_v8_batch2_step</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const int32_t tokens[2], float *const logits[2], uint32_t *advanced_mask)</td></tr>
 <tr class="memitem:a678b4d8180379619e27d59c05403e3e0" id="r_a678b4d8180379619e27d59c05403e3e0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a678b4d8180379619e27d59c05403e3e0">ck_session_v8_batch2_suspend</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t ticket, int32_t position)</td></tr>
 <tr class="memitem:a7f0b097e275320a5172b4eaf741c6178" id="r_a7f0b097e275320a5172b4eaf741c6178"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7f0b097e275320a5172b4eaf741c6178">ck_session_v8_can_rewind_prefix</a> (const <a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a736aca1c8f8b56040646ae69087c8f70" id="r_a736aca1c8f8b56040646ae69087c8f70"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a736aca1c8f8b56040646ae69087c8f70">ck_session_v8_cancel</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a8e72180b94a52b8272d8568b44264a69" id="r_a8e72180b94a52b8272d8568b44264a69"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e72180b94a52b8272d8568b44264a69">ck_session_v8_checkpoint_requirements</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, size_t *bytes, size_t *alignment)</td></tr>
 <tr class="memitem:ae75d7df4055901d423aca1bcd5313f7e" id="r_ae75d7df4055901d423aca1bcd5313f7e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae75d7df4055901d423aca1bcd5313f7e">ck_session_v8_checkpoint_restore</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const void *snapshot, size_t snapshot_bytes)</td></tr>
+<tr class="memitem:a6e470b643b90c86e871d07db1f1989bc" id="r_a6e470b643b90c86e871d07db1f1989bc"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6e470b643b90c86e871d07db1f1989bc">ck_session_v8_checkpoint_resume</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const void *snapshot, size_t bytes, int position, <a class="el" href="structCKSessionResidentV8.html">CKSessionResidentV8</a> *out)</td></tr>
 <tr class="memitem:a87587770eb721d16e768b7413bff1e8b" id="r_a87587770eb721d16e768b7413bff1e8b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a87587770eb721d16e768b7413bff1e8b">ck_session_v8_checkpoint_save</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, void *snapshot, size_t snapshot_bytes)</td></tr>
 <tr class="memitem:a16e047c4ebd2738c7bfaaee4c1434c06" id="r_a16e047c4ebd2738c7bfaaee4c1434c06"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16e047c4ebd2738c7bfaaee4c1434c06">ck_session_v8_close</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a1b94f8066481ddb1fe895c08d2e49b08" id="r_a1b94f8066481ddb1fe895c08d2e49b08"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1b94f8066481ddb1fe895c08d2e49b08">ck_session_v8_decode</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const int32_t *tokens, int32_t token_count, char *output, int32_t capacity)</td></tr>
@@ -237,6 +240,7 @@ Functions</h2></td></tr>
 <tr class="memitem:abcc9951c8b5842c50e19fab18e957571" id="r_abcc9951c8b5842c50e19fab18e957571"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abcc9951c8b5842c50e19fab18e957571">ck_session_v8_prefill_contract</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, int32_t *minimum_prefix, int32_t *alignment, int32_t *row_group)</td></tr>
 <tr class="memitem:a35f3b6b479ce7f912a5fb746859b72ec" id="r_a35f3b6b479ce7f912a5fb746859b72ec"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a35f3b6b479ce7f912a5fb746859b72ec">ck_session_v8_prefill_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const int32_t *tokens, int32_t token_count, int32_t reserved_tokens, uint32_t flags)</td></tr>
 <tr class="memitem:a8ea23a67d215065ed8fe1cf4386f86f1" id="r_a8ea23a67d215065ed8fe1cf4386f86f1"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8ea23a67d215065ed8fe1cf4386f86f1">ck_session_v8_reset</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
+<tr class="memitem:a9fbdbf9a995a1b0814ae7bf127ab26e9" id="r_a9fbdbf9a995a1b0814ae7bf127ab26e9"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structCKServingV1.html">CKServingV1</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9fbdbf9a995a1b0814ae7bf127ab26e9">ck_session_v8_serving</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a9589de0518d3a756acd085e8be1c9cd0" id="r_a9589de0518d3a756acd085e8be1c9cd0"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9589de0518d3a756acd085e8be1c9cd0">ck_session_v8_tool_protocol</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
@@ -252,7 +256,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00013">13</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00014">14</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
 
 </div>
 </div>
@@ -269,7 +273,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00140">140</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00141">141</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
 
 </div>
 </div>
@@ -285,7 +289,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00015">15</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00016">16</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
 
 </div>
 </div>
@@ -305,11 +309,11 @@ Functions</h2></td></tr>
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9" name="ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"></a>CK_SESSION_PREFILL_CONTINUE_STATE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00304">304</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  304</span>                             {</div>
-<div class="line"><span class="lineno">  305</span>    <a class="code hl_enumvalue" href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 0</div>
-<div class="line"><span class="lineno">  306</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"><div class="ttname"><a href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_PREFILL_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00305">ck_session_v8.h:305</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00308">308</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  308</span>                             {</div>
+<div class="line"><span class="lineno">  309</span>    <a class="code hl_enumvalue" href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 0</div>
+<div class="line"><span class="lineno">  310</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"><div class="ttname"><a href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_PREFILL_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00309">ck_session_v8.h:309</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -331,17 +335,17 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034" name="a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034"></a>CK_SESSION_PROGRESS_COMPLETE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00121">121</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  121</span>                              {</div>
-<div class="line"><span class="lineno">  122</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604aa80f0c87c16c36b5006973b813aad387">CK_SESSION_PROGRESS_IDLE</a> = 0,</div>
-<div class="line"><span class="lineno">  123</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604a8b7e820376db38c49ede4436d66f5abe">CK_SESSION_PROGRESS_PREFILL</a> = 1,</div>
-<div class="line"><span class="lineno">  124</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604a94540b9b2e0ebf5bee2d9a664fba4ee4">CK_SESSION_PROGRESS_DECODE</a> = 2,</div>
-<div class="line"><span class="lineno">  125</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034">CK_SESSION_PROGRESS_COMPLETE</a> = 3</div>
-<div class="line"><span class="lineno">  126</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034">CK_SESSION_PROGRESS_COMPLETE</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_COMPLETE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00125">ck_session_v8.h:125</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604a8b7e820376db38c49ede4436d66f5abe"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604a8b7e820376db38c49ede4436d66f5abe">CK_SESSION_PROGRESS_PREFILL</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_PREFILL</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00123">ck_session_v8.h:123</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604a94540b9b2e0ebf5bee2d9a664fba4ee4"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604a94540b9b2e0ebf5bee2d9a664fba4ee4">CK_SESSION_PROGRESS_DECODE</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_DECODE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00124">ck_session_v8.h:124</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604aa80f0c87c16c36b5006973b813aad387"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604aa80f0c87c16c36b5006973b813aad387">CK_SESSION_PROGRESS_IDLE</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_IDLE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00122">ck_session_v8.h:122</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00122">122</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  122</span>                              {</div>
+<div class="line"><span class="lineno">  123</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604aa80f0c87c16c36b5006973b813aad387">CK_SESSION_PROGRESS_IDLE</a> = 0,</div>
+<div class="line"><span class="lineno">  124</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604a8b7e820376db38c49ede4436d66f5abe">CK_SESSION_PROGRESS_PREFILL</a> = 1,</div>
+<div class="line"><span class="lineno">  125</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604a94540b9b2e0ebf5bee2d9a664fba4ee4">CK_SESSION_PROGRESS_DECODE</a> = 2,</div>
+<div class="line"><span class="lineno">  126</span>    <a class="code hl_enumvalue" href="#a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034">CK_SESSION_PROGRESS_COMPLETE</a> = 3</div>
+<div class="line"><span class="lineno">  127</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604a38842a1ed722d7bfa5c5de554ddd7034">CK_SESSION_PROGRESS_COMPLETE</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_COMPLETE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00126">ck_session_v8.h:126</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604a8b7e820376db38c49ede4436d66f5abe"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604a8b7e820376db38c49ede4436d66f5abe">CK_SESSION_PROGRESS_PREFILL</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_PREFILL</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00124">ck_session_v8.h:124</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604a94540b9b2e0ebf5bee2d9a664fba4ee4"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604a94540b9b2e0ebf5bee2d9a664fba4ee4">CK_SESSION_PROGRESS_DECODE</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_DECODE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00125">ck_session_v8.h:125</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a6b968d6150a0230e7bd2cb748000b604aa80f0c87c16c36b5006973b813aad387"><div class="ttname"><a href="#a6b968d6150a0230e7bd2cb748000b604aa80f0c87c16c36b5006973b813aad387">CK_SESSION_PROGRESS_IDLE</a></div><div class="ttdeci">@ CK_SESSION_PROGRESS_IDLE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00123">ck_session_v8.h:123</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -364,30 +368,30 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912" name="ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912"></a>CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00056">56</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   56</span>                             {</div>
-<div class="line"><span class="lineno">   57</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4">CK_SESSION_REQUEST_RAW_PROMPT</a> = UINT32_C(1) &lt;&lt; 0,</div>
-<div class="line"><span class="lineno">   58</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6">CK_SESSION_REQUEST_IGNORE_EOS</a> = UINT32_C(1) &lt;&lt; 1,</div>
-<div class="line"><span class="lineno">   59</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b">CK_SESSION_REQUEST_TIMESTAMPS</a> = UINT32_C(1) &lt;&lt; 2,</div>
-<div class="line"><span class="lineno">   60</span>    <span class="comment">/* Requests reset generated recurrent/KV state by default. Continuation</span></div>
-<div class="line"><span class="lineno">   61</span><span class="comment">     * requires RAW_PROMPT, a completed prior forward or successful restore,</span></div>
-<div class="line"><span class="lineno">   62</span><span class="comment">     * and a raw suffix whose exact token IDs are bound by the caller to the</span></div>
-<div class="line"><span class="lineno">   63</span><span class="comment">     * saved prefix. Multi-token continuation additionally requires a loaded</span></div>
-<div class="line"><span class="lineno">   64</span><span class="comment">     * provider that exports a checked append alignment and minimum prefix.</span></div>
-<div class="line"><span class="lineno">   65</span><span class="comment">     * Existing position + suffix + output reservation must fit the context;</span></div>
-<div class="line"><span class="lineno">   66</span><span class="comment">     * unsupported cuts and overflow are rejected before mutation. */</span></div>
-<div class="line"><span class="lineno">   67</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa11881a1ddb44d8eab6ea353870a77a0b">CK_SESSION_REQUEST_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 3,</div>
-<div class="line"><span class="lineno">   68</span>    <span class="comment">/* Fail the request instead of silently truncating a prompt that does not</span></div>
-<div class="line"><span class="lineno">   69</span><span class="comment">     * fit the remaining context budget. Serving layers set this so their</span></div>
-<div class="line"><span class="lineno">   70</span><span class="comment">     * admission policy can never be bypassed by the native truncation</span></div>
-<div class="line"><span class="lineno">   71</span><span class="comment">     * fallback. */</span></div>
-<div class="line"><span class="lineno">   72</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912">CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION</a> = UINT32_C(1) &lt;&lt; 4</div>
-<div class="line"><span class="lineno">   73</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa11881a1ddb44d8eab6ea353870a77a0b"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa11881a1ddb44d8eab6ea353870a77a0b">CK_SESSION_REQUEST_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00067">ck_session_v8.h:67</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b">CK_SESSION_REQUEST_TIMESTAMPS</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_TIMESTAMPS</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00059">ck_session_v8.h:59</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912">CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00072">ck_session_v8.h:72</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4">CK_SESSION_REQUEST_RAW_PROMPT</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_RAW_PROMPT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00057">ck_session_v8.h:57</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6">CK_SESSION_REQUEST_IGNORE_EOS</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_IGNORE_EOS</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00058">ck_session_v8.h:58</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00057">57</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   57</span>                             {</div>
+<div class="line"><span class="lineno">   58</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4">CK_SESSION_REQUEST_RAW_PROMPT</a> = UINT32_C(1) &lt;&lt; 0,</div>
+<div class="line"><span class="lineno">   59</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6">CK_SESSION_REQUEST_IGNORE_EOS</a> = UINT32_C(1) &lt;&lt; 1,</div>
+<div class="line"><span class="lineno">   60</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b">CK_SESSION_REQUEST_TIMESTAMPS</a> = UINT32_C(1) &lt;&lt; 2,</div>
+<div class="line"><span class="lineno">   61</span>    <span class="comment">/* Requests reset generated recurrent/KV state by default. Continuation</span></div>
+<div class="line"><span class="lineno">   62</span><span class="comment">     * requires RAW_PROMPT, a completed prior forward or successful restore,</span></div>
+<div class="line"><span class="lineno">   63</span><span class="comment">     * and a raw suffix whose exact token IDs are bound by the caller to the</span></div>
+<div class="line"><span class="lineno">   64</span><span class="comment">     * saved prefix. Multi-token continuation additionally requires a loaded</span></div>
+<div class="line"><span class="lineno">   65</span><span class="comment">     * provider that exports a checked append alignment and minimum prefix.</span></div>
+<div class="line"><span class="lineno">   66</span><span class="comment">     * Existing position + suffix + output reservation must fit the context;</span></div>
+<div class="line"><span class="lineno">   67</span><span class="comment">     * unsupported cuts and overflow are rejected before mutation. */</span></div>
+<div class="line"><span class="lineno">   68</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa11881a1ddb44d8eab6ea353870a77a0b">CK_SESSION_REQUEST_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 3,</div>
+<div class="line"><span class="lineno">   69</span>    <span class="comment">/* Fail the request instead of silently truncating a prompt that does not</span></div>
+<div class="line"><span class="lineno">   70</span><span class="comment">     * fit the remaining context budget. Serving layers set this so their</span></div>
+<div class="line"><span class="lineno">   71</span><span class="comment">     * admission policy can never be bypassed by the native truncation</span></div>
+<div class="line"><span class="lineno">   72</span><span class="comment">     * fallback. */</span></div>
+<div class="line"><span class="lineno">   73</span>    <a class="code hl_enumvalue" href="#ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912">CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION</a> = UINT32_C(1) &lt;&lt; 4</div>
+<div class="line"><span class="lineno">   74</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa11881a1ddb44d8eab6ea353870a77a0b"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa11881a1ddb44d8eab6ea353870a77a0b">CK_SESSION_REQUEST_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00068">ck_session_v8.h:68</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b">CK_SESSION_REQUEST_TIMESTAMPS</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_TIMESTAMPS</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00060">ck_session_v8.h:60</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912">CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00073">ck_session_v8.h:73</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4">CK_SESSION_REQUEST_RAW_PROMPT</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_RAW_PROMPT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00058">ck_session_v8.h:58</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6"><div class="ttname"><a href="#ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6">CK_SESSION_REQUEST_IGNORE_EOS</a></div><div class="ttdeci">@ CK_SESSION_REQUEST_IGNORE_EOS</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00059">ck_session_v8.h:59</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -415,29 +419,29 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a" name="a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a"></a>CK_SESSION_V8_ERROR_CANCELLED&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00034">34</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   34</span>                       {</div>
-<div class="line"><span class="lineno">   35</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a6137a90b7bc764a7b0dd126f83729ee9">CK_SESSION_V8_OK</a> = 0,</div>
-<div class="line"><span class="lineno">   36</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aeffe69b1d3f346af496e8979219a2736">CK_SESSION_V8_ERROR_INVALID_ARGUMENT</a> = -1,</div>
-<div class="line"><span class="lineno">   37</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aa31ebb8127c66d3c0a98779dcea97aa5">CK_SESSION_V8_ERROR_ABI</a> = -2,</div>
-<div class="line"><span class="lineno">   38</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a2096614599041f47b25ac930bbb07075">CK_SESSION_V8_ERROR_LOAD</a> = -3,</div>
-<div class="line"><span class="lineno">   39</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a9eaf08a1c1d8da8e675f8c4ea6d58640">CK_SESSION_V8_ERROR_INIT</a> = -4,</div>
-<div class="line"><span class="lineno">   40</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aa0a4d67bec376a02312b2d47d791c5f3">CK_SESSION_V8_ERROR_CAPABILITY</a> = -5,</div>
-<div class="line"><span class="lineno">   41</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603afa1facecdc1bd9f283413db23c09ddaa">CK_SESSION_V8_ERROR_BUSY</a> = -6,</div>
-<div class="line"><span class="lineno">   42</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aad3515d5606d104bf6b6aa9980846bf7">CK_SESSION_V8_ERROR_RUNTIME</a> = -7,</div>
-<div class="line"><span class="lineno">   43</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a862dbc25b951a732ab5e3c60465be9e9">CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL</a> = -8,</div>
-<div class="line"><span class="lineno">   44</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a">CK_SESSION_V8_ERROR_CANCELLED</a> = -9</div>
-<div class="line"><span class="lineno">   45</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a2096614599041f47b25ac930bbb07075"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a2096614599041f47b25ac930bbb07075">CK_SESSION_V8_ERROR_LOAD</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_LOAD</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00038">ck_session_v8.h:38</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a6137a90b7bc764a7b0dd126f83729ee9"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a6137a90b7bc764a7b0dd126f83729ee9">CK_SESSION_V8_OK</a></div><div class="ttdeci">@ CK_SESSION_V8_OK</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00035">ck_session_v8.h:35</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a862dbc25b951a732ab5e3c60465be9e9"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a862dbc25b951a732ab5e3c60465be9e9">CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00043">ck_session_v8.h:43</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a">CK_SESSION_V8_ERROR_CANCELLED</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_CANCELLED</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00044">ck_session_v8.h:44</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a9eaf08a1c1d8da8e675f8c4ea6d58640"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a9eaf08a1c1d8da8e675f8c4ea6d58640">CK_SESSION_V8_ERROR_INIT</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_INIT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00039">ck_session_v8.h:39</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aa0a4d67bec376a02312b2d47d791c5f3"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aa0a4d67bec376a02312b2d47d791c5f3">CK_SESSION_V8_ERROR_CAPABILITY</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_CAPABILITY</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00040">ck_session_v8.h:40</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aa31ebb8127c66d3c0a98779dcea97aa5"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aa31ebb8127c66d3c0a98779dcea97aa5">CK_SESSION_V8_ERROR_ABI</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_ABI</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00037">ck_session_v8.h:37</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aad3515d5606d104bf6b6aa9980846bf7"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aad3515d5606d104bf6b6aa9980846bf7">CK_SESSION_V8_ERROR_RUNTIME</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_RUNTIME</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00042">ck_session_v8.h:42</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aeffe69b1d3f346af496e8979219a2736"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aeffe69b1d3f346af496e8979219a2736">CK_SESSION_V8_ERROR_INVALID_ARGUMENT</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_INVALID_ARGUMENT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00036">ck_session_v8.h:36</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603afa1facecdc1bd9f283413db23c09ddaa"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603afa1facecdc1bd9f283413db23c09ddaa">CK_SESSION_V8_ERROR_BUSY</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_BUSY</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00041">ck_session_v8.h:41</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00035">35</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   35</span>                       {</div>
+<div class="line"><span class="lineno">   36</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a6137a90b7bc764a7b0dd126f83729ee9">CK_SESSION_V8_OK</a> = 0,</div>
+<div class="line"><span class="lineno">   37</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aeffe69b1d3f346af496e8979219a2736">CK_SESSION_V8_ERROR_INVALID_ARGUMENT</a> = -1,</div>
+<div class="line"><span class="lineno">   38</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aa31ebb8127c66d3c0a98779dcea97aa5">CK_SESSION_V8_ERROR_ABI</a> = -2,</div>
+<div class="line"><span class="lineno">   39</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a2096614599041f47b25ac930bbb07075">CK_SESSION_V8_ERROR_LOAD</a> = -3,</div>
+<div class="line"><span class="lineno">   40</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a9eaf08a1c1d8da8e675f8c4ea6d58640">CK_SESSION_V8_ERROR_INIT</a> = -4,</div>
+<div class="line"><span class="lineno">   41</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aa0a4d67bec376a02312b2d47d791c5f3">CK_SESSION_V8_ERROR_CAPABILITY</a> = -5,</div>
+<div class="line"><span class="lineno">   42</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603afa1facecdc1bd9f283413db23c09ddaa">CK_SESSION_V8_ERROR_BUSY</a> = -6,</div>
+<div class="line"><span class="lineno">   43</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603aad3515d5606d104bf6b6aa9980846bf7">CK_SESSION_V8_ERROR_RUNTIME</a> = -7,</div>
+<div class="line"><span class="lineno">   44</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a862dbc25b951a732ab5e3c60465be9e9">CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL</a> = -8,</div>
+<div class="line"><span class="lineno">   45</span>    <a class="code hl_enumvalue" href="#a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a">CK_SESSION_V8_ERROR_CANCELLED</a> = -9</div>
+<div class="line"><span class="lineno">   46</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a2096614599041f47b25ac930bbb07075"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a2096614599041f47b25ac930bbb07075">CK_SESSION_V8_ERROR_LOAD</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_LOAD</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00039">ck_session_v8.h:39</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a6137a90b7bc764a7b0dd126f83729ee9"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a6137a90b7bc764a7b0dd126f83729ee9">CK_SESSION_V8_OK</a></div><div class="ttdeci">@ CK_SESSION_V8_OK</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00036">ck_session_v8.h:36</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a862dbc25b951a732ab5e3c60465be9e9"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a862dbc25b951a732ab5e3c60465be9e9">CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00044">ck_session_v8.h:44</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a9b1b80f32a5025f456f226ec1525e78a">CK_SESSION_V8_ERROR_CANCELLED</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_CANCELLED</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00045">ck_session_v8.h:45</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603a9eaf08a1c1d8da8e675f8c4ea6d58640"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603a9eaf08a1c1d8da8e675f8c4ea6d58640">CK_SESSION_V8_ERROR_INIT</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_INIT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00040">ck_session_v8.h:40</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aa0a4d67bec376a02312b2d47d791c5f3"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aa0a4d67bec376a02312b2d47d791c5f3">CK_SESSION_V8_ERROR_CAPABILITY</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_CAPABILITY</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00041">ck_session_v8.h:41</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aa31ebb8127c66d3c0a98779dcea97aa5"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aa31ebb8127c66d3c0a98779dcea97aa5">CK_SESSION_V8_ERROR_ABI</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_ABI</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00038">ck_session_v8.h:38</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aad3515d5606d104bf6b6aa9980846bf7"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aad3515d5606d104bf6b6aa9980846bf7">CK_SESSION_V8_ERROR_RUNTIME</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_RUNTIME</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00043">ck_session_v8.h:43</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603aeffe69b1d3f346af496e8979219a2736"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603aeffe69b1d3f346af496e8979219a2736">CK_SESSION_V8_ERROR_INVALID_ARGUMENT</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_INVALID_ARGUMENT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00037">ck_session_v8.h:37</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a7b2292e66074bb6a2f4d7b04efd3c603afa1facecdc1bd9f283413db23c09ddaa"><div class="ttname"><a href="#a7b2292e66074bb6a2f4d7b04efd3c603afa1facecdc1bd9f283413db23c09ddaa">CK_SESSION_V8_ERROR_BUSY</a></div><div class="ttdeci">@ CK_SESSION_V8_ERROR_BUSY</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00042">ck_session_v8.h:42</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -461,21 +465,21 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191" name="a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191"></a>CK_SESSION_STOP_RUNTIME_ERROR&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00047">47</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   47</span>                           {</div>
-<div class="line"><span class="lineno">   48</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083ae2ed59e58f162250aadeecaacf562281">CK_SESSION_STOP_NONE</a> = 0,</div>
-<div class="line"><span class="lineno">   49</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083aced3e70e4043e0e2a487fa6a780bd77b">CK_SESSION_STOP_EOS</a> = 1,</div>
-<div class="line"><span class="lineno">   50</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083aea15463252d26684aeee57c86a11e876">CK_SESSION_STOP_TOKEN_LIMIT</a> = 2,</div>
-<div class="line"><span class="lineno">   51</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3">CK_SESSION_STOP_CANCELLED</a> = 3,</div>
-<div class="line"><span class="lineno">   52</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083abb5bd1ca77db28e6acace009f2bb0589">CK_SESSION_STOP_CALLBACK</a> = 4,</div>
-<div class="line"><span class="lineno">   53</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191">CK_SESSION_STOP_RUNTIME_ERROR</a> = 5</div>
-<div class="line"><span class="lineno">   54</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3">CK_SESSION_STOP_CANCELLED</a></div><div class="ttdeci">@ CK_SESSION_STOP_CANCELLED</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00051">ck_session_v8.h:51</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191">CK_SESSION_STOP_RUNTIME_ERROR</a></div><div class="ttdeci">@ CK_SESSION_STOP_RUNTIME_ERROR</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00053">ck_session_v8.h:53</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083abb5bd1ca77db28e6acace009f2bb0589"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083abb5bd1ca77db28e6acace009f2bb0589">CK_SESSION_STOP_CALLBACK</a></div><div class="ttdeci">@ CK_SESSION_STOP_CALLBACK</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00052">ck_session_v8.h:52</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083aced3e70e4043e0e2a487fa6a780bd77b"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083aced3e70e4043e0e2a487fa6a780bd77b">CK_SESSION_STOP_EOS</a></div><div class="ttdeci">@ CK_SESSION_STOP_EOS</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00049">ck_session_v8.h:49</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083ae2ed59e58f162250aadeecaacf562281"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083ae2ed59e58f162250aadeecaacf562281">CK_SESSION_STOP_NONE</a></div><div class="ttdeci">@ CK_SESSION_STOP_NONE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00048">ck_session_v8.h:48</a></div></div>
-<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083aea15463252d26684aeee57c86a11e876"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083aea15463252d26684aeee57c86a11e876">CK_SESSION_STOP_TOKEN_LIMIT</a></div><div class="ttdeci">@ CK_SESSION_STOP_TOKEN_LIMIT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00050">ck_session_v8.h:50</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00048">48</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   48</span>                           {</div>
+<div class="line"><span class="lineno">   49</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083ae2ed59e58f162250aadeecaacf562281">CK_SESSION_STOP_NONE</a> = 0,</div>
+<div class="line"><span class="lineno">   50</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083aced3e70e4043e0e2a487fa6a780bd77b">CK_SESSION_STOP_EOS</a> = 1,</div>
+<div class="line"><span class="lineno">   51</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083aea15463252d26684aeee57c86a11e876">CK_SESSION_STOP_TOKEN_LIMIT</a> = 2,</div>
+<div class="line"><span class="lineno">   52</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3">CK_SESSION_STOP_CANCELLED</a> = 3,</div>
+<div class="line"><span class="lineno">   53</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083abb5bd1ca77db28e6acace009f2bb0589">CK_SESSION_STOP_CALLBACK</a> = 4,</div>
+<div class="line"><span class="lineno">   54</span>    <a class="code hl_enumvalue" href="#a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191">CK_SESSION_STOP_RUNTIME_ERROR</a> = 5</div>
+<div class="line"><span class="lineno">   55</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3">CK_SESSION_STOP_CANCELLED</a></div><div class="ttdeci">@ CK_SESSION_STOP_CANCELLED</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00052">ck_session_v8.h:52</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083aa1ecd3c98353aa88ee07b82032fa9191">CK_SESSION_STOP_RUNTIME_ERROR</a></div><div class="ttdeci">@ CK_SESSION_STOP_RUNTIME_ERROR</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00054">ck_session_v8.h:54</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083abb5bd1ca77db28e6acace009f2bb0589"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083abb5bd1ca77db28e6acace009f2bb0589">CK_SESSION_STOP_CALLBACK</a></div><div class="ttdeci">@ CK_SESSION_STOP_CALLBACK</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00053">ck_session_v8.h:53</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083aced3e70e4043e0e2a487fa6a780bd77b"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083aced3e70e4043e0e2a487fa6a780bd77b">CK_SESSION_STOP_EOS</a></div><div class="ttdeci">@ CK_SESSION_STOP_EOS</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00050">ck_session_v8.h:50</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083ae2ed59e58f162250aadeecaacf562281"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083ae2ed59e58f162250aadeecaacf562281">CK_SESSION_STOP_NONE</a></div><div class="ttdeci">@ CK_SESSION_STOP_NONE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00049">ck_session_v8.h:49</a></div></div>
+<div class="ttc" id="ack__session__v8_8h_html_a99c0690a6129f5be6fe2adeb628fb083aea15463252d26684aeee57c86a11e876"><div class="ttname"><a href="#a99c0690a6129f5be6fe2adeb628fb083aea15463252d26684aeee57c86a11e876">CK_SESSION_STOP_TOKEN_LIMIT</a></div><div class="ttdeci">@ CK_SESSION_STOP_TOKEN_LIMIT</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00051">ck_session_v8.h:51</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -902,6 +906,54 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a5713a35107ac9498daf4ac99effc17e8" name="a5713a35107ac9498daf4ac99effc17e8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5713a35107ac9498daf4ac99effc17e8">&#9670;&#160;</a></span>ck_session_v8_batch2_resume_prefix()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_batch2_resume_prefix </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>slot</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>previous_ticket</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>keep</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>new_total</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t *</td>          <td class="paramname"><span class="paramname"><em>ticket_out</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>.</p>
+
+</div>
+</div>
 <a id="acb9a36b7e815e71d85c9aa1ce705f45c" name="acb9a36b7e815e71d85c9aa1ce705f45c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acb9a36b7e815e71d85c9aa1ce705f45c">&#9670;&#160;</a></span>ck_session_v8_batch2_step()</h2>
 
@@ -1046,6 +1098,42 @@ Functions</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>snapshot_bytes</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a6e470b643b90c86e871d07db1f1989bc" name="a6e470b643b90c86e871d07db1f1989bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6e470b643b90c86e871d07db1f1989bc">&#9670;&#160;</a></span>ck_session_v8_checkpoint_resume()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_checkpoint_resume </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>snapshot</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structCKSessionResidentV8.html">CKSessionResidentV8</a> *</td>          <td class="paramname"><span class="paramname"><em>out</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -1777,6 +1865,23 @@ Functions</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">int ck_session_v8_reset </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9fbdbf9a995a1b0814ae7bf127ab26e9" name="a9fbdbf9a995a1b0814ae7bf127ab26e9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9fbdbf9a995a1b0814ae7bf127ab26e9">&#9670;&#160;</a></span>ck_session_v8_serving()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structCKServingV1.html">CKServingV1</a> * ck_session_v8_serving </td>
           <td>(</td>
           <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span></td><td>)</td>
           <td></td>

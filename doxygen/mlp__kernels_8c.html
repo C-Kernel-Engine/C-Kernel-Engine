@@ -217,39 +217,39 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00174">174</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  184</span>{</div>
-<div class="line"><span class="lineno">  185</span>    (void)num_threads;  <span class="comment">// Threading handled by GEMM kernels</span></div>
-<div class="line"><span class="lineno">  186</span> </div>
-<div class="line"><span class="lineno">  187</span>    <span class="comment">// 1. d_input[T, in] = d_output[T, out] @ W[out, in]</span></div>
-<div class="line"><span class="lineno">  188</span>    <span class="comment">// Using gemm_nn: C[M,N] = A[M,K] @ B[K,N]</span></div>
-<div class="line"><span class="lineno">  189</span>    <span class="comment">// A = d_output [T, out], B = W [out, in], C = d_input [T, in]</span></div>
-<div class="line"><span class="lineno">  190</span>    <span class="comment">// M = T, N = aligned_in, K = aligned_out</span></div>
-<div class="line"><span class="lineno">  191</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aa2ce07d3575e9c3e87bc8e0f28d43762">gemm_nn_simd</a>(d_output, W_fc1, NULL, d_input,</div>
-<div class="line"><span class="lineno">  192</span>                   T, aligned_in, aligned_out);</div>
-<div class="line"><span class="lineno">  193</span> </div>
-<div class="line"><span class="lineno">  194</span>    <span class="comment">// 2. d_W[out, in] = d_output[T, out].T @ fc1_input[T, in]</span></div>
-<div class="line"><span class="lineno">  195</span>    <span class="comment">// Using gemm_tn: C[M,N] = A[K,M].T @ B[K,N]</span></div>
-<div class="line"><span class="lineno">  196</span>    <span class="comment">// A = d_output [T, out] (stored as [K=T, M=out]), B = fc1_input [T, in]</span></div>
-<div class="line"><span class="lineno">  197</span>    <span class="comment">// C = d_W [out, in], M = aligned_out, N = aligned_in, K = T</span></div>
-<div class="line"><span class="lineno">  198</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84ce00fad7103b550ea75b52a21a98f7">gemm_tn_parallel</a>(d_output, fc1_input, NULL, d_W_fc1,</div>
-<div class="line"><span class="lineno">  199</span>                   aligned_out, aligned_in, T);</div>
-<div class="line"><span class="lineno">  200</span> </div>
-<div class="line"><span class="lineno">  201</span>    <span class="comment">// 3. d_b_fc1 = sum_over_T(d_output)</span></div>
-<div class="line"><span class="lineno">  202</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> out_idx = 0; out_idx &lt; aligned_out; ++out_idx) {</div>
-<div class="line"><span class="lineno">  203</span>        <span class="keywordtype">float</span> bias_grad = 0.0f;</div>
-<div class="line"><span class="lineno">  204</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
-<div class="line"><span class="lineno">  205</span>            bias_grad += d_output[(size_t)t * aligned_out + out_idx];</div>
-<div class="line"><span class="lineno">  206</span>        }</div>
-<div class="line"><span class="lineno">  207</span>        d_b_fc1[out_idx] += bias_grad;</div>
-<div class="line"><span class="lineno">  208</span>    }</div>
-<div class="line"><span class="lineno">  209</span>}</div>
-<div class="ttc" id="ackernel__engine_8h_html_a84ce00fad7103b550ea75b52a21a98f7"><div class="ttname"><a href="ckernel__engine_8h.html#a84ce00fad7103b550ea75b52a21a98f7">gemm_tn_parallel</a></div><div class="ttdeci">void gemm_tn_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels_8c_source.html#l00687">gemm_kernels.c:687</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_aa2ce07d3575e9c3e87bc8e0f28d43762"><div class="ttname"><a href="ckernel__engine_8h.html#aa2ce07d3575e9c3e87bc8e0f28d43762">gemm_nn_simd</a></div><div class="ttdeci">void gemm_nn_simd(const float *A, const float *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels_8c_source.html#l00577">gemm_kernels.c:577</a></div></div>
+<p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00175">175</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  185</span>{</div>
+<div class="line"><span class="lineno">  186</span>    (void)num_threads;  <span class="comment">// Threading handled by GEMM kernels</span></div>
+<div class="line"><span class="lineno">  187</span> </div>
+<div class="line"><span class="lineno">  188</span>    <span class="comment">// 1. d_input[T, in] = d_output[T, out] @ W[out, in]</span></div>
+<div class="line"><span class="lineno">  189</span>    <span class="comment">// Using gemm_nn: C[M,N] = A[M,K] @ B[K,N]</span></div>
+<div class="line"><span class="lineno">  190</span>    <span class="comment">// A = d_output [T, out], B = W [out, in], C = d_input [T, in]</span></div>
+<div class="line"><span class="lineno">  191</span>    <span class="comment">// M = T, N = aligned_in, K = aligned_out</span></div>
+<div class="line"><span class="lineno">  192</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aa2ce07d3575e9c3e87bc8e0f28d43762">gemm_nn_simd</a>(d_output, W_fc1, NULL, d_input,</div>
+<div class="line"><span class="lineno">  193</span>                   T, aligned_in, aligned_out);</div>
+<div class="line"><span class="lineno">  194</span> </div>
+<div class="line"><span class="lineno">  195</span>    <span class="comment">// 2. d_W[out, in] = d_output[T, out].T @ fc1_input[T, in]</span></div>
+<div class="line"><span class="lineno">  196</span>    <span class="comment">// Using gemm_tn: C[M,N] = A[K,M].T @ B[K,N]</span></div>
+<div class="line"><span class="lineno">  197</span>    <span class="comment">// A = d_output [T, out] (stored as [K=T, M=out]), B = fc1_input [T, in]</span></div>
+<div class="line"><span class="lineno">  198</span>    <span class="comment">// C = d_W [out, in], M = aligned_out, N = aligned_in, K = T</span></div>
+<div class="line"><span class="lineno">  199</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84ce00fad7103b550ea75b52a21a98f7">gemm_tn_parallel</a>(d_output, fc1_input, NULL, d_W_fc1,</div>
+<div class="line"><span class="lineno">  200</span>                   aligned_out, aligned_in, T);</div>
+<div class="line"><span class="lineno">  201</span> </div>
+<div class="line"><span class="lineno">  202</span>    <span class="comment">// 3. d_b_fc1 = sum_over_T(d_output)</span></div>
+<div class="line"><span class="lineno">  203</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> out_idx = 0; out_idx &lt; aligned_out; ++out_idx) {</div>
+<div class="line"><span class="lineno">  204</span>        <span class="keywordtype">float</span> bias_grad = 0.0f;</div>
+<div class="line"><span class="lineno">  205</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
+<div class="line"><span class="lineno">  206</span>            bias_grad += d_output[(size_t)t * aligned_out + out_idx];</div>
+<div class="line"><span class="lineno">  207</span>        }</div>
+<div class="line"><span class="lineno">  208</span>        d_b_fc1[out_idx] += bias_grad;</div>
+<div class="line"><span class="lineno">  209</span>    }</div>
+<div class="line"><span class="lineno">  210</span>}</div>
+<div class="ttc" id="ackernel__engine_8h_html_a84ce00fad7103b550ea75b52a21a98f7"><div class="ttname"><a href="ckernel__engine_8h.html#a84ce00fad7103b550ea75b52a21a98f7">gemm_tn_parallel</a></div><div class="ttdeci">void gemm_tn_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels_8c_source.html#l00670">gemm_kernels.c:670</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_aa2ce07d3575e9c3e87bc8e0f28d43762"><div class="ttname"><a href="ckernel__engine_8h.html#aa2ce07d3575e9c3e87bc8e0f28d43762">gemm_nn_simd</a></div><div class="ttdeci">void gemm_nn_simd(const float *A, const float *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels_8c_source.html#l00560">gemm_kernels.c:560</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels_8c_source.html#l00577">gemm_nn_simd()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00687">gemm_tn_parallel()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels_8c_source.html#l00560">gemm_nn_simd()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00670">gemm_tn_parallel()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="ckernel__orchestration_8c_source.html#l02713">ck_layer_backward_rmsnorm_swiglu()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="ckernel__orchestration_8c_source.html#l02716">ck_layer_backward_rmsnorm_swiglu()</a>.</p>
 
 </div>
 </div>
@@ -312,39 +312,39 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00126">126</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  136</span>{</div>
-<div class="line"><span class="lineno">  137</span>    (void)num_threads;  <span class="comment">// Threading handled by GEMM kernels</span></div>
-<div class="line"><span class="lineno">  138</span> </div>
-<div class="line"><span class="lineno">  139</span>    <span class="comment">// 1. d_input[T, in] = d_output[T, out] @ W[out, in]</span></div>
-<div class="line"><span class="lineno">  140</span>    <span class="comment">// Using gemm_nn: C[M,N] = A[M,K] @ B[K,N]</span></div>
-<div class="line"><span class="lineno">  141</span>    <span class="comment">// A = d_output [T, out], B = W [out, in], C = d_input [T, in]</span></div>
-<div class="line"><span class="lineno">  142</span>    <span class="comment">// M = T, N = aligned_in, K = aligned_out</span></div>
-<div class="line"><span class="lineno">  143</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aa2ce07d3575e9c3e87bc8e0f28d43762">gemm_nn_simd</a>(d_output, W_fc2, NULL, d_input,</div>
-<div class="line"><span class="lineno">  144</span>                   T, aligned_in, aligned_out);</div>
-<div class="line"><span class="lineno">  145</span> </div>
-<div class="line"><span class="lineno">  146</span>    <span class="comment">// 2. d_W[out, in] = d_output[T, out].T @ fc2_input[T, in]</span></div>
-<div class="line"><span class="lineno">  147</span>    <span class="comment">// Using gemm_tn: C[M,N] = A[K,M].T @ B[K,N]</span></div>
-<div class="line"><span class="lineno">  148</span>    <span class="comment">// A = d_output [T, out] (stored as [K=T, M=out]), B = fc2_input [T, in]</span></div>
-<div class="line"><span class="lineno">  149</span>    <span class="comment">// C = d_W [out, in], M = aligned_out, N = aligned_in, K = T</span></div>
-<div class="line"><span class="lineno">  150</span>    <span class="comment">// Note: gemm_tn overwrites, so we need to save and add if accumulating</span></div>
-<div class="line"><span class="lineno">  151</span>    <span class="comment">// For now, assume d_W starts zeroed (gradient accumulation handled at higher level)</span></div>
-<div class="line"><span class="lineno">  152</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84ce00fad7103b550ea75b52a21a98f7">gemm_tn_parallel</a>(d_output, fc2_input, NULL, d_W_fc2,</div>
-<div class="line"><span class="lineno">  153</span>                   aligned_out, aligned_in, T);</div>
-<div class="line"><span class="lineno">  154</span> </div>
-<div class="line"><span class="lineno">  155</span>    <span class="comment">// 3. d_b_fc2 = sum_over_T(d_output)</span></div>
-<div class="line"><span class="lineno">  156</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> out_idx = 0; out_idx &lt; aligned_out; ++out_idx) {</div>
-<div class="line"><span class="lineno">  157</span>        <span class="keywordtype">float</span> bias_grad = 0.0f;</div>
-<div class="line"><span class="lineno">  158</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
-<div class="line"><span class="lineno">  159</span>            bias_grad += d_output[(size_t)t * aligned_out + out_idx];</div>
-<div class="line"><span class="lineno">  160</span>        }</div>
-<div class="line"><span class="lineno">  161</span>        d_b_fc2[out_idx] += bias_grad;</div>
-<div class="line"><span class="lineno">  162</span>    }</div>
-<div class="line"><span class="lineno">  163</span>}</div>
+<p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00127">127</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  137</span>{</div>
+<div class="line"><span class="lineno">  138</span>    (void)num_threads;  <span class="comment">// Threading handled by GEMM kernels</span></div>
+<div class="line"><span class="lineno">  139</span> </div>
+<div class="line"><span class="lineno">  140</span>    <span class="comment">// 1. d_input[T, in] = d_output[T, out] @ W[out, in]</span></div>
+<div class="line"><span class="lineno">  141</span>    <span class="comment">// Using gemm_nn: C[M,N] = A[M,K] @ B[K,N]</span></div>
+<div class="line"><span class="lineno">  142</span>    <span class="comment">// A = d_output [T, out], B = W [out, in], C = d_input [T, in]</span></div>
+<div class="line"><span class="lineno">  143</span>    <span class="comment">// M = T, N = aligned_in, K = aligned_out</span></div>
+<div class="line"><span class="lineno">  144</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aa2ce07d3575e9c3e87bc8e0f28d43762">gemm_nn_simd</a>(d_output, W_fc2, NULL, d_input,</div>
+<div class="line"><span class="lineno">  145</span>                   T, aligned_in, aligned_out);</div>
+<div class="line"><span class="lineno">  146</span> </div>
+<div class="line"><span class="lineno">  147</span>    <span class="comment">// 2. d_W[out, in] = d_output[T, out].T @ fc2_input[T, in]</span></div>
+<div class="line"><span class="lineno">  148</span>    <span class="comment">// Using gemm_tn: C[M,N] = A[K,M].T @ B[K,N]</span></div>
+<div class="line"><span class="lineno">  149</span>    <span class="comment">// A = d_output [T, out] (stored as [K=T, M=out]), B = fc2_input [T, in]</span></div>
+<div class="line"><span class="lineno">  150</span>    <span class="comment">// C = d_W [out, in], M = aligned_out, N = aligned_in, K = T</span></div>
+<div class="line"><span class="lineno">  151</span>    <span class="comment">// Note: gemm_tn overwrites, so we need to save and add if accumulating</span></div>
+<div class="line"><span class="lineno">  152</span>    <span class="comment">// For now, assume d_W starts zeroed (gradient accumulation handled at higher level)</span></div>
+<div class="line"><span class="lineno">  153</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a84ce00fad7103b550ea75b52a21a98f7">gemm_tn_parallel</a>(d_output, fc2_input, NULL, d_W_fc2,</div>
+<div class="line"><span class="lineno">  154</span>                   aligned_out, aligned_in, T);</div>
+<div class="line"><span class="lineno">  155</span> </div>
+<div class="line"><span class="lineno">  156</span>    <span class="comment">// 3. d_b_fc2 = sum_over_T(d_output)</span></div>
+<div class="line"><span class="lineno">  157</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> out_idx = 0; out_idx &lt; aligned_out; ++out_idx) {</div>
+<div class="line"><span class="lineno">  158</span>        <span class="keywordtype">float</span> bias_grad = 0.0f;</div>
+<div class="line"><span class="lineno">  159</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
+<div class="line"><span class="lineno">  160</span>            bias_grad += d_output[(size_t)t * aligned_out + out_idx];</div>
+<div class="line"><span class="lineno">  161</span>        }</div>
+<div class="line"><span class="lineno">  162</span>        d_b_fc2[out_idx] += bias_grad;</div>
+<div class="line"><span class="lineno">  163</span>    }</div>
+<div class="line"><span class="lineno">  164</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels_8c_source.html#l00577">gemm_nn_simd()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00687">gemm_tn_parallel()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels_8c_source.html#l00560">gemm_nn_simd()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00670">gemm_tn_parallel()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="ckernel__orchestration_8c_source.html#l00800">ck_attention_project_head_major_backward()</a>, <a class="el" href="ckernel__orchestration_8c_source.html#l02713">ck_layer_backward_rmsnorm_swiglu()</a>, and <a class="el" href="ckernel__orchestration_8c_source.html#l00856">ck_qkv_project_head_major_backward()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="ckernel__orchestration_8c_source.html#l00800">ck_attention_project_head_major_backward()</a>, <a class="el" href="ckernel__orchestration_8c_source.html#l02716">ck_layer_backward_rmsnorm_swiglu()</a>, and <a class="el" href="ckernel__orchestration_8c_source.html#l00856">ck_qkv_project_head_major_backward()</a>.</p>
 
 </div>
 </div>
@@ -409,31 +409,32 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00049">49</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   59</span>{</div>
-<div class="line"><span class="lineno">   60</span>    <span class="keywordtype">int</span> D = aligned_dim;</div>
-<div class="line"><span class="lineno">   61</span>    <span class="keywordtype">int</span> fourD = 4 * D;</div>
-<div class="line"><span class="lineno">   62</span> </div>
-<div class="line"><span class="lineno">   63</span>    <span class="comment">// FC1: [T × D] · [D × 4D] -&gt; [T × 4D]</span></div>
-<div class="line"><span class="lineno">   64</span>    <span class="comment">// Our GEMM layout: A[M×K], B[N×K], so B is [4D × D].</span></div>
-<div class="line"><span class="lineno">   65</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(input, W_fc1, b_fc1,</div>
-<div class="line"><span class="lineno">   66</span>                        fc1_output,</div>
-<div class="line"><span class="lineno">   67</span>                        T,      <span class="comment">// M</span></div>
-<div class="line"><span class="lineno">   68</span>                        fourD,  <span class="comment">// N</span></div>
-<div class="line"><span class="lineno">   69</span>                        D);     <span class="comment">// K</span></div>
-<div class="line"><span class="lineno">   70</span> </div>
-<div class="line"><span class="lineno">   71</span>    <span class="comment">// GELU in-place on FC1 output</span></div>
-<div class="line"><span class="lineno">   72</span>    <a class="code hl_function" href="ckernel__engine_8h.html#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a>(fc1_output, (<span class="keywordtype">size_t</span>)T * (<span class="keywordtype">size_t</span>)fourD);</div>
-<div class="line"><span class="lineno">   73</span> </div>
-<div class="line"><span class="lineno">   74</span>    <span class="comment">// FC2: [T × 4D] · [4D × D] -&gt; [T × D]</span></div>
-<div class="line"><span class="lineno">   75</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(fc1_output, W_fc2, b_fc2,</div>
-<div class="line"><span class="lineno">   76</span>                        output,</div>
-<div class="line"><span class="lineno">   77</span>                        T,  <span class="comment">// M</span></div>
-<div class="line"><span class="lineno">   78</span>                        D,  <span class="comment">// N</span></div>
-<div class="line"><span class="lineno">   79</span>                        fourD); <span class="comment">// K</span></div>
-<div class="line"><span class="lineno">   80</span>}</div>
+<div class="line"><span class="lineno">   60</span>    (void)num_threads;  <span class="comment">// The two projections use serial GEMM.</span></div>
+<div class="line"><span class="lineno">   61</span>    <span class="keywordtype">int</span> D = aligned_dim;</div>
+<div class="line"><span class="lineno">   62</span>    <span class="keywordtype">int</span> fourD = 4 * D;</div>
+<div class="line"><span class="lineno">   63</span> </div>
+<div class="line"><span class="lineno">   64</span>    <span class="comment">// FC1: [T × D] · [D × 4D] -&gt; [T × 4D]</span></div>
+<div class="line"><span class="lineno">   65</span>    <span class="comment">// Our GEMM layout: A[M×K], B[N×K], so B is [4D × D].</span></div>
+<div class="line"><span class="lineno">   66</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(input, W_fc1, b_fc1,</div>
+<div class="line"><span class="lineno">   67</span>                        fc1_output,</div>
+<div class="line"><span class="lineno">   68</span>                        T,      <span class="comment">// M</span></div>
+<div class="line"><span class="lineno">   69</span>                        fourD,  <span class="comment">// N</span></div>
+<div class="line"><span class="lineno">   70</span>                        D);     <span class="comment">// K</span></div>
+<div class="line"><span class="lineno">   71</span> </div>
+<div class="line"><span class="lineno">   72</span>    <span class="comment">// GELU in-place on FC1 output</span></div>
+<div class="line"><span class="lineno">   73</span>    <a class="code hl_function" href="ckernel__engine_8h.html#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a>(fc1_output, (<span class="keywordtype">size_t</span>)T * (<span class="keywordtype">size_t</span>)fourD);</div>
+<div class="line"><span class="lineno">   74</span> </div>
+<div class="line"><span class="lineno">   75</span>    <span class="comment">// FC2: [T × 4D] · [4D × D] -&gt; [T × D]</span></div>
+<div class="line"><span class="lineno">   76</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(fc1_output, W_fc2, b_fc2,</div>
+<div class="line"><span class="lineno">   77</span>                        output,</div>
+<div class="line"><span class="lineno">   78</span>                        T,  <span class="comment">// M</span></div>
+<div class="line"><span class="lineno">   79</span>                        D,  <span class="comment">// N</span></div>
+<div class="line"><span class="lineno">   80</span>                        fourD); <span class="comment">// K</span></div>
+<div class="line"><span class="lineno">   81</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_abc5977fca1e95c2406a779657c4d2365"><div class="ttname"><a href="ckernel__engine_8h.html#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a></div><div class="ttdeci">void gelu_fast_inplace(float *data, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00178">gelu_kernels.c:178</a></div></div>
-<div class="ttc" id="ackernel__engine_8h_html_af4f0e756d3ac00b45ce2c7a296b61ae3"><div class="ttname"><a href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a></div><div class="ttdeci">void gemm_blocked_serial(const float *A, const float *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels_8c_source.html#l00849">gemm_kernels.c:849</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_af4f0e756d3ac00b45ce2c7a296b61ae3"><div class="ttname"><a href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a></div><div class="ttdeci">void gemm_blocked_serial(const float *A, const float *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels_8c_source.html#l00832">gemm_kernels.c:832</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gelu__kernels_8c_source.html#l00178">gelu_fast_inplace()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00849">gemm_blocked_serial()</a>.</p>
+<p class="reference">References <a class="el" href="gelu__kernels_8c_source.html#l00178">gelu_fast_inplace()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00832">gemm_blocked_serial()</a>.</p>
 
 </div>
 </div>
@@ -496,32 +497,32 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00084">84</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   94</span>{</div>
-<div class="line"><span class="lineno">   95</span>    (void)num_threads;</div>
-<div class="line"><span class="lineno">   96</span>    <span class="keywordtype">int</span> D = aligned_dim;</div>
-<div class="line"><span class="lineno">   97</span>    <span class="keywordtype">int</span> fourD = 4 * D;</div>
-<div class="line"><span class="lineno">   98</span> </div>
-<div class="line"><span class="lineno">   99</span>    <span class="comment">// FC1: [T × D] · [D × 4D] -&gt; [T × 4D]</span></div>
-<div class="line"><span class="lineno">  100</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(input, W_fc1, b_fc1,</div>
-<div class="line"><span class="lineno">  101</span>                        fc1_output,</div>
-<div class="line"><span class="lineno">  102</span>                        T,      <span class="comment">// M</span></div>
-<div class="line"><span class="lineno">  103</span>                        fourD,  <span class="comment">// N</span></div>
-<div class="line"><span class="lineno">  104</span>                        D);     <span class="comment">// K</span></div>
-<div class="line"><span class="lineno">  105</span> </div>
-<div class="line"><span class="lineno">  106</span>    <span class="comment">// Exact GELU using standard library tanhf</span></div>
-<div class="line"><span class="lineno">  107</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a315f43ac44656b5d77360d9879c5f122">gelu_exact_inplace</a>(fc1_output, (<span class="keywordtype">size_t</span>)T * (<span class="keywordtype">size_t</span>)fourD);</div>
-<div class="line"><span class="lineno">  108</span> </div>
-<div class="line"><span class="lineno">  109</span>    <span class="comment">// FC2: [T × 4D] · [4D × D] -&gt; [T × D]</span></div>
-<div class="line"><span class="lineno">  110</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(fc1_output, W_fc2, b_fc2,</div>
-<div class="line"><span class="lineno">  111</span>                        output,</div>
-<div class="line"><span class="lineno">  112</span>                        T,  <span class="comment">// M</span></div>
-<div class="line"><span class="lineno">  113</span>                        D,  <span class="comment">// N</span></div>
-<div class="line"><span class="lineno">  114</span>                        fourD); <span class="comment">// K</span></div>
-<div class="line"><span class="lineno">  115</span>}</div>
+<p class="definition">Definition at line <a class="el" href="mlp__kernels_8c_source.html#l00085">85</a> of file <a class="el" href="mlp__kernels_8c_source.html">mlp_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   95</span>{</div>
+<div class="line"><span class="lineno">   96</span>    (void)num_threads;</div>
+<div class="line"><span class="lineno">   97</span>    <span class="keywordtype">int</span> D = aligned_dim;</div>
+<div class="line"><span class="lineno">   98</span>    <span class="keywordtype">int</span> fourD = 4 * D;</div>
+<div class="line"><span class="lineno">   99</span> </div>
+<div class="line"><span class="lineno">  100</span>    <span class="comment">// FC1: [T × D] · [D × 4D] -&gt; [T × 4D]</span></div>
+<div class="line"><span class="lineno">  101</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(input, W_fc1, b_fc1,</div>
+<div class="line"><span class="lineno">  102</span>                        fc1_output,</div>
+<div class="line"><span class="lineno">  103</span>                        T,      <span class="comment">// M</span></div>
+<div class="line"><span class="lineno">  104</span>                        fourD,  <span class="comment">// N</span></div>
+<div class="line"><span class="lineno">  105</span>                        D);     <span class="comment">// K</span></div>
+<div class="line"><span class="lineno">  106</span> </div>
+<div class="line"><span class="lineno">  107</span>    <span class="comment">// Exact GELU using standard library tanhf</span></div>
+<div class="line"><span class="lineno">  108</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a315f43ac44656b5d77360d9879c5f122">gelu_exact_inplace</a>(fc1_output, (<span class="keywordtype">size_t</span>)T * (<span class="keywordtype">size_t</span>)fourD);</div>
+<div class="line"><span class="lineno">  109</span> </div>
+<div class="line"><span class="lineno">  110</span>    <span class="comment">// FC2: [T × 4D] · [4D × D] -&gt; [T × D]</span></div>
+<div class="line"><span class="lineno">  111</span>    <a class="code hl_function" href="ckernel__engine_8h.html#af4f0e756d3ac00b45ce2c7a296b61ae3">gemm_blocked_serial</a>(fc1_output, W_fc2, b_fc2,</div>
+<div class="line"><span class="lineno">  112</span>                        output,</div>
+<div class="line"><span class="lineno">  113</span>                        T,  <span class="comment">// M</span></div>
+<div class="line"><span class="lineno">  114</span>                        D,  <span class="comment">// N</span></div>
+<div class="line"><span class="lineno">  115</span>                        fourD); <span class="comment">// K</span></div>
+<div class="line"><span class="lineno">  116</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a315f43ac44656b5d77360d9879c5f122"><div class="ttname"><a href="ckernel__engine_8h.html#a315f43ac44656b5d77360d9879c5f122">gelu_exact_inplace</a></div><div class="ttdeci">void gelu_exact_inplace(float *data, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="gelu__kernels_8c_source.html#l00492">gelu_kernels.c:492</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gelu__kernels_8c_source.html#l00492">gelu_exact_inplace()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00849">gemm_blocked_serial()</a>.</p>
+<p class="reference">References <a class="el" href="gelu__kernels_8c_source.html#l00492">gelu_exact_inplace()</a>, and <a class="el" href="gemm__kernels_8c_source.html#l00832">gemm_blocked_serial()</a>.</p>
 
 </div>
 </div>

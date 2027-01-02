@@ -1033,6 +1033,7 @@
   <p class="lead">
     Automated test results from nightly CI runs. Updated daily at 2am UTC.
     <a href="v8-model-execution-ownership.html">Model execution ownership and open native work</a>.
+    <a href="#kernel-source-coverage">Kernel source coverage</a>.
   </p>
 
   <style>
@@ -2071,6 +2072,31 @@
       </table>
     </div>
 
+    <div class="regression-section" id="kernel-source-coverage">
+      <h2>Kernel source coverage</h2>
+      <p id="source-summary" class="regression-meta">This run has no verified source inventory.</p>
+      <div id="source-content" hidden>
+        <p>Direct counts public definitions with a map. Passing counts definitions with at least one
+          direct map whose registered check passed in this run. Checks include lifecycle and planning tests.
+          Numerical certification is tracked separately. Indirect counts unmapped definitions
+          with a possible caller path and is included in Remaining.</p>
+        <label>Find a file, function, map or role
+          <input type="search" id="source-filter" placeholder="e.g. gemm or backward">
+        </label>
+        <label><input type="checkbox" id="source-unmapped"> Unmapped functions only</label>
+        <p id="source-matches" class="regression-meta" aria-live="polite"></p>
+        <div style="overflow:auto;max-height:36rem">
+          <table class="results-table">
+            <thead style="position:sticky;top:0;background:var(--bg-card,#20242c);z-index:1">
+              <tr><th>Source file</th><th>Public</th><th>Direct</th><th>Passing</th>
+                <th>Indirect</th><th>Remaining</th><th>Mapped</th></tr>
+            </thead>
+            <tbody id="source-files"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div class="regression-section">
       <h2>v8 Kernel Map Contracts</h2>
       <p class="regression-meta" id="kernel-map-meta">
@@ -2716,6 +2742,7 @@ function renderResults(data) {
   renderVisionEncoderAccuracy(data.vision_encoder_accuracy || null);
   renderVisionVisualizer(data.vision_visualizer || null);
   document.getElementById('kernel-map-meta').closest('.regression-section').hidden = !data.kernel_map_contracts;
+  renderKernelSources(data.kernel_source_coverage);
   renderKernelMapContracts(data.kernel_map_contracts || null);
   renderKernelAllocation(data.kernel_allocation || null);
   renderTrainingCertification(data.training_certification || null);
@@ -3444,6 +3471,66 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function renderKernelSources(data) {
+  const content = document.getElementById('source-content');
+  const summary = document.getElementById('source-summary');
+  content.hidden = !data;
+  if (!data) {
+    summary.textContent = 'This run has no verified source inventory.';
+    return;
+  }
+  const percent = row => (100 * row.direct / row.total).toFixed(1) + '%';
+  summary.textContent = data.remaining + ' unmapped · ' + data.direct + ' of ' + data.total +
+    ' mapped (' + percent(data) + ') · ' + data.passed + ' passing · ' +
+    data.providers + ' compiled maps · ' + data.commit.slice(0, 12);
+  const filter = document.getElementById('source-filter');
+  const unmapped = document.getElementById('source-unmapped');
+  const table = document.getElementById('source-files');
+  function update() {
+    const query = filter.value.trim().toLowerCase();
+    let count = 0;
+    table.replaceChildren();
+    for (const file of data.files) {
+      const items = file.entries.filter(item =>
+        (!unmapped.checked || item.role) &&
+        (!query || [file.source, item.symbol, item.role, item.target, ...Object.keys(item.maps)]
+          .join(' ').toLowerCase().includes(query)));
+      if (!items.length) continue;
+      count += items.length;
+      const row = table.insertRow();
+      const details = document.createElement('details');
+      const title = document.createElement('summary');
+      title.style.cursor = 'pointer';
+      title.textContent = file.source.replace(/^src\/kernels\//, '');
+      details.append(title);
+      details.ontoggle = () => {
+        if (!details.open || details.children.length > 1) return;
+        for (const item of items) {
+          const line = document.createElement('p');
+          const name = document.createElement('code');
+          name.textContent = item.symbol;
+          line.append(name, document.createElement('br'));
+          if (item.role) {
+            line.append('Unmapped · ' + item.role + ' · ' + item.target);
+            if (item.chain.length) line.append(' · Possible path ' + item.chain.join(' → '));
+          } else {
+            line.append(Object.entries(item.maps).map(([id, state]) => id + ' (' + state + ')').join(', '));
+          }
+          details.append(line);
+        }
+      };
+      row.insertCell().append(details);
+      for (const value of [file.total, file.direct, file.passed, file.indirect, file.remaining, percent(file)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    document.getElementById('source-matches').textContent = count + ' matching functions in ' +
+      table.rows.length + ' files. Expand a file to see matches. Counts cover the whole file.';
+  }
+  filter.oninput = unmapped.onchange = update;
+  update();
+}
+
 function renderKernelMapContracts(data) {
   const metaEl = document.getElementById('kernel-map-meta');
   const statusEl = document.getElementById('kernel-map-status');
@@ -4013,7 +4100,7 @@ document.getElementById('copy-failures-btn').addEventListener('click', copyFaile
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2027-01-02</p>
             </div>
         </div>
     </footer>

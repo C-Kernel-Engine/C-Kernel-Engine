@@ -186,12 +186,13 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_attention_decision_block()&#160;:&#160;<a class="el" href="ckernel__engine_8h.html#a09dce4922c3b8f027f3b043af62d81c2">ckernel_engine.h</a>, <a class="el" href="attention__kernels_8c.html#a09dce4922c3b8f027f3b043af62d81c2">attention_kernels.c</a></li>
 <li>ck_attention_decode_append_checked_f32()&#160;:&#160;<a class="el" href="attention__decode__append__checked_8c.html#adefd4067595fa5c5a4a3d63497d7f041">attention_decode_append_checked.c</a></li>
 <li>ck_attention_decode_append_pair_checked_f32()&#160;:&#160;<a class="el" href="attention__decode__append__checked_8c.html#abfa0e41aa3332b35cd71e55b39f07e3f">attention_decode_append_checked.c</a></li>
+<li>ck_attention_decode_f16kv_fp32_partitioned()&#160;:&#160;<a class="el" href="ckernel__engine_8h.html#a7e89714b47fd24e8215d0417f135a6bc">ckernel_engine.h</a>, <a class="el" href="attention__kernels_8c.html#a7e89714b47fd24e8215d0417f135a6bc">attention_kernels.c</a></li>
 <li>ck_attention_dot_f16_llama()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a85620582cfb8f2f8637c17a2a878b52c">attention_kernels.c</a></li>
 <li>ck_attention_dot_f16_unfused_llama()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a786598874c660ce121d6656fd5cd6977">attention_kernels.c</a></li>
 <li>ck_attention_dot_fp32_query()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a6d4ad084092a607cc68dee4b76507da6">attention_kernels.c</a></li>
 <li>ck_attention_f16_prefill_gqa_reuse_work()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a3592a00619672a4fbe7673afedf9cb6f">attention_kernels.c</a></li>
 <li>ck_attention_f16_prefill_gqa_reuse_worker_bytes()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#ab9e879205ae5c20e31e802274cc5359a">attention_kernels.c</a></li>
-<li>ck_attention_f16_prefill_qtile64_dispatch()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a179fbabb97840a91255caa70ef7f9260">attention_kernels.c</a></li>
+<li>ck_attention_f16_prefill_qtile64_dispatch()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a3136d69f7ac6e267c5704acec2644c3a">attention_kernels.c</a></li>
 <li>ck_attention_f16_prefill_qtile64_work()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a95111f3edc6b141fcd92dfcdf44f23d3">attention_kernels.c</a></li>
 <li>ck_attention_f16_reduce_expf()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#adc514ff05ca6ea412682f62e186e3411">attention_kernels.c</a></li>
 <li>ck_attention_f16_split_work()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#af9afc34010dd458a03fc80aae7948f73">attention_kernels.c</a></li>
@@ -225,7 +226,6 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_attention_oracle_meta_dump_enabled()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a6a5c9e29f02b56932eeac605d9ff3cf8">attention_oracle_ggml.c</a></li>
 <li>ck_attention_oracle_qkv_index()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a0366ad7dddb271c0116ec59b777c0e27">attention_oracle_ggml.c</a></li>
 <li>ck_attention_oracle_should_dump_layer()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a029c7b9ee702010683dc9bfd98ea2e82">attention_oracle_ggml.c</a></li>
-<li>ck_attention_oracle_tensor_f32_at()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a3e7ea9bcb3ec28c66b5c2349cd801e6e">attention_oracle_ggml.c</a></li>
 <li>ck_attention_parallel_enabled()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#afd5c310931c487ad993c9e3b352ec95d">attention_kernels.c</a></li>
 <li>ck_attention_pick_active_threads()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a83c8f480bbbc3a2fc149e48db9011e7e">attention_kernels.c</a></li>
 <li>ck_attention_prefill_append_f16cache_gemma4_workspace()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a9f7dbb019d1e7a53f4639fdaf4ad1ae2">attention_kernels.c</a></li>
@@ -277,8 +277,9 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_attention_vec_dump_tensor()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a1fd060746e84cfd7452152286a656706">attention_kernels.c</a></li>
 <li>ck_attention_vec_dump_vcols_enabled()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#abb8ba30b1b351981a7163ca94ec323c3">attention_kernels.c</a></li>
 <li>ck_audio_conformer_relative_attention_f32_row_range()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a7c78965c755ac42fe4abcc5c71c85665">audio_kernels.c</a></li>
+<li>ck_audio_conformer_relative_attention_worker()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a12ec2948ff4a3b0c7fc7aefd8c7a4071">audio_kernels.c</a></li>
 <li>ck_audio_conv1d_channel_major_f32_work()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#a89c6ec8d05af4d452933a0091ef15df7">audio_kernels.c</a></li>
-<li>ck_audio_conv1d_checked_execute()&#160;:&#160;<a class="el" href="audio__conv1d__checked_8c.html#ae6c519b794dc77dabb0802a0fbd497d2">audio_conv1d_checked.c</a>, <a class="el" href="audio__conv1d__checked__internal_8h.html#ae6c519b794dc77dabb0802a0fbd497d2">audio_conv1d_checked_internal.h</a></li>
+<li>ck_audio_conv1d_checked_execute()&#160;:&#160;<a class="el" href="audio__conv1d__checked__internal_8h.html#ae6c519b794dc77dabb0802a0fbd497d2">audio_conv1d_checked_internal.h</a>, <a class="el" href="audio__conv1d__checked_8c.html#ae6c519b794dc77dabb0802a0fbd497d2">audio_conv1d_checked.c</a></li>
 <li>ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace()&#160;:&#160;<a class="el" href="gemm__kernels__bf16_8c.html#af18dbba73e98c86f07f83615460898a2">gemm_kernels_bf16.c</a></li>
 <li>ck_audio_conv2d_pytorch_onednn_3_12_bf16_storage_workspace_bytes()&#160;:&#160;<a class="el" href="gemm__kernels__bf16_8c.html#a4475124efaf9ea2d8d19bd860f6d15af">gemm_kernels_bf16.c</a></li>
 <li>ck_audio_conv2d_whc_grouped_f32_range()&#160;:&#160;<a class="el" href="audio__kernels_8c.html#afca6a710888587007175544a5cf1f144">audio_kernels.c</a></li>
@@ -307,6 +308,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_bind_deltanet_pytorch_primitives()&#160;:&#160;<a class="el" href="deltanet__kernels_8c.html#a32db3b35b2cfa9c041a8e6bd33e1c415">deltanet_kernels.c</a></li>
 <li>ck_bind_hybrid_llama_libm()&#160;:&#160;<a class="el" href="hybrid__attention__kernels_8c.html#a1ba913013938874c50410af70302d677">hybrid_attention_kernels.c</a></li>
 <li>ck_bind_recurrent_llama_libm()&#160;:&#160;<a class="el" href="recurrent__gate__kernels_8c.html#ab2326818d7de8bb62d3067fb5e93145a">recurrent_gate_kernels.c</a></li>
+<li>ck_block_e4m3_matvec_checked()&#160;:&#160;<a class="el" href="streamed__decoder__checked_8c.html#a00b43f04c10dc7f55c8975f0ae4cf20d">streamed_decoder_checked.c</a></li>
 <li>ck_broadcast_add_rows_f32()&#160;:&#160;<a class="el" href="ckernel__decision__tensor__ops_8h.html#acef7afdc810e552b8db9b72376d47f65">ckernel_decision_tensor_ops.h</a>, <a class="el" href="decision__tensor__ops_8c.html#acef7afdc810e552b8db9b72376d47f65">decision_tensor_ops.c</a></li>
 <li>ck_buffer_should_alloc()&#160;:&#160;<a class="el" href="ckernel__codegen_8c.html#a9f6b5ba2373060f9e3c58c05b2deb62f">ckernel_codegen.c</a>, <a class="el" href="ckernel__codegen__v6_85_8c.html#a9f6b5ba2373060f9e3c58c05b2deb62f">ckernel_codegen_v6.5.c</a>, <a class="el" href="ckernel__codegen__v6_86_8c.html#a9f6b5ba2373060f9e3c58c05b2deb62f">ckernel_codegen_v6.6.c</a>, <a class="el" href="ckernel__codegen__v6_8c.html#a9f6b5ba2373060f9e3c58c05b2deb62f">ckernel_codegen_v6.c</a></li>
 <li>ck_buffer_uses_weight_dtype()&#160;:&#160;<a class="el" href="ckernel__codegen_8c.html#a0d99b05053127df34304034c70bc81dd">ckernel_codegen.c</a>, <a class="el" href="ckernel__codegen__v6_85_8c.html#a0d99b05053127df34304034c70bc81dd">ckernel_codegen_v6.5.c</a>, <a class="el" href="ckernel__codegen__v6_86_8c.html#a0d99b05053127df34304034c70bc81dd">ckernel_codegen_v6.6.c</a>, <a class="el" href="ckernel__codegen__v6_8c.html#a0d99b05053127df34304034c70bc81dd">ckernel_codegen_v6.c</a></li>
@@ -325,6 +327,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_causal_mqa_step_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#af570d6f48e5e703903c42c473409935d">wide_decoder_kernels.c</a></li>
 <li>ck_causal_replicate_volume_columns_f32_checked()&#160;:&#160;<a class="el" href="video__rows__checked_8c.html#ac99c872d34612a6c990df412799a4a0c">video_rows_checked.c</a></li>
 <li>ck_causal_silu_step_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#a47e9f59ca70278281ef52ae0c8707947">wide_decoder_kernels.c</a></li>
+<li>ck_channel_delta_step_checked()&#160;:&#160;<a class="el" href="streamed__decoder__checked_8c.html#ac375c62ff99740afaf7d868bb9db3e2a">streamed_decoder_checked.c</a></li>
 <li>ck_channel_l2_scale_bf16_checked()&#160;:&#160;<a class="el" href="video__conv__bf16__checked_8c.html#a4edaaf73d93b0c0a1cc8ec4b497b9657">video_conv_bf16_checked.c</a></li>
 <li>ck_checked_finite()&#160;:&#160;<a class="el" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">checked_float_buffer.h</a></li>
 <li>ck_checked_finite_bulk()&#160;:&#160;<a class="el" href="checked__float__buffer_8h.html#a9df750ac6d8d61d19b2cddf78504172b">checked_float_buffer.h</a></li>
@@ -352,6 +355,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_contraction()&#160;:&#160;<a class="el" href="case__spans_8h.html#af1c21b36694319b431b6cfbeffb4dad9">case_spans.h</a></li>
 <li>ck_conv1d_token_major_bf16_checked()&#160;:&#160;<a class="el" href="conv1d__token__major__bf16__checked_8c.html#a7a7fba70954d7864061fae8c9473a571">conv1d_token_major_bf16_checked.c</a></li>
 <li>ck_conv1d_token_major_bf16_packed_checked()&#160;:&#160;<a class="el" href="conv1d__token__major__bf16__packed__checked_8c.html#ae78366b16a506d744370192d6046768e">conv1d_token_major_bf16_packed_checked.c</a></li>
+<li>ck_conv4_silu_step_checked()&#160;:&#160;<a class="el" href="streamed__decoder__checked_8c.html#ac56fbb01b9aff31974fe72cea17c219c">streamed_decoder_checked.c</a></li>
 <li>ck_copy_i32_span_checked()&#160;:&#160;<a class="el" href="ckernel__copy__i32__span_8h.html#a60ff4eed86da446c94d43223177181b8">ckernel_copy_i32_span.h</a>, <a class="el" href="copy__i32__span__checked_8c.html#a60ff4eed86da446c94d43223177181b8">copy_i32_span_checked.c</a></li>
 <li>ck_debug_check_buffer()&#160;:&#160;<a class="el" href="ckernel__orchestration_8c.html#ac652b56088aa43c5470ccca1f6feeb26">ckernel_orchestration.c</a></li>
 <li>ck_debug_check_q4k_weights()&#160;:&#160;<a class="el" href="ckernel__orchestration_8c.html#abede4313b7c2d6683c397ca5236416c5">ckernel_orchestration.c</a></li>
@@ -392,7 +396,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_dtype_row_bytes()&#160;:&#160;<a class="el" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ckernel_dtype.h</a></li>
 <li>ck_dtype_supported()&#160;:&#160;<a class="el" href="ckernel__dtype_8h.html#a0e5614fcb460431bcfe32523119798b6">ckernel_dtype.h</a></li>
 <li>ck_e4m3_activation()&#160;:&#160;<a class="el" href="linear__rows__modelopt__checked_8c.html#a6951b50c041be604fd5ecd214737b35a">linear_rows_modelopt_checked.c</a></li>
-<li>ck_e4m3fn()&#160;:&#160;<a class="el" href="linear__rows__modelopt__checked_8c.html#af1d093f5d3c86e08455a8921450273bf">linear_rows_modelopt_checked.c</a></li>
+<li>ck_e4m3fn()&#160;:&#160;<a class="el" href="ck__e4m3fn_8h.html#af1d093f5d3c86e08455a8921450273bf">ck_e4m3fn.h</a></li>
 <li>ck_env_int_default()&#160;:&#160;<a class="el" href="attention__kernels__sliding_8c.html#a2470faa4b87ccb9b9783d010713f5b01">attention_kernels_sliding.c</a></li>
 <li>ck_env_truthy_or_qwen3vl_ocr_profile()&#160;:&#160;<a class="el" href="ck__speed__profiles_8h.html#a4e7d68869ff59b46df02db6ecc4fb1f6">ck_speed_profiles.h</a></li>
 <li>ck_env_value_truthy()&#160;:&#160;<a class="el" href="ck__speed__profiles_8h.html#a4f2827304a8a98ff1535e288cecc529c">ck_speed_profiles.h</a></li>
@@ -431,15 +435,14 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_fp16_to_fp32()&#160;:&#160;<a class="el" href="ckernel__quant_8h.html#ac14fcad36b93665d0bc01dfca3d9e6d9">ckernel_quant.h</a></li>
 <li>ck_fp16_to_fp32_2d()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#a2f7c2536c526cc2a4cc3773133814002">fp16_convert.c</a></li>
 <li>ck_fp16_to_fp32_row()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#ab58798e93abadd2c3bb44e500da557d0">fp16_convert.c</a></li>
-<li>ck_fp16_to_fp32_scalar()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#af6d772e480abb26bbd5533edb5e7e4dd">fp16_convert.c</a></li>
 <li>ck_fp16_to_fp32_soft()&#160;:&#160;<a class="el" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ckernel_quant.h</a></li>
 <li>ck_fp32_from_bits()&#160;:&#160;<a class="el" href="ckernel__quant_8h.html#a1ed46aab1062930b0a374fafb6bff5e8">ckernel_quant.h</a></li>
+<li>ck_fp32_partition_work()&#160;:&#160;<a class="el" href="attention__kernels_8c.html#a183bd7e602b40039cb799c35215f43fa">attention_kernels.c</a></li>
 <li>ck_fp32_to_bits()&#160;:&#160;<a class="el" href="ckernel__quant_8h.html#a0ef07cd28cbf2a51ab2e3c5dd0e9a8d6">ckernel_quant.h</a></li>
 <li>ck_fp32_to_fp16()&#160;:&#160;<a class="el" href="ckernel__quant_8h.html#aa18d3f14b90d1f8a16ea4c1f811f2a6e">ckernel_quant.h</a></li>
 <li>ck_fp32_to_fp16_2d()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#a46d1de9776d12042ae9491264f297264">fp16_convert.c</a></li>
 <li>ck_fp32_to_fp16_inplace()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#a98a2231fa755660dcd687dc30b32af6f">fp16_convert.c</a></li>
 <li>ck_fp32_to_fp16_row()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#af7424d60e8ca1ef00a889407399ccf1f">fp16_convert.c</a></li>
-<li>ck_fp32_to_fp16_scalar()&#160;:&#160;<a class="el" href="fp16__convert_8c.html#aed49219356425016b516da85e93a05fd">fp16_convert.c</a></li>
 <li>ck_fp32_to_fp16_soft()&#160;:&#160;<a class="el" href="ckernel__quant_8h.html#aecceb26c16a9b7d47c437c4cbfb8d869">ckernel_quant.h</a></li>
 <li>ck_frame_group_norm_f32_checked()&#160;:&#160;<a class="el" href="video__rows__checked_8c.html#a9b8e237d94fd76ee96f5704d7ea14918">video_rows_checked.c</a></li>
 <li>ck_frame_token_grid_bf16_checked()&#160;:&#160;<a class="el" href="frame__token__grid__bf16__checked_8c.html#a16233f8a7003884b7a573c0dfdcf02c7">frame_token_grid_bf16_checked.c</a></li>
@@ -530,13 +533,16 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_gqa_relative_sink_checked_bf16()&#160;:&#160;<a class="el" href="gqa__relative__sink__bf16__checked_8c.html#ad93f8223577b455f83efd298573c04af">gqa_relative_sink_bf16_checked.c</a></li>
 <li>ck_gqa_relative_sink_checked_f32()&#160;:&#160;<a class="el" href="gqa__relative__sink__checked_8c.html#aef752f7276197741f142d06d26c31d71">gqa_relative_sink_checked.c</a></li>
 <li>ck_gqa_relative_sink_ring_checked_f32()&#160;:&#160;<a class="el" href="gqa__relative__sink__checked_8c.html#a9ab2c832063e92787ea6f97526879f61">gqa_relative_sink_checked.c</a></li>
+<li>ck_greedy_feed_v8()&#160;:&#160;<a class="el" href="ck__sampler__v8_8h.html#a17dd0dd909246b918d111ba13b65c87a">ck_sampler_v8.h</a></li>
 <li>ck_greedy_prefix()&#160;:&#160;<a class="el" href="checked__mtp__session_8c.html#a75986c47a72ef6a64d754e091aeda2af">checked_mtp_session.c</a></li>
+<li>ck_greedy_replay_v8()&#160;:&#160;<a class="el" href="ck__sampler__v8_8h.html#a4ac665e8f104758498ff27ba2de848c4">ck_sampler_v8.h</a></li>
 <li>ck_grouped_cross_entropy_f32()&#160;:&#160;<a class="el" href="grouped__cross__entropy_8c.html#a48163d090223ebf153ff61d31820c2e8">grouped_cross_entropy.c</a></li>
 <li>ck_grouped_softmax_weighted_rows_f32()&#160;:&#160;<a class="el" href="ckernel__grouped__weighted__rows_8h.html#ab7af94539e0c32290ebe2af99ea46563">ckernel_grouped_weighted_rows.h</a>, <a class="el" href="grouped__weighted__rows_8c.html#ab7af94539e0c32290ebe2af99ea46563">grouped_weighted_rows.c</a></li>
 <li>ck_grouped_weighted_rows_backward_bf16()&#160;:&#160;<a class="el" href="ckernel__head__backward_8h.html#a45f82c70b43eb3f4d08f6fedecced8c4">ckernel_head_backward.h</a>, <a class="el" href="head__backward__bf16_8c.html#a45f82c70b43eb3f4d08f6fedecced8c4">head_backward_bf16.c</a></li>
 <li>ck_grouped_weighted_rows_backward_f32()&#160;:&#160;<a class="el" href="ckernel__head__backward_8h.html#aebd33c26a7a8162a6e0219f957371a1f">ckernel_head_backward.h</a>, <a class="el" href="head__backward_8c.html#aebd33c26a7a8162a6e0219f957371a1f">head_backward.c</a></li>
 <li>ck_huge_alloc()&#160;:&#160;<a class="el" href="ckernel__alloc_8h.html#ada1defb15c658adb17b9058087525057">ckernel_alloc.h</a>, <a class="el" href="ckernel__alloc_8c.html#ada1defb15c658adb17b9058087525057">ckernel_alloc.c</a>, <a class="el" href="ckernel__alloc__v6_85_8c.html#ada1defb15c658adb17b9058087525057">ckernel_alloc_v6.5.c</a>, <a class="el" href="ckernel__alloc__v6_86_8c.html#ada1defb15c658adb17b9058087525057">ckernel_alloc_v6.6.c</a>, <a class="el" href="ckernel__alloc__v6_8c.html#ada1defb15c658adb17b9058087525057">ckernel_alloc_v6.c</a></li>
 <li>ck_huge_free()&#160;:&#160;<a class="el" href="ckernel__alloc_8h.html#af814a916b578d2824aa0e9ec230ea166">ckernel_alloc.h</a>, <a class="el" href="ckernel__alloc_8c.html#af814a916b578d2824aa0e9ec230ea166">ckernel_alloc.c</a>, <a class="el" href="ckernel__alloc__v6_85_8c.html#af814a916b578d2824aa0e9ec230ea166">ckernel_alloc_v6.5.c</a>, <a class="el" href="ckernel__alloc__v6_86_8c.html#af814a916b578d2824aa0e9ec230ea166">ckernel_alloc_v6.6.c</a>, <a class="el" href="ckernel__alloc__v6_8c.html#af814a916b578d2824aa0e9ec230ea166">ckernel_alloc_v6.c</a></li>
+<li>ck_image_masked_replace_rgba8_checked()&#160;:&#160;<a class="el" href="image__masked__replace__rgba8__checked_8c.html#ae03fa8cf3052b0db375a36caf162dbe0">image_masked_replace_rgba8_checked.c</a></li>
 <li>ck_image_patchify_rgb8_bf16_checked()&#160;:&#160;<a class="el" href="image__patchify__rgb8__bf16__checked_8c.html#a3f09cece2564b4b9b33567da99891eb6">image_patchify_rgb8_bf16_checked.c</a></li>
 <li>ck_indexed_affine_bf16_checked()&#160;:&#160;<a class="el" href="bf16__checked__tensor__ops_8c.html#a16bb17957c756cd4bf5a537510b033c3">bf16_checked_tensor_ops.c</a></li>
 <li>ck_indexed_cosine_rows_backward_f32()&#160;:&#160;<a class="el" href="ckernel__head__backward_8h.html#aab7b59b69b3b07d80a37da04cd18e7df">ckernel_head_backward.h</a>, <a class="el" href="decision__scoring__backward_8c.html#aab7b59b69b3b07d80a37da04cd18e7df">decision_scoring_backward.c</a></li>
@@ -618,6 +624,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_kv_cache_l2_rms_append_checked_f32()&#160;:&#160;<a class="el" href="kv__cache__l2__rms__append__checked_8c.html#a5692156214d15cb51414dd0f71c2a57e">kv_cache_l2_rms_append_checked.c</a></li>
 <li>ck_kv_cache_l2_rms_append_ring_checked_f32()&#160;:&#160;<a class="el" href="kv__cache__l2__rms__append__checked_8c.html#a0c47207b347490744fa126e75306a1dd">kv_cache_l2_rms_append_checked.c</a></li>
 <li>ck_kv_cache_seed_checked_f32()&#160;:&#160;<a class="el" href="attention__decode__append__checked_8c.html#a995baa5e9b23b404381beda456e507be">attention_decode_append_checked.c</a></li>
+<li>ck_l2_normalize_rows_f32()&#160;:&#160;<a class="el" href="sequence__rows__checked_8c.html#a80236498e5588af69131c42a8482a592">sequence_rows_checked.c</a></li>
 <li>ck_last_valid_row_checked_f32()&#160;:&#160;<a class="el" href="last__valid__row__checked_8c.html#ad664e16efa9f1e9f46b36dd5e387d2a5">last_valid_row_checked.c</a></li>
 <li>ck_latent_mxfp4_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#a9ee8b1f4a29189fadaf4a35804fd3362">wide_decoder_kernels.c</a></li>
 <li>ck_layer_backward_rmsnorm_swiglu()&#160;:&#160;<a class="el" href="ckernel__orchestration_8h.html#a1b75acba52e39a2063646dc1dff62ef4">ckernel_orchestration.h</a>, <a class="el" href="ckernel__orchestration_8c.html#a1b75acba52e39a2063646dc1dff62ef4">ckernel_orchestration.c</a></li>
@@ -666,6 +673,8 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_mamba_debug_finite()&#160;:&#160;<a class="el" href="mamba2__kernels_8c.html#a9526ae3518c04ebb33cea92cd1ca902d">mamba2_kernels.c</a></li>
 <li>ck_map_shard_arena()&#160;:&#160;<a class="el" href="checked__shard__arena_8c.html#a1fb00d539ad239b5ac738db0ed056d2c">checked_shard_arena.c</a></li>
 <li>ck_mean_rows_f32_checked()&#160;:&#160;<a class="el" href="video__rows__checked_8c.html#a37bc995afa01fd096d3faebceff0cc8f">video_rows_checked.c</a></li>
+<li>ck_media_g711_mono()&#160;:&#160;<a class="el" href="ck__media__v8_8h.html#a24a43cf72b3faa2568b809d9464c252f">ck_media_v8.h</a></li>
+<li>ck_media_pack_s16le()&#160;:&#160;<a class="el" href="ck__media__v8_8h.html#a92cae7f772cf6576ad450ecddc192433">ck_media_v8.h</a></li>
 <li>ck_mem_plan_build_inference()&#160;:&#160;<a class="el" href="ckernel__mem__plan_8h.html#a92e5aeb38254a89e211012c7cfa1886c">ckernel_mem_plan.h</a>, <a class="el" href="ckernel__mem__plan_8c.html#a92e5aeb38254a89e211012c7cfa1886c">ckernel_mem_plan.c</a></li>
 <li>ck_mem_plan_build_inference_with_tokens()&#160;:&#160;<a class="el" href="ckernel__mem__plan_8h.html#ab2ccd14ce31d7ef0d57d5620a96a23f4">ckernel_mem_plan.h</a>, <a class="el" href="ckernel__mem__plan_8c.html#ab2ccd14ce31d7ef0d57d5620a96a23f4">ckernel_mem_plan.c</a></li>
 <li>ck_mem_plan_build_training()&#160;:&#160;<a class="el" href="ckernel__mem__plan_8h.html#a14f34bf1cb156c5a07296e5328f5c0cc">ckernel_mem_plan.h</a>, <a class="el" href="ckernel__mem__plan_8c.html#a14f34bf1cb156c5a07296e5328f5c0cc">ckernel_mem_plan.c</a></li>
@@ -695,6 +704,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_metrics_timestamp()&#160;:&#160;<a class="el" href="ck__metrics_8h.html#ae3d5af628032798d5141cae199af6883">ck_metrics.h</a></li>
 <li>ck_min()&#160;:&#160;<a class="el" href="gemm__kernels_8c.html#a19bd64cbde3f643580eb69b050c8e61d">gemm_kernels.c</a></li>
 <li>ck_min_i()&#160;:&#160;<a class="el" href="gemm__kernels__bf16_8c.html#aa17196850ccde558e4940c65151fb5b7">gemm_kernels_bf16.c</a></li>
+<li>ck_mla_interleaved_step_checked()&#160;:&#160;<a class="el" href="streamed__decoder__checked_8c.html#a3c29fafb31e10da9ccae52e3efe5ec5c">streamed_decoder_checked.c</a></li>
 <li>ck_mla_yarn_step_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#aed01367c782423d6f5d26b6903ac7a35">wide_decoder_kernels.c</a></li>
 <li>ck_mlp_swiglu_forward()&#160;:&#160;<a class="el" href="ckernel__orchestration_8h.html#a2e894b79792aaf694427446c1d89fab8">ckernel_orchestration.h</a>, <a class="el" href="ckernel__orchestration_8c.html#a2e894b79792aaf694427446c1d89fab8">ckernel_orchestration.c</a></li>
 <li>ck_mlp_swiglu_forward_fully_fused_token()&#160;:&#160;<a class="el" href="ckernel__orchestration_8h.html#a6aaebd943ca5ad278729a207b401ab45">ckernel_orchestration.h</a>, <a class="el" href="ckernel__orchestration_8c.html#a6aaebd943ca5ad278729a207b401ab45">ckernel_orchestration.c</a></li>
@@ -825,6 +835,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_prefill_diffusion_session()&#160;:&#160;<a class="el" href="ckernel__checked__diffusion__session_8h.html#a3a5acfce1766e736e18ab0ed3452de39">ckernel_checked_diffusion_session.h</a>, <a class="el" href="checked__diffusion__session_8c.html#a3a5acfce1766e736e18ab0ed3452de39">checked_diffusion_session.c</a></li>
 <li>ck_prefill_forward()&#160;:&#160;<a class="el" href="ck-kernel-prefill_8c.html#a70884858668e22edb757e063aac30112">ck-kernel-prefill.c</a></li>
 <li>ck_prefix_cross_entropy_f32()&#160;:&#160;<a class="el" href="grouped__cross__entropy_8c.html#a74328015a807674412b593aec9f33d8f">grouped_cross_entropy.c</a></li>
+<li>ck_prefix_mask_ranges_i32()&#160;:&#160;<a class="el" href="sequence__rows__checked_8c.html#a920baaaad21792a6cb3fdf097324a85f">sequence_rows_checked.c</a></li>
 <li>ck_prefix_softmax_rows_f32()&#160;:&#160;<a class="el" href="ckernel__decision__tensor__ops_8h.html#a59f9aa13d71ceace58a948de0aa27cf4">ckernel_decision_tensor_ops.h</a>, <a class="el" href="decision__tensor__ops_8c.html#a59f9aa13d71ceace58a948de0aa27cf4">decision_tensor_ops.c</a></li>
 <li>ck_prepend_weight_row_bf16_checked()&#160;:&#160;<a class="el" href="bf16__checked__tensor__ops_8c.html#a537502b21a242b5c90c6236c82c189b2">bf16_checked_tensor_ops.c</a></li>
 <li>ck_projection_bf16_train_backward()&#160;:&#160;<a class="el" href="projection__bf16__train_8c.html#a9ff4a5622d32cab055f86291d8c3dcd1">projection_bf16_train.c</a></li>
@@ -834,6 +845,8 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_pytorch_brgemm_fault()&#160;:&#160;<a class="el" href="gemm__kernels__bf16_8c.html#ad2eafe8f023f9ee58c8c9f2b4e89f943">gemm_kernels_bf16.c</a></li>
 <li>ck_pytorch_brgemm_workspace_sizes()&#160;:&#160;<a class="el" href="gemm__kernels__bf16_8c.html#afb433e1160683585367d78db14be5967">gemm_kernels_bf16.c</a></li>
 <li>ck_q4_k_q8_k_provider_name()&#160;:&#160;<a class="el" href="gemm__kernels__q4k__q8k_8c.html#ace727c2f0c5983d654876de95c85f10f">gemm_kernels_q4k_q8k.c</a></li>
+<li>ck_q4_vnni_x8_decode()&#160;:&#160;<a class="el" href="gemm__kernels__q4k__q8k__vnni_8c.html#a50c0180162d9f226350e7af36d182f22">gemm_kernels_q4k_q8k_vnni.c</a></li>
+<li>ck_q4_vnni_x8_decode_work()&#160;:&#160;<a class="el" href="gemm__kernels__q4k__q8k__vnni_8c.html#a5063d4e866ec2ab5ce21d78d875b872f">gemm_kernels_q4k_q8k_vnni.c</a></li>
 <li>ck_q4k_debug_q8_contract()&#160;:&#160;<a class="el" href="gemm__kernels__q4k_8c.html#ae58d283a48844d06148ea54d020e9b84">gemm_kernels_q4k.c</a></li>
 <li>ck_q4k_dispatch_tiles()&#160;:&#160;<a class="el" href="gemm__kernels__q4k__q8k__vnni_8c.html#aebc84f92c8ee76e675d2cb8cf71087cf">gemm_kernels_q4k_q8k_vnni.c</a></li>
 <li>ck_q4k_packed_vnni_x16_available()&#160;:&#160;<a class="el" href="gemm__kernels__q4k__q8k__vnni_8c.html#a76a2394276e4496dee6eeab16fc1bb98">gemm_kernels_q4k_q8k_vnni.c</a></li>
@@ -878,6 +891,9 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_q8_activation_dot()&#160;:&#160;<a class="el" href="packed__q8__activation__checked_8h.html#a0db094f7c58491ec0a294792be9eca65">packed_q8_activation_checked.h</a></li>
 <li>ck_q8_activation_dot_pair()&#160;:&#160;<a class="el" href="packed__q8__activation__checked_8h.html#a3fd3d375882074927fe634a78ae67ef7">packed_q8_activation_checked.h</a></li>
 <li>ck_q8_activation_dot_scalar()&#160;:&#160;<a class="el" href="packed__q8__activation__checked_8h.html#a0a28921117e1a2f028de1487a9cb75ec">packed_q8_activation_checked.h</a></li>
+<li>ck_q8_block16()&#160;:&#160;<a class="el" href="q8__block16_8h.html#af1ee91135151077dd66d32dd4dc1a0f6">q8_block16.h</a></li>
+<li>ck_q8_block16_tile()&#160;:&#160;<a class="el" href="q8__block16_8h.html#a3216f73ba201b1946b12aa63190e3fd3">q8_block16.h</a></li>
+<li>ck_q8_try_serial_panel()&#160;:&#160;<a class="el" href="q8__serial__panel_8h.html#a14ef209912aee15202c78c4b16c7e2ef">q8_serial_panel.h</a></li>
 <li>ck_q8k_activations_enabled()&#160;:&#160;<a class="el" href="ckernel__orchestration_8c.html#a45ad329928b675ddc00ad3d5059335b3">ckernel_orchestration.c</a></li>
 <li>ck_qkv_project_head_major()&#160;:&#160;<a class="el" href="ckernel__orchestration_8h.html#a8031cc7c7c5ccf5e451325e51e108ca9">ckernel_orchestration.h</a>, <a class="el" href="ckernel__orchestration_8c.html#a8031cc7c7c5ccf5e451325e51e108ca9">ckernel_orchestration.c</a></li>
 <li>ck_qkv_project_head_major_backward()&#160;:&#160;<a class="el" href="ckernel__orchestration_8h.html#aae6b6e1796c190320ef20f0476dc2e9d">ckernel_orchestration.h</a>, <a class="el" href="ckernel__orchestration_8c.html#aae6b6e1796c190320ef20f0476dc2e9d">ckernel_orchestration.c</a></li>
@@ -908,17 +924,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_residual_add_token_major()&#160;:&#160;<a class="el" href="ckernel__engine_8h.html#ab0948def8f4a6c6fd8a5288aacd22f01">ckernel_engine.h</a>, <a class="el" href="ckernel__orchestration_8h.html#ab0948def8f4a6c6fd8a5288aacd22f01">ckernel_orchestration.h</a>, <a class="el" href="ckernel__orchestration_8c.html#ab0948def8f4a6c6fd8a5288aacd22f01">ckernel_orchestration.c</a></li>
 <li>ck_residual_add_token_major_bf16_storage()&#160;:&#160;<a class="el" href="ckernel__engine_8h.html#a25d5cb6d82feccae28f7e2e1e885b39b">ckernel_engine.h</a>, <a class="el" href="add__kernels__bf16_8c.html#a25d5cb6d82feccae28f7e2e1e885b39b">add_kernels_bf16.c</a></li>
 <li>ck_residual_add_token_major_parallel_dispatch()&#160;:&#160;<a class="el" href="ckernel__engine_8h.html#aabcceaf67df102cee25e592a740f5709">ckernel_engine.h</a></li>
-<li>ck_resolve_ggml_backend_cpu_set_n_threads()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#aea1b65fcb703fd6ceae29fbb5fe9641d">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_free()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a007570b2486b4a2c15723d7f03be44f8">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_get_default_buffer_type()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a3500d45040c830234a6d3bf1fe989ce9">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_init_by_type()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a6f78832f37480d4b03e04b46aef0c95f">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_sched_alloc_graph()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a0456ea14c911254d60e3e3049a354e23">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_sched_free()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a908073da4dfb72d21e76248ba49fdb0f">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_sched_graph_compute()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#abcb68d8fb7e92dd06a88d47c743c2745">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_sched_new()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a835e398f7de4b7783e86f4e5d6bd0e81">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_sched_reset()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a99c74d6a34ea4109a9e289c7bbbd43a0">attention_oracle_ggml.c</a></li>
 <li>ck_resolve_ggml_backend_tensor_get()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#acf7c78e0c82a72d2613c2d15f2bdb405">attention_oracle_ggml.c</a></li>
-<li>ck_resolve_ggml_backend_tensor_set()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a01253c2163754ab4d4cc0cf8583cce68">attention_oracle_ggml.c</a></li>
 <li>ck_resolve_ggml_build_forward_expand()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a4b9d87174bac203294a3d3c87c8ea528">attention_oracle_ggml.c</a>, <a class="el" href="rope__kernels_8c.html#a4b9d87174bac203294a3d3c87c8ea528">rope_kernels.c</a></li>
 <li>ck_resolve_ggml_cont()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a0132ff72f5044597068b8b7f3e7f3038">attention_oracle_ggml.c</a></li>
 <li>ck_resolve_ggml_cont_2d()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a89fe6c4ea61e1d735a35d22ed6d21943">attention_oracle_ggml.c</a></li>
@@ -938,6 +944,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_resolve_ggml_view_3d()&#160;:&#160;<a class="el" href="attention__oracle__ggml_8c.html#a2eaedda8dcec9f12cdaecbdb6324e534">attention_oracle_ggml.c</a>, <a class="el" href="rope__kernels_8c.html#a2eaedda8dcec9f12cdaecbdb6324e534">rope_kernels.c</a></li>
 <li>ck_rms_bf16_weight_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#a6c7262396af83b148345c28ce7ebdda6">wide_decoder_kernels.c</a></li>
 <li>ck_rms_prefix_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#a7ba132831de02105ad937351ce48341b">wide_decoder_kernels.c</a></li>
+<li>ck_rms_prefix_f32_checked()&#160;:&#160;<a class="el" href="streamed__decoder__checked_8c.html#a213e48a048dc329e197fef17438e20a0">streamed_decoder_checked.c</a></li>
 <li>ck_rms_then_scale_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#adbf903a18862199e460b1994ffe64824">wide_decoder_kernels.c</a></li>
 <li>ck_rmsnorm_provider_name()&#160;:&#160;<a class="el" href="rmsnorm__kernels_8c.html#ac84f44f358ab2938364e36c4ed34e878">rmsnorm_kernels.c</a></li>
 <li>ck_rmsnorm_rows_bf16_checked()&#160;:&#160;<a class="el" href="rmsnorm__bf16__checked_8c.html#a46407320d266f82cb86d452b3082c27b">rmsnorm_bf16_checked.c</a></li>
@@ -1041,12 +1048,14 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_session_v8_batch2_request_cancel()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a5e8ba280e02e3bbbefc9e476ec60c62c">ck_session_v8.h</a></li>
 <li>ck_session_v8_batch2_reset_slot()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a2bef83704381df6dd48ef00c404b0e1a">ck_session_v8.h</a></li>
 <li>ck_session_v8_batch2_resume()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a8f848567fcc235b5e27d0244cf21197a">ck_session_v8.h</a></li>
+<li>ck_session_v8_batch2_resume_prefix()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a5713a35107ac9498daf4ac99effc17e8">ck_session_v8.h</a></li>
 <li>ck_session_v8_batch2_step()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#acb9a36b7e815e71d85c9aa1ce705f45c">ck_session_v8.h</a></li>
 <li>ck_session_v8_batch2_suspend()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a678b4d8180379619e27d59c05403e3e0">ck_session_v8.h</a></li>
 <li>ck_session_v8_can_rewind_prefix()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a7f0b097e275320a5172b4eaf741c6178">ck_session_v8.h</a></li>
 <li>ck_session_v8_cancel()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a736aca1c8f8b56040646ae69087c8f70">ck_session_v8.h</a></li>
 <li>ck_session_v8_checkpoint_requirements()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a8e72180b94a52b8272d8568b44264a69">ck_session_v8.h</a></li>
 <li>ck_session_v8_checkpoint_restore()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#ae75d7df4055901d423aca1bcd5313f7e">ck_session_v8.h</a></li>
+<li>ck_session_v8_checkpoint_resume()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a6e470b643b90c86e871d07db1f1989bc">ck_session_v8.h</a></li>
 <li>ck_session_v8_checkpoint_save()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a87587770eb721d16e768b7413bff1e8b">ck_session_v8.h</a></li>
 <li>ck_session_v8_close()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a16e047c4ebd2738c7bfaaee4c1434c06">ck_session_v8.h</a></li>
 <li>ck_session_v8_decode()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a1b94f8066481ddb1fe895c08d2e49b08">ck_session_v8.h</a></li>
@@ -1070,6 +1079,7 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_session_v8_prefill_contract()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#abcc9951c8b5842c50e19fab18e957571">ck_session_v8.h</a></li>
 <li>ck_session_v8_prefill_ids()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a35f3b6b479ce7f912a5fb746859b72ec">ck_session_v8.h</a></li>
 <li>ck_session_v8_reset()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a8ea23a67d215065ed8fe1cf4386f86f1">ck_session_v8.h</a></li>
+<li>ck_session_v8_serving()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a9fbdbf9a995a1b0814ae7bf127ab26e9">ck_session_v8.h</a></li>
 <li>ck_session_v8_tool_protocol()&#160;:&#160;<a class="el" href="ck__session__v8_8h.html#a9589de0518d3a756acd085e8be1c9cd0">ck_session_v8.h</a></li>
 <li>ck_set_gemm_schedule()&#160;:&#160;<a class="el" href="ck__threadpool_8h.html#a36ad0e73f8973ceeee9cb5018302ad7d">ck_threadpool.h</a>, <a class="el" href="ck__threadpool_8c.html#a36ad0e73f8973ceeee9cb5018302ad7d">ck_threadpool.c</a></li>
 <li>ck_set_num_threads()&#160;:&#160;<a class="el" href="ckernel__engine_8h.html#a2b48c2a890de67e5830bc4239e01bd13">ckernel_engine.h</a>, <a class="el" href="ckernel__strict_8c.html#a2b48c2a890de67e5830bc4239e01bd13">ckernel_strict.c</a></li>
@@ -1312,7 +1322,11 @@ $(function(){initNavTree('globals_func_c.html','',''); });
 <li>ck_video_spatial_attention_bf16_checked()&#160;:&#160;<a class="el" href="video__conv__bf16__checked_8c.html#a18b2600a1f8bc8543dd62f01f0ce32f0">video_conv_bf16_checked.c</a></li>
 <li>ck_video_spatial_conv2d_bf16_checked()&#160;:&#160;<a class="el" href="video__conv__bf16__checked_8c.html#a98e54c5bce9e16bc8ca559f9e761bc74">video_conv_bf16_checked.c</a></li>
 <li>ck_video_temporal_stride_bf16_checked()&#160;:&#160;<a class="el" href="video__conv__bf16__checked_8c.html#aaa6f88b6dc607f8a27a7686195ba372f">video_conv_bf16_checked.c</a></li>
+<li>ck_wave_parse()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#a094d9521020891ecdf2a06901603dfc1">ck_wave_parse.h</a></li>
+<li>ck_wave_u16()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#ae3773d3874a65816d7fbdf80ce66ca0d">ck_wave_parse.h</a></li>
+<li>ck_wave_u32()&#160;:&#160;<a class="el" href="ck__wave__parse_8h.html#a6d1ab0220340ee967e0dec599cd3d24d">ck_wave_parse.h</a></li>
 <li>ck_weight_dtype_expr()&#160;:&#160;<a class="el" href="ckernel__codegen_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen.c</a>, <a class="el" href="ckernel__codegen__v6_85_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen_v6.5.c</a>, <a class="el" href="ckernel__codegen__v6_86_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen_v6.6.c</a>, <a class="el" href="ckernel__codegen__v6_8c.html#a833fe82b77d80b8f294aaf00f6627a00">ckernel_codegen_v6.c</a></li>
+<li>ck_weighted_residual_checked()&#160;:&#160;<a class="el" href="streamed__decoder__checked_8c.html#a0b9eefb410f9bd5c1080acefb4878877">streamed_decoder_checked.c</a></li>
 <li>ck_wide_read_rms_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#aeffac09a0fe9b75ef2384db4b7ea051b">wide_decoder_kernels.c</a></li>
 <li>ck_wide_write_checked()&#160;:&#160;<a class="el" href="wide__decoder__kernels_8c.html#a34e09b36f403dbccb6665d883b35503c">wide_decoder_kernels.c</a></li>
 <li>ck_widen_bf16_checked()&#160;:&#160;<a class="el" href="bf16__checked__tensor__ops_8c.html#a30b7cb92c6af2ba1a81e652b068482d3">bf16_checked_tensor_ops.c</a></li>

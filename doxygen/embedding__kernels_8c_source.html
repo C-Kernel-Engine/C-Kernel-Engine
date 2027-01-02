@@ -443,75 +443,76 @@ $(function(){initNavTree('embedding__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00304" name="l00304"></a><span class="lineno">  304</span>                        <span class="keywordtype">int</span> context_window,</div>
 <div class="line"><a id="l00305" name="l00305"></a><span class="lineno">  305</span>                        <span class="keywordtype">int</span> add_pos)</div>
 <div class="line"><a id="l00306" name="l00306"></a><span class="lineno">  306</span>{</div>
-<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span>    <span class="keywordflow">if</span> (!token_ids || !d_output || !d_token_embeddings) {</div>
-<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span>    }</div>
-<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span> </div>
-<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span>    <span class="keywordtype">int</span> tokens = token_count;</div>
-<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>    <span class="keywordflow">if</span> (tokens &lt; 0) {</div>
-<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>        tokens = 0;</div>
-<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>    }</div>
-<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>    <span class="keywordflow">if</span> (tokens &gt; context_window) {</div>
-<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span>        tokens = context_window;</div>
-<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>    }</div>
-<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span> </div>
-<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span>        <span class="keywordtype">int</span> <span class="keywordtype">id</span> = token_ids[t];</div>
-<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id &lt; 0 || id &gt;</a>= <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>) {</div>
-<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span>            <span class="keywordtype">id</span> = 0;</div>
-<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>        }</div>
-<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span> </div>
-<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_out = d_output + (size_t)t * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
-<div class="line"><a id="l00326" name="l00326"></a><span class="lineno">  326</span>        <span class="keywordtype">float</span> *d_tok = d_token_embeddings + (size_t)<span class="keywordtype">id</span> * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
-<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span>        <span class="keywordtype">float</span> *d_pos = d_pos_embeddings ? (d_pos_embeddings + (size_t)t * (size_t)aligned_embed_dim) : NULL;</div>
-<div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span> </div>
-<div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; embed_dim; ++d) {</div>
-<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>            <span class="keywordtype">float</span> grad = d_out[d];</div>
-<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>            d_tok[d] += grad;</div>
-<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span>            <span class="keywordflow">if</span> (add_pos &amp;&amp; d_pos) {</div>
-<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>                d_pos[d] += grad;</div>
-<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>            }</div>
-<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span>        }</div>
-<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>    }</div>
-<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span>}</div>
+<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span>    <span class="keywordflow">if</span> (!token_ids || !d_output || !d_token_embeddings || <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a> &lt;= 0 ||</div>
+<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span>        embed_dim &lt;= 0 || aligned_embed_dim &lt; embed_dim) {</div>
+<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span>    }</div>
+<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span> </div>
+<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>    <span class="keywordtype">int</span> tokens = token_count;</div>
+<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>    <span class="keywordflow">if</span> (tokens &lt; 0) {</div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>        tokens = 0;</div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>    }</div>
+<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span>    <span class="keywordflow">if</span> (tokens &gt; context_window) {</div>
+<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>        tokens = context_window;</div>
+<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>    }</div>
+<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span> </div>
+<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span>        <span class="keywordtype">int</span> <span class="keywordtype">id</span> = token_ids[t];</div>
+<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id &lt; 0 || id &gt;</a>= <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>) {</div>
+<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>            <span class="keywordtype">id</span> = 0;</div>
+<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span>        }</div>
+<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span> </div>
+<div class="line"><a id="l00326" name="l00326"></a><span class="lineno">  326</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *d_out = d_output + (size_t)t * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
+<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span>        <span class="keywordtype">float</span> *d_tok = d_token_embeddings + (size_t)<span class="keywordtype">id</span> * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
+<div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span>        <span class="keywordtype">float</span> *d_pos = add_pos &amp;&amp; d_pos_embeddings ? (d_pos_embeddings + (size_t)t * (size_t)aligned_embed_dim) : NULL;</div>
+<div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span> </div>
+<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; embed_dim; ++d) {</div>
+<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>            <span class="keywordtype">float</span> grad = d_out[d];</div>
+<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span>            d_tok[d] += grad;</div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>            <span class="keywordflow">if</span> (d_pos) {</div>
+<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>                d_pos[d] += grad;</div>
+<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span>            }</div>
+<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>        }</div>
+<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span>    }</div>
+<div class="line"><a id="l00338" name="l00338"></a><span class="lineno">  338</span>}</div>
 </div>
-<div class="line"><a id="l00338" name="l00338"></a><span class="lineno">  338</span> </div>
-<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span><span class="comment">/* Insert externally produced FP32 rows into a token-major decoder activation.</span></div>
-<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span><span class="comment"> * The ABI is model-agnostic: callers provide both row strides, the number of</span></div>
-<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span><span class="comment"> * values copied per row, the destination offset, and its row capacity. */</span></div>
-<div class="foldopen" id="foldopen00342" data-start="{" data-end="}">
-<div class="line"><a id="l00342" name="l00342"></a><span class="lineno"><a class="line" href="ckernel__engine_8h.html#a410a57d9f55e9b45c97df10e7ba13fd0">  342</a></span><span class="keywordtype">int</span> <a class="code hl_function" href="embedding__kernels_8c.html#a410a57d9f55e9b45c97df10e7ba13fd0">ck_multimodal_prefix_insert_f32</a>(<span class="keyword">const</span> <span class="keywordtype">float</span> *source_rows,</div>
-<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span>                                    int32_t *token_ids,</div>
-<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span>                                    <span class="keywordtype">float</span> *decoder_rows,</div>
-<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>                                    <span class="keywordtype">int</span> row_count,</div>
-<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>                                    <span class="keywordtype">int</span> source_row_stride,</div>
-<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>                                    <span class="keywordtype">int</span> decoder_row_stride,</div>
-<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>                                    <span class="keywordtype">int</span> copy_dim,</div>
-<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>                                    <span class="keywordtype">int</span> start_row,</div>
-<div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>                                    <span class="keywordtype">int</span> decoder_capacity)</div>
-<div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>{</div>
-<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>    <span class="keywordflow">if</span> (!source_rows || !token_ids || !decoder_rows || row_count &lt;= 0) {</div>
-<div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span>    }</div>
-<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>    <span class="keywordflow">if</span> (source_row_stride &lt; copy_dim || decoder_row_stride &lt; copy_dim || copy_dim &lt;= 0) {</div>
-<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>        <span class="keywordflow">return</span> -2;</div>
-<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>    }</div>
-<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    <span class="keywordflow">if</span> (start_row &lt; 0 || start_row &gt;= decoder_capacity) {</div>
-<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>        <span class="keywordflow">return</span> -3;</div>
-<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>    }</div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>    <span class="keywordflow">if</span> (row_count &gt; decoder_capacity - start_row) {</div>
-<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>        row_count = decoder_capacity - start_row;</div>
-<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>    }</div>
-<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span> </div>
-<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; row_count; ++row) {</div>
-<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *src = source_rows + (size_t)row * (<span class="keywordtype">size_t</span>)source_row_stride;</div>
-<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>        <span class="keywordtype">float</span> *dst = decoder_rows</div>
-<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>                   + (size_t)(start_row + row) * (size_t)decoder_row_stride;</div>
-<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>        memcpy(dst, src, (<span class="keywordtype">size_t</span>)copy_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>        token_ids[start_row + row] = 0;</div>
-<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>    }</div>
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>    <span class="keywordflow">return</span> row_count;</div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>}</div>
+<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span> </div>
+<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span><span class="comment">/* Insert externally produced FP32 rows into a token-major decoder activation.</span></div>
+<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span><span class="comment"> * The ABI is model-agnostic: callers provide both row strides, the number of</span></div>
+<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span><span class="comment"> * values copied per row, the destination offset, and its row capacity. */</span></div>
+<div class="foldopen" id="foldopen00343" data-start="{" data-end="}">
+<div class="line"><a id="l00343" name="l00343"></a><span class="lineno"><a class="line" href="ckernel__engine_8h.html#a410a57d9f55e9b45c97df10e7ba13fd0">  343</a></span><span class="keywordtype">int</span> <a class="code hl_function" href="embedding__kernels_8c.html#a410a57d9f55e9b45c97df10e7ba13fd0">ck_multimodal_prefix_insert_f32</a>(<span class="keyword">const</span> <span class="keywordtype">float</span> *source_rows,</div>
+<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span>                                    int32_t *token_ids,</div>
+<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>                                    <span class="keywordtype">float</span> *decoder_rows,</div>
+<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>                                    <span class="keywordtype">int</span> row_count,</div>
+<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>                                    <span class="keywordtype">int</span> source_row_stride,</div>
+<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>                                    <span class="keywordtype">int</span> decoder_row_stride,</div>
+<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>                                    <span class="keywordtype">int</span> copy_dim,</div>
+<div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>                                    <span class="keywordtype">int</span> start_row,</div>
+<div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>                                    <span class="keywordtype">int</span> decoder_capacity)</div>
+<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>{</div>
+<div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>    <span class="keywordflow">if</span> (!source_rows || !token_ids || !decoder_rows || row_count &lt;= 0) {</div>
+<div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>    }</div>
+<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>    <span class="keywordflow">if</span> (source_row_stride &lt; copy_dim || decoder_row_stride &lt; copy_dim || copy_dim &lt;= 0) {</div>
+<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    }</div>
+<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>    <span class="keywordflow">if</span> (start_row &lt; 0 || start_row &gt;= decoder_capacity) {</div>
+<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>        <span class="keywordflow">return</span> -3;</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>    }</div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>    <span class="keywordflow">if</span> (row_count &gt; decoder_capacity - start_row) {</div>
+<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>        row_count = decoder_capacity - start_row;</div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>    }</div>
+<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span> </div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; row_count; ++row) {</div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *src = source_rows + (size_t)row * (<span class="keywordtype">size_t</span>)source_row_stride;</div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>        <span class="keywordtype">float</span> *dst = decoder_rows</div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>                   + (size_t)(start_row + row) * (size_t)decoder_row_stride;</div>
+<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>        memcpy(dst, src, (<span class="keywordtype">size_t</span>)copy_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>        token_ids[start_row + row] = 0;</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>    }</div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    <span class="keywordflow">return</span> row_count;</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>}</div>
 </div>
 <div class="ttc" id="ackernel__dtype_8h_html"><div class="ttname"><a href="ckernel__dtype_8h.html">ckernel_dtype.h</a></div></div>
 <div class="ttc" id="ackernel__dtype_8h_html_a9d2373b6c685cf9421a6fb638964aa65a2a27336a01bd529878399bcad9ceb10a"><div class="ttname"><a href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a2a27336a01bd529878399bcad9ceb10a">CK_DT_Q4_K</a></div><div class="ttdeci">@ CK_DT_Q4_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00041">ckernel_dtype.h:41</a></div></div>
@@ -525,7 +526,7 @@ $(function(){initNavTree('embedding__kernels_8c_source.html','',''); });
 <div class="ttc" id="ackernel__engine_8h_html_addb481c891fc0db58976bf3d363235a6"><div class="ttname"><a href="ckernel__engine_8h.html#addb481c891fc0db58976bf3d363235a6">dequant_q6_k_row</a></div><div class="ttdeci">void dequant_q6_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q6_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00441">dequant_kernels.c:441</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_af2d02981687e405f123c38e442a53030"><div class="ttname"><a href="ckernel__engine_8h.html#af2d02981687e405f123c38e442a53030">dequant_q4_k_row</a></div><div class="ttdeci">void dequant_q4_k_row(const void *src, float *dst, size_t n_elements)</div><div class="ttdoc">Dequantize Q4_K row (multiple blocks).</div><div class="ttdef"><b>Definition</b> <a href="dequant__kernels_8c_source.html#l00369">dequant_kernels.c:369</a></div></div>
 <div class="ttc" id="aembedding__kernels_8c_html_a04f715861b61ca2e811fc14112f1083e"><div class="ttname"><a href="embedding__kernels_8c.html#a04f715861b61ca2e811fc14112f1083e">embedding_forward_q6_k</a></div><div class="ttdeci">void embedding_forward_q6_k(const int32_t *token_ids, int token_count, int vocab_size, const void *token_embeddings, const float *pos_embeddings, float *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos)</div><div class="ttdef"><b>Definition</b> <a href="#l00241">embedding_kernels.c:241</a></div></div>
-<div class="ttc" id="aembedding__kernels_8c_html_a410a57d9f55e9b45c97df10e7ba13fd0"><div class="ttname"><a href="embedding__kernels_8c.html#a410a57d9f55e9b45c97df10e7ba13fd0">ck_multimodal_prefix_insert_f32</a></div><div class="ttdeci">int ck_multimodal_prefix_insert_f32(const float *source_rows, int32_t *token_ids, float *decoder_rows, int row_count, int source_row_stride, int decoder_row_stride, int copy_dim, int start_row, int decoder_capacity)</div><div class="ttdef"><b>Definition</b> <a href="#l00342">embedding_kernels.c:342</a></div></div>
+<div class="ttc" id="aembedding__kernels_8c_html_a410a57d9f55e9b45c97df10e7ba13fd0"><div class="ttname"><a href="embedding__kernels_8c.html#a410a57d9f55e9b45c97df10e7ba13fd0">ck_multimodal_prefix_insert_f32</a></div><div class="ttdeci">int ck_multimodal_prefix_insert_f32(const float *source_rows, int32_t *token_ids, float *decoder_rows, int row_count, int source_row_stride, int decoder_row_stride, int copy_dim, int start_row, int decoder_capacity)</div><div class="ttdef"><b>Definition</b> <a href="#l00343">embedding_kernels.c:343</a></div></div>
 <div class="ttc" id="aembedding__kernels_8c_html_a476c5068e2670813bcd9d5fd0ae6d0b4"><div class="ttname"><a href="embedding__kernels_8c.html#a476c5068e2670813bcd9d5fd0ae6d0b4">embedding_forward_q4_k</a></div><div class="ttdeci">void embedding_forward_q4_k(const int32_t *token_ids, int token_count, int vocab_size, const void *token_embeddings, const float *pos_embeddings, float *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos)</div><div class="ttdef"><b>Definition</b> <a href="#l00076">embedding_kernels.c:76</a></div></div>
 <div class="ttc" id="aembedding__kernels_8c_html_a7fb7087da26dca964798795062f5b0a5"><div class="ttname"><a href="embedding__kernels_8c.html#a7fb7087da26dca964798795062f5b0a5">embedding_backward</a></div><div class="ttdeci">void embedding_backward(const int32_t *token_ids, int token_count, const float *d_output, float *d_token_embeddings, float *d_pos_embeddings, int vocab_size, int embed_dim, int aligned_embed_dim, int context_window, int add_pos)</div><div class="ttdef"><b>Definition</b> <a href="#l00296">embedding_kernels.c:296</a></div></div>
 <div class="ttc" id="aembedding__kernels_8c_html_ac5d9a661409d8edec457d13ce27cf7f4"><div class="ttname"><a href="embedding__kernels_8c.html#ac5d9a661409d8edec457d13ce27cf7f4">embedding_forward_q5_0</a></div><div class="ttdeci">void embedding_forward_q5_0(const int32_t *token_ids, int token_count, int vocab_size, const void *token_embeddings, const float *pos_embeddings, float *output, int embed_dim, int aligned_embed_dim, int context_window, int add_pos)</div><div class="ttdef"><b>Definition</b> <a href="#l00131">embedding_kernels.c:131</a></div></div>

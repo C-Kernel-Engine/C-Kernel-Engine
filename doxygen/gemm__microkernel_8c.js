@@ -17,7 +17,5 @@ var gemm__microkernel_8c =
     [ "gemm_microkernel_edge", "gemm__microkernel_8c.html#a18bfcedb9d45538774be02d4b68f0b67", null ],
     [ "gemm_microkernel_packed", "gemm__microkernel_8c.html#af4c2881c7acb7acd3e792dcce0469e27", null ],
     [ "gemm_microkernel_sequential", "gemm__microkernel_8c.html#a2b8e598e4d209aa77c0e6a6c681bb1be", null ],
-    [ "pack_a_panel", "gemm__microkernel_8c.html#a901f57b4416f1abe2f441bfdfe444e74", null ],
-    [ "pack_b_panel", "gemm__microkernel_8c.html#a5e9ddc655a21cd03b71493f6e819f85c", null ],
     [ "g_threads_initialized", "gemm__microkernel_8c.html#adcc8293c7a06a4f12c2acfccb8d3cac0", null ]
 ];

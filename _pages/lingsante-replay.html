@@ -1,0 +1,136 @@
+<!-- TITLE: LingSanté 3.1 Flash CPU decoder experiment -->
+<!-- NAV: contributing -->
+
+<div class="container">
+<h1>LingSanté 3.1 Flash CPU decoder experiment</h1>
+<p>This is a Linux research benchmark for the <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/tree/7a6274439e29a425e62f0189dee2b4068ced0301">pinned publisher checkpoint</a>. It evaluates a single short sequence across all 72 autoregressive layers and 157,184 vocabulary logits. The auxiliary multi-token prediction layer is excluded. Do not use private prompts. The cache and logs can reveal the tokens and routes.</p>
+<h2>Native text replay with mapped weights</h2>
+<p><code>version/v8/circuits/requests/lingsante.json</code> declares the checked stage graphs, layer selectors, ordered reductions, state updates and output bindings. The shared request compiler resolves them against pinned metadata and verified stage layouts. It emits <code>request.c</code>, a resolved schedule in <code>request.json</code> and the compiled identity in <code>request-identity.json</code>. A local C11 compiler is required. The hand-written scheduler lives under <code>reference/</code> for offline comparison only.</p>
+<p>CKE ByteBPE encodes and decodes text. The host verifies the generated libraries and passes the prompt to one C request. The C loop opens only the selected experts, maps each arena privately, advances attention state after a successful step and feeds back the greedy prediction. The Linux page cache controls physical residency. A repeated mapping can still incur disk reads. Use an immutable, private directory for the duration of each run.</p>
+<p>Start at the checkout root. Set CACHE to an absolute, private directory containing the pinned headers, metadata and ranges for the desired prompt. The mixed FP8 reference below can populate it. Alternatively use <code>stream.py</code> with <code>--fetch-missing</code> to download touched ranges without PyTorch. This can transfer tens of GiB and exposes the selected ranges to the weight host. The diagnostic streaming path schedules calls in Python. The mapped runner has no download or framework fallback.</p>
+<pre><code class="language-sh">set -eu
+root=$PWD
+runner=$root/benchmarks/lingsante
+probe=$runner/reference
+work=$(mktemp -d)
+sh "$runner/build_session.sh"
+python -m version.v8.scripts.lingsante_native_v8 "$work/stages" --capacity 8
+(
+  cd "$CACHE"
+  python -I -S "$probe/stream.py" "$work/stages" --prompt Hello --steps 2 \
+    --output "$work/stream" --capture &gt; "$work/stream.log"
+  python "$probe/banks.py" "$work/stages" "$work/banks"
+)
+python -I -S "$runner/run.py" "$work/stages" "$work/banks" \
+    --prompt Hello --steps 2 --output "$work/out" &gt; "$work/run.log"
+for stage in "$work"/stages/*; do
+  python version/v8/scripts/bringup_checklist_v8.py native \
+    --checked-bundle "$stage" --output "$work/$(basename "$stage").json"
+done
+python scripts/audit_model_runtime_dependencies.py --candidate "$runner/run.py"
+python "$probe/check_replay.py" "$CACHE" "$work/out" "$work/run.log"
+LING_TOKENIZER="$CACHE/tokenizer.json" python -m pytest -q "$runner/test_tokenizer.py"
+</code></pre>
+<p>Use <code>banks.py --extend</code> after adding expert or embedding ranges for the same build. Rebuild the banks when changing the layout or context capacity. Prepare enough disk space for both the range cache and the banks. Headers bind the file key and compiled layout. They cannot authenticate individual weight slices. A missing or misidentified bank fails the request. Captures contain weights and input state. Keep the work directory off report servers.</p>
+<p>The baseline check covers all layers on both steps and the first step’s ordered route IDs. The separate session check requires every supplied position, ordered route IDs, finite logits, matching predictions, maximum absolute error at most 0.0001 and relative L2 error at most 0.00001. Add <code>--ledger "$work/performance.sqlite3"</code> to the session check on the measurement host to archive passing evidence. Kernel time includes demand faults. Mapping time measures the open and mapping work. Use fault counts alongside wall time when comparing machines.</p>
+<p>To check a longer greedy trace, set the same number of steps on the streaming and mapped runners. Compare the streaming output directory and its JSON log against the mapped run. The following command checks all 2,176 ranked expert choices and every logit when both traces contain four steps.</p>
+<pre><code class="language-sh">python "$probe/check_session.py" "$work/run.log" "$work/out" "$work/stream.log" "$work/stream" &#92;
+  --prompt 14455 --fmt fp8 --policy config --ledger "$work/performance.sqlite3"</code></pre>
+<h3>Compare the two MLP policies</h3>
+<p>The configuration specifies a limit of ten for shared experts starting at zero-based layer 64 and routed experts at layer 65. The pinned publisher Python MLP omits those clamps. The runner defaults to <code>--mlp-policy config</code>. Select <code>publisher</code> to reproduce the unclamped MLP. On the fixed input <code>Hello is</code>, the first position predicts 341 with configured limits and 220 without them. The second position receives the supplied token 341 in both runs.</p>
+<p>Set SOURCE to the pinned publisher modeling_bailing_moe_v3.py linked below. The offline CPU reference verifies its hash and executes selected normalization, MLP, router, expert reduction and latent attention definitions. It uses a separate PyTorch recurrence for KDA because the upstream fused implementation requires Flash Linear Attention. This comparison leaves the original fused publisher runtime unverified. The two policies can require different expert ranges.</p>
+<pre><code class="language-sh">(
+  cd "$CACHE"
+  python "$probe/publisher_cpu.py" "$SOURCE" "$work/publisher.f32" &gt; "$work/publisher.log"
+  python "$probe/banks.py" "$work/stages" "$work/banks" --extend
+)
+python -I -S "$runner/run.py" "$work/stages" "$work/banks" --mlp-policy publisher \
+  --prompt "Hello is" --steps 1 --output "$work/unclamped" &gt; "$work/unclamped.log"
+python "$probe/check_session.py" "$work/unclamped.log" "$work/unclamped" \
+  "$work/publisher.log" "$work/publisher.f32" --fmt fp8 --policy publisher --prompt 14455 341
+python -m version.v8.scripts.lingsante_native_v8 "$work/long" --capacity 128 --stage kda --stage mla
+(cd "$CACHE" &amp;&amp; python "$probe/attention_replay.py" "$work/long" "$SOURCE")
+</code></pre>
+<p>The 128-position check compares single-step state against full prefill with real layer 0 and layer 7 weights and deterministic synthetic hidden inputs. It does not run a 128-token model request.</p>
+<h3>Prepack the routed experts</h3>
+<p>Use the reference logs below to limit offline conversion to the required expert subset. To prepare all locally available experts, replace <code>--routes</code> and its argument with <code>--all-cached</code>. The C loop computes all routes itself. GGML and PyTorch are used only for offline conversion and comparison. The common attention, shared experts and head keep the checkpoint precision.</p>
+<pre><code class="language-sh">for fmt in iq1_s iq2_xxs iq3_xxs; do
+  python -m version.v8.scripts.lingsante_native_v8 "$work/$fmt" \
+    --packed "$fmt" --stage expert --stage expert_clamped
+  (cd "$CACHE" &amp;&amp; python "$probe/pack_experts.py" "$work/$fmt" \
+    "$work/banks/$fmt" "$GGML" --routes "$CACHE/$fmt.log")
+  CK_NUM_THREADS=4 python -I -S "$runner/run.py" "$work/stages" "$work/banks" \
+    --format "$fmt" --packed-stages "$work/$fmt" --output "$work/out-$fmt" &gt; "$work/run-$fmt.log"
+  python "$probe/check_session.py" "$work/run-$fmt.log" "$work/out-$fmt" \
+    "$CACHE/$fmt.log" "$CACHE/$fmt-0.f32" --prompt 14455 --fmt "$fmt" --policy config
+done
+</code></pre>
+<h3>Mixed projections and a bounded expert cache</h3>
+<p>Pass <code>--mixed</code> at compile time to pack E4M3 attention, dense and shared projections as Q4_K and the vocabulary matrix as Q6_K. The router, embeddings, normalization parameters, convolution and BF16 gate projections retain checkpoint precision. Add <code>--packed iq3_xxs</code> (or IQ1_S or IQ2_XXS in lowercase) to pack routed experts as well. Supply the same expert format to the runner. Its <code>format</code> field describes the routed experts only. Check <code>mapping_plan.projection_dtypes</code> for the other stages.</p>
+<p>Use a new bank directory per layout. Offline preparation runs the checked stages to discover actual routes, since changing a projection can change every subsequent selection. It requires the pinned GGML base library and CPU PyTorch. Add <code>--fetch-missing</code> only if willing to transfer additional checkpoint ranges. The isolated native rerun consumes local files only. Its comparison against the preparation trace tests scheduling, state, cache reuse, IDs and logits. Both runs use CKE arithmetic.</p>
+<pre><code class="language-sh">python -m version.v8.scripts.lingsante_native_v8 "$work/mixed" --mixed --capacity 8
+(
+  cd "$CACHE"
+  python "$probe/prepare_trace.py" "$work/mixed" "$work/mixed-banks" "$GGML" \
+    "$work/reference" --steps 2 --capture &gt; "$work/trace.log"
+)
+python -I -S "$runner/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 --plan-only
+python -I -S "$runner/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 \
+  --mapping-budget-mib 19000 --output "$work/mapped" &gt; "$work/mapped.log"
+python "$probe/check_session.py" "$work/mapped.log" "$work/mapped" "$work/trace.log" \
+  "$work/reference" --prompt 14455 --fmt fp8 --policy config --ledger "$work/performance.sqlite3"
+python "$probe/check_projections.py" "$GGML" "$work/mixed/kda" "$work/mixed/mla" \
+  "$work/mixed/dense" "$work/mixed/shared" "$work/mixed/shared_clamped" "$work/mixed/head"
+</code></pre>
+<p>The budget counts concurrent file mapping lengths, including padding within banks. Page rounding, anonymous stage arenas, saved logits, runtime memory and the OS page cache are outside this limit. Allow additional RAM. The planner rejects budgets below one complete top-k group per routed layer. At each step the C runner protects all selected IDs before evicting the least recently used banks, breaking ties by lower ID. The checker reconstructs expected hits, evictions and bytes from ordered routes before archiving. Expert wall time includes mapping and eviction and overlaps kernel and mapping timers. A four-step FP8 replay with a 25,500 MiB budget used at most 26,237,181,888 mapped bytes and recorded 574 expert hits and 1,058 evictions. All 2,176 expert choices and all logits matched the streaming replay exactly.</p>
+<p>Use the following check for a large arena and a single real-weight MLA stage. It repeats an eight-position history and compares attention to an FP64 softmax oracle. The 32,768-position stage needs roughly 5.4 GB for its two expanded FP32 caches and other buffers. The host commits one row per successful step. The checked provider still materializes the proposed cache. This test cannot establish full-model long-context accuracy or speed.</p>
+<pre><code class="language-sh">python -m version.v8.scripts.lingsante_native_v8 "$work/wide" --mixed --stage mla --capacity 32768
+python "$probe/check_context.py" "$work/mixed/mla" "$work/wide/mla"
+</code></pre>
+<h3>Compare quantized runs on the same inputs</h3>
+<p>Use <code>--mixed --packed iq3_xxs</code> at build time and <code>--format iq3_xxs</code> for the mapped runner to combine Q4_K projections, a Q6_K head and IQ3_XXS experts. Use <code>prepare_trace.py</code> to populate a fresh directory for that combination. Validate each run with <code>check_session.py</code> before measuring drift across different quantizations.</p>
+<p>Given the two native logs and their corresponding output directories, the following command compares logits, top ten predictions and per-layer expert choices. Use the same tokenizer and expert numbering. Supply a common prompt covering every input position when the greedy predictions diverge. For example, the two-token prompt <code>"Hello "</code> forces the same second input as the combined model generated after <code>"Hello"</code>. The comparison rejects mismatched input histories. KL divergence measures the change in the next-token distribution from reference to candidate in nats.</p>
+<pre><code class="language-sh">python -m version.v8.scripts.compare_routed_decode_v8 \
+  "$fp8_log" "$fp8_output" "$combined_log" "$combined_output" --top-k 10
+</code></pre>
+<p>On the two positions above, the combined model retained 429 and 464 of 544 FP8 expert selections respectively. The native request matched the combined streaming replay exactly at both positions with both 8-slot and 128-slot MLA arenas. These are two input positions on a single prompt. They do not establish sustained generation or accuracy across tasks.</p>
+<h3>Generated request parity</h3>
+<p>On the prompt <code>Hello</code> with the config clamp policy, the generated request matched the saved CKE streaming trace across 128 greedy steps. All 20,119,552 FP32 logits matched byte for byte, as did 69,632 expert choices. The concatenated step files in numerical order have SHA-256 <code>31516c9b8b972646e40d8c1478e9b39ad5c5fbeec85f6426da9fdda2301c1d08</code>. This checks the scheduling migration. Independent publisher parity remains open.</p>
+<p>For this replay use the combined formats above with a capacity of 128 and matching prepared banks. Set <code>TRACE</code> and <code>REF</code> to the independent streaming log and the directory of per-step FP32 outputs from the same configuration.</p>
+<pre><code class="language-sh">CK_NUM_THREADS=6 python -I -S "$runner/run.py" "$work/combined" "$work/combined-banks" \
+  --format iq3_xxs --mapping-budget-mib 13400 --steps 128 --prompt Hello \
+  --output "$work/generated" &gt; "$work/generated.log"
+python "$probe/check_session.py" "$work/generated.log" "$work/generated" "$TRACE" "$REF" \
+  --prompt 14455 --fmt iq3_xxs --policy config --ledger "$work/perf.sqlite3"
+</code></pre>
+
+<h2>Mixed reference and low-bit experiments</h2>
+<p>The probe stages only requested BF16 rows at their original offsets. CKE <code>embedding_forward_bf16_fp32</code> writes the selected embeddings directly into the FP32 output tensor.</p>
+<p>The baseline restores E4M3FN weights with 128 by 128 FP32 inverse scales and converts BF16 tensors to FP32. The CKE grouped sigmoid router selects eight of 512 experts at each of 68 MoE layers. Each selection and route weight is compared with PyTorch. Files are fetched in exact ranges only for requested rows, shared weights and selected experts. The loader checks header, configuration and tokenizer hashes, range responses and lengths. It cannot authenticate an individual slice against a whole-shard hash. Use a fresh private cache.</p>
+<p>The low-bit runs use GGML unit importance on each selected routed gate, up and down projection. Checked CKE kernels consume the packed rows. Packing is repeated per step. The first projection of each shape is compared with a float64 product of GGML-decoded weights. The shared experts, dense FFNs, attention, cache, normalization, activation, residuals and output head use PyTorch. Python schedules the layers. This path does not establish native DSL support or parity with publisher logits.</p>
+<p>The <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/7a6274439e29a425e62f0189dee2b4068ced0301/config.json">config</a> supplies independent SwiGLU limits of 10 starting at zero-based layer 64 for shared experts and 65 for routed experts. The <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/7a6274439e29a425e62f0189dee2b4068ced0301/modeling_bailing_moe_v3.py">publisher Python MLP</a> omits those clamps. This experiment follows the config. Use short prompts because MLA uses an expanded KV cache and full causal prefill. Do not infer task or clinical accuracy from a one-token comparison.</p>
+<h3>Reproduce the reference</h3>
+<p>Use the current checkout and llama.cpp submodule c0c90515, a CPU PyTorch with float8_e4m3fn, tokenizers, NumPy and pytest. Set PROBE to the absolute path of benchmarks/lingsante/reference and run from the CKE root. Building these checked providers requires a GNU-compatible linker. Set GGML to the corresponding absolute libggml-base.so path. Allocate tens of GiB of disk space for the default runs. Additional prompts and generated tokens can grow the cache toward the full checkpoint size.</p>
+<pre><code class="language-sh">set -eu
+cache=$(mktemp -d)
+sh &quot;$PROBE/build.sh&quot; &quot;$cache/providers.so&quot;
+ln -s &quot;$GGML&quot; &quot;$cache/ggml.so&quot;
+python -m pytest -q &quot;$PROBE/test_stream.py&quot;
+cd &quot;$cache&quot;
+export CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for fmt in fp8 iq1_s iq2_xxs iq3_xxs; do
+    taskset -c 0-15 python -u &quot;$PROBE/fp8_reference.py&quot; --format &quot;$fmt&quot; &gt; &quot;$fmt.log&quot;
+done
+export LING_OFFLINE=1
+python &quot;$PROBE/compare.py&quot;
+python &quot;$PROBE/cache_check.py&quot;
+for threads in 1 8 16; do
+    CK_NUM_THREADS=$threads taskset -c 0-15 python &quot;$PROBE/verify_providers.py&quot;
+done
+</code></pre>
+<p>Adjust affinity to the host. Use --steps 2 to test greedy continuation in a separate run with network access. The comparison script expects single-step logs with identical input IDs and matching .f32 files. It writes comparison.sqlite3 with layer elapsed times including I/O and packing, per-layer expert IDs and overlap, top-10 overlap, raw logit cosine and KL from baseline to candidate in nats. The warm_projection table measures median checked CKE projection time across 21 calls after two warmups for one real layer-4 expert-106 gate matrix and a random vector. These measures do not predict sustained token throughput.</p>
+<p>Run the following after the four jobs to replay the default baseline from the private cache. The second invocation explicitly enables fetching any missing ranges for the generated token, then goes offline again to compare a new two-token prefill to the cached continuation.</p>
+<pre><code class="language-sh">python &quot;$PROBE/replay.py&quot;
+python &quot;$PROBE/replay.py&quot; --continue-greedy
+</code></pre>
+</div>

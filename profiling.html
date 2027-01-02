@@ -1673,6 +1673,263 @@ python benchmarks/rebuild_generated_session.py &quot;$REPORT_ID&quot; --require-
 <p>Calibration rotates four prompt lengths for twelve rounds. The 128-token example uses lengths 64, 192, 96 and 160. With the provisional 64-row alignment, only 64 and 192 have the same residue as 128. Those two estimate prefill and total. The other pair still tests for a tail penalty. Decode uses all four. At 256 tokens with step 64 all four neighbors match. The temporal check compares the first six and last six anchor measurements as well as alternating samples. Drift, disagreement, jitter or phase error over 5% blocks acceptance. The benchmark treats this alignment as a hypothesis. The benchmark does not modify production dispatch.</p>
 <p>Use the SQLite snapshot and explicit IDs for replay. The tools verify content hashes, correction exclusions, linked scopes, recalculated forecasts and target results. Session replay also rebuilds the three timing series from the five individual step durations. The ledger retains misses and failed numerical comparisons. A raw generated session excludes CLI, REPL, training and multimodal preprocessing costs.</p>
 
+<h2 id="svg-workloads">Compare engineering SVG generation across models</h2>
+<p>Start with the
+<a href="qwen38-generated-artifacts.html">published Qwen3.8 27B diagrams</a>.
+The frozen RoPE task includes the original C implementation. Every model sees
+identical source text. Each uses its own tokenizer and chat template. This avoids
+comparing explanations of different model-generated programs. The six dossier
+tasks require the archived input files matching <code>benchmarks/svg_tasks/catalog.json</code>.
+The final instructions alone omit the reference material. The reference tokenizer
+consumed 131072 tokens per dossier. Other tokenizers can require more space.</p>
+<p>Install defusedxml, CairoSVG and Pillow for preview checks. Use a trusted
+generated bundle and an empty output path. Choose a CPU set and a context
+appropriate to the bundle. The native file input rejects a prompt that would
+need shortening to leave room for the requested answer.</p>
+<pre><code>make ck-cli-v8
+export CK_PERFORMANCE_LEDGER="$PWD/svg.sqlite3" OPENBLAS_NUM_THREADS=1
+taskset -c 0-15 python benchmarks/svg_workload.py --ck-cli build/ck-cli-v8 \
+  --model qwen38-27b --bundle "$BUNDLE" --task rope_simd --context 65536 \
+  --limit 32768 --out qwen-svg</code></pre>
+<p>For Muse Glimmer 1.5, use the experimental CKE GGUF decoder with its matching
+tokenizer and trusted CKE engine. It requires gguf, tokenizers and Jinja2.
+The default reasoning effort is low. Record the effort and output cap with each
+comparison. For either command use <code>--task rope-long-context --corpus "$CORPUS"</code>
+to read the archived RoPE dossier instead of the included SIMD prompt.</p>
+<pre><code>make ck-session-v8
+CK_NUM_THREADS=16 OMP_NUM_THREADS=16 taskset -c 0-15 \
+  python benchmarks/muse_svg_session.py --model "$MUSE_GGUF" \
+  --tokenizer "$MUSE_TOKENIZER" --engine "$ENGINE" --task rope_simd \
+  --limit 32768 --effort low --out muse-svg</code></pre>
+<p>Compare time to a complete usable artifact alongside prompt throughput, decode
+throughput, stop reason and token counts. Muse records each 256-token prefill chunk
+and each subsequent single-token forward pass. Its first sampled token uses the
+last prefill logits. Native CLI traces use their own timing boundaries. Token rates
+from different vocabularies and execution paths cannot qualify compiler dispatch.
+Retain the SQLite database, raw answers and trace files. These may contain private
+intermediate text. Share only reviewed artifacts.</p>
+<p>Replay an answer offline using the command below. The renderer accepts a static
+subset of SVG and writes a PNG preview. A nonuniform image only establishes that
+something was drawn. Inspect overlapping text, clipped labels, arrow directions
+and arithmetic against the source. In particular, both C functions reject odd
+rotary dimensions. Check the separate multiply and add operations, the eight
+pairs in each AVX2 iteration, the in-place loads and the scalar tail.
+The strict label check can miss accurate paraphrases. Keep the original score
+and document the review separately.</p>
+<pre><code>python benchmarks/score_svg_workload.py muse-svg/response.txt review.png --task rope_simd</code></pre>
+<h3 id="muse-prefix-forecast">Forecast a shared Muse prefix</h3>
+<p>Run the six long tasks in one process. The SIMD example above has a different
+prefix. Pin the input bytes, tokenizer, GGUF, engine, worker count and affinity.
+Use an empty working directory per trial and the same SQLite path for both commands.
+Start the second command periodically during prefill, for example every three seconds
+after <code>series/plan.json</code> appears.</p>
+<pre><code>export CK_PERFORMANCE_LEDGER="$PWD/planner.sqlite3"
+CK_NUM_THREADS=16 OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 \
+  taskset -c 0-15 python benchmarks/muse_svg_series.py --model "$MUSE_GGUF" \
+  --engine "$ENGINE" --tokenizer "$MUSE_TOKENIZER" --corpus "$CORPUS" \
+  --out series &gt;series.log
+python benchmarks/forecast_muse_series.py .</code></pre>
+<p>The planner counts full and windowed query-key pairs independently. At a
+117,760-token branch, 39 sliding layers need a 156 MiB FP32 snapshot.
+Restoring it reads and writes 312 MiB in total. The 13 full layers append
+past the prefix. Each branch repeats a fixed probe and must reproduce its
+logit hash. Count the shared prefill once per series. Keep suffix prefill,
+probe and generation separate. The saved compute timers exclude snapshot
+copies, setup and I/O. Use an external wall clock for complete session cost.</p>
+<p>After rollover, fit the median pairwise slope from eight contiguous
+256-token chunks and predict the next eight. The predictor freezes the
+forecast in SQLite before the next block completes. It verifies the saved
+history and forecast before scoring. Skipped boundaries remain unscored.
+Review the per-chunk absolute percentage errors and fraction within 5%.
+This advisory model cannot qualify a kernel or predict cold model load.</p>
+<p>Compare the trend with repeating the last chunk time and with the median
+of the preceding eight. Keep all chunks in the score, including noisy ones.
+On Linux, run <code>python benchmarks/observe_muse_series.py . PID</code>
+once progress is available. Pass the Python worker PID and the same database.
+Join observations by run context and starting chunk. The observer polls
+every half second, so endpoints are approximate. A missing worker sample
+means unknown scheduling delay. Host pressure alone cannot identify a cause.</p>
+<h3 id="muse-decode-residency">Check the transition from prefill to decode</h3>
+<p>The single-session Linux runner accepts <code>--decode-budget-mib</code>
+and <code>--reserve-mib</code>. The estimate adds resident anonymous
+memory at the phase boundary, the GGUF file size and an explicit reserve for
+future allocations. The file size counts the mapped weights once. If that
+sum exceeds the supplied budget, the isolated runner releases temporary
+prefill panels after synchronous prefill, then estimates the remaining deficit
+again. It records both estimates and the transition time in SQLite.</p>
+<p>Use this experiment in a process with one decoder. The cache release affects
+the whole process. A residual deficit can still cause paging. This estimate
+does not enforce a memory limit or include every source of memory pressure.
+A longer session with repeated prefill may need to repack panels. Include
+repacking, the first decode and steady decode separately in comparisons.</p>
+<h3 id="q4-tail-lifetime">Plan the lifetime of Q4 prefill panels</h3>
+<p>On threaded AVX-VNNI x8, groups of four rows use a matrix layout.
+One to three residual rows can require a second packed layout for GEMV.
+The experimental runner prices each eligible Q4_K matrix at
+<code>ceil(N / 8) × 8 × (K / 256) × 149</code> bytes per layout.
+Count one copy for each distinct weight address. For a mixed batch the
+retained estimate is twice their sum. Keeping the residual pack local to
+one synchronous projection bounds live panel payload by their sum plus
+the largest panel. Allocator overhead, scratch, the GGUF and KV are separate.</p>
+<p>Use a dedicated process. The optional <code>--x8-panel-mib</code> budget
+selects transient tails when retaining both layouts exceeds the budget.
+A positive deficit means even the estimated bounded payload cannot fit.
+The runner records that rejection before prefill. Two views of the same
+address only share a native pack if their dimensions also match.
+If the final chunk has fewer than 16 rows, the experimental schedule moves
+16 rows from the preceding full chunk into the last chunk. This preserves
+the positions of the residual rows. The new chunk boundaries still require
+a full numerical comparison. The source-review runner stores an estimate
+of anonymous memory in SQLite before prefill. It adds the live FP32 KV payload
+and panel estimate to the initial anonymous footprint. The observed difference
+also includes temporary workspaces and allocator behavior. Check the submitting
+thread's <code>q4_tail_releases</code> counter to confirm execution.
+Cache hits remain borrowed. Only an unpublished
+allocation owned by the call may be freed after the final worker joins.</p>
+<pre><code>CK_NUM_THREADS=4 python benchmarks/q4_tail_probe.py build/libckernel_engine.so
+python benchmarks/lifetime_review.py &gt; audit.txt
+CK_NUM_THREADS=16 python benchmarks/muse_svg_session.py --model "$MUSE_GGUF" \
+  --engine "$ENGINE" --tokenizer "$MUSE_TOKENIZER" --source-review audit.txt \
+  --limit 2048 --save-probe --x8-panel-mib 16384 --decode-budget-mib 33792 \
+  --reserve-mib 2048 --out muse-bounded
+python benchmarks/native_lifetime_review.py --cli build/ck-cli-v8 \
+  --bundle "$QWEN_BUNDLE" --family qwen3.8-27b --prompt audit.txt \
+  --budget-mib 49152 --reserve-mib 20480 --out qwen-review</code></pre>
+<p>Generate the audit from a checkout containing commit <code>30d31c51f3</code>.
+Both runners check the prompt digest. The native runner checks the generated
+arena plus a caller-provided reserve before loading weights. This is a lower
+bound. Enforce the real process limit separately. Repeat the Muse command
+without the panel option and with a fresh output directory for the retained
+control. Compare the saved logit vectors only up to the first divergence
+in token history. Record the first decode, steady decode, re-packing time
+and source-review correctness separately. Directly compare throughput only
+within a matched model, host and execution protocol.</p>
+<h3 id="svg-feedback">Compare direct generation with a validator-assisted retry</h3>
+<p>Run a direct SVG attempt first. Repeat the same command with a fresh output
+directory and <code>--feedback-trial "$(cat direct/trial.id)"</code>.
+Both Muse and native SVG runners read the original record from the same
+SQLite database. The retry appends a fixed checklist and Boolean validation
+results to the original task. No generated XML, free-form errors or hidden
+reasoning are inserted into the retry. The shared Muse runner accepts
+<code>--feedback-from series</code> with a fresh <code>--out</code> directory.
+It verifies each direct branch against its recorded digest before scoring.</p>
+<p>Compare raw and assisted render success, strict structure and human
+technical review separately. Include both attempts and validation overhead
+in total harness cost. A retry is a second model call. An XML repair applied
+outside the model is a separate artifact. Do not count an archived example
+as a matched direct trial.</p>
+<h3 id="compiler-panel-admission">Budget generated weight preparation</h3>
+<p>At model load, generated C takes a shared headroom snapshot with the largest
+reserve required by the selected maps. Each mapped provider still checks its
+own budget. A successful preparation consumes shared headroom, including
+opportunistic x16 preparation. A declined preparation consumes none.
+On Linux the runtime checks the process cgroup and its ancestors at the
+standard cgroup v2 mount. A sibling can reduce available memory at a parent.
+These checks bound optional eager preparation. Lazy packs, scratch and
+concurrent allocations can still increase process memory.</p>
+<p>To isolate the final batch, use the same mapped weights and synthetic
+activation seed in alternating order. The following probe warms matrix
+panels, then times the 89-row calls including residual packing and release.
+Compare within each geometry. Keep raw output hashes and host pressure.</p>
+<pre><code>CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 python benchmarks/muse_tail_pairs.py \
+  "$MUSE_GGUF" build/libckernel_engine.so --rows 89 --pairs 10</code></pre>
+<h3 id="muse-repository-review">Can the model improve CKE?</h3>
+<p>Use <code>--review blind</code> with the single-session runner in place of
+<code>--task rope_simd</code>, then repeat with <code>--review trace</code>
+in a fresh directory. The fixture freezes excerpts of revision
+<code>9a3437ab80</code>. The second pass adds observations from the native CLI.
+Score diagnosis, reproducible input, correct exit behavior and minimal change
+separately. Verify suggestions independently before applying them. Keep this
+case out of training. This is one local code-review case, with no official
+benchmark score.</p>
+
+
+<h2 id="dense-27b">Profile Qwen3.8 27B Dense on a shared CPU</h2>
+<p>Use the resident adapters described below, rebuilt with the optional worker argument.
+Pin an independently verified GGUF and BUMP conversion pair using
+<code>CK_SESSION_GGUF_SHA</code> and <code>CK_SESSION_BUMP_SHA</code>.
+Set <code>MODEL_SO</code> to the generated model library and configure its loader
+paths for the engine under test. Use a 16384-token bundle with a 248320-token vocabulary.
+Run trusted binaries only. The recorder inspects shared library dependencies with ldd.</p>
+<pre><code>export CK_PERFORMANCE_LEDGER="$PWD/dense.sqlite3" OPENBLAS_NUM_THREADS=1
+run_dense() {
+    taskset -c 8-15 python benchmarks/measure_dense_session.py "$@" --directory logits --prompt 128
+}
+run_dense llama.cpp "$CK_SESSION_LLAMA" "$CK_SESSION_GGUF" &gt; llama.jsonl
+run_dense ik_llama.cpp "$CK_SESSION_IK" "$CK_SESSION_GGUF" &gt; ik.jsonl
+run_dense cke "$MODEL_SO" "$CK_SESSION_GGUF" --bundle "$CK_SESSION_BUNDLE" &gt; cke.jsonl
+python benchmarks/report_dense_session.py logits cke.jsonl llama.jsonl ik.jsonl</code></pre>
+<p>For the experimental Q4 memory policy set
+<code>CK_EXPERIMENTAL_TRANSIENT_Q4_X8=1</code> and
+<code>CK_PREFILL_RETAIN_Q4_X8=1</code> before loading CKE. Prepared x8 weights
+survive cache releases. The pairwise prefill route frees newly packed x8 misses
+after synchronous GEMM. Repacking adds work on later requests. This setting
+does not bound other layouts or total process memory. The independent
+<code>CK_EXPERIMENTAL_DIRECT_Q4_DECODE=1</code> switch targets two FFN shapes.</p>
+<p>Choose physical cores appropriate to your host. Check memory headroom before
+each launch. Repeat with 512 prompt tokens in a separate set of logs. Keep the SQLite
+database, raw logits and all three logs. The first request is reported separately.
+Warm medians cover prefill, four forced decode steps and their sum. Model loading,
+tokenization and cache reset are excluded. Ratios require stable logits, five matching
+top tokens and at most 1% relative L2 error per step. Sequential cohorts experience
+different host loads and always remain unscored. They cannot promote a dispatch profile.</p>
+
+<h3 id="dense-context">Measure a continuous 16K token history</h3>
+<p>Rebuild the reference adapter with append support. Keep the verified model
+pins, loader environment and CPU affinity from the dense example. Run each
+engine separately on an idle host. Use a fresh directory for each pair.</p>
+<pre><code>mkdir history
+export CK_PERFORMANCE_LEDGER="$PWD/history/planner.sqlite3" OPENBLAS_NUM_THREADS=1
+taskset -c 8-15 python benchmarks/dense_context.py cke "$MODEL_SO" "$CK_SESSION_GGUF" \
+    --bundle "$CK_SESSION_BUNDLE" --directory history &gt; history/cke.jsonl
+taskset -c 8-15 python benchmarks/dense_context.py llama.cpp "$CK_SESSION_LLAMA" "$CK_SESSION_GGUF" \
+    --directory history &gt; history/llama.jsonl
+python benchmarks/report_dense_context.py history &gt; history/report.json</code></pre>
+<p>Both engines consume the same sequence of IDs, 100 plus the absolute position
+modulo 97. They append up to 512 tokens per call and decode 32 forced tokens at
+512, 4096, 8192 and 16352 occupied positions. The final decode fills the 16384-token
+window. Earlier decode tokens count toward each subsequent checkpoint. The append
+rate covers only the prompt chunks since the preceding decode block. This measures
+a growing session. A single large prefill can use a different kernel schedule.</p>
+<p>Keep the ledger, logs and content-addressed FP32 logits together. Replay verifies
+every chunk's final logits and every decode vector. It withholds the phase ratio
+on any top-token disagreement or relative L2 error over 1%. Worker wait is summed
+across threads and can exceed wall time. A single sequential run cannot establish a
+repeatable speedup or measure answer quality.</p>
+
+<h2 id="ordered-q8">Compile and recheck an ordered Q8 prefill profile</h2>
+<p>The ordered route shares eight weight columns across four rows while retaining
+the x4 kernel’s eight FP32 accumulators and addition order. The separate block16
+experiment changes that order. Select the ordered experiment when the existing CKE
+logits must remain bitwise identical.</p>
+<p>On Linux with AVX-512 VNNI, prepare the generated Qwen3 0.6B Q8_0 bundle and
+the two resident GGUF reference adapters. Build <code>benchmarks/bench_session_reference.cpp</code>
+against each checkout’s llama and GGML headers and shared libraries, defining
+<code>CK_BENCH_IK</code> for ik_llama.cpp. Set <code>CK_SESSION_LLAMA</code> and
+<code>CK_SESSION_IK</code> to those binaries, <code>CK_SESSION_CPU</code> to one
+logical CPU, <code>CK_SESSION_BUNDLE</code> to the bundle directory and
+<code>CK_SESSION_GGUF</code> to the original GGUF. Pin the verified conversion
+pair with <code>CK_SESSION_GGUF_SHA</code> and <code>CK_SESSION_BUMP_SHA</code>.</p>
+<pre><code>CK_SESSION_CONTRACT=ordered bash benchmarks/gate_generated_session.sh</code></pre>
+<p>The harness alternates the x4 and panel routes for twelve paired requests at
+32, 64, 96, 128, 160 and 192 prompt tokens. The 128-token forecast uses all four
+surrounding lengths. Without matching profile entries, one pair of anchors can run
+the fallback and distort the forecast.</p>
+<ol>
+  <li>Inspect <code>build/session-gate/planner.sqlite3</code>. The calibration
+  requires matching hashes of all five logit vectors, clear scheduler observations,
+  at least 5% lower prefill latency in each order and the paired total latency gate.</li>
+  <li>Compile the traced shapes in <code>ordered.h</code> into a separate engine.
+  At runtime the profile checks CPU brand, affinity, worker count, dimensions and
+  bias presence. Keep the library with the bundle used to validate it.</li>
+  <li>Recheck the compiled library against the same inputs. It must reproduce
+  the shape set and logit hashes. A session-level result covers the set of calls
+  together. It cannot identify the speedup of any single layer.</li>
+  <li>Read <code>forecast.json</code> and <code>comparison.json</code> for the
+  independent checks against llama.cpp and ik_llama.cpp. An exact match to the
+  local control alone cannot establish cross-runtime agreement.</li>
+</ol>
+
 <h2 id="memory-profiling">Memory Profiling with Valgrind</h2>
 
 <p>Valgrind's <code>memcheck</code> tool detects memory errors: leaks, use-after-free, uninitialized reads, and buffer overflows.</p>
@@ -2297,7 +2554,7 @@ make flamegraph       # Generate SVG flamegraph</pre>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2027-01-02</p>
             </div>
         </div>
     </footer>

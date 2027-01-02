@@ -57,12 +57,14 @@ var ck__session__v8_8h =
     [ "ck_session_v8_batch2_request_cancel", "ck__session__v8_8h.html#a5e8ba280e02e3bbbefc9e476ec60c62c", null ],
     [ "ck_session_v8_batch2_reset_slot", "ck__session__v8_8h.html#a2bef83704381df6dd48ef00c404b0e1a", null ],
     [ "ck_session_v8_batch2_resume", "ck__session__v8_8h.html#a8f848567fcc235b5e27d0244cf21197a", null ],
+    [ "ck_session_v8_batch2_resume_prefix", "ck__session__v8_8h.html#a5713a35107ac9498daf4ac99effc17e8", null ],
     [ "ck_session_v8_batch2_step", "ck__session__v8_8h.html#acb9a36b7e815e71d85c9aa1ce705f45c", null ],
     [ "ck_session_v8_batch2_suspend", "ck__session__v8_8h.html#a678b4d8180379619e27d59c05403e3e0", null ],
     [ "ck_session_v8_can_rewind_prefix", "ck__session__v8_8h.html#a7f0b097e275320a5172b4eaf741c6178", null ],
     [ "ck_session_v8_cancel", "ck__session__v8_8h.html#a736aca1c8f8b56040646ae69087c8f70", null ],
     [ "ck_session_v8_checkpoint_requirements", "ck__session__v8_8h.html#a8e72180b94a52b8272d8568b44264a69", null ],
     [ "ck_session_v8_checkpoint_restore", "ck__session__v8_8h.html#ae75d7df4055901d423aca1bcd5313f7e", null ],
+    [ "ck_session_v8_checkpoint_resume", "ck__session__v8_8h.html#a6e470b643b90c86e871d07db1f1989bc", null ],
     [ "ck_session_v8_checkpoint_save", "ck__session__v8_8h.html#a87587770eb721d16e768b7413bff1e8b", null ],
     [ "ck_session_v8_close", "ck__session__v8_8h.html#a16e047c4ebd2738c7bfaaee4c1434c06", null ],
     [ "ck_session_v8_decode", "ck__session__v8_8h.html#a1b94f8066481ddb1fe895c08d2e49b08", null ],
@@ -86,5 +88,6 @@ var ck__session__v8_8h =
     [ "ck_session_v8_prefill_contract", "ck__session__v8_8h.html#abcc9951c8b5842c50e19fab18e957571", null ],
     [ "ck_session_v8_prefill_ids", "ck__session__v8_8h.html#a35f3b6b479ce7f912a5fb746859b72ec", null ],
     [ "ck_session_v8_reset", "ck__session__v8_8h.html#a8ea23a67d215065ed8fe1cf4386f86f1", null ],
+    [ "ck_session_v8_serving", "ck__session__v8_8h.html#a9fbdbf9a995a1b0814ae7bf127ab26e9", null ],
     [ "ck_session_v8_tool_protocol", "ck__session__v8_8h.html#a9589de0518d3a756acd085e8be1c9cd0", null ]
 ];
